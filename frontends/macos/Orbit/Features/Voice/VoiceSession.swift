@@ -201,7 +201,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url), let config = try? JSONDecoder().decode(VoiceConfiguration.self, from: data) else { return 160 }
         return config.playbackBufferMs
     }
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, setupContext: String? = nil) throws -> LiveGenerativeModel {
+    // Each call creates a fresh model, transferred exclusively to connect().
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
