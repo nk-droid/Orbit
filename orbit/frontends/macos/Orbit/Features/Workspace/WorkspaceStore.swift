@@ -1,0 +1,143 @@
+import AppKit
+import Combine
+import Foundation
+import FirebaseAILogic
+
+struct WorkspaceTool: Decodable {
+    let name: String; let description: String; let instruction: String
+    static func load() throws -> Self {
+        guard let url = Bundle.main.url(forResource: "WorkspaceTool", withExtension: "json") else { throw VoiceSession.SetupError.message("Google tools are missing. Rebuild Orbit.") }
+        return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+    }
+    var declaration: FunctionDeclaration {
+        FunctionDeclaration(name: name, description: description, parameters: [
+            "operation": .enumeration(values: ["status", "connections", "tools", "call", "task"]),
+            "service": .enumeration(values: ["gmail", "chat", "calendar", "docs", "sheets"]),
+            "connectionId": .string(), "toolName": .string(), "argumentsJson": .string(), "taskId": .string(),
+        ], optionalParameters: ["service", "connectionId", "toolName", "argumentsJson", "taskId"])
+    }
+}
+let googleServiceLabels = ["gmail": "Gmail", "chat": "Google Chat", "calendar": "Google Calendar", "docs": "Google Docs", "sheets": "Google Sheets"]
+func workspaceJSON(_ value: Any) -> String {
+    guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys, .fragmentsAllowed]), let text = String(data: data, encoding: .utf8) else { return "" }
+    return text
+}
+func safeGoogleURL(_ raw: String, authorization: Bool = false) -> URL? {
+    guard let url = URL(string: raw), url.scheme == "https", url.port == nil || url.port == 443, url.user == nil, url.password == nil,
+          (authorization ? ["accounts.google.com"] : ["accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com"]).contains(url.host ?? "") else { return nil }
+    return url
+}
+private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
+}
+@MainActor final class WorkspaceStore: ObservableObject {
+    @Published private(set) var status: [String: Any] = [:]
+    @Published private(set) var busy = false
+    @Published private(set) var error = ""
+    @Published var selected = ""
+    @Published private(set) var authorizationURL: URL?
+    private weak var account: AccountStore?
+    private weak var cards: TaskCardStore?
+    private var owner = ""
+    private var generation = 0
+    private var watcher: Task<Void, Never>?
+    private var watched: Set<String> = []
+    private var refreshing = false
+    private let network = URLSession(configuration: .ephemeral, delegate: WorkspaceNetworkDelegate(), delegateQueue: nil)
+    var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
+    var configured: Bool { status["configured"] as? Bool == true }
+    func activate(_ account: AccountStore, cards: TaskCardStore) {
+        stop(); self.account = account; self.cards = cards; owner = account.user?.id ?? ""
+        watcher = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }; await self.refresh()
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            }
+        }
+    }
+    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; authorizationURL = nil }
+    private func current(_ stamp: Int) throws {
+        guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw failure("The Orbit account changed. Open the task again after signing in.") }
+        try Task.checkCancellation()
+    }
+    private func failure(_ message: String) -> NSError { NSError(domain: "OrbitWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
+    private func request(_ path: String, _ body: [String: Any]? = nil, retry: Bool = true) async throws -> [String: Any] {
+        let stamp = generation; try current(stamp)
+        guard let account, let config = Bundle.main.url(forResource: "Service", withExtension: "json"),
+              let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls["macos"], let url = URL(string: base + path) else { throw failure("The Orbit service address is missing.") }
+        let token = try await account.validIDToken(forceRefresh: !retry); try current(stamp)
+        var request = URLRequest(url: url); request.timeoutInterval = 25; request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpMethod = body == nil ? "GET" : "POST"; request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body); request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        let (data, response) = try await network.data(for: request); try current(stamp)
+        guard let http = response as? HTTPURLResponse, let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Orbit returned an unreadable Google task status.") }
+        let detail = value["detail"] as? [String: Any]
+        if http.statusCode == 401, retry, detail?["code"] == nil { return try await self.request(path, body, retry: false) }
+        guard (200..<300).contains(http.statusCode) else { throw failure(detail?["message"] as? String ?? value["detail"] as? String ?? "This Google task could not be completed. Refresh its status before trying again.") }
+        return value
+    }
+    func refresh(show: Bool = false) async {
+        if show { cards?.recordWorkspace(status.isEmpty ? ["connections": []] : status, explicit: true) }
+        if refreshing { if show, !status.isEmpty { cards?.recordWorkspace(status, explicit: true) }; return }
+        refreshing = true; let stamp = generation
+        defer { refreshing = false }
+        do {
+            let result = try await request("/workspace/status"); try current(stamp); status = result
+            if !connections.contains(where: { $0["id"] as? String == selected }) { selected = connections.count == 1 ? connections.first?["id"] as? String ?? "" : "" }
+            if show { cards?.recordWorkspace(result, explicit: true) }
+            guard configured else { return }
+            let tasks = try await request("/workspace/actions"); var rows: [String: [String: Any]] = [:]
+            for row in tasks["actions"] as? [[String: Any]] ?? [] { if let id = row["id"] as? String { rows[id] = row } }
+            for id in watched where rows[id] == nil {
+                do { rows[id] = try await request("/workspace/actions/" + id)["action"] as? [String: Any] } catch { watched.remove(id) }
+            }
+            try current(stamp)
+            for row in rows.values { receive(["action": row], explicit: show) }
+        } catch { if show, stamp == generation { self.error = error.localizedDescription } }
+    }
+    private func receive(_ result: [String: Any], explicit: Bool = true) {
+        if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
+            if ["executing", "confirmation_required"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
+        }
+        cards?.recordWorkspace(result, explicit: explicit)
+    }
+    func tool(_ args: [String: Any]) async -> [String: Any] {
+        do {
+            guard Set(args.keys).isSubset(of: ["operation", "service", "connectionId", "toolName", "argumentsJson", "taskId"]), let operation = args["operation"] as? String, ["status", "connections", "tools", "call", "task"].contains(operation) else { throw failure("Unsupported Google operation. Approval is available only on a review card.") }
+            var arguments: [String: Any] = [:]
+            if let raw = args["argumentsJson"] {
+                guard let text = raw as? String, text.utf8.count <= 64000, let data = text.data(using: .utf8), let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Use a JSON object matching the discovered Google tool schema.") }; arguments = value
+            }
+            var body: [String: Any] = ["operation": operation, "arguments": arguments, "operationId": UUID().uuidString.lowercased()]
+            for key in ["service", "connectionId", "toolName", "taskId"] { if let value = args[key] { body[key] = value } }
+            if body["connectionId"] == nil, !selected.isEmpty { body["connectionId"] = selected }
+            var result = try await request("/workspace/tool", body)
+            if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
+            receive(result); return result
+        } catch { return ["status": "error", "error": error.localizedDescription] }
+    }
+    func perform(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !busy else { return }; busy = true; error = ""; let stamp = generation
+        Task {
+            defer { if stamp == generation { busy = false } }
+            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.localizedDescription } }
+        }
+    }
+    func connect(_ services: [String], id: String? = nil) {
+        perform { var body: [String: Any] = ["services": services]; if let id { body["connectionId"] = id }
+            let result = try await self.request("/google/connect", body)
+            guard let raw = result["authorizationUrl"] as? String, let url = safeGoogleURL(raw, authorization: true) else { throw self.failure("Google returned an unsupported authorization link.") }
+            self.authorizationURL = url
+        }
+    }
+    func disconnect(_ id: String) { perform { _ = try await self.request("/google/connections/\(id)/disconnect", [:]); await self.refresh(show: true) } }
+    func rename(_ id: String, label: String) { perform { _ = try await self.request("/google/connections/\(id)/label", ["label": label]); await self.refresh(show: true) } }
+    func action(_ row: [String: Any], _ operation: String) {
+        guard let id = row["id"] as? String, let digest = row["digest"] as? String, ["approve", "cancel"].contains(operation) else { return }
+        perform { self.receive(try await self.request("/workspace/actions/\(id)/\(operation)", operation == "approve" ? ["digest": digest] : [:])) }
+    }
+    func confirm(_ row: [String: Any], choice: String, content: [String: Any] = [:]) {
+        guard let id = row["id"] as? String, let confirmation = row["confirmation"] as? [String: Any], let challenge = confirmation["challengeId"] as? String else { return }
+        perform { self.receive(try await self.request("/workspace/actions/\(id)/confirm", ["challengeId": challenge, "choice": choice, "content": content])) }
+    }
+}

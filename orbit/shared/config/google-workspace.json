@@ -1,0 +1,93 @@
+{
+  "gmail": {
+    "label": "Gmail",
+    "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
+    "api": "gmailmcp.googleapis.com",
+    "underlyingApi": "gmail.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/gmail.readonly",
+      "https://www.googleapis.com/auth/gmail.compose",
+      "https://www.googleapis.com/auth/gmail.modify"
+    ],
+    "readTools": [
+      "search_threads",
+      "get_thread",
+      "get_message",
+      "list_labels",
+      "list_drafts",
+      "get_draft",
+      "get_profile"
+    ]
+  },
+  "chat": {
+    "label": "Google Chat",
+    "endpoint": "https://chatmcp.googleapis.com/mcp/v1",
+    "api": "chatmcp.googleapis.com",
+    "underlyingApi": "chat.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/chat.spaces.readonly",
+      "https://www.googleapis.com/auth/chat.memberships.readonly",
+      "https://www.googleapis.com/auth/chat.messages.readonly",
+      "https://www.googleapis.com/auth/chat.messages.create",
+      "https://www.googleapis.com/auth/chat.users.readstate",
+      "https://www.googleapis.com/auth/chat.users.spacesettings"
+    ],
+    "readTools": [
+      "search_conversations",
+      "list_messages",
+      "search_messages",
+      "list_memberships",
+      "get_notification_settings"
+    ]
+  },
+  "calendar": {
+    "label": "Google Calendar",
+    "endpoint": "https://calendarmcp.googleapis.com/mcp/v1",
+    "api": "calendarmcp.googleapis.com",
+    "underlyingApi": "calendar-json.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/calendar.events",
+      "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
+      "https://www.googleapis.com/auth/calendar.events.freebusy"
+    ],
+    "readTools": [
+      "list_calendars",
+      "get_calendar",
+      "list_events",
+      "get_event",
+      "find_free_time",
+      "query_free_busy",
+      "get_free_busy"
+    ]
+  },
+  "docs": {
+    "label": "Google Docs",
+    "endpoint": "https://docsmcp.googleapis.com/mcp/v1",
+    "api": "docsmcp.googleapis.com",
+    "underlyingApi": "docs.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/documents"
+    ],
+    "readTools": [
+      "read_doc",
+      "get_document"
+    ]
+  },
+  "sheets": {
+    "label": "Google Sheets",
+    "endpoint": "https://sheetsmcp.googleapis.com/mcp/v1",
+    "api": "sheetsmcp.googleapis.com",
+    "underlyingApi": "sheets.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/spreadsheets"
+    ],
+    "readTools": [
+      "get_values",
+      "batch_get_values",
+      "get_spreadsheet",
+      "read_spreadsheet",
+      "get_sheet",
+      "list_sheets"
+    ]
+  }
+}

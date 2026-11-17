@@ -1,0 +1,60 @@
+import { useState, useSyncExternalStore } from 'react'
+import { googleServices, safeGoogleURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+const json = (value: unknown) => JSON.stringify(value, null, 2)
+export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore; stopVoice: () => void }) {
+  const state = useSyncExternalStore(store.subscribe, store.snapshot)
+  const [services, setServices] = useState<string[]>(Object.keys(googleServices))
+  const [labels, setLabels] = useState<Record<string, string>>({})
+  return <div className="workspace-content">
+    <p>{state.status?.message || 'Loading Google connection status…'}</p>
+    <p className="task-card-meta">Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.</p>
+    <div className="workspace-services">{Object.entries(googleServices).map(([id, label]) => <label key={id}><input type="checkbox" checked={services.includes(id)} onChange={() => setServices(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])} />{label}</label>)}</div>
+    {state.status?.connections.map(row => <div className="workspace-account" key={row.id}>
+      <label><input type="radio" name="google-account" checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
+      <p>{row.email}</p><p className="task-card-meta">{row.services.map(id => googleServices[id as keyof typeof googleServices] || id).join(' · ')}</p>
+      <div className="task-card-actions"><input aria-label={`Label for ${row.email}`} placeholder="Account label" maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
+        <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>Save label</button>
+        <button disabled={state.busy || !services.length} onClick={() => { void store.connect(services, row.id) }}>Reconnect</button>
+        <button disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>Disconnect</button>
+      </div>
+    </div>)}
+    <div className="task-card-actions">
+      <button disabled={!state.status?.configured || state.busy || !services.length} onClick={() => { void store.connect(services) }}>Add Google account</button>
+      <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>Refresh accounts and tasks</button>
+    </div>
+    {state.authorizationUrl && <a className="workspace-continue" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Continue with Google ↗</a>}
+    {state.authorizationUrl && <p className="task-card-meta">Return here after consent and refresh. This link expires in ten minutes.</p>}
+    {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
+  </div>
+}
+export function WorkspaceActionCard({ row, store, stopVoice }: { row: WorkspaceAction; store: WorkspaceStore; stopVoice: () => void }) {
+  const state = useSyncExternalStore(store.subscribe, store.snapshot)
+  const [values, setValues] = useState<Record<string, unknown>>({})
+  const confirmation = row.confirmation, properties = confirmation?.requestedSchema?.properties || {}
+  const url = confirmation?.url && safeGoogleURL(confirmation.url)
+  function confirm() {
+    const content: Record<string, unknown> = {}
+    for (const [key, field] of Object.entries(properties) as [string, any][]) {
+      if (field.type === 'boolean') { content[key] = values[key] === true; continue }
+      if (values[key] === undefined || values[key] === '') continue
+      content[key] = field.type === 'number' || field.type === 'integer' ? Number(values[key]) : values[key]
+    }
+    void store.confirm(row, 'accept', content)
+  }
+  return <div className="workspace-content">
+    <p className="workspace-source">{googleServices[row.service as keyof typeof googleServices] || row.service} · {row.label} · {row.account}</p>
+    <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
+    {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
+    {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
+    {!row.readOnly && <details open={row.status === 'pending'}><summary>Change to review</summary>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></details>}
+    {row.result != null && <details open><summary>Google response</summary><pre>{json(row.result)}</pre></details>}
+    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Approve change</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
+    {row.status === 'confirmation_required' && confirmation && <div className="workspace-confirm" key={confirmation.challengeId}>
+      <p><strong>Google needs confirmation</strong></p><p>{confirmation.message}</p>
+      {confirmation.mode === 'url' ? <>{url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Open Google confirmation ↗</a>}<p className="task-card-meta">Finish on Google, then continue here.</p></> : Object.entries(properties).map(([key, field]: [string, any]) => <label key={key}>{field.title || key}{field.description && <span className="task-card-meta">{field.description}</span>}{field.type === 'boolean' ? <input type="checkbox" checked={values[key] === true} onChange={event => setValues({ ...values, [key]: event.target.checked })} /> : field.enum ? <select value={String(values[key] ?? '')} onChange={event => setValues({ ...values, [key]: event.target.value })}><option value="">Choose…</option>{field.enum.map((value: any) => <option key={String(value)}>{String(value)}</option>)}</select> : <input type={['number', 'integer'].includes(field.type) ? 'number' : 'text'} maxLength={4000} value={String(values[key] ?? '')} onChange={event => setValues({ ...values, [key]: event.target.value })} />}</label>)}
+      <div className="task-card-actions"><button disabled={state.busy} onClick={confirm}>{confirmation.mode === 'url' ? 'I finished on Google' : 'Confirm with Google'}</button><button disabled={state.busy} onClick={() => { void store.confirm(row, 'decline') }}>Decline</button></div>
+    </div>}
+    {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
+    <p className="task-card-meta">Content from Google is shown as data. Dismissing this card does not cancel the task.</p>
+  </div>
+}

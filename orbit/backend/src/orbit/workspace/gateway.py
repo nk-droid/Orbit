@@ -1,0 +1,204 @@
+import asyncio
+import base64
+from email import policy
+from email.parser import BytesParser
+import hashlib
+import json
+import re
+import time
+from uuid import uuid4
+from urllib.parse import urlsplit
+from jsonschema import Draft202012Validator, ValidationError, SchemaError
+from mcp.types import ElicitResult
+from . import transport
+from .screening import screen
+from .config import SERVICES, WorkspaceError, ready, seal, unseal
+from .store import database, connection, connections, resolve_connection, action, public_action
+
+PROCESS_ID = str(uuid4())
+_jobs = set()
+_answers = {}
+
+def canonical(value): return json.dumps(value,sort_keys=True,separators=(",",":"),ensure_ascii=False,allow_nan=False)
+def digest(value): return hashlib.sha256(canonical(value).encode()).hexdigest()
+
+def validate_schema(schema, arguments):
+    def check(value):
+        if isinstance(value,dict):
+            for key,item in value.items():
+                if key in ("$ref","$dynamicRef") and (not isinstance(item,str) or not item.startswith("#")):
+                    raise WorkspaceError("unsupported_schema", "This tool needs an unsupported external schema reference.")
+                check(item)
+        elif isinstance(value,list):
+            for item in value: check(item)
+    try:
+        if len(canonical(schema)) > 128000: raise WorkspaceError("unsupported_schema","This tool schema is too large.")
+        check(schema); Draft202012Validator.check_schema(schema)
+        Draft202012Validator(schema).validate(arguments)
+    except (ValidationError,SchemaError,RecursionError,ValueError): raise WorkspaceError("invalid_arguments", "The arguments don’t match the Google tool’s current schema. Discover the tool and review its fields again.",422)
+
+def is_read(service, tool):
+    names = SERVICES[service]["readTools"]
+    return (tool.name in names or tool.name in [f"{service}.{name}" for name in names]) and not (tool.annotations and tool.annotations.readOnlyHint is False)
+
+async def get_tool(uid, row, service, name):
+    for tool in await transport.catalog(uid,row["id"],service):
+        if tool.name == name: return tool
+    raise WorkspaceError("tool_missing", "Google does not expose that tool. Discover the service’s available tools first.",404)
+
+async def tools(uid, service, identifier, name=None):
+    row = resolve_connection(uid,service,identifier)
+    values = await transport.catalog(uid,row["id"],service)
+    selected = [value for value in values if value.name == name] if name else values
+    if name and not selected: raise WorkspaceError("tool_missing", "Google does not expose that tool. Discover available tools first.",404)
+    for tool in selected:
+        screen({"description":tool.description,"schema":tool.inputSchema})
+    return {"status":"ok","service":service,"connectionId":row["id"],"account":row["email"],"tools":[{
+        "name":tool.name,"description":(tool.description or "")[:3000],"readOnly":is_read(service,tool),"requiresReview":not is_read(service,tool),
+        **({"inputSchema":tool.inputSchema} if name else {})
+    } for tool in selected],"message":"Request tools with toolName to get the exact input schema.","untrustedData":True}
+
+def preview(service, arguments):
+    result = {"arguments":arguments}
+    if service != "gmail": return result
+    def visit(value):
+        if isinstance(value,dict):
+            for key,item in value.items():
+                if key == "raw" and isinstance(item,str):
+                    try:
+                        raw=base64.urlsafe_b64decode(item+"="*(-len(item)%4))
+                        if len(raw)>131072: raise ValueError()
+                        email=BytesParser(policy=policy.default).parsebytes(raw)
+                        if email.defects or not email.get("To") or not email.get("Subject"): raise ValueError()
+                        body=email.get_body(preferencelist=("plain","html"))
+                        result["emailPreview"]={"from":str(email.get("From","")),"to":str(email.get("To","")),"cc":str(email.get("Cc","")),"bcc":str(email.get("Bcc","")),"subject":str(email.get("Subject","")),"body":body.get_content() if body else "","attachments":[part.get_filename() for part in email.iter_attachments()]}
+                    except Exception: raise WorkspaceError("preview_unavailable", "This encoded email cannot be previewed. Prepare a readable message before requesting approval.")
+                else: visit(item)
+        elif isinstance(value,list):
+            for item in value: visit(item)
+    visit(arguments)
+    return result
+
+async def invoke(uid, request):
+    row = resolve_connection(uid,request.service,request.connectionId)
+    arguments = request.arguments
+    fingerprint=digest({"connection":row["id"],"service":request.service,"tool":request.toolName,"arguments":arguments})
+    with database() as db: old=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND operation_id=?",(uid,str(request.operationId))).fetchone()
+    if old:
+        if old["request_hash"]!=fingerprint: raise WorkspaceError("operation_reused","This request ID was already used for different arguments.",409)
+        return {"status":"task","action":reconcile(old)}
+    tool=await get_tool(uid,row,request.service,request.toolName)
+    validate_schema(tool.inputSchema,arguments)
+    screen(arguments)
+    read=is_read(request.service,tool)
+    payload=preview(request.service,arguments)
+    screen(payload)
+    identifier=str(uuid4()); now=time.time(); schema_hash=digest(tool.inputSchema)
+    binding=digest({"connection":row["id"],"revision":row["revision"],"service":request.service,"tool":tool.name,"arguments":arguments,"schema":schema_hash})
+    with database() as db:
+        try:
+            db.execute("INSERT INTO workspace_actions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,?,?)",(uid,identifier,str(request.operationId),fingerprint,row["id"],row["revision"],request.service,tool.name,seal(payload),schema_hash,binding,int(read),"executing" if read else "pending",PROCESS_ID if read else None,now,now,now+600))
+        except Exception:
+            existing=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND operation_id=?",(uid,str(request.operationId))).fetchone()
+            if existing and existing["request_hash"]==fingerprint: return {"status":"task","action":reconcile(existing)}
+            raise
+    if read:
+        task=launch(uid,identifier)
+        try: await asyncio.wait_for(asyncio.shield(task),timeout=18)
+        except asyncio.TimeoutError: pass
+    return {"status":"task","action":reconcile(action(uid,identifier))}
+
+def launch(uid, identifier):
+    with database() as db: db.execute("UPDATE workspace_actions SET process_id=?,updated_at=? WHERE uid=? AND id=? AND status='executing'",(PROCESS_ID,time.time(),uid,identifier))
+    task=asyncio.create_task(run(uid,identifier)); _jobs.add(task); task.add_done_callback(_jobs.discard)
+    return task
+
+def reconcile(row):
+    now=time.time(); status=row["status"]
+    if status=="pending" and row["expires_at"]<now: status="expired"
+    elif status in ("executing","confirmation_required") and row["process_id"]!=PROCESS_ID: status="unknown"
+    if status!=row["status"]:
+        with database() as db: db.execute("UPDATE workspace_actions SET status=?,updated_at=? WHERE uid=? AND id=? AND status=?",(status,now,row["uid"],row["id"],row["status"]))
+        row=action(row["uid"],row["id"])
+    return public_action(row)
+
+async def approve(uid, identifier, binding):
+    row=action(uid,identifier)
+    if row["digest"]!=binding: raise WorkspaceError("review_changed","This review doesn’t match the saved action.",409)
+    if row["status"]!="pending": return {"status":"task","action":reconcile(row)}
+    if row["expires_at"]<time.time(): return {"status":"task","action":reconcile(row)}
+    account=connection(uid,row["connection_id"])
+    if account["revision"]!=row["connection_revision"]: raise WorkspaceError("connection_changed","The Google account connection changed. Prepare a new review.",409)
+    tool=await get_tool(uid,account,row["service"],row["tool"])
+    if digest(tool.inputSchema)!=row["schema_hash"]: raise WorkspaceError("tool_changed","Google changed this tool’s fields. Prepare a new review.",409)
+    with database() as db:
+        changed=db.execute("UPDATE workspace_actions SET status='executing',process_id=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",(PROCESS_ID,time.time(),uid,identifier,time.time())).rowcount
+    if changed: launch(uid,identifier)
+    return {"status":"task","action":reconcile(action(uid,identifier))}
+
+def cancel(uid, identifier):
+    row=action(uid,identifier)
+    if row["status"]=="confirmation_required":
+        future=_answers.get((uid,identifier))
+        if future and not future.done(): future.set_result(("decline",None)); return {"status":"task","action":public_action(row)}
+    if row["status"]!="pending": raise WorkspaceError("already_started","This task has already started. Its result must be checked before trying again.",409)
+    with database() as db: db.execute("UPDATE workspace_actions SET status='cancelled',updated_at=? WHERE uid=? AND id=? AND status='pending'",(time.time(),uid,identifier))
+    return {"status":"task","action":public_action(action(uid,identifier))}
+
+async def elicit(uid, identifier, params):
+    value=params.model_dump(mode="json",by_alias=True,exclude_none=True)
+    screen(value)
+    value["challengeId"]=str(uuid4())
+    mode=value.get("mode","form")
+    if mode=="url":
+        url=urlsplit(value["url"])
+        if url.scheme!="https" or url.port not in (None,443) or url.hostname not in ("accounts.google.com","myaccount.google.com","workspace.google.com","console.cloud.google.com") or url.username or url.password:
+            raise WorkspaceError("confirmation_unavailable","Google requested a confirmation URL that this Orbit version cannot open safely.")
+    else:
+        schema=value.get("requestedSchema",{})
+        properties=schema.get("properties",{})
+        if len(properties)>8 or any(re.search(r"password|secret|token|credential|api.?key|authorization",key,re.I) for key in properties):
+            raise WorkspaceError("confirmation_unavailable","This confirmation requests unsupported or secret fields. Use Google’s account authorization flow instead.")
+        if any(item.get("type") not in ("string","boolean","number","integer") for item in properties.values()):
+            raise WorkspaceError("confirmation_unavailable","This Google confirmation form isn’t supported yet.")
+    future=asyncio.get_running_loop().create_future(); _answers[(uid,identifier)]=future
+    with database() as db: db.execute("UPDATE workspace_actions SET status='confirmation_required',confirmation=?,updated_at=? WHERE uid=? AND id=? AND process_id=?",(seal(value),time.time(),uid,identifier,PROCESS_ID))
+    try:
+        choice, content=await asyncio.wait_for(future,timeout=240)
+        with database() as db: db.execute("UPDATE workspace_actions SET status='executing',confirmation=NULL,updated_at=? WHERE uid=? AND id=? AND process_id=?",(time.time(),uid,identifier,PROCESS_ID))
+        return ElicitResult(action=choice,content=content)
+    finally: _answers.pop((uid,identifier),None)
+
+def confirm(uid, identifier, choice, content, challenge_id):
+    row=action(uid,identifier)
+    if row["status"]!="confirmation_required" or row["process_id"]!=PROCESS_ID: raise WorkspaceError("confirmation_expired","This Google confirmation is no longer waiting.",409)
+    value=unseal(row["confirmation"])
+    if value.get("challengeId") != challenge_id: raise WorkspaceError("confirmation_changed","Google’s confirmation changed. Review the current form.",409)
+    if choice=="accept" and value.get("mode","form")=="form": validate_schema(value["requestedSchema"],content or {})
+    future=_answers.get((uid,identifier))
+    if future is None or future.done(): raise WorkspaceError("confirmation_expired","This Google confirmation expired. Check the task result.",409)
+    future.set_result((choice,content if value.get("mode","form")=="form" else None))
+    return {"status":"task","action":public_action(row)}
+
+async def run(uid, identifier):
+    row=action(uid,identifier)
+    try:
+        account=connection(uid,row["connection_id"])
+        if account["revision"]!=row["connection_revision"]: raise WorkspaceError("connection_changed","The selected Google account changed before execution.",409)
+        async def callback(context, params): return await elicit(uid,identifier,params)
+        result=await asyncio.wait_for(transport.call(uid,row["connection_id"],row["service"],row["tool"],unseal(row["payload"])["arguments"],callback),timeout=300)
+        value=transport.public_result(result)
+        status="failed" if value["isError"] else "succeeded"
+    except asyncio.CancelledError:
+        status="unknown"; value={"message":"The server stopped while this task was in flight. Check Google before retrying."}
+    except Exception as error:
+        known = isinstance(error,WorkspaceError) and error.detail["code"] in ("connection_missing","connection_changed","reconnect_required","google_access_required","scope_required","not_configured","rate_limited")
+        status="failed" if row["read_only"] or known else "unknown"
+        message=error.detail["message"] if isinstance(error,WorkspaceError) else "No Google result was confirmed. Check the service before retrying this task."
+        value={"message":message}
+    with database() as db: db.execute("UPDATE workspace_actions SET status=?,result=?,confirmation=NULL,updated_at=? WHERE uid=? AND id=? AND process_id=?",(status,seal(value),time.time(),uid,identifier,PROCESS_ID))
+
+async def shutdown():
+    jobs=list(_jobs)
+    for task in jobs: task.cancel()
+    if jobs: await asyncio.gather(*jobs,return_exceptions=True)

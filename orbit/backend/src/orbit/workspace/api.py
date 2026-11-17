@@ -1,0 +1,98 @@
+from html import escape
+from typing import Annotated, Any, Literal
+from uuid import UUID, uuid4
+from fastapi import APIRouter, Depends, Query, Response
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from orbit.accounts import Account, current_account
+from . import auth, gateway
+from .config import SERVICES, WorkspaceError, ready
+from .store import database, connections, connection
+
+router=APIRouter(prefix="/api",tags=["Google Workspace MCP"])
+Owner=Annotated[Account,Depends(current_account)]
+Service=Literal["gmail","chat","calendar","docs","sheets"]
+class Model(BaseModel): model_config=ConfigDict(extra="forbid")
+class Connect(Model):
+    services: list[Service]=Field(min_length=1,max_length=5)
+    connectionId: str|None=Field(default=None,max_length=128)
+    label: str=Field(default="",max_length=80)
+class Label(Model): label: str=Field(min_length=1,max_length=80)
+class ToolRequest(Model):
+    operation: Literal["status","connections","tools","call","task"]
+    service: Service|None=None
+    connectionId: str|None=Field(default=None,max_length=128)
+    toolName: str|None=Field(default=None,max_length=200,pattern=r"^[A-Za-z0-9_.:-]+$")
+    taskId: UUID|None=None
+    arguments: dict[str,Any]=Field(default_factory=dict)
+    operationId: UUID=Field(default_factory=uuid4)
+    @model_validator(mode="after")
+    def operation_fields(self):
+        if self.operation in ("tools","call") and self.service is None: raise ValueError("Choose a Google service.")
+        if self.operation=="call" and not self.toolName: raise ValueError("Choose a discovered Google tool.")
+        if self.operation=="task" and self.taskId is None: raise ValueError("Choose a returned task ID.")
+        try:
+            if len(gateway.canonical(self.arguments).encode())>64000: raise ValueError("Arguments are too large.")
+        except (RecursionError,TypeError): raise ValueError("Invalid tool arguments.")
+        return self
+class Approval(Model): digest: str=Field(min_length=64,max_length=64,pattern=r"^[0-9a-f]+$")
+class Confirmation(Model):
+    challengeId: UUID
+    choice: Literal["accept","decline","cancel"]
+    content: dict[str,Any]|None=None
+    @model_validator(mode="after")
+    def bounded(self):
+        if len(gateway.canonical(self.content))>20000: raise ValueError("Confirmation is too large.")
+        return self
+
+def status(uid):
+    configured=ready()
+    return {"status":"ok","configured":configured,"services":[{"id":name,"label":value["label"],"configured":configured,"preview":True} for name,value in SERVICES.items()],
+            "connections":connections(uid),"message":"Choose a Google account for the task." if configured else "Google services aren’t set up for this Orbit installation yet. Add the server configuration to connect accounts."}
+
+@router.get("/workspace/status")
+def workspace_status(owner: Owner,response: Response): response.headers["Cache-Control"]="no-store"; return status(owner.uid)
+@router.get("/google/connections")
+def list_connections(owner: Owner,response: Response): response.headers["Cache-Control"]="no-store"; return status(owner.uid)
+@router.post("/google/connect")
+def connect(body: Connect,owner: Owner): return auth.start(owner.uid,body.services,body.connectionId,body.label)
+@router.post("/google/connections/{identifier}/disconnect")
+def disconnect(identifier: UUID,owner: Owner): return auth.disconnect(owner.uid,str(identifier))
+@router.post("/google/connections/{identifier}/label")
+def label(identifier: UUID,body: Label,owner: Owner):
+    connection(owner.uid,str(identifier)); value=body.label.strip()
+    if not value: raise WorkspaceError("invalid_label","Enter an account label.")
+    with database() as db: db.execute("UPDATE google_connections SET label=?,revision=revision+1 WHERE uid=? AND id=?",(value,owner.uid,str(identifier)))
+    return status(owner.uid)
+
+@router.get("/google/oauth/callback",response_class=HTMLResponse,include_in_schema=False)
+async def callback(state: str=Query(max_length=512),code: str|None=Query(default=None,max_length=8192),error: str|None=Query(default=None,max_length=300)):
+    try: await auth.exchange_code(code,state,error); message="Google account connected. Return to Orbit to continue."
+    except WorkspaceError as failure: message=failure.detail["message"]
+    return HTMLResponse("<!doctype html><meta name='viewport' content='width=device-width,initial-scale=1'><title>Orbit Google connection</title><h1>Orbit</h1><p>"+escape(message)+"</p>",headers={"Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"})
+
+@router.post("/workspace/tool")
+async def tool(body: ToolRequest,owner: Owner,response: Response):
+    response.headers["Cache-Control"]="no-store"
+    if body.operation in ("status","connections"): return status(owner.uid)
+    if not ready(): raise WorkspaceError("not_configured","Google services aren’t set up for this Orbit installation yet.",503)
+    if body.operation=="task": return {"status":"task","action":gateway.reconcile(gateway.action(owner.uid,str(body.taskId)))}
+    if body.operation=="tools": return await gateway.tools(owner.uid,body.service,body.connectionId,body.toolName)
+    return await gateway.invoke(owner.uid,body)
+
+@router.get("/workspace/actions")
+def actions(owner: Owner,response: Response):
+    response.headers["Cache-Control"]="no-store"
+    if not ready(): return {"actions":[]}
+    with database() as db: rows=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND status IN ('pending','executing','confirmation_required','unknown') ORDER BY created_at DESC LIMIT 30",(owner.uid,)).fetchall()
+    return {"actions":[gateway.reconcile(row) for row in rows]}
+@router.get("/workspace/actions/{identifier}")
+def get_action(identifier: UUID,owner: Owner,response: Response):
+    response.headers["Cache-Control"]="no-store"
+    return {"status":"task","action":gateway.reconcile(gateway.action(owner.uid,str(identifier)))}
+@router.post("/workspace/actions/{identifier}/approve")
+async def approve(identifier: UUID,body: Approval,owner: Owner): return await gateway.approve(owner.uid,str(identifier),body.digest)
+@router.post("/workspace/actions/{identifier}/cancel")
+async def cancel(identifier: UUID,owner: Owner): return gateway.cancel(owner.uid,str(identifier))
+@router.post("/workspace/actions/{identifier}/confirm")
+async def confirm(identifier: UUID,body: Confirmation,owner: Owner): return gateway.confirm(owner.uid,str(identifier),body.choice,body.content,str(body.challengeId))

@@ -1,0 +1,104 @@
+import type { User } from 'firebase/auth'
+import { accountAuth } from './account'
+import service from '../../../../shared/config/service.json'
+import type { TaskCardStore } from './task-cards'
+
+export interface GoogleConnection { id: string; email: string; label: string; services: string[]; revision: number }
+export interface WorkspaceAction {
+  id: string; connectionId: string; account: string; label: string; service: string; tool: string
+  arguments: Record<string, unknown>; preview?: Record<string, unknown>; digest: string; readOnly: boolean; status: string
+  result?: unknown; confirmation?: { challengeId: string; mode?: string; message: string; url?: string; requestedSchema?: any }
+  expiresAt: number; updatedAt: number
+}
+export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[] }
+const active = new Set(['executing', 'confirmation_required'])
+export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: 'Google Calendar', docs: 'Google Docs', sheets: 'Google Sheets' }
+export function safeGoogleURL(raw: string, authorization = false) {
+  try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
+}
+export class WorkspaceStore {
+  private state = { busy: false, error: '', selected: '', authorizationUrl: '', status: null as WorkspaceStatus | null }
+  private listeners = new Set<() => void>()
+  private timer?: ReturnType<typeof setInterval>
+  private generation = 0
+  private refreshing = false
+  private watched = new Set<string>()
+  snapshot = () => this.state
+  subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
+  constructor(private user: User, private cards: TaskCardStore) {}
+  private emit(value: Partial<typeof this.state>) { this.state = { ...this.state, ...value }; this.listeners.forEach(listener => listener()) }
+  private current(generation = this.generation) { if (generation !== this.generation || accountAuth.currentUser?.uid !== this.user.uid) throw Error('The Orbit account changed. Open the task again after signing in.') }
+  private async request(path: string, body?: object, retry = true): Promise<any> {
+    const generation = this.generation; this.current(generation)
+    const token = await this.user.getIdToken(!retry); this.current(generation)
+    const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 25_000)
+    try {
+      const response = await fetch(service.web + path, { method: body ? 'POST' : 'GET', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: abort.signal, cache: 'no-store', redirect: 'error' })
+      this.current(generation)
+      const value = await response.json()
+      // Only Firebase authentication errors may refresh/retry. Google reconnect errors are surfaced.
+      if (response.status === 401 && retry && !value.detail?.code) return this.request(path, body, false)
+      if (!response.ok) throw Error(value.detail?.message || (typeof value.detail === 'string' ? value.detail : 'This Google task could not be completed. Refresh its status before trying again.'))
+      this.current(generation); return value
+    } finally { clearTimeout(timeout) }
+  }
+  start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
+  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.emit({ authorizationUrl: '' }) }
+  select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
+  async refresh(show = false) {
+    if (show) this.cards.recordWorkspace(this.state.status || { connections: [] }, true)
+    if (this.refreshing) { if (show && this.state.status) this.cards.recordWorkspace(this.state.status, true); return }
+    this.refreshing = true; const generation = this.generation
+    try {
+      const status: WorkspaceStatus = await this.request('/workspace/status'); this.current(generation)
+      const selected = status.connections.some(row => row.id === this.state.selected) ? this.state.selected : status.connections.length === 1 ? status.connections[0].id : ''
+      this.emit({ status, selected })
+      if (show) this.cards.recordWorkspace(status, true)
+      if (!status.configured) return
+      const pending = await this.request('/workspace/actions'); this.current(generation)
+      const rows = new Map<string, WorkspaceAction>(pending.actions.map((row: WorkspaceAction) => [row.id, row]))
+      for (const id of this.watched) if (!rows.has(id)) {
+        try { const result = await this.request('/workspace/actions/' + id); rows.set(id, result.action) } catch { this.watched.delete(id) }
+      }
+      for (const row of rows.values()) { this.receive({ action: row }, false); if (show) this.cards.recordWorkspace({ action: row }, true) }
+    } catch (error) { if (show && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load Google accounts.' }) }
+    finally { this.refreshing = false }
+  }
+  private receive(result: any, explicit = true) {
+    if (result.action) { if (active.has(result.action.status)) this.watched.add(result.action.id); else this.watched.delete(result.action.id) }
+    this.cards.recordWorkspace(result, explicit)
+    return result
+  }
+  async tool(args: Record<string, unknown>): Promise<object> {
+    try {
+      const allowed = ['operation', 'service', 'connectionId', 'toolName', 'argumentsJson', 'taskId']
+      if (Object.keys(args).some(key => !allowed.includes(key)) || !['status', 'connections', 'tools', 'call', 'task'].includes(String(args.operation))) throw Error('Unsupported Google operation. Approval is available only on a review card.')
+      let argumentsValue = {}
+      if (args.argumentsJson !== undefined) {
+        if (typeof args.argumentsJson !== 'string' || args.argumentsJson.length > 64000) throw Error('Use a JSON object matching the discovered tool schema.')
+        argumentsValue = JSON.parse(args.argumentsJson)
+        if (!argumentsValue || Array.isArray(argumentsValue) || typeof argumentsValue !== 'object') throw Error('Google tool arguments must be a JSON object.')
+      }
+      // Selection is explicit UI state, never silently switch between accounts on failure.
+      const connectionId = args.connectionId || this.state.selected || undefined
+      const value = await this.request('/workspace/tool', { operation: args.operation, service: args.service, connectionId, toolName: args.toolName, taskId: args.taskId, arguments: argumentsValue, operationId: crypto.randomUUID() })
+      if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
+      return this.receive(value)
+    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google task failed. Check its status before retrying.' } }
+  }
+  async perform(task: () => Promise<any>) {
+    if (this.state.busy) return
+    const generation = this.generation; this.emit({ busy: true, error: '' })
+    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Google task failed. Refresh status before retrying.' }) }
+    finally { if (generation === this.generation) this.emit({ busy: false }) }
+  }
+  connect(services: string[], connectionId?: string) { return this.perform(async () => {
+    const result = await this.request('/google/connect', { services, connectionId })
+    const url = safeGoogleURL(result.authorizationUrl, true); if (!url) throw Error('Google returned an unsupported authorization link.')
+    this.emit({ authorizationUrl: url })
+  }) }
+  disconnect(id: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/disconnect', {}); await this.refresh(true) }) }
+  rename(id: string, label: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/label', { label }); await this.refresh(true) }) }
+  action(row: WorkspaceAction, operation: 'approve' | 'cancel') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest } : {})) }) }
+  confirm(row: WorkspaceAction, choice: 'accept' | 'decline', content?: object) { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/confirm', { challengeId: row.confirmation?.challengeId, choice, content })) }) }
+}

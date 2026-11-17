@@ -1,0 +1,114 @@
+package com.orbit.app
+
+import androidx.compose.runtime.*
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.*
+import kotlinx.coroutines.tasks.await
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URI
+import java.util.UUID
+
+val googleServiceLabels = linkedMapOf("gmail" to "Gmail", "chat" to "Google Chat", "calendar" to "Google Calendar", "docs" to "Google Docs", "sheets" to "Google Sheets")
+fun safeGoogleURL(raw: String, authorization: Boolean = false): String? = runCatching {
+    val url = URI(raw)
+    val hosts = if (authorization) listOf("accounts.google.com") else listOf("accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com")
+    raw.takeIf { url.scheme == "https" && url.port in listOf(-1, 443) && url.userInfo == null && url.host in hosts }
+}.getOrNull()
+class WorkspaceStore(private val owner: String, private val cards: TaskCardStore) {
+    var status by mutableStateOf(JSONObject()); private set
+    var busy by mutableStateOf(false); private set
+    var error by mutableStateOf(""); private set
+    var selected by mutableStateOf("")
+    var authorizationUrl by mutableStateOf(""); private set
+    val connections get() = status.optJSONArray("connections")?.objects() ?: emptyList()
+    val configured get() = status.optBoolean("configured")
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var generation = 0
+    private var watcher: Job? = null
+    private var refreshing = false
+    private val watched = mutableSetOf<String>()
+    private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Open the task again after signing in." } }
+    private suspend fun request(path: String, body: JSONObject? = null, retry: Boolean = true): JSONObject {
+        val stamp = generation; current(stamp)
+        val token = FirebaseAuth.getInstance().currentUser!!.getIdToken(!retry).await().token ?: error("Sign in again.")
+        current(stamp)
+        val (code, result) = withContext(Dispatchers.IO) {
+            val connection = URI(BuildConfig.API_BASE_URL + path).toURL().openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false; connection.connectTimeout = 25_000; connection.readTimeout = 25_000
+                connection.requestMethod = if (body == null) "GET" else "POST"
+                connection.setRequestProperty("Authorization", "Bearer $token"); connection.setRequestProperty("Cache-Control", "no-store")
+                if (body != null) { connection.doOutput = true; connection.setRequestProperty("Content-Type", "application/json"); connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) } }
+                val code = connection.responseCode
+                val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { reader ->
+                    val result = StringBuilder(); val buffer = CharArray(8192)
+                    while (true) { val count = reader.read(buffer); if (count < 0) break; check(result.length + count <= 600_000) { "Google task response is too large." }; result.append(buffer, 0, count) }; result.toString()
+                } ?: "{}"
+                code to JSONObject(text)
+            } finally { connection.disconnect() }
+        }
+        current(stamp)
+        if (code == 401 && retry && result.optJSONObject("detail")?.has("code") != true) return request(path, body, false)
+        check(code in 200..299) { result.optJSONObject("detail")?.optString("message") ?: (result.opt("detail") as? String) ?: "This Google task could not be completed. Refresh its status before trying again." }
+        return result
+    }
+    fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
+    fun pause() { watcher?.cancel(); watcher = null }
+    fun close() { generation++; pause(); scope.cancel(); watched.clear(); authorizationUrl = "" }
+    suspend fun refresh(show: Boolean = false) {
+        if (show) cards.recordWorkspace(if (status.has("connections")) status else JSONObject().put("connections", org.json.JSONArray()))
+        if (refreshing) { if (show && status.has("connections")) cards.recordWorkspace(status); return }
+        refreshing = true; val stamp = generation
+        try {
+            val value = request("/workspace/status"); current(stamp); status = value
+            if (connections.none { it.optString("id") == selected }) selected = if (connections.size == 1) connections.first().optString("id") else ""
+            if (show) cards.recordWorkspace(value)
+            if (!configured) return
+            val tasks = request("/workspace/actions").optJSONArray("actions")?.objects() ?: emptyList()
+            val rows = tasks.associateBy { it.optString("id") }.toMutableMap()
+            watched.toList().filter { it !in rows }.forEach { id ->
+                try { request("/workspace/actions/$id").optJSONObject("action")?.let { rows[id] = it } } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { watched.remove(id) }
+            }
+            current(stamp); rows.values.forEach { receive(JSONObject().put("action", it), show) }
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (cause: Exception) { if (show && stamp == generation) error = cause.message ?: "Could not load Google accounts." }
+        finally { refreshing = false }
+    }
+    fun showAccounts() { scope.launch { refresh(true) } }
+    private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
+        value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
+        cards.recordWorkspace(value, explicit); return value
+    }
+    suspend fun tool(args: JSONObject): JSONObject = try {
+        check(args.keys().asSequence().all { it in listOf("operation", "service", "connectionId", "toolName", "argumentsJson", "taskId") } && args.optString("operation") in listOf("status", "connections", "tools", "call", "task")) { "Unsupported Google operation. Approval is available only on a review card." }
+        val arguments = if (args.has("argumentsJson")) { val raw = args.get("argumentsJson"); check(raw is String && raw.toByteArray().size <= 64000) { "Use a JSON object matching the discovered Google tool schema." }; JSONObject(raw) } else JSONObject()
+        val body = JSONObject().put("operation", args.getString("operation")).put("arguments", arguments).put("operationId", UUID.randomUUID().toString())
+        listOf("service", "connectionId", "toolName", "taskId").forEach { key -> if (args.has(key)) body.put(key, args.get(key)) }
+        if (!body.has("connectionId") && selected.isNotEmpty()) body.put("connectionId", selected)
+        val value = request("/workspace/tool", body)
+        if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
+        receive(value)
+    } catch (cancelled: CancellationException) { throw cancelled }
+    catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Google task failed. Check its status before retrying.") }
+    private fun perform(operation: suspend () -> Unit) {
+        if (busy) return
+        busy = true; error = ""; val stamp = generation
+        scope.launch { try { current(stamp); operation() } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "Google task failed. Refresh status before retrying." } finally { if (stamp == generation) busy = false } }
+    }
+    fun connect(services: List<String>, id: String? = null) = perform {
+        val body = JSONObject().put("services", org.json.JSONArray(services)); if (id != null) body.put("connectionId", id)
+        val value = request("/google/connect", body)
+        authorizationUrl = safeGoogleURL(value.getString("authorizationUrl"), true) ?: error("Google returned an unsupported authorization link.")
+    }
+    fun disconnect(id: String) = perform { request("/google/connections/$id/disconnect", JSONObject()); refresh(true) }
+    fun rename(id: String, label: String) = perform { request("/google/connections/$id/label", JSONObject().put("label", label)); refresh(true) }
+    fun action(row: JSONObject, operation: String) = perform {
+        check(operation in listOf("approve", "cancel"))
+        receive(request("/workspace/actions/${row.getString("id")}/$operation", if (operation == "approve") JSONObject().put("digest", row.getString("digest")) else JSONObject()))
+    }
+    fun confirm(row: JSONObject, choice: String, content: JSONObject = JSONObject()) = perform {
+        val challenge = row.getJSONObject("confirmation").getString("challengeId")
+        receive(request("/workspace/actions/${row.getString("id")}/confirm", JSONObject().put("challengeId", challenge).put("choice", choice).put("content", content)))
+    }
+}
