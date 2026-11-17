@@ -1,0 +1,40 @@
+{
+  "valid": [
+    {"action": "capabilities"},
+    {"action": "profiles"},
+    {"action": "open"},
+    {"action": "open", "url": "github.com", "mode": "default"},
+    {"action": "new_tab", "url": "https://example.com/path?a=1&b=2"},
+    {"action": "new_tab"},
+    {"action": "search", "query": "cafés & tea"}
+  ],
+  "desktopOnly": [
+    {"action": "new_tab", "mode": "guest", "url": "https://example.com"},
+    {"action": "open", "mode": "profile", "profile": "Work"},
+    {"action": "open", "profile": "Profile 1"},
+    {"action": "new_window", "url": "https://example.com"}
+  ],
+  "invalid": [
+    {"action": "close_all"},
+    {"action": "new_tab", "windowId": "1"},
+    {"action": "open", "mode": "incognito"},
+    {"action": "open", "mode": "profile"},
+    {"action": "open", "mode": "profile", "profile": " "},
+    {"action": "open", "mode": "guest", "profile": "Work"},
+    {"action": "profiles", "url": "https://example.com"},
+    {"action": "open", "url": true},
+    {"action": "open", "url": ""},
+    {"action": "open", "url": "javascript:alert(1)"},
+    {"action": "open", "url": "javascript://example.com"},
+    {"action": "open", "url": "file:///private/a"},
+    {"action": "open", "url": "intent://example/#Intent;scheme=https;end"},
+    {"action": "open", "url": "https://user:password@example.com"},
+    {"action": "open", "url": "https://example.com:65536"},
+    {"action": "open", "url": "https://exa mple.com"},
+    {"action": "open", "url": "https://example.com/\\private"},
+    {"action": "open", "url": "https://example.com/\nprivate"},
+    {"action": "open", "query": "do not guess"},
+    {"action": "search", "query": ""},
+    {"action": "search", "url": "example.com", "query": "conflict"}
+  ]
+}
