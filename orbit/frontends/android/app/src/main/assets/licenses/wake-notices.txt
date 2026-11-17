@@ -1,0 +1,9 @@
+# Android voice dependencies
+
+Hey Orbit uses [Vosk](https://github.com/alphacep/vosk-api), copyright Alpha Cephei Inc., licensed under the [Apache License 2.0](https://github.com/alphacep/vosk-api/blob/master/COPYING). Version: `com.alphacephei:vosk-android:0.3.75`.
+
+The bundled [vosk-model-small-en-us-0.15](https://alphacephei.com/vosk/models) English speech model is licensed under Apache License 2.0 by its publisher. The original model README is preserved in the generated asset. Orbit constrains its grammar to detect a wake phrase; the model weights are unmodified. The distribution also includes a copy of the Apache License 2.0.
+
+Vosk's Android binding uses [JNA 5.18.1](https://github.com/java-native-access/jna/tree/5.18.1), which is dual-licensed under LGPL 2.1 or later and Apache License 2.0. Orbit uses the Apache License 2.0 option. Upstream dependency notices remain in their packaged artifacts.
+
+Typeface notices are bundled separately under `assets/fonts/`.
