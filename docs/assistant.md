@@ -4,6 +4,8 @@ After sign-in with a verified account, all three apps open one assistant surface
 
 ## Voice and text flow
 
+Orbit's shared system instruction in `shared/config/voice.json` gives normal voice/text replies a composed, dry sense of humor with occasional playful sarcasm. Wit stays brief and aimed at the situation. Setup questions, permission requests, errors, confirmations, and serious topics stay clear and warm. Successful tool results remain the basis for every claim about actions and access. All three clients load this same instruction when creating a new Live session; native clients need a rebuild to bundle changes.
+
 New verified users also see an optional [guided setup card](onboarding.md#guided-setup-flow) on this surface. Selection, text, and voice use the same setup state; no additional welcome screen blocks chat.
 
 Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
