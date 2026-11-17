@@ -25,6 +25,8 @@ Reminders use the current device timezone for input and display, with UTC timest
 
 FastAPI is independent of Live audio and is not required to try voice, but must run to sync reminders or use Google integrations. Reminder records persist in a private SQLite database on the backend. Gmail, Google Chat, Calendar, Docs, and Sheets now have a shared remote MCP gateway, multiple account connections, sourced result cards, and explicit write reviews on all three clients. Google configuration is deferred; see [Google Workspace setup and behavior](docs/google-workspace.md). Slack, Maps, saved conversation history, and workflow execution remain planned. The earlier connectivity demo and echo endpoint are removed.
 
+Start with the [visual flow guide](docs/flows.md) for Mermaid diagrams of request handling, permissions, local/cloud processing, and platform behavior.
+
 ## Run locally
 
 Local Firebase configs and registered App Check debug tokens are already configured on this Mac. They are ignored private files. On another checkout, follow [Firebase setup](docs/running.md#firebase-setup).

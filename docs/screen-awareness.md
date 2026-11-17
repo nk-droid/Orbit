@@ -2,6 +2,34 @@
 
 Orbit asks for screen access **once per app/tab initialization and signed-in account**. Later screenshot and watch requests reuse that approval and the selected OS source. Use **See my screen** or **Watch my screen** from the account menu, type “Describe my screen,” or ask by voice.
 
+## Screen access flow
+
+App approval and OS source permission are separate. Approval is remembered only for the current app/tab initialization and account.
+
+```mermaid
+flowchart TD
+    Request["See or watch screen request"] --> Approved{"Orbit session approval already granted?"}
+    Approved -->|"No"| Prepare["Show pending card; user prepares or checks local model"]
+    Prepare --> Allow["User presses Allow screen access for this session"]
+    Allow --> Remember["Remember approval in memory"]
+    Approved -->|"Yes"| Reuse["Reuse approval; prepare model again if needed"]
+    Remember --> Source{"Selected OS source is still available?"}
+    Reuse --> Source
+    Source -->|"No"| Picker["User chooses a source in the OS picker"]
+    Source -->|"Yes"| Pause["Wait for cloud voice to stop; Android also disarms Hey Orbit"]
+    Picker --> Pause
+    Pause --> Capture["Read a bounded frame and analyze on this device"]
+    Capture --> Answer["Show answer only in the private local panel"]
+    Answer -->|"Another question or watch sample"| Capture
+    Answer -->|"Done"| Keep["Pause analysis and clear local text; keep approval and source"]
+    Keep --> Request
+    Answer -->|"Stop screen access"| Revoke["Revoke approval; release source and local model session"]
+    Revoke --> Request
+    Reset["Sign-out or app/tab initialization ends"] --> Revoke
+```
+
+The capture path requires both model readiness and user permission. An ended OS source must be selected again, but does not by itself erase Orbit's in-memory approval. Watch samples are sequential, at least five seconds apart. Capture/model failures stay local; late results after Stop cannot reappear. No local question, frame, OCR text, or answer is returned to the cloud tool.
+
 ## Consent and data flow
 
 1. The first screen request opens **Allow screen access for this session?**. Enter a local question, prepare the local model, and press **Allow screen access for this session**. Only this user button grants Orbit approval. Its initial pending card expires after one minute; approval itself does not expire after each screenshot.
@@ -19,6 +47,29 @@ Retaining a source keeps its sharing indicator/control visible: the Android ongo
 A spoken screen request still uses the existing cloud voice session until local processing starts. For a private screen question, open the local panel using the menu and type there. Local model inference runs only on the capturing device, with no cloud or phone-to-Mac fallback. The model is read-only and treats screen text as untrusted data. Cloud tool replies contain session metadata, never local questions, images, OCR, or answers.
 
 Frames are scaled to at most 1440 pixels on the long edge. Orbit does not create screenshot files or recordings. Model weights are persistent; local questions/answers are cleared by Done or Stop. Operating-system memory management is outside Orbit’s control.
+
+## Local model routes
+
+These routes only run after the approval and source-selection flow above. They are separate from ordinary cloud voice/text requests.
+
+```mermaid
+flowchart TD
+    Frame["Approved frame and private local question"] --> Device{"Capturing client"}
+    Device -->|"Desktop Chrome web"| JPEG["Create bounded JPEG inline data in memory"]
+    JPEG --> Firebase["Firebase AI Logic: ONLY_ON_DEVICE"]
+    Firebase --> Nano["Chrome Gemini Nano with image input"]
+    Device -->|"Native macOS"| OCR["Apple Vision extracts visible text locally"]
+    OCR --> Apple["Apple SystemLanguageModel receives OCR text only"]
+    Device -->|"Native Android"| LiteRT["LiteRT-LM runs FastVLM on the phone"]
+    Nano --> Answer["Private local text answer; no tools or history sync"]
+    Apple --> Answer
+    LiteRT --> Answer
+    Nano -.-> Failure["Unavailable model or inference failure: local error, no cloud fallback"]
+    Apple -.-> Failure
+    LiteRT -.-> Failure
+```
+
+The Mac path reads text rather than interpreting images or chart shapes. Firebase 13 removed its older Apple system-model wrappers, so native macOS uses the Foundation Models API alongside the current Firebase SDK. Chrome manages Nano's model download; macOS manages Apple Intelligence; Android stores its separately verified model in Orbit's private storage.
 
 ## Platform setup
 

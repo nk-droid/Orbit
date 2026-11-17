@@ -14,6 +14,31 @@ Try one request at a time:
 
 If several profiles share a name, select the exact ID shown in the profile list, such as `Default` or `Profile 1`. Orbit never creates a named profile to satisfy a missing name. Guest is separate from Incognito.
 
+## Browser request flow
+
+`open_chrome` is handled on the user's device. It does not use FastAPI or a Google OAuth connection to launch a browser.
+
+```mermaid
+flowchart TD
+    Request["Explicit Chrome, website, search, tab, or window request"] --> Validate["Validate action, URL, mode, and device capabilities"]
+    Validate -->|"Unsupported or invalid"| Error["Explain limitation; do not substitute another target"]
+    Validate -->|"Supported"| Client{"Orbit web or native app?"}
+    Client -->|"Web"| Card["Show browser handoff card"]
+    Card --> Tap["User taps Open Chrome"]
+    Tap --> NativeReview["Same-device native Orbit validates and asks for confirmation"]
+    NativeReview -->|"User continues"| Platform{"Native platform"}
+    Client -->|"Native model tool"| Queue["Queue launch until spoken acknowledgement drains"]
+    Queue --> Platform
+    Platform -->|"macOS"| Target["Resolve normal, exact profile, retained target, or Guest"]
+    Target --> MacLaunch["Launch Chrome with tab or window arguments; request focus"]
+    Platform -->|"Android"| Foreground{"Orbit is visible?"}
+    Foreground -->|"Yes"| Intent["Send explicit Chrome intent requesting a new tab"]
+    Foreground -->|"No"| Notification["Show Open Chrome notification"]
+    Notification -->|"User taps"| Intent
+```
+
+Android rejects desktop profiles, Guest, and explicit desktop-window selection. Web also offers **Open in this browser** only for eligible normal-browsing requests; that alternative uses the browser/profile already hosting Orbit. A web handoff is not a verified launch receipt, and native launch success does not prove a page loaded or signed in.
+
 ## Behavior by device
 
 | Request | Earlier behavior | Native macOS | Native Android / S23 FE | Web on this Mac or phone |

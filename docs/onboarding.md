@@ -16,6 +16,28 @@ Orbit now asks for an account before opening the assistant on web, Android, and 
 
 A Google or Slack connection is not required for voice. Orbit sign-in does not grant Calendar, Gmail, Docs, Sheets, Maps, Slack, or Chrome access. Those integrations remain separate features with their own account selection, permissions, and approval flows.
 
+## Sign-in flow
+
+Web and Android use the Firebase Auth SDK; the Mac uses Firebase's Auth REST API with its own Keychain session storage. All three enforce the same verified-account entry rule.
+
+```mermaid
+flowchart TD
+    Launch["Open Orbit"] --> Restore["Restore a saved Firebase session if available"]
+    Restore --> Account{"Signed-in account available?"}
+    Account -->|"No"| Form["Sign in or create an account"]
+    Form --> Auth["Firebase Authentication"]
+    Auth -->|"Failure"| Retry["Show error; allow retry or password reset"]
+    Retry --> Form
+    Auth -->|"Success"| Verified{"Email verified?"}
+    Account -->|"Yes"| Verified
+    Verified -->|"No"| Verify["Open email link, then refresh verification in Orbit"]
+    Verify --> Auth
+    Verified -->|"Yes"| Assistant["Enter the assistant directly"]
+    Assistant --> Input["Type immediately, or explicitly start the microphone"]
+```
+
+There is no welcome/voice-introduction acknowledgement after verification. Entering the assistant does not automatically start the microphone or request screen access. Google service accounts are connected separately; they do not replace the Orbit login.
+
 ## Implemented journey
 
 1. Open Orbit. A loading state restores the existing session without flashing the assistant.

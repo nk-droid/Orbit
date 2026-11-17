@@ -12,6 +12,27 @@ Try:
 
 Start a new voice conversation after updating native apps so the model receives the new tool declaration. Refresh an already open web tab. Normal typed input still works with the microphone off.
 
+## Graph generation flow
+
+The model generates chart data in the cloud. The frontend validates and renders it locally; a chart is not evidence that a local model generated the numbers or that a provider action succeeded.
+
+```mermaid
+flowchart TD
+    User["Voice or typed graph request"] --> Live["Cloud Gemini Live generates labels, numeric series, and data origin"]
+    Live --> Tool["show_task_card with kind chart"]
+    Tool --> Validate{"Bounded chart payload is valid?"}
+    Validate -->|"No"| Reject["Return an error; do not render model code"]
+    Validate -->|"Yes"| Card["Session-only graph card"]
+    Card --> Web["Web: Recharts SVG"]
+    Card --> Android["Android: Vico Compose chart"]
+    Card --> Mac["macOS: Swift Charts"]
+    Web --> View["Graph, origin label, legend, and Show data table"]
+    Android --> View
+    Mac --> View
+```
+
+Private screen answers are not fed into this cloud graph flow. Model-reported `sourced` attribution remains a model claim; it is not an authenticated Google result. No arbitrary scripts, HTML, callbacks, or remote chart URLs are accepted.
+
 ## Renderers and behavior
 
 | Platform | Frontend renderer | Interaction |

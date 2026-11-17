@@ -30,6 +30,84 @@ This is a gateway to each server's actual catalog. It does not fabricate unsuppo
 
 Before configuration, the account card says Google services are not set up and disables **Add Google account**. Voice and reminders retain their existing behavior. A stopped backend is shown as a connection error in the account card, rather than as a successful Google connection.
 
+## Account connection flow
+
+This flow is available after backend OAuth configuration and required Google access are supplied. Repeating it adds multiple Google accounts under the same Firebase UID.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Client as Orbit connection card
+    participant API as FastAPI OAuth service
+    participant Google as Google OAuth in browser
+    participant DB as Private SQLite
+    User->>Client: Add or reconnect a Google account, choose services
+    Client->>API: POST connect with Firebase ID token
+    API->>DB: Store expiring single-use state, PKCE, nonce, and owner binding
+    API-->>Client: Return authorization URL
+    Client->>Client: Stop cloud voice before opening consent
+    User->>Google: Choose account and grant requested access
+    Google->>API: Browser callback with state and authorization code
+    API->>Google: Exchange code and validate Google identity and nonce
+    API->>DB: Encrypt tokens, save connection under Firebase UID and Google subject
+    API-->>User: No-store completion page, no tokens returned to the browser
+    Client->>API: Refresh owned connections
+    API-->>Client: Safe connection IDs, labels, services, and status
+```
+
+An existing Google subject is reconnected rather than duplicated. Explicit reconnect cannot silently switch to another Google identity. Connection selection is local to each Orbit workspace; saved connection ownership is shared through the backend.
+
+## Tool execution flow
+
+A Firebase Live function call can discover tools, request a read, prepare a write, or query a returned task. It cannot approve a write or answer a Google confirmation.
+
+```mermaid
+flowchart TD
+    Tool["google_workspace call from the client"] --> Auth["Verify Firebase UID and backend configuration"]
+    Auth --> Account{"Owned Google account is unambiguous?"}
+    Account -->|"No"| Choose["Ask user to select or connect an account"]
+    Account -->|"Yes"| Validate["Discover actual tool schema; validate arguments and screen untrusted data"]
+    Validate --> Read{"Tool is on the conservative read allowlist?"}
+    Read -->|"Yes"| Execute["Execute through Google's remote MCP server"]
+    Read -->|"No"| Pending["Save pending review with exact account, tool, arguments, digest, and expiry"]
+    Pending --> Review{"Human review card action"}
+    Review -->|"Cancel or expire"| NoWrite["Do not execute the prepared write"]
+    Review -->|"Approve change"| Binding["Recheck digest, connection revision, schema, and expiry"]
+    Binding -->|"Stale or changed"| NewReview["Reject approval; prepare a fresh review"]
+    Binding -->|"Valid"| Reserve["Atomically reserve execution"]
+    Reserve --> Execute
+    Execute --> Confirmation{"Google requests additional human confirmation?"}
+    Confirmation -->|"Yes"| Human["Display provider form or allowed Google URL"]
+    Human -->|"User answers the current challenge"| Execute
+    Confirmation -->|"No or confirmation completed"| Result["Save actual task outcome; clients poll and show result cards"]
+```
+
+The MCP servers and their scopes determine which operations exist. Before configuration, Orbit reports that services are unavailable; the diagram does not mean personal Google account acceptance has been completed. Voice can stop while approved backend work continues.
+
+## Google task lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> Pending: A write needs review
+    [*] --> Executing: An allowlisted read starts
+    Pending --> Executing: Valid user approval reserves execution
+    Pending --> Cancelled: User cancels before execution
+    Pending --> Expired: Review expires
+    Executing --> ConfirmationRequired: Google requests human input
+    ConfirmationRequired --> Executing: User answers the bound challenge
+    Executing --> Succeeded: MCP returns without an error result
+    Executing --> Failed: Known rejection or read failure
+    Executing --> Unknown: Ambiguous write outcome or process loss
+    ConfirmationRequired --> Unknown: Backend restarts; live session is lost
+    Succeeded --> [*]
+    Failed --> [*]
+    Cancelled --> [*]
+    Expired --> [*]
+    Unknown --> [*]
+```
+
+`Succeeded` means the MCP call returned without `isError`; inspect the result to know what Google actually did. `Unknown` is not permission to retry a write with a new operation ID. Check Google first. A provider confirmation is separate from Orbit's review, and declining one does not undo an earlier external change.
+
 ## Behavior by machine
 
 | Aspect | Earlier Orbit build | Web | Android, including S23 FE | Native macOS on MacBook Air |
@@ -92,7 +170,7 @@ OAuth publishing is still Google's publishing process. Orbit signup itself is op
 
 `google_workspace` is declared to Firebase Live on all three clients. Operations are `status`, `connections`, `tools`, `call`, and `task`. Services are `gmail`, `chat`, `calendar`, `docs`, and `sheets`. For discovery, request `tools` with `toolName` to obtain that tool's actual `inputSchema`; a catalog without `toolName` returns names/descriptions/classification. `call` passes a JSON object string in `argumentsJson`. `task` takes a returned `taskId` and only reads its status.
 
-There is **no model operation to approve, confirm, connect, or disconnect**. Those are locally registered UI actions. Google cards are projected from authenticated results; `show_task_card` still accepts only notes/checklists and cannot forge trusted Google result cards or buttons. See [the API reference](api.md).
+There is **no model operation to approve, confirm, connect, or disconnect**. Those are locally registered UI actions. Google cards are projected from authenticated results; `show_task_card` accepts only presentation notes/checklists/charts and cannot forge trusted Google result cards or buttons. See [the API reference](api.md).
 
 ## Validation and remaining acceptance
 

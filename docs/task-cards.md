@@ -13,6 +13,28 @@ Voice and text use the same card handlers on web, native Android, and native mac
 
 Graphs are available as session-only cards. Ask “Generate an illustrative bar chart of daily steps” or provide your own numbers. See [graph cards and data generation](graphs.md).
 
+## Card data flow
+
+Generated presentation and authenticated task state enter the deck through different handlers. A model cannot forge a reminder or Google approval by drawing a card.
+
+```mermaid
+flowchart TD
+    Generated["show_task_card from Gemini Live"] --> Validate["Validate note, checklist, or chart presentation schema"]
+    Validate -->|"Valid"| Presentation["Create a presentation-only card"]
+    Validate -->|"Invalid or forged fields"| Reject["Reject the payload"]
+    Reminders["Authenticated reminder result and local saved reminder"] --> ReminderCard["Project a trusted reminder card with owned ID and revision"]
+    Google["Authenticated Google connection or action result"] --> GoogleCard["Project a trusted account/task card and registered UI controls"]
+    Presentation --> Deck["Current workspace deck; at most eight cards"]
+    ReminderCard --> Deck
+    GoogleCard --> Deck
+    Deck --> Visible["Visible cards"]
+    Visible -->|"Minimize"| Shelf["In background shelf"]
+    Shelf -->|"Restore"| Visible
+    Visible -->|"Dismiss or clear"| Remove["Remove presentation from this workspace"]
+```
+
+Dismissing a card does not delete a reminder or cancel an already executing Google action. Presentation/checklist state is not saved conversation history or cross-device card sync. Reconnecting voice keeps the deck; signing out or recreating the workspace clears it.
+
 ## Current card types
 
 | Card | Source | Interaction and persistence |
@@ -38,7 +60,7 @@ Cards are presentation in the current account's workspace, with at most eight re
 
 The model cannot provide reminder/Google action IDs, action handlers, trusted status badges, raw HTML, executable links, or arbitrary buttons in a presentation request. All strings are rendered as text. Reminder cards are projected by client code from actual owned tool results, not from generated card payloads. Successful tool-call IDs are deduplicated by the Live controller, so replaying a call does not append duplicate cards. Updates to one reminder reuse its card.
 
-The client renderers are `TaskCards.tsx`, `TaskCardsView.swift`, and `TaskCards.kt`; each has a small card store and trusted internal card kinds. Add future service cards through an explicit trusted result adapter plus a native renderer and locally registered actions. Calendar, Gmail, Google Chat, Docs, and Sheets are implemented through the separate [Google Workspace gateway](google-workspace.md), which supplies trusted provider cards. Slack, Maps, and Chrome remain unavailable. Do not present a generated plan as evidence that one of those services was queried or changed.
+The client renderers are `TaskCards.tsx`, `TaskCardsView.swift`, and `TaskCards.kt`; each has a small card store and trusted internal card kinds. Add future service cards through an explicit trusted result adapter plus a native renderer and locally registered actions. Calendar, Gmail, Google Chat, Docs, and Sheets are implemented through the separate [Google Workspace gateway](google-workspace.md), which supplies trusted provider cards. Slack and Maps remain planned. Chrome uses its separate [local browser-action flow](browser-actions.md#browser-request-flow). Do not present a generated plan as evidence that one of those services was queried or changed.
 
 ## Validation
 

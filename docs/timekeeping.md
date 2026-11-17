@@ -19,6 +19,29 @@ For example, a reminder requested for 8:30 pm on 16 November 2026 on an India-co
 | America/Los_Angeles | 16 November, 7:00 am |
 | UTC | 16 November, 3:00 pm |
 
+## Scheduling and conversion flow
+
+The device clock is read at tool execution time. A saved reminder keeps one instant even when devices display it in different zones.
+
+```mermaid
+flowchart TD
+    Request["Resolved reminder request"] --> Clock["Read device clock and IANA timezone"]
+    Clock --> Kind{"Elapsed duration or calendar time?"}
+    Kind -->|"delayMinutes"| Duration["Add elapsed minutes to the device's current instant"]
+    Kind -->|"dueLocal"| Rules["Resolve the wall-clock time using device zone rules"]
+    Rules --> Valid{"Valid occurrence?"}
+    Valid -->|"DST gap or invalid date"| Clarify["Ask for a valid time; do not save"]
+    Valid -->|"Repeated time without a confirmed offset"| Offset["Ask which valid UTC offset is intended"]
+    Offset --> Rules
+    Valid -->|"Unique or explicitly disambiguated"| Instant["Canonical UTC instant"]
+    Duration --> Instant
+    Instant --> Store["Save UTC RFC 3339 milliseconds and scheduling timezone"]
+    Store --> DeviceA["Device A converts UTC using its current timezone"]
+    Store --> DeviceB["Device B converts the same UTC using its current timezone"]
+```
+
+The `clock` action can perform this resolution without creating a reminder; Google Calendar tools can reuse its converted values. The model cannot override the device zone by supplying storage-level `dueAt` or `timezone` fields at the reminder-tool boundary.
+
 ## Assistant input and conversions
 
 All three Live clients expose `manage_reminders` with a read-only **clock** action. It reads the device at call time, without a backend request or reminder creation. Results include UTC `now`, device `timezone`, offset-bearing `localNow`, `localDate`, `weekday`, and `utcOffset`. The model is instructed to read it for current-time questions, calendar dates, today/tomorrow, and Google Calendar work, so a long-lived conversation does not rely on its connection-start clock.

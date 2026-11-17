@@ -25,12 +25,52 @@ An explicitly requested reminder saves directly. Completed/cancelled records rem
 | Timing control | Browser scheduling and system notification settings | Optional Alarms & reminders access enables exact scheduling; fallback alarms may be delayed | macOS scheduling, Focus, sleep, and notification settings apply |
 | Restart/reboot | Reopen the page to reload/sync; overdue reminders can alert once | Restores future cached alarms on boot, package update, time/timezone changes | OS retains scheduled notification requests; reopen to refresh the snapshot |
 | Another device edits while this client is fully closed | Fetched when reopened | Existing alarm can remain until next foreground sync | Existing notification can remain until next sync |
-| Voice reminder request | Active Firebase Live session and microphone permission | Same; backgrounding stops voice | Same; hiding/closing, lock, or sleep stops voice |
+| Voice reminder request | Active Firebase Live session and microphone permission | Same; background voice requires the enabled conversation service | Same; hiding/closing, lock, or sleep stops voice |
 | Sign out or switch account | Clears the old private cache/outbox and closes current page-created notifications | Clears old cache/outbox and scheduled/delivered alerts | Clears old cache/outbox and scheduled/delivered alerts |
 
 Each device with notifications enabled can alert independently. There is no “notify only one device” routing. Native OS scheduling does not keep an AI conversation or microphone running. Reminders newly received after their due time appear as overdue; native clients schedule future dates, rather than flooding the user with old notifications. Android preserves an already queued inexact alarm after its due time while the OS is waiting to deliver it. Force-stop, device shutdown, permission revocation, and OS battery restrictions can prevent or defer delivery. Notification acceptance and precise timing still need an interactive check on the physical phone/Mac.
 
 There is no background cloud push sync yet. A cancellation on the web cannot retract an already scheduled phone notification while the phone app remains closed. Open Orbit on that device to sync the change. Browser alerts are not a closed-tab service worker or push implementation.
+
+## Save, retry, and sync flow
+
+Natural-language interpretation needs the cloud Live model. Once the client has resolved a valid reminder operation, local persistence and later retries do not need that model session to stay connected.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Client as Orbit client
+    participant Local as Account cache / durable outbox
+    participant API as FastAPI
+    participant DB as Private SQLite
+    participant OS as Device notifications
+    User->>Client: Request a reminder change
+    Client->>Client: Resolve time using the current device timezone
+    Client->>Local: Persist local view and stable operation UUID
+    Local-->>Client: Saved locally, pending sync
+    opt Future alert and notification permission available
+        Client->>OS: Schedule from the locally saved view
+    end
+    Client->>API: Send ID token, operation UUID, and expected revision
+    API->>DB: Check owner, receipt, and current revision in a transaction
+    alt Applied, or identical operation already has a receipt
+        DB-->>API: Canonical reminder and saved receipt
+        API-->>Client: Acknowledge this operation
+        Client->>Local: Remove acknowledged operation and update saved state
+        Client-->>User: Synced
+    else Connection unavailable or response lost
+        Client->>Local: Keep the operation queued
+        Note over Client,API: A later sync retries with the same UUID
+    else Revision conflict
+        API-->>Client: 409 and the current server version
+        Client->>Local: Mark conflict, block further edits to this reminder
+        Client-->>User: Needs review
+        User->>Client: Choose Use latest saved version
+        Client->>Local: Discard conflicting queued edits and use saved version
+    end
+```
+
+Other devices fetch the account's reminder snapshot during their own sync and schedule their own alerts. There is no background push that instantly retracts another device's notification. Reminder retries are safe through Orbit's stored operation receipts; this is different from an uncertain Google write, which must not be replayed automatically.
 
 ## Offline changes and conflicts
 

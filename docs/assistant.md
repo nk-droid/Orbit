@@ -2,6 +2,45 @@
 
 After sign-in with a verified account, all three apps open one assistant surface directly: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
 
+## Voice and text flow
+
+Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant Client as Orbit client
+    participant Audio as Device audio
+    participant Live as Firebase AI Logic / Gemini Live
+    User->>Client: Type a message or tap the microphone
+    Client->>Live: Connect or reuse the current Live session
+    alt Typed input
+        Client->>Live: Send text and complete the input turn
+        Note over Client,Audio: Typing does not start microphone capture
+    else Voice input
+        Client->>Audio: Request permission and start capture
+        alt Permission granted
+            Audio->>Live: Stream 16 kHz PCM through the client SDK
+        else Permission denied
+            Client-->>User: Explain the error, typing remains available
+        end
+    end
+    opt A typed message or microphone input was actually sent
+        opt Model requests a tool
+            Live->>Client: Function name, arguments, and call ID
+            Client->>Client: Validate and dispatch to the tool handler
+            Note over Client: Reminder, Google, browser, card, and screen handlers have different boundaries
+            Client-->>Live: Return tool result or screen-session metadata
+        end
+        Live-->>Client: Spoken PCM, output transcript, and turn events
+        Client->>Audio: Buffer and play response audio
+        Note over Audio: Reply protection discards captured samples during playback and the echo tail
+        Client-->>User: Spoken response and latest caption
+    end
+```
+
+A model turn ending does not mean playback has drained. Explicit Stop releases the microphone, queued playback, and Live connection. A speaker-only connection also closes after 60 idle seconds; its latest caption can remain visible.
+
 ## Input and microphone behavior
 
 Typing from idle connects directly to the same Firebase AI Logic Live model used for voice. It starts **speaker playback only**; it never asks for microphone permission or creates a capture graph. The response is spoken and its transcription appears below Orbit. Type another message to continue that conversation. Start the microphone to speak in the same connection, or type while voice is enabled. A typed message can interrupt a spoken response.
@@ -25,6 +64,38 @@ A speaker-only connection closes after 60 seconds without a pending response or 
 These states follow runtime events. Speaking persists until the audio playback queue drains, even if the server has already finished generating. Working can appear between audio chunks if the model is still responding. Listening indicates enabled capture, rather than a claim that every sample contains recognized speech. The visible microphone status is independent of the animation. A visible pending Google review turns the resting orb amber and displays Awaiting review; it does not itself authorize a write. Web/Mac honor reduced-motion settings; Android animations follow the platform animation scale. Static labels keep the state readable when motion is reduced.
 
 The latest response is ephemeral and scrolls when longer than the compact caption area. Current reminder sync feedback or a conflict can appear inline when relevant. **Use latest saved version** explicitly discards the conflicting local edit and fetches the server version. These are contextual messages on the same screen, not separate navigation destinations. Notes/checklists are session-only cards; reminder cards bind to saved reminder state and expose authenticated actions. Dismiss a card without changing its underlying reminder, or use Clear task cards in the overflow menu. Sign-out still warns about unsynced changes and clears account-private local data.
+
+## Runtime state flow
+
+These are UI states rather than a promise that a network connection exists in every state. In particular, **Standby** can retain a caption after the connection has closed.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Idle
+    Idle --> Connecting: Explicit text or microphone input
+    Standby --> Connecting: Explicit input needs a new connection
+    Connecting --> Listening: Microphone is ready
+    Connecting --> Working: Typed request is sent
+    Connecting --> NeedsAttention: Connection or audio failure
+    Listening --> Working: Input or a tool is pending
+    Working --> Speaking: Response audio is queued
+    Speaking --> Listening: Playback and echo tail finish; microphone on
+    Speaking --> Standby: Playback finishes; microphone off
+    Speaking --> Working: Typed input interrupts the reply
+    Working --> Listening: Turn ends without queued audio; microphone on
+    Working --> Standby: Turn ends without queued audio; microphone off
+    Standby --> Working: Text reuses the open session
+    Listening --> Idle: Stop; no caption to retain
+    Speaking --> Standby: Stop; retain latest caption
+    Standby --> Standby: Speaker-only idle timeout closes connection
+    NeedsAttention --> Connecting: User retries explicitly
+    note right of Speaking
+        Speaking follows the playback queue,
+        not just server generation events.
+    end note
+```
+
+Stopping with an existing caption can leave Standby instead of Idle. Android's armed local wake listener can also show Standby; [its service lifecycle](android-background-voice.md#wake-and-recovery-flow) is separate from the Live connection. A pending Google write review temporarily shows **Awaiting review** without authorizing execution.
 
 ## Reminder actions
 

@@ -1,6 +1,28 @@
 # Orbit backend API
 
-FastAPI is the shared service for account-owned reminders and future integrations. Live voice inference runs directly through the Firebase AI Logic SDK in each client; FastAPI does not relay audio. Voice itself works independently; reminder sync requires FastAPI.
+FastAPI is the shared service for account-owned reminders and Google Workspace integrations. Live voice inference runs directly through the Firebase AI Logic SDK in each client; FastAPI does not relay audio. Voice itself works independently; reminder sync requires FastAPI.
+
+## Protected request flow
+
+This applies to private reminder and Workspace routes, as well as `/api/me`. Public health and API documentation routes do not use this gate. Live audio bypasses FastAPI entirely.
+
+```mermaid
+flowchart TD
+    Request["Client calls a protected API with Firebase ID token"] --> Bearer{"Bearer token present and bounded?"}
+    Bearer -->|"No"| Unauthorized["401: sign in again"]
+    Bearer -->|"Yes"| Verify["Verify signature, project, issuer, expiry, and identity claims"]
+    Verify -->|"Certificate service unavailable"| Unavailable["503: retry when verification is available"]
+    Verify -->|"Invalid token"| Unauthorized
+    Verify -->|"Valid token"| Email{"Email verified?"}
+    Email -->|"No"| Forbidden["403: verify email first"]
+    Email -->|"Yes"| Owner["Derive acting UID from verified claims"]
+    Owner --> Route["Validate endpoint input and resource ownership"]
+    Route -->|"Resource absent or owned by someone else"| Missing["404: no access to that record"]
+    Route -->|"Allowed"| Service["Run reminder or Workspace service"]
+    Service --> Response["Return account-scoped response with no-store caching"]
+```
+
+A request-body UID never chooses the acting account. Firebase identity verification also does not grant access to a Google account: Workspace execution separately checks its owned OAuth connection and scopes.
 
 ## Current endpoints
 
@@ -14,7 +36,7 @@ FastAPI is the shared service for account-owned reminders and future integration
 | `GET /docs` | Interactive API documentation |
 | `GET /openapi.json` | Machine-readable API schema |
 
-The connectivity-only echo endpoint has been removed. Chat, provider, and conversation-history endpoints are not implemented. The assistant workspaces now make real Live model requests through Firebase; these are separate from the FastAPI routes.
+The connectivity-only echo endpoint has been removed. There is no generic chat or conversation-history endpoint; Google provider calls use the Workspace routes below. The assistant workspaces now make real Live model requests through Firebase; these are separate from the FastAPI routes.
 
 During local development, the Mac can use `http://127.0.0.1:8000`. A phone can access the service through the Mac's Wi-Fi address or `adb reverse tcp:8000 tcp:8000`. These are service transport settings; the product UI no longer contains a connection-test form.
 

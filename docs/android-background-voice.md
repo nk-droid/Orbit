@@ -8,6 +8,39 @@ The **Orbit listening** notification identifies local standby, connecting, worki
 
 Android also supports voice/text requests to [open Chrome or a website](android-app-actions.md). A request made from the background uses a notification tap to open Chrome, while listening continues through the service.
 
+## Wake and recovery flow
+
+This diagram covers an explicitly armed **Hey Orbit** listener. A plain background conversation can continue without enabling the wake phrase.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Off
+    Off --> Armed: User enables Hey Orbit while visible; permissions granted
+    state Armed {
+        [*] --> LocalStandby
+        LocalStandby --> Connecting: Wake phrase accepted; release local microphone
+        Connecting --> LiveListening: Live microphone ready; play ready tone
+        LiveListening --> Working: User gives a request
+        Working --> Speaking: Response audio queued
+        Speaking --> LiveListening: Playback and echo tail finish
+        LiveListening --> LocalStandby: 30 idle seconds; close Live
+        LocalStandby --> TypedReply: Typed input pauses wake detector; microphone stays off
+        TypedReply --> LocalStandby: Typed reply finishes
+        Working --> LocalStandby: End conversation
+        Speaking --> LocalStandby: End conversation
+    }
+    Armed --> Recovering: Android reclaims the process
+    Recovering --> Armed: System service restart; same boot, account, and permissions valid
+    Recovering --> Off: Recovery checks fail or restart is not supplied
+    Armed --> Off: Stop, force-stop, reboot, account change, or permission/audio-focus loss
+    note right of Off
+        Opening Orbit alone never arms listening.
+        Force-stop and reboot require explicit re-enabling.
+    end note
+```
+
+Standby audio uses Vosk on the phone and is not uploaded. Activated Live microphone audio uses cloud Firebase AI Logic. Recovery only restores local wake detection; it does not replay a command or restore the old Live conversation. Home, another app, or dismissing Recents can leave the armed service running with its visible Stop notification.
+
 ## Audio, lifecycle, and account boundaries
 
 - Standby uses the bundled Vosk English model on this phone. Standby audio and recognition results are discarded in memory, without uploads or recordings. After activation, microphone audio goes to Firebase AI Logic, as in normal voice mode. Detection ends and releases its microphone before Live capture starts.
