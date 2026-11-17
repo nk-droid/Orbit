@@ -1,0 +1,17 @@
+{
+  "invalidGoogle": [
+    {},
+    {"action": "approve", "step": "google"},
+    {"action": "status", "step": "google"},
+    {"action": "restart", "services": []},
+    {"action": "skip", "step": "voice"},
+    {"action": "next", "step": "google", "approved": true},
+    {"action": "prepare", "step": "google", "services": ["gmail"]},
+    {"action": "services", "step": "google", "services": ["gmail", "gmail"]},
+    {"action": "services", "step": "google", "services": ["slack"]},
+    {"action": "services", "step": "google", "services": "gmail"},
+    {"action": "services", "step": "google", "services": [true]},
+    {"action": "services", "step": "google", "services": null},
+    {"action": "dismiss", "step": "google", "services": []}
+  ]
+}

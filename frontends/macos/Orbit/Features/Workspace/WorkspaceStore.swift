@@ -36,6 +36,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     @Published private(set) var error = ""
     @Published var selected = ""
     @Published private(set) var authorizationURL: URL?
+    @Published private(set) var authorizationServices: [String] = []
     private weak var account: AccountStore?
     private weak var cards: TaskCardStore?
     private var owner = ""
@@ -76,13 +77,13 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
         guard (200..<300).contains(http.statusCode) else { throw failure(detail?["message"] as? String ?? value["detail"] as? String ?? "This Google task could not be completed. Refresh its status before trying again.") }
         return value
     }
-    func refresh(show: Bool = false) async {
+    func refresh(show: Bool = false, reportErrors: Bool = false) async {
         if show { cards?.recordWorkspace(status.isEmpty ? ["connections": []] : status, explicit: true) }
         if refreshing { if show, !status.isEmpty { cards?.recordWorkspace(status, explicit: true) }; return }
         refreshing = true; let stamp = generation
         defer { refreshing = false }
         do {
-            let result = try await request("/workspace/status"); try current(stamp); status = result
+            let result = try await request("/workspace/status"); try current(stamp); status = result; error = ""
             if !connections.contains(where: { $0["id"] as? String == selected }) { selected = connections.count == 1 ? connections.first?["id"] as? String ?? "" : "" }
             if show { cards?.recordWorkspace(result, explicit: true) }
             guard configured else { return }
@@ -93,7 +94,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
             try current(stamp)
             for row in rows.values { receive(["action": row], explicit: show) }
-        } catch { if show, stamp == generation { self.error = error.localizedDescription } }
+        } catch { if (show || reportErrors), stamp == generation { self.error = error.localizedDescription } }
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
@@ -124,6 +125,8 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
         }
     }
     func connect(_ services: [String], id: String? = nil) {
+        guard !busy else { return }
+        authorizationURL = nil; authorizationServices = services
         perform { var body: [String: Any] = ["services": services]; if let id { body["connectionId"] = id }
             let result = try await self.request("/google/connect", body)
             guard let raw = result["authorizationUrl"] as? String, let url = safeGoogleURL(raw, authorization: true) else { throw self.failure("Google returned an unsupported authorization link.") }

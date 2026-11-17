@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, type ReactNode } from 'react'
 const ChartCard = lazy(() => import('./ChartCard'))
 import { GoogleAccountsCard, WorkspaceActionCard } from './WorkspaceCard'
 import type { WorkspaceStore } from '../lib/workspace'
@@ -6,7 +6,7 @@ import { useState } from 'react'
 import { deviceTimezone, reminderTime, type Reminder, type ReminderStore } from '../lib/reminders'
 import type { TaskCard, TaskCardStore } from '../lib/task-cards'
 
-export default function TaskCards({ cards, store, reminders, workspace, stopVoice }: { cards: TaskCard[]; store: TaskCardStore; reminders: ReminderStore; workspace?: WorkspaceStore; stopVoice: () => void }) {
+export default function TaskCards({ cards, store, reminders, workspace, stopVoice, children }: { cards: TaskCard[]; store: TaskCardStore; reminders: ReminderStore; workspace?: WorkspaceStore; stopVoice: () => void; children?: ReactNode }) {
   const [error, setError] = useState('')
   function change(action: 'complete' | 'snooze' | 'cancel' | 'reopen', item: Reminder) {
     try {
@@ -28,6 +28,7 @@ export default function TaskCards({ cards, store, reminders, workspace, stopVoic
     </div>
   }
   return <section className="task-card-deck" aria-label="Task cards">
+    {children}
     {error && <p className="orbit-error" role="alert">{error}</p>}
     {[...cards].reverse().map(card => {
       const rows = card.reminderIds.map(id => reminders.snapshot().items.find(item => item.id === id)).filter((item): item is Reminder => !!item)

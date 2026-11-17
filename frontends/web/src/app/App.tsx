@@ -13,6 +13,8 @@ import { ScreenAwareness } from '../lib/screen-awareness'
 import { screenIntent } from '../lib/screen-policy'
 import ScreenAwarenessPanel from './ScreenAwareness'
 import OrbitOrb, { OrbitLogo } from '../components/OrbitOrb'
+import { SetupStore } from '../lib/setup'
+import SetupCard from './SetupCard'
 
 const labels = { idle: 'Idle', standby: 'Standby', connecting: 'Connecting', listening: 'Listening', speaking: 'Speaking', working: 'Working', error: 'Needs attention' }
 function MicIcon({ on }: { on: boolean }) {
@@ -32,7 +34,16 @@ function OrbitWorkspace({ user }: { user: User }) {
   const screenState = useSyncExternalStore(screen.subscribe, screen.snapshot)
   const localMode = screenState.phase !== 'idle'
   useEffect(() => { const stop = () => screen.stop(); window.addEventListener('pagehide', stop); return () => { window.removeEventListener('pagehide', stop); screen.dispose() } }, [screen])
-  const voice = useLiveVoice(reminders, cards, workspace, screen)
+  const voiceEnabled = useRef(false)
+  const setup = useMemo(() => new SetupStore(user.uid, () => ({ googleConfigured: workspace.snapshot().status?.configured ?? null,
+    googleConnections: workspace.snapshot().status?.connections.length ?? 0,
+    googleServices: [...new Set(workspace.snapshot().status?.connections.flatMap(row => row.services) ?? [])],
+    notificationsEnabled: typeof Notification !== 'undefined' && Notification.permission === 'granted', voiceEnabled: voiceEnabled.current,
+    screenReady: screen.snapshot().ready && screen.snapshot().approved })), [user.uid, workspace, screen])
+  const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
+  useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup)
+  voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
   const [input, setInput] = useState(''), [notice, setNotice] = useState('')
@@ -59,13 +70,14 @@ function OrbitWorkspace({ user }: { user: User }) {
     try { await signOutAccount() } catch (error) { setNotice(accountError(error)) }
   }
   const conflict = saved.queue.find(item => item.error)
-  return <main className={`orbit-stage glass-scene state-${displayPhase}${visible.length || localMode ? ' has-task-cards' : ''}`} style={glassVariables}>
+  return <main className={`orbit-stage glass-scene state-${displayPhase}${visible.length || localMode || setupState.active ? ' has-task-cards' : ''}`} style={glassVariables}>
     <header className="orbit-topbar">
       <div className="orbit-wordmark"><OrbitLogo /><span>Orbit</span></div>
       <div className="orbit-readouts"><span className="orbit-system"><i />Voice <b>{label}</b></span><time className="orbit-date">{now.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</time><time>{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time></div>
       <button className="orbit-utility" aria-label="Google accounts and tasks" title="Google accounts and tasks" onClick={() => { void workspace.refresh(true) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2" /><circle cx="14.5" cy="6" r="2.5" /><circle cx="8.5" cy="12" r="2.5" /><circle cx="16.5" cy="18" r="2.5" /></svg></button>
       <details className="orbit-menu"><summary aria-label="Account and controls"><span className="orbit-account-initial">{(user.displayName || user.email || 'O').slice(0, 1).toUpperCase()}</span></summary><div>
         <p>{user.email}</p>
+        <button onClick={() => setup.restart()}>Set up Orbit</button>
         <button onClick={() => { void workspace.refresh(true) }}>Google accounts and tasks</button>
         <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
         <button onClick={() => { screen.request({ action: 'snapshot' }) }}>See my screen</button>
@@ -93,7 +105,11 @@ function OrbitWorkspace({ user }: { user: User }) {
           {conflict && <div className="orbit-feedback orbit-conflict"><p>{conflict.error}</p><button onClick={() => { reminders.discard(conflict.id); setNotice('Local changes discarded. Syncing the latest version.') }}>Use latest saved version</button></div>}
         </section>
         {localMode && <ScreenAwarenessPanel store={screen} state={screenState} />}
-        {!localMode && visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && (visible.length > 0 || setupState.active) && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} stopVoice={() => { void voice.stop() }}>
+          {setupState.active && <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.start() }}
+            onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
+            onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} />}
+        </TaskCards>}
       </div>
       <TaskCardShelf cards={shownCards} store={cards} />
     </div>

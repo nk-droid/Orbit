@@ -152,6 +152,7 @@ struct OrbitApp: App {
     @StateObject private var voice = VoiceSession()
     @StateObject private var cards = TaskCardStore()
     @StateObject private var workspace = WorkspaceStore()
+    @StateObject private var setup = SetupStore()
     @Environment(\.scenePhase) private var scenePhase
     private var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
     private var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") } }
@@ -163,14 +164,14 @@ struct OrbitApp: App {
                 toolbar(wide: geometry.size.width >= 720)
                 Group {
                     if screen.privateMode { ScrollView { ScreenAwarenessView(screen: screen, stopCloud: voice.stop).padding(28) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
-                    else if cards.visible.isEmpty { presence(compact: false).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    else if cards.visible.isEmpty && !setup.progress.active { presence(compact: false).frame(maxWidth: .infinity, maxHeight: .infinity) }
                     else if geometry.size.width >= 900 {
                         HStack(spacing: 36) {
                             presence(compact: false).frame(maxWidth: .infinity)
-                            ScrollView { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop).padding(.vertical, 24) }.frame(maxWidth: 560)
+                            ScrollView { taskPanel.padding(.vertical, 24) }.frame(maxWidth: 560)
                         }.padding(.horizontal, 32).frame(maxWidth: 1380, maxHeight: .infinity)
                     } else {
-                        ScrollView { VStack(spacing: 24) { presence(compact: true); TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }.frame(maxWidth: .infinity).padding(24) }
+                        ScrollView { VStack(spacing: 24) { presence(compact: true); taskPanel }.frame(maxWidth: .infinity).padding(24) }
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
                 TaskCardShelfView(store: cards)
@@ -180,7 +181,17 @@ struct OrbitApp: App {
         .background { OrbitGlassBackdrop() }
         .tint(OrbitGlassDesign.color("accent"))
         .frame(minWidth: 400, minHeight: 520)
-        .task { workspace.activate(account, cards: cards) }
+        .task {
+            workspace.activate(account, cards: cards)
+            setup.activate(account.user?.id)
+            setup.readiness = { [weak workspace = workspace, weak reminders = reminders, weak voice = voice, weak screen = screen] in
+                ["googleConfigured": workspace?.status["configured"] as? Bool as Any? ?? NSNull(), "googleConnections": workspace?.connections.count ?? 0,
+                 "googleServices": Array(Set(workspace?.connections.flatMap { $0["services"] as? [String] ?? [] } ?? [])),
+                 "notificationsEnabled": reminders?.alertsEnabled == true, "voiceEnabled": voice?.micOn == true, "screenReady": screen?.ready == true && screen?.approved == true]
+            }
+            voice.setupTool = { [weak setup = setup] in setup?.tool($0) ?? ["status": "error", "error": "This setup workspace has closed."] }
+            voice.setupContext = { [weak setup = setup] in setup?.context() ?? "" }
+        }
         .onAppear { screen.attachWindow(model.windowID) }
         .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
@@ -193,6 +204,12 @@ struct OrbitApp: App {
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitOpenReminders"))) { notification in
             if let id = notification.object as? String, let item = reminders.items.first(where: { $0.id == id }) { model.notice = "Reminder: \(item.title) — \(item.dueLabel)" }
             else { model.notice = "Ask Orbit about your reminders." }
+        }
+    }
+    private var taskPanel: some View {
+        VStack(spacing: 18) {
+            SetupCardView(store: setup, workspace: workspace, reminders: reminders, voice: voice, screen: screen, onVoice: talkThroughSetup)
+            TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop)
         }
     }
     private func toolbar(wide: Bool) -> some View {
@@ -212,6 +229,7 @@ struct OrbitApp: App {
             Button { Task { await workspace.refresh(show: true) } } label: { Image(systemName: "slider.horizontal.3").frame(width: 26, height: 30) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Google accounts and tasks")
             Menu {
                 Text(account.user?.email ?? "Orbit account")
+                Button("Set up Orbit") { setup.restart() }
                 Button("Google accounts and tasks") { Task { await workspace.refresh(show: true) } }
                 Button("See my screen") { _ = screen.tool(["action": "snapshot"]) }
                 Button("Watch my screen") { _ = screen.tool(["action": "stream"]) }
@@ -266,6 +284,11 @@ struct OrbitApp: App {
         }.padding(.horizontal, 22).padding(.vertical, 13).background(OrbitGlassDesign.color("surface").opacity(0.38)).overlay(alignment: .top) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
     }
     private func toggleVoice() { guard !screen.privateMode else { return }; if running { voice.stop() } else { voice.start(reminders: reminders, cards: cards, workspace: workspace) { try await account.prepareVoice() } } }
+    private func talkThroughSetup() {
+        guard !screen.privateMode else { return }
+        if !voice.micOn { voice.start(reminders: reminders, cards: cards, workspace: workspace) { try await account.prepareVoice() } }
+        model.notice = "Say Help me set up Orbit, or answer the setup question."
+    }
     private func sendTyped() {
         if let mode = ScreenPolicy.intent(model.input) { _ = screen.tool(["action": mode, "question": model.input]); model.input = ""; return }
         guard !screen.privateMode, !voice.busy, !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }

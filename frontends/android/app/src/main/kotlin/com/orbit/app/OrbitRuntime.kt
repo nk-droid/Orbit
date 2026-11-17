@@ -14,6 +14,8 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.*
+import kotlinx.serialization.json.*
+import org.json.JSONObject
 
 /** Process-scoped state, kept alive by a user-started foreground service when listening. */
 class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
@@ -47,6 +49,18 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     private var stopping = false
     private val auth = FirebaseAuth.getInstance()
     val screen = ScreenAwareness(application, scope)
+    private val setupPreferences = application.getSharedPreferences("orbit-setup", 0)
+    val setup = SetupStore(Json.parseToJsonElement(BuildConfig.SETUP_TOOL).jsonObject,
+        read = { setupPreferences.getString(it, null) }, write = { key, value -> setupPreferences.edit().putString(key, value).commit() }, readiness = {
+            buildJsonObject {
+                val configured = workspace?.status?.opt("configured") as? Boolean
+                put("googleConfigured", configured?.let { JsonPrimitive(it) } ?: JsonNull)
+                put("googleConnections", workspace?.connections?.size ?: 0)
+                put("googleServices", JsonArray((workspace?.connections ?: emptyList()).flatMap { row -> row.optJSONArray("services")?.let { list -> (0 until list.length()).map(list::getString) } ?: emptyList() }.distinct().map(::JsonPrimitive)))
+                put("notificationsEnabled", ReminderNotifications.enabled(application)); put("voiceEnabled", voice.micOn)
+                put("screenReady", screen.modelSelected && screen.sessionApproved)
+            }
+        })
     private val accountListener = FirebaseAuth.IdTokenListener {
         val next = auth.currentUser?.takeIf { it.isEmailVerified }?.uid
         if (next != owner) {
@@ -54,6 +68,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             if (owner != null) { screen.stop(); stopAll() }
             voice.reset(); cards.clear(); workspace?.close()
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }
+            setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
         }
     }
@@ -66,6 +81,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
 
     init {
         screen.pauseCloud = { stopAll() }
+        voice.setupTool = { args -> JSONObject(setup.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) }
+        voice.setupContext = setup::context
         voice.screenTool = { screen.request(it) }
         voice.chromeTool = { chrome.request(it, uiVisible) }
         voice.onTurnInterrupted = { chrome.cancelQueued() }

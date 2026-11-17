@@ -5,11 +5,12 @@ import type { ReminderStore } from './reminders'
 import type { WorkspaceStore } from './workspace'
 import type { ScreenAwareness } from './screen-awareness'
 import type { TaskCardStore } from './task-cards'
+import type { SetupStore } from './setup'
 
-export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness) {
+export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore) {
   const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
-  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen)
+  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup)
   useEffect(() => {
     const stop = () => { void controller.current?.stop() }
     const visibility = () => { if (document.hidden) stop() }

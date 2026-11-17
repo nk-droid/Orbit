@@ -104,6 +104,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     val screen = runtime.screen
     val reminders = runtime.reminders
     val cards = runtime.cards
+    val setup = runtime.setup
     val workspace = runtime.workspace ?: return
     var input by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
@@ -116,7 +117,10 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     val phase = if (screen.privateMode) if (screen.phase == "analyzing") "working" else "approval" else if (awaiting && voice.phase in listOf("idle", "standby", "listening")) "approval" else if (runtime.transitioning) "connecting" else if (runtime.wakeState == "armed" && !voice.active) "standby" else voice.phase
     val stateLabel = if (screen.privateMode) "Local screen mode" else if (phase == "approval") "Awaiting review" else if (phase == "error") "Needs attention" else if (runtime.wakeState == "armed" && !voice.active) "Say Hey Orbit" else phase.replaceFirstChar(Char::uppercase)
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) runtime.startConversation() else voice.permissionDenied() }
-    val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { reminders.refreshAlerts(); notice = ReminderNotifications.status(context) }
+    val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        reminders.refreshAlerts(); notice = ReminderNotifications.status(context)
+        if (setup.progress.active && setup.stepId == "notifications" && ReminderNotifications.enabled(context)) setup.choose("next")
+    }
     var backgroundAction by remember { mutableStateOf("") }
     val backgroundPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         if (backgroundAction == "wake") runtime.enableWake() else runtime.configureBackground(true)
@@ -130,6 +134,19 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         notice = if (action == "wake") "Say Hey Orbit, wait for the ready tone, then speak. Standby audio stays on this phone." else "An active conversation can continue when you switch apps. Use the listening notification to stop it."
     }
     fun toggleVoice() { if (screen.privateMode) return; if (running) runtime.endConversation() else permission.launch(Manifest.permission.RECORD_AUDIO) }
+    fun talkThroughSetup() {
+        if (!voice.micOn) permission.launch(Manifest.permission.RECORD_AUDIO)
+        notice = "Say Help me set up Orbit, or answer the setup question."
+    }
+    fun enableNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) alerts.launch(Manifest.permission.POST_NOTIFICATIONS)
+        else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+    }
+    val setupCard: @Composable () -> Unit = {
+        SetupCard(setup, workspace, ::talkThroughSetup, ::enableNotifications,
+            { screen.request(org.json.JSONObject().put("action", "snapshot")) }, runtime::stopAll,
+            { requestBackground("wake") }, reminders.alertStatus)
+    }
     fun send() {
         val value = input
         if (screen.privateMode || value.isBlank() || voice.busy) return
@@ -150,7 +167,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         OrbitGlassBackdrop()
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             val compact = maxHeight < 520.dp
-            val beside = cards.visible.isNotEmpty() && (maxWidth >= 840.dp || maxWidth >= 600.dp && maxHeight < 500.dp)
+            val hasCards = setup.progress.active || cards.visible.isNotEmpty()
+            val beside = hasCards && (maxWidth >= 840.dp || maxWidth >= 600.dp && maxHeight < 500.dp)
             val wide = maxWidth >= 700.dp
             val showDate = maxWidth > 360.dp
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -167,6 +185,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                         }
                         DropdownMenu(menu, { menu = false }) {
                             Text(account.email, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelSmall)
+                            DropdownMenuItem(text = { Text("Set up Orbit") }, onClick = { menu = false; setup.restart() })
                             DropdownMenuItem(text = { Text("Google accounts and tasks") }, onClick = { menu = false; workspace.showAccounts() })
                             DropdownMenuItem(text = { Text("See my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "snapshot")) })
                             DropdownMenuItem(text = { Text("Watch my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "stream")) })
@@ -178,8 +197,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
                             DropdownMenuItem(text = { Text("Enable notifications") }, onClick = {
                                 menu = false
-                                if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) alerts.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                                enableNotifications()
                             })
                             DropdownMenuItem(text = { Text("Notification settings") }, onClick = { menu = false; context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) })
                             if (!ReminderNotifications.precise(context)) DropdownMenuItem(text = { Text("Allow precise alert timing") }, onClick = { menu = false; ReminderNotifications.requestPrecise(context) })
@@ -203,12 +221,13 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 else if (beside) {
                     Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { content(compact) }
-                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { TaskCards(cards, reminders, workspace, runtime::stopAll) }
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { setupCard(); TaskCards(cards, reminders, workspace, runtime::stopAll) }
                     }
                 } else {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (cards.visible.isEmpty()) Alignment.Center else Alignment.TopCenter) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (!hasCards) Alignment.Center else Alignment.TopCenter) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            content(cards.visible.isNotEmpty() || compact)
+                            content(hasCards || compact)
+                            if (setup.progress.active) { Spacer(Modifier.height(24.dp)); setupCard() }
                             if (cards.visible.isNotEmpty()) { Spacer(Modifier.height(24.dp)); TaskCards(cards, reminders, workspace, runtime::stopAll) }
                         }
                     }

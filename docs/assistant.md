@@ -4,6 +4,8 @@ After sign-in with a verified account, all three apps open one assistant surface
 
 ## Voice and text flow
 
+New verified users also see an optional [guided setup card](onboarding.md#guided-setup-flow) on this surface. Selection, text, and voice use the same setup state; no additional welcome screen blocks chat.
+
 Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
 
 ```mermaid

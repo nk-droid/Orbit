@@ -36,6 +36,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     private var idleAt = Date()
     private var receivedBytes = 0
     private var mutePlayback = false
+    var setupTool: (([String: Any]) -> [String: Any])?
+    var setupContext: (() -> String)?
 
     private func refresh() {
         guard session != nil, phase != "connecting", phase != "error" else { return }
@@ -53,7 +55,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         if session != nil { return }
         try await authorize?()
         try Task.checkCancellation()
-        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil).connect()
+        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, setupContext: setupContext?()).connect()
         guard current == generation, !Task.isCancelled else { await live.close(); throw CancellationError() }
         let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds())
         io.muted = mutePlayback; io.protectReplies = !allowVoiceInterruptions
@@ -79,7 +81,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                             guard current == self.generation, !Task.isCancelled else { break }
                             let args = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(call.args))) as? [String: Any] ?? [:]
                             let output: [String: Any]
-                            if call.name == "request_screen_awareness" { output = ScreenAwareness.shared.tool(args) }
+                            if call.name == "configure_orbit" { output = self.setupTool?(args) ?? ["status": "error", "error": "Setup workspace unavailable."] }
+                            else if call.name == "request_screen_awareness" { output = ScreenAwareness.shared.tool(args) }
                             else if call.name == "open_chrome" {
                                 output = ChromeActions.shared.tool(args)
                                 if output["status"] as? String == "opening" { browserCallID = call.functionId }
@@ -197,7 +200,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url), let config = try? JSONDecoder().decode(VoiceConfiguration.self, from: data) else { return 160 }
         return config.playbackBufferMs
     }
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false) throws -> LiveGenerativeModel {
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, setupContext: String? = nil) throws -> LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
@@ -208,11 +211,13 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let google = workspace ? try WorkspaceTool.load() : nil
         let browser = try BrowserTool.load()
         let screen = try ScreenTool.load()
+        let setup = setupContext != nil ? try SetupDefinition.load() : nil
         var declarations: [FunctionDeclaration] = [browser.declaration, screen.declaration]
         if let google { declarations.append(google.declaration) }
         if let tool { declarations.append(tool.declaration) }
         if let presentation { declarations.append(presentation.declaration) }
-        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "")
+        if let setup { declarations.append(setup.declaration) }
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
         return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
             modelName: config.model,
             generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],

@@ -6,6 +6,7 @@ import workspaceTool from '../../../../shared/config/workspace-tool.json'
 import cardTool from '../../../../shared/config/card-tool.json'
 import browserTool from '../../../../shared/config/browser-tool.json'
 import screenTool from '../../../../shared/config/screen-awareness.json'
+import setupTool from '../../../../shared/config/setup-tool.json'
 import { deviceTimeInstruction } from './device-time'
 
 const chartSchema = Schema.object({ properties: {
@@ -17,7 +18,7 @@ const chartSchema = Schema.object({ properties: {
 }, optionalProperties: ['xLabel', 'yLabel', 'unit', 'source'] })
 
 export function createVoiceModel(config: FirebaseOptions, options: {
-  model: string; voice: string; systemInstruction: string; debugToken?: string; siteKey?: string; reminders?: boolean; cards?: boolean; workspace?: boolean; browser?: boolean; screen?: boolean; maxOutputTokens?: number
+  model: string; voice: string; systemInstruction: string; debugToken?: string; siteKey?: string; reminders?: boolean; cards?: boolean; workspace?: boolean; browser?: boolean; screen?: boolean; maxOutputTokens?: number; setupContext?: string
 }) {
   const app = getApps().length ? getApp() : initializeApp(config)
   if (options.debugToken) {
@@ -46,8 +47,8 @@ export function createVoiceModel(config: FirebaseOptions, options: {
       maxOutputTokens: options.maxOutputTokens ?? 4096,
       inputAudioTranscription: {}, outputAudioTranscription: {},
     },
-    systemInstruction: options.systemInstruction + (options.screen ? `\n${screenTool.instruction}` : '') + (options.browser ? `\n${browserTool.instruction}` : '') + (options.workspace ? `\n${workspaceTool.instruction}` : '') + (options.cards ? `\n${cardTool.instruction}` : '') + (options.reminders ? `\n${reminderTool.instruction}\n${deviceTimeInstruction()}` : ''),
-    ...((options.reminders || options.cards || options.workspace || options.browser || options.screen) ? { tools: [{ functionDeclarations: [...(options.screen ? [{ name: screenTool.name, description: screenTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['snapshot', 'stream', 'status', 'stop'] }), question: Schema.string() }, optionalProperties: ['question'] }) }] : []), ...(options.browser ? [{ name: browserTool.name, description: browserTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['capabilities', 'profiles', 'open', 'search', 'new_tab', 'new_window'] }), mode: Schema.enumString({ enum: ['current', 'default', 'profile', 'guest'] }), profile: Schema.string(), url: Schema.string(), query: Schema.string() }, optionalProperties: ['mode', 'profile', 'url', 'query'] }) }] : []), ...(options.reminders ? [{ name: reminderTool.name, description: reminderTool.description,
+    systemInstruction: options.systemInstruction + (options.setupContext ? `\n${options.setupContext}` : '') + (options.screen ? `\n${screenTool.instruction}` : '') + (options.browser ? `\n${browserTool.instruction}` : '') + (options.workspace ? `\n${workspaceTool.instruction}` : '') + (options.cards ? `\n${cardTool.instruction}` : '') + (options.reminders ? `\n${reminderTool.instruction}\n${deviceTimeInstruction()}` : ''),
+    ...((options.reminders || options.cards || options.workspace || options.browser || options.screen || options.setupContext) ? { tools: [{ functionDeclarations: [...(options.screen ? [{ name: screenTool.name, description: screenTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['snapshot', 'stream', 'status', 'stop'] }), question: Schema.string() }, optionalProperties: ['question'] }) }] : []), ...(options.browser ? [{ name: browserTool.name, description: browserTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['capabilities', 'profiles', 'open', 'search', 'new_tab', 'new_window'] }), mode: Schema.enumString({ enum: ['current', 'default', 'profile', 'guest'] }), profile: Schema.string(), url: Schema.string(), query: Schema.string() }, optionalProperties: ['mode', 'profile', 'url', 'query'] }) }] : []), ...(options.reminders ? [{ name: reminderTool.name, description: reminderTool.description,
       parameters: Schema.object({ properties: {
         action: Schema.enumString({ enum: ['clock', 'create', 'list', 'edit', 'complete', 'cancel', 'snooze', 'reopen'] }),
         id: Schema.string(), revision: Schema.integer(), title: Schema.string(), dueLocal: Schema.string(), utcOffset: Schema.string(), delayMinutes: Schema.number(),
@@ -57,6 +58,8 @@ export function createVoiceModel(config: FirebaseOptions, options: {
       kind: Schema.enumString({ enum: ['note', 'checklist', 'chart'] }), title: Schema.string(), body: Schema.string(), items: Schema.array({ items: Schema.string() }), chart: chartSchema,
     }, optionalProperties: ['items', 'chart'] }) }] : []), ...(options.workspace ? [{ name: workspaceTool.name, description: workspaceTool.description, parameters: Schema.object({ properties: {
       operation: Schema.enumString({ enum: ['status', 'connections', 'tools', 'call', 'task'] }), service: Schema.enumString({ enum: ['gmail', 'chat', 'calendar', 'docs', 'sheets'] }), connectionId: Schema.string(), toolName: Schema.string(), argumentsJson: Schema.string(), taskId: Schema.string(),
-    }, optionalProperties: ['service', 'connectionId', 'toolName', 'argumentsJson', 'taskId'] }) }] : [])] }] } : {}),
+    }, optionalProperties: ['service', 'connectionId', 'toolName', 'argumentsJson', 'taskId'] }) }] : []), ...(options.setupContext ? [{ name: setupTool.name, description: setupTool.description, parameters: Schema.object({ properties: {
+      action: Schema.enumString({ enum: ['status', 'services', 'prepare', 'next', 'skip', 'back', 'dismiss', 'restart'] }), step: Schema.enumString({ enum: setupTool.steps.map(step => step.id) }), services: Schema.array({ items: Schema.enumString({ enum: setupTool.services }) }),
+    }, optionalProperties: ['step', 'services'] }) }] : [])] }] } : {}),
   })
 }

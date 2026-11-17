@@ -9,6 +9,7 @@ import type { ReminderStore } from './reminders'
 import { LiveAudio } from './live-audio'
 import type { WorkspaceStore } from './workspace'
 import type { TaskCardStore } from './task-cards'
+import type { SetupStore } from './setup'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
@@ -24,7 +25,7 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness) { this.browser = cards ? new BrowserActions(cards) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore) { this.browser = cards ? new BrowserActions(cards) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     this.state = { ...this.state, ...patch }; this.update(this.state)
@@ -54,7 +55,7 @@ export class LiveVoice {
         if (generation !== this.generation) return
         const live = await createVoiceModel(config, { ...voice,
           debugToken: import.meta.env.DEV ? import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN : undefined,
-          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, screen: !!this.screen }).connect()
+          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
         if (generation !== this.generation) { await live.close(); return }
         this.session = live; this.idleAt = Date.now(); this.publish({ phase: 'standby' })
         this.monitor = setInterval(() => {
@@ -86,6 +87,7 @@ export class LiveVoice {
             if (call.id && cancelled.has(call.id)) { responses.push({ id: call.id, name: call.name, response: { status: 'error', error: 'Action cancelled.' } }); continue }
             if (call.id && handled.has(call.id)) { responses.push(handled.get(call.id)!); continue }
             const response = call.id && cancelled.has(call.id) ? { status: 'error', error: 'Action cancelled before it started.' }
+              : call.name === 'configure_orbit' && this.setup ? this.setup.tool(call.args as Record<string, unknown>)
               : call.name === 'request_screen_awareness' && this.screen ? this.screen.request(call.args as Record<string, unknown>)
               : call.name === 'open_chrome' && this.browser ? this.browser.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_reminders' ? await this.reminders.tool(call.args as Record<string, unknown>)

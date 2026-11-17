@@ -17,7 +17,7 @@ export function safeGoogleURL(raw: string, authorization = false) {
   try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
 }
 export class WorkspaceStore {
-  private state = { busy: false, error: '', selected: '', authorizationUrl: '', status: null as WorkspaceStatus | null }
+  private state = { busy: false, error: '', selected: '', authorizationUrl: '', authorizationServices: [] as string[], status: null as WorkspaceStatus | null }
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setInterval>
   private generation = 0
@@ -45,14 +45,14 @@ export class WorkspaceStore {
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
   stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
-  async refresh(show = false) {
+  async refresh(show = false, reportErrors = show) {
     if (show) this.cards.recordWorkspace(this.state.status || { connections: [] }, true)
     if (this.refreshing) { if (show && this.state.status) this.cards.recordWorkspace(this.state.status, true); return }
     this.refreshing = true; const generation = this.generation
     try {
       const status: WorkspaceStatus = await this.request('/workspace/status'); this.current(generation)
       const selected = status.connections.some(row => row.id === this.state.selected) ? this.state.selected : status.connections.length === 1 ? status.connections[0].id : ''
-      this.emit({ status, selected })
+      this.emit({ status, selected, error: '' })
       if (show) this.cards.recordWorkspace(status, true)
       if (!status.configured) return
       const pending = await this.request('/workspace/actions'); this.current(generation)
@@ -61,7 +61,7 @@ export class WorkspaceStore {
         try { const result = await this.request('/workspace/actions/' + id); rows.set(id, result.action) } catch { this.watched.delete(id) }
       }
       for (const row of rows.values()) { this.receive({ action: row }, false); if (show) this.cards.recordWorkspace({ action: row }, true) }
-    } catch (error) { if (show && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load Google accounts.' }) }
+    } catch (error) { if (reportErrors && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load Google accounts.' }) }
     finally { this.refreshing = false }
   }
   private receive(result: any, explicit = true) {
@@ -93,6 +93,7 @@ export class WorkspaceStore {
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   connect(services: string[], connectionId?: string) { return this.perform(async () => {
+    this.emit({ authorizationUrl: '', authorizationServices: [...services] })
     const result = await this.request('/google/connect', { services, connectionId })
     const url = safeGoogleURL(result.authorizationUrl, true); if (!url) throw Error('Google returned an unsupported authorization link.')
     this.emit({ authorizationUrl: url })

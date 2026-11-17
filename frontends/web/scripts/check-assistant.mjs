@@ -52,10 +52,12 @@ let controller
 try {
  const { LiveVoice } = await server.ssrLoadModule('/src/lib/live-voice.ts')
  const { TaskCardStore } = await server.ssrLoadModule('/src/lib/task-cards.ts')
+ const { SetupStore } = await server.ssrLoadModule('/src/lib/setup.ts')
  const cards = new TaskCardStore()
  let state, workspaceCalls = 0
  const workspace = { tool: async args => { workspaceCalls++; return {status:'task',action:{id:'isolated',status:'pending',account:'work@example.invalid'}} } }
- controller = new LiveVoice(value=>{ state=value }, { tool:async()=>({status:'error',error:'Isolated diagnostic'}) }, cards, workspace)
+ const setup = new SetupStore('voice-check', () => ({googleConfigured:false,googleConnections:0,googleServices:[],notificationsEnabled:false,voiceEnabled:false,screenReady:false}), {getItem:()=>null,setItem:()=>{}})
+ controller = new LiveVoice(value=>{ state=value }, { tool:async()=>({status:'error',error:'Isolated diagnostic'}) }, cards, workspace, undefined, setup)
  assert.equal(await controller.sendText('Hello'), true)
  assert.equal(outputs[0].captures,0,'Typing does not start microphone capture')
  assert.equal(outputs[0].protectReplies,true)
@@ -63,6 +65,12 @@ try {
  controller.setVoiceInterruptions(false); assert.equal(outputs[0].protectReplies,true)
  assert.equal(state.micOn,false); assert.equal(state.phase,'working')
  assert.deepEqual(sessions[0].sent,[{text:'Hello',complete:true}])
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'setup-one',name:'configure_orbit',args:{action:'skip',step:'google'}}]})
+ await wait(); assert.equal(sessions[0].results[0].response.step,'notifications'); assert.equal(setup.step.id,'notifications')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'setup-one',name:'configure_orbit',args:{action:'skip',step:'google'}}]})
+ await wait(); assert.equal(setup.step.id,'notifications','Repeated Live call IDs cannot skip another setup step')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'setup-prepare',name:'configure_orbit',args:{action:'prepare',step:'notifications'}}]})
+ await wait(); assert.equal(sessions[0].results[0].response.status,'requires_tap'); assert.equal(state.micOn,false)
  sessions[0].push({type:'serverContent',outputTranscription:{text:'Hello back.'},modelTurn:{parts:[{type:'inlineData',inlineData:{mimeType:'audio/pcm',data:'AAAA'}}]},turnComplete:true})
  await wait()
  assert.equal(state.phase,'speaking','Server turn completion must not hide queued audio playback')

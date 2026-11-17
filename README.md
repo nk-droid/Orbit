@@ -27,6 +27,8 @@ FastAPI is independent of Live audio and is not required to try voice, but must 
 
 Start with the [visual flow guide](docs/flows.md) for Mermaid diagrams of request handling, permissions, local/cloud processing, and platform behavior.
 
+After verification, an optional glass setup card guides Google account connections, notifications, voice, and private screen awareness on all three platforms. Use selectable choices, typed replies, or **Talk through setup**. Progress is saved per account on each device; skipped steps can be reopened from **Set up Orbit** in the account menu. See [guided setup](docs/onboarding.md#guided-setup-flow).
+
 ## Run locally
 
 Local Firebase configs and registered App Check debug tokens are already configured on this Mac. They are ignored private files. On another checkout, follow [Firebase setup](docs/running.md#firebase-setup).

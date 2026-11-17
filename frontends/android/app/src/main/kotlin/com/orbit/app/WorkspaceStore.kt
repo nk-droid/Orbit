@@ -21,6 +21,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     var error by mutableStateOf(""); private set
     var selected by mutableStateOf("")
     var authorizationUrl by mutableStateOf(""); private set
+    var authorizationServices by mutableStateOf<List<String>>(emptyList()); private set
     val connections get() = status.optJSONArray("connections")?.objects() ?: emptyList()
     val configured get() = status.optBoolean("configured")
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -56,12 +57,12 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
     fun close() { generation++; pause(); scope.cancel(); watched.clear(); authorizationUrl = "" }
-    suspend fun refresh(show: Boolean = false) {
+    suspend fun refresh(show: Boolean = false, reportErrors: Boolean = show) {
         if (show) cards.recordWorkspace(if (status.has("connections")) status else JSONObject().put("connections", org.json.JSONArray()))
         if (refreshing) { if (show && status.has("connections")) cards.recordWorkspace(status); return }
         refreshing = true; val stamp = generation
         try {
-            val value = request("/workspace/status"); current(stamp); status = value
+            val value = request("/workspace/status"); current(stamp); status = value; error = ""
             if (connections.none { it.optString("id") == selected }) selected = if (connections.size == 1) connections.first().optString("id") else ""
             if (show) cards.recordWorkspace(value)
             if (!configured) return
@@ -72,10 +73,11 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
             }
             current(stamp); rows.values.forEach { receive(JSONObject().put("action", it), show) }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { if (show && stamp == generation) error = cause.message ?: "Could not load Google accounts." }
+        catch (cause: Exception) { if (reportErrors && stamp == generation) error = cause.message ?: "Could not load Google accounts." }
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
+    fun refreshSetup() { scope.launch { refresh(false, true) } }
     private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
         value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
         cards.recordWorkspace(value, explicit); return value
@@ -97,6 +99,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         scope.launch { try { current(stamp); operation() } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "Google task failed. Refresh status before retrying." } finally { if (stamp == generation) busy = false } }
     }
     fun connect(services: List<String>, id: String? = null) = perform {
+        authorizationUrl = ""; authorizationServices = services.toList()
         val body = JSONObject().put("services", org.json.JSONArray(services)); if (id != null) body.put("connectionId", id)
         val value = request("/google/connect", body)
         authorizationUrl = safeGoogleURL(value.getString("authorizationUrl"), true) ?: error("Google returned an unsupported authorization link.")

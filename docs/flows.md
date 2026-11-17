@@ -28,6 +28,7 @@ Live audio goes directly from the client to Firebase/Gemini, rather than through
 | Flow | What it explains |
 | --- | --- |
 | [Sign-in](onboarding.md#sign-in-flow) | Session restoration, verification, and direct entry into the assistant |
+| [Guided setup](onboarding.md#guided-setup-flow) | Optional same-screen prompts, selection/text/voice replies, real consent controls, and per-device progress |
 | [Voice and text](assistant.md#voice-and-text-flow) | Shared Live connection, microphone permission, tool exchange, and spoken playback |
 | [Runtime states](assistant.md#runtime-state-flow) | Idle, Connecting, Listening, Working, Speaking, Standby, and errors |
 | [Backend authentication](api.md#protected-request-flow) | Firebase token validation, acting UID, ownership, and failure responses |

@@ -18,6 +18,7 @@ val screenTool = JsonSlurper().parse(rootProject.file("../../shared/config/scree
 val browserTool = JsonSlurper().parse(rootProject.file("../../shared/config/browser-tool.json"))
 val cardTool = JsonSlurper().parse(rootProject.file("../../shared/config/card-tool.json"))
 val reminderTool = JsonSlurper().parse(rootProject.file("../../shared/config/reminder-tool.json"))
+val setupTool = JsonSlurper().parse(rootProject.file("../../shared/config/setup-tool.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -49,6 +50,7 @@ android {
         buildConfigField("String", "SCREEN_TOOL", JsonOutput.toJson(JsonOutput.toJson(screenTool)))
         buildConfigField("String", "BROWSER_TOOL", JsonOutput.toJson(JsonOutput.toJson(browserTool)))
         buildConfigField("String", "CARD_TOOL", JsonOutput.toJson(JsonOutput.toJson(cardTool)))
+        buildConfigField("String", "SETUP_TOOL", JsonOutput.toJson(JsonOutput.toJson(setupTool)))
     }
 
     buildTypes {
@@ -113,6 +115,11 @@ val prepareWakeModel by tasks.registering(Exec::class) {
 }
 tasks.named("preBuild").configure { dependsOn(prepareWakeModel) }
 tasks.withType<Test>().configureEach {
+    val setupFixtures = rootProject.file("../../shared/fixtures/setup.json")
+    val setupDefinition = rootProject.file("../../shared/config/setup-tool.json")
+    inputs.files(setupFixtures, setupDefinition)
+    systemProperty("orbit.setupFixtures", setupFixtures.absolutePath)
+    systemProperty("orbit.setupDefinition", setupDefinition.absolutePath)
     val chartFixtures = rootProject.file("../../shared/fixtures/charts.json")
     inputs.file(chartFixtures)
     systemProperty("orbit.chartFixtures", chartFixtures.absolutePath)

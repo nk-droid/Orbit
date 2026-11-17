@@ -22,6 +22,7 @@ cp "$ORBIT_ROOT/shared/config/workspace-tool.json" "$APP_DIR/Contents/Resources/
 cp "$ORBIT_ROOT/shared/config/card-tool.json" "$APP_DIR/Contents/Resources/CardTool.json"
 cp "$ORBIT_ROOT/shared/config/browser-tool.json" "$APP_DIR/Contents/Resources/BrowserTool.json"
 cp "$ORBIT_ROOT/shared/config/screen-awareness.json" "$APP_DIR/Contents/Resources/ScreenAwareness.json"
+cp "$ORBIT_ROOT/shared/config/setup-tool.json" "$APP_DIR/Contents/Resources/SetupTool.json"
 mkdir -p "$APP_DIR/Contents/Resources/Fonts"
 cp "$ORBIT_ROOT/shared/design/fonts/"* "$APP_DIR/Contents/Resources/Fonts/"
 codesign --force --sign - "$APP_DIR"

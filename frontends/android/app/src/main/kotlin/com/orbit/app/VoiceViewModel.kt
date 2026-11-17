@@ -32,6 +32,8 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var onAudioFocusLost: () -> Unit = { stop() }
     var screenTool: ((JSONObject) -> JSONObject)? = null
     var chromeTool: ((JSONObject) -> JSONObject)? = null
+    var setupTool: ((JSONObject) -> JSONObject)? = null
+    var setupContext: (() -> String)? = null
     var onTurnInterrupted: () -> Unit = {}
     var lastInteractionAt = SystemClock.elapsedRealtime(); private set
     var phase by mutableStateOf("idle"); private set
@@ -93,6 +95,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 "id" to Schema.string(), "revision" to Schema.integer(), "title" to Schema.string(), "dueLocal" to Schema.string(), "utcOffset" to Schema.string(), "delayMinutes" to Schema.double(), "includeHistory" to Schema.boolean(), "offset" to Schema.integer()),
             optionalParameters = listOf("id", "revision", "title", "dueLocal", "utcOffset", "delayMinutes", "includeHistory", "offset"))
         val declarations = mutableListOf(declaration)
+        if (setupTool != null) declarations.add(FunctionDeclaration("configure_orbit", JSONObject(BuildConfig.SETUP_TOOL).getString("description"), parameters = mapOf(
+            "action" to Schema.enumeration(listOf("status", "services", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("google", "notifications", "voice", "screen", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
+        ), optionalParameters = listOf("step", "services")))
         val screen = JSONObject(BuildConfig.SCREEN_TOOL)
         if (screenTool != null) declarations.add(FunctionDeclaration(screen.getString("name"), screen.getString("description"), parameters = mapOf("action" to Schema.enumeration(listOf("snapshot", "stream", "status", "stop")), "question" to Schema.string()), optionalParameters = listOf("question")))
         if (chromeTool != null) declarations.add(FunctionDeclaration(ChromeActions.NAME, JSONObject(BuildConfig.BROWSER_TOOL).getString("description"),
@@ -112,7 +117,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
                 inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
         ).connect()
         if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
         val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
@@ -137,6 +142,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                 if (cached != null) { responses.add(cached); continue }
                                 val args = JSONObject(JsonObject(call.args).toString())
                                 val result = when (call.name) {
+                                    "configure_orbit" -> setupTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Setup is unavailable.")
                                     "request_screen_awareness" -> screenTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Local screen awareness unavailable.")
                                     ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
                                     tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }
