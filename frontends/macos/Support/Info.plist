@@ -15,7 +15,9 @@
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Orbit uses your microphone during a live voice conversation and sends that audio to Firebase AI Logic.</string>
+    <string>Orbit uses your microphone for optional local name/email dictation during signup, and for Firebase AI Logic conversations after sign-in. Passwords are entered manually.</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>Orbit can transcribe your name or email locally during signup. Passwords are never dictated.</string>
     <!-- Live AI uses fresh limited-use tokens, so there is no session-token cache to refresh. -->
     <key>FirebaseAppCheckTokenAutoRefreshEnabled</key><false/>
     <key>NSLocalNetworkUsageDescription</key>

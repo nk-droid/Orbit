@@ -1,0 +1,10 @@
+{
+  "greeting": "Hello. I’m Orbit.",
+  "name": "What should I call you?",
+  "email": "What’s your email?",
+  "signinEmail": "What’s your email?",
+  "password": "Create your password.",
+  "signinPassword": "Enter your password.",
+  "verify": "Open the verification link in your inbox, then return here.",
+  "reset": "Where should I send your reset link?"
+}

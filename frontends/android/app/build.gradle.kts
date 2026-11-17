@@ -19,6 +19,7 @@ val browserTool = JsonSlurper().parse(rootProject.file("../../shared/config/brow
 val cardTool = JsonSlurper().parse(rootProject.file("../../shared/config/card-tool.json"))
 val reminderTool = JsonSlurper().parse(rootProject.file("../../shared/config/reminder-tool.json"))
 val setupTool = JsonSlurper().parse(rootProject.file("../../shared/config/setup-tool.json"))
+val accountJourney = JsonSlurper().parse(rootProject.file("../../shared/config/account-journey.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -51,6 +52,7 @@ android {
         buildConfigField("String", "BROWSER_TOOL", JsonOutput.toJson(JsonOutput.toJson(browserTool)))
         buildConfigField("String", "CARD_TOOL", JsonOutput.toJson(JsonOutput.toJson(cardTool)))
         buildConfigField("String", "SETUP_TOOL", JsonOutput.toJson(JsonOutput.toJson(setupTool)))
+        buildConfigField("String", "ACCOUNT_JOURNEY", JsonOutput.toJson(JsonOutput.toJson(accountJourney)))
     }
 
     buildTypes {
