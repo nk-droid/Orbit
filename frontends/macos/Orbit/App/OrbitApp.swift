@@ -65,6 +65,7 @@ enum OrbitLauncher {
 }
 
 struct OrbitApp: App {
+    @NSApplicationDelegateAdaptor(OrbitAppDelegate.self) private var delegate
     @StateObject private var account = AccountStore()
     @StateObject private var reminders = ReminderStore()
     @StateObject private var browser = ChromeActions.shared
@@ -114,6 +115,19 @@ struct OrbitApp: App {
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in reminders.refreshDeviceTime() }
         }
         .defaultSize(width: 1100, height: 760)
+    }
+}
+
+@MainActor private final class OrbitAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) { installDockIcon() }
+    func applicationDidBecomeActive(_ notification: Notification) { installDockIcon() }
+    private func installDockIcon() {
+        // Icon Services can retain the generic development-app icon across ad-hoc
+        // rebuilds and appearance changes. Give the Dock tile our full-color asset.
+        guard let url = Bundle.main.url(forResource: "Orbit", withExtension: "icns"),
+              let icon = NSImage(contentsOf: url), icon.isValid else { return }
+        icon.isTemplate = false
+        NSApplication.shared.applicationIconImage = icon
     }
 }
 

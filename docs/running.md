@@ -55,7 +55,7 @@ cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
 ./scripts/run-macos.sh
 ```
 
-The script builds, ad-hoc signs, and opens `frontends/macos/dist/Orbit.app`. macOS 14+, Swift 6+, and Apple's command-line tools are required for this local development build. Add `--build-only` to build without opening a window.
+The script builds, ad-hoc signs, and opens `frontends/macos/dist/Orbit.app`. The app explicitly loads its bundled color icon into the Dock at launch/activation, including dark appearance; reopen a running older build to load this fix. macOS 14+, Swift 6+, and Apple's command-line tools are required for this local development build. Add `--build-only` to build without opening a window.
 
 Type into **Ask Orbit…**, or tap Orbit/the microphone, allow access, and speak. A short transcript appears as the conversation proceeds. Orbit uses Apple's voice processing for echo cancellation. The audio graph explicitly negotiates mono input and output client formats, converts captured audio to 16 kHz PCM for Gemini, and plays the model's 24 kHz PCM through the mixer. It does not downmix the Mac voice processor's initial aggregate microphone/reference channels, which previously produced silent input. Switching windows keeps an explicitly started conversation running. Hiding Orbit, putting the Mac to sleep, locking the session, closing the workspace, or ending voice stops capture and playback.
 
