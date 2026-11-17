@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orbit presentation request",
+  "description": "Only these presentation fields may come from a model. Reminder/Google IDs, action bindings, and authoritative status are projected by client code from authenticated backend results.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "kind",
+    "title",
+    "body"
+  ],
+  "properties": {
+    "kind": {
+      "enum": [
+        "note",
+        "checklist",
+        "chart"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "body": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1200
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 200
+      }
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "labels",
+        "series",
+        "dataKind"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "line",
+            "bar",
+            "area",
+            "pie",
+            "donut"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 60,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          }
+        },
+        "series": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "values"
+            ],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "values": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 60,
+                "items": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": -1000000000000.0,
+                  "maximum": 1000000000000.0
+                }
+              }
+            }
+          }
+        },
+        "dataKind": {
+          "enum": [
+            "illustrative",
+            "provided",
+            "calculated",
+            "sourced"
+          ]
+        },
+        "xLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "yLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "dataKind": {
+                "const": "sourced"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "source"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "pie",
+                  "donut"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "labels": {
+                "maxItems": 12
+              },
+              "series": {
+                "maxItems": 1,
+                "items": {
+                  "properties": {
+                    "values": {
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1000000000000.0
+                      },
+                      "contains": {
+                        "type": "number",
+                        "exclusiveMinimum": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "checklist"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "minItems": 1
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "items": {
+            "maxItems": 0
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "chart"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "chart"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "chart"
+          ]
+        }
+      }
+    }
+  ]
+}

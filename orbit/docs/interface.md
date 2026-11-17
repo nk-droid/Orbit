@@ -1,0 +1,53 @@
+# Orbit interface across three clients
+
+The visual reference is the existing app in `Personal/orbit/frontend`: `components/Orb.tsx`, `home/Home.tsx`, `home/Dock.tsx`, `stage/CardFrame.tsx`, and `styles/orbit.css` / `stage.css`. The new implementation carries that design into React web, Kotlin/Compose Android, and SwiftUI macOS.
+
+## Shared visual language
+
+- Midnight background (`#04070C`), a quiet grid, cyan (`#5FDCFF`) orb and focus accents, and subtle translucent panels.
+- The original orb geometry: 120 outer ticks, two rotating arcs, dotted inner ring, 48 state-driven bars, and a luminous core. Working/connecting spin faster; listening/speaking animate the bars. A pending visible Google review turns the resting orb amber. Errors use red, and successful card results use green.
+- Chakra Petch for display labels, IBM Plex Sans for text, and IBM Plex Mono for small readouts. Fonts are bundled locally with their OFL licenses. The clients do not request web fonts or require fonts installed on the user's machine.
+- A compact logo/status/time header, assistant presence, a persistent bottom input dock, and framed task cards with a source badge, header separator, and corner rules.
+- Every card can be minimized into **In background**, restored, or dismissed. Minimize/restore/dismiss are presentation actions and do not approve, cancel, complete, or delete the underlying task. Provider refreshes preserve minimized state. An explicit request to show the same card brings it forward. Checklist progress stays in its card store.
+
+`shared/design/glass.json` supplies the common palette, dimensions, and orb geometry for web and the matching native implementation. Fonts live in `shared/design/fonts`; the Mac run script copies them into the app bundle, Android's build copies them into generated font resources/assets, and web serves the matching WOFF2 files from `public/fonts`. Builds have no dependency on the old Orbit checkout.
+
+The previous green/pastel surface now uses the original Orbit's dark visual identity, with translucent panel treatment. This applies to sign-up/sign-in and the assistant. Native system controls retain their platform behavior. Mac and web respect reduced-motion settings; Android animation follows the platform animator setting. Web/Mac have reduced-transparency behavior, and the small orb in a wide dock omits details that are unreadable at that size.
+
+## Layout by platform
+
+| Area | Web | Kotlin Android / S23 FE | SwiftUI macOS |
+| --- | --- | --- | --- |
+| Empty stage | Centered orb and latest response | Centered orb within system insets | Centered orb in native window |
+| Cards | Adjacent column from 900px, stacked below in narrow windows | Stacked in portrait; adjacent in a wide/short landscape or large window | Adjacent from 900pt, stacked in a narrow window |
+| Input | Bottom dock; typing can start from idle | Native input/IME Send, dock above keyboard | Native text field, Return sends |
+| Small screen | Compact orb while cards show; header drops extra readouts | Compact orb/card spacing; keyboard resizes available stage | Compact toolbar and orb while cards show |
+| Background cards | Click a shelf item to restore | Tap shelf item to restore | Click native shelf item to restore |
+| Account controls | Header account menu; Google control opens a card | Native dropdown; Google control opens a card | Native menu; Google control opens a card |
+| Fonts | Locally served WOFF2 | Bundled native TTF resources | App-scoped Core Text font registration |
+
+The old free-position desktop windows are adapted to an ordered, scrollable column. Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
+
+On Android the account menu also offers **Background conversation**, **Hey Orbit · local wake phrase**, and **Stop all listening**; see [background voice](android-background-voice.md). The voice menu offers **Allow voice interruptions**. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](google-workspace.md).
+
+## Build and run
+
+From `orbit/`, use the existing scripts:
+
+```sh
+./scripts/run-web.sh
+./scripts/run-macos.sh
+./scripts/run-android.sh
+```
+
+Use `--build-only` on a native script to compile without installing/opening. Android continues to work with the command-line SDK and VS Code. The same backend is used by all clients; start `./scripts/run-backend.sh` for reminders and Google account/task state. See [running](running.md) and [Android in VS Code](android-vscode.md).
+
+A debug-only native Mac design preview can be opened after building:
+
+```sh
+open -n frontends/macos/dist/Orbit.app --args --preview-design
+```
+
+It uses the actual orb, typography, task-card renderer, and shelf with clearly labeled sample notes/checklists. It does not restore an account, activate backend stores, open audio, or use Firebase models. `--approval` also previews the amber orb. This preview is separate from the normal signed-in application and is excluded from release builds.
+
+Validation includes all three platform builds, existing web assistant/reminder/workspace checks, and card checks for minimizing, restoring, update preservation, and dismissal. Native visual QA uses the isolated Mac preview and the installed Android app, including keyboard resizing and dark text-contrast correction; browser visual preview depends on browser availability in the environment.

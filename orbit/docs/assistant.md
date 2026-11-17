@@ -1,0 +1,68 @@
+# One Orbit screen
+
+After sign-in and the first-use introduction, all three apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
+
+## Input and microphone behavior
+
+Typing from idle connects directly to the same Firebase AI Logic Live model used for voice. It starts **speaker playback only**; it never asks for microphone permission or creates a capture graph. The response is spoken and its transcription appears below Orbit. Type another message to continue that conversation. Start the microphone to speak in the same connection, or type while voice is enabled. A typed message can interrupt a spoken response.
+
+The input box remains available if microphone permission is denied. A denied microphone request displays a short explanation. It does not force the user to grant access to keep typing. Microphone status is displayed beside the input area. Stop/end releases capture, queued playback, and the Live session. Android stops when backgrounded unless **Background conversation** is enabled. Optional **Hey Orbit** arms a local wake listener and starts Live only after activation; the ongoing notification can stop both modes. See [Android background voice](android-background-voice.md). Web and macOS keep their existing hide/lock lifecycle behavior. Resuming an app never silently restarts recording.
+
+A speaker-only connection closes after 60 seconds without a pending response or playback. The last reply stays visible in standby; the next explicit input reconnects. The model context is in memory in the current Live connection, not persisted conversation history. Stopping, reconnecting after the idle timeout, or restarting an app starts a fresh model session. Saved reminders persist independently.
+
+## States
+
+| State | Trigger | Appearance |
+| --- | --- | --- |
+| Idle | No active conversation and no response yet | Concentric cyan orb with a slow core pulse |
+| Connecting | Starting the Live connection or preparing voice | Faster rotating concentric arcs |
+| Listening | Capture is enabled and the model is awaiting input | Softly moving radial bars; microphone on |
+| Working | A typed/recognized request is pending or a reminder tool is executing | Faster rotating concentric arcs |
+| Speaking | Received PCM is queued/playing through the device output | Stronger radial bars and a faster core pulse |
+| Standby | No work/audio pending; microphone off, or Android local wake detection armed | Softer resting mark; Say Hey Orbit labels local wake standby |
+| Needs attention | Connection, audio, or request error | Warm error color and a short actionable message |
+
+These states follow runtime events. Speaking persists until the audio playback queue drains, even if the server has already finished generating. Working can appear between audio chunks if the model is still responding. Listening indicates enabled capture, rather than a claim that every sample contains recognized speech. The visible microphone status is independent of the animation. A visible pending Google review turns the resting orb amber and displays Awaiting review; it does not itself authorize a write. Web/Mac honor reduced-motion settings; Android animations follow the platform animation scale. Static labels keep the state readable when motion is reduced.
+
+The latest response is ephemeral and scrolls when longer than the compact caption area. Current reminder sync feedback or a conflict can appear inline when relevant. **Use latest saved version** explicitly discards the conflicting local edit and fetches the server version. These are contextual messages on the same screen, not separate navigation destinations. Notes/checklists are session-only cards; reminder cards bind to saved reminder state and expose authenticated actions. Dismiss a card without changing its underlying reminder, or use Clear task cards in the overflow menu. Sign-out still warns about unsynced changes and clears account-private local data.
+
+## Reminder actions
+
+Ask or type “Remind me to stretch in ten minutes,” “List my reminders,” “Complete the parcel reminder,” or “Snooze it by ten minutes.” Use the overflow menu to enable notifications. Google Calendar/Gmail use the separate Workspace tool after configuration; Slack remains planned. [Reminders](reminders.md) documents persistence, account ownership, and notification limits.
+
+## Verification
+
+- `frontends/web`: `npm run build`, `npm run test:assistant`, `npm run test:cards`, and `npm run test:reminders`.
+- Native Mac: `./scripts/run-macos.sh --build-only`; `./scripts/run-macos.sh --check-typed` exercises the actual controller from idle against Firebase, waits for PCM playback completion and a transcript, and verifies capture stayed off. Its diagnostic playback is muted and no reminder is created.
+- Android: `./scripts/run-android.sh --build-only`; typed arithmetic → spoken PCM/transcript was checked on the connected S23 FE, and the user confirmed voice input receives a spoken response. Broader speaker routing and notification cases still need device acceptance. Android Studio is not required.
+- Backend reminder/identity tests remain unchanged; the UI change does not migrate or delete saved reminders.
+
+Firebase reference: [Live input capabilities](https://firebase.google.com/docs/ai-logic/live-api/capabilities), [audio transcriptions](https://firebase.google.com/docs/ai-logic/live-api/configuration).
+
+## Google tasks
+
+Typed and spoken requests can now use the same `google_workspace` tool for Gmail, Google Chat, Calendar, Docs, and Sheets. Credentials remain unconfigured until supplied. **··· → Google accounts and tasks** opens account and pending-task cards on this screen. Every Google write needs a visual review; a spoken yes cannot approve it. Reads and final outcomes are sourced to the selected account. Stopping voice leaves already approved backend work running. See [Google Workspace](google-workspace.md) for setup, account ownership, and cross-device behavior.
+
+## Android app actions
+
+Android can also [open Chrome, a website, or a search](android-app-actions.md) from voice or typed input. Foreground requests open after the spoken acknowledgement; background requests provide an Open Chrome notification to tap.
+
+## Android Live receive scheduling
+
+The current Firebase Android preview SDK implements `LiveSession.receive()` with a nonblocking poll loop and `delay(0)`. Orbit runs that upstream flow on `Dispatchers.IO` and collects events on Main. Collecting the polling loop directly on Main can starve drawing, typed input, and microphone startup, leaving Connecting or Working visible. Android connections now time out after 30 seconds; sending has a ten-second limit, and a pending turn with no progress for 75 seconds ends with an actionable error. No Google write is automatically retried by these recovery paths.
+
+## Voice playback stability
+
+All clients now use `shared/config/voice.json` for a 4,096-token response ceiling and a 160ms playback buffering target. The earlier 1,024-token ceiling could truncate longer model turns. Browser playback schedules consecutive PCM packets on one continuous timeline, adding pre-roll only after a drained/interrupted stream. Mac playback schedules its initial buffer against the audio host clock and pauses after the queue drains. These small buffers absorb short packet-arrival gaps; they do not guarantee uninterrupted playback across a prolonged network stall.
+
+Android uses a bounded PCM queue with backpressure instead of throwing when a long answer fills a chunk queue. Separate playback/capture workers avoid competing with the SDK response loop. Pre-roll is flushed for short answers at turn completion. Writes and interruption flushes share an epoch-protected, nonblocking path, so old audio cannot race into a new turn. Audio is still processed in memory and is not recorded to disk.
+
+Reply protection is enabled by default on all three clients. While Orbit has queued/playing speech and for a 200ms echo tail, microphone callbacks send silence instead of captured samples. The microphone hardware remains active, but those captured samples are discarded locally rather than forwarded. This prevents speaker feedback from being interpreted as a new user turn. The state stays Speaking through the short tail and the dock says **Listening after reply**; listening then resumes automatically.
+
+The account menu offers **Allow voice interruptions** to restore talk-over behavior, especially with headphones. This is a local workspace setting. With protection on, stop or type to interrupt a reply explicitly. A real server interruption still flushes queued audio. Debug diagnostics identify server interruptions separately from playback underrun counters, without logging speech contents or credentials. A larger token ceiling applies to a **new** Live connection, so end/restart a conversation after updating; refresh a running web tab to load the new client.
+
+`npm run test:audio` checks jittery packet scheduling, PCM conversion, drain/rebuffer, interruption cleanup, and output without microphone capture. `./scripts/run-macos.sh --check-sustained` asks the real Live model to count through twenty and finish with an expected word, then waits for the native buffered player to drain. This diagnostic mutes playback and leaves microphone capture off. The sustained check completed with approximately 27 seconds of PCM and its expected final word. Android diagnostics during the reported failure showed repeated server interruptions with the microphone on and zero playback underruns; the user confirmed typed requests with microphone off were smooth. After installing reply protection, the user confirmed that the Android voice reply finishes without cutting off. Other speaker/room setups and Bluetooth routing still require device listening checks.
+
+## Local screen awareness
+
+The account menu offers **See my screen** and **Watch my screen**. Orbit requests user approval and OS source selection once per app initialization/account. Later requests reuse that approval/source. **Done · keep screen access** pauses analysis and clears local text; **Stop screen access** revokes access. OS-revoked sources require a new system picker, with app approval still remembered until initialization ends or the user explicitly stops access. The separate local panel owns its question/answer and stops cloud voice before analysis; Android also disarms Hey Orbit. Images and local answers remain on-device, and local analysis has no tools. See [local models, setup, and platform limits](screen-awareness.md).

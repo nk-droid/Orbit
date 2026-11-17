@@ -1,0 +1,51 @@
+{
+  "palette": {
+    "light": {
+      "canvas": "#04070C",
+      "surface": "#0C141E",
+      "ink": "#D9E8F2",
+      "muted": "#8EA4B6",
+      "accent": "#5FDCFF",
+      "sage": "#123444",
+      "sky": "#102C43",
+      "sand": "#251D16",
+      "warm": "#FFB454",
+      "alert": "#FF6A5C",
+      "ok": "#63E6A4"
+    },
+    "dark": {
+      "canvas": "#04070C",
+      "surface": "#0C141E",
+      "ink": "#D9E8F2",
+      "muted": "#8EA4B6",
+      "accent": "#5FDCFF",
+      "sage": "#123444",
+      "sky": "#102C43",
+      "sand": "#251D16",
+      "warm": "#FFB454",
+      "alert": "#FF6A5C",
+      "ok": "#63E6A4"
+    }
+  },
+  "shape": {
+    "panel": 8,
+    "field": 6,
+    "control": 6
+  },
+  "spacing": {
+    "panel": 28,
+    "compactPanel": 22
+  },
+  "appearance": "dark",
+  "orb": {
+    "ticks": 120,
+    "bars": 48,
+    "outerRadius": 96,
+    "ringRadius": 88,
+    "arcRadii": [
+      80,
+      71
+    ],
+    "dotsRadius": 63
+  }
+}
