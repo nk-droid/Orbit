@@ -1,0 +1,33 @@
+import SwiftUI
+
+struct ScreenAwarenessView: View {
+    @ObservedObject var screen: ScreenAwareness
+    let stopCloud: () -> Void
+    private var busy: Bool { ["choosing", "analyzing"].contains(screen.phase) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack { Text(screen.pending == nil ? "Local screen awareness" : "Allow screen access for this session?").font(.headline); Spacer(); Button("Close", action: screen.finish) }
+            Text("On this Mac · no cloud processing").font(.caption).foregroundStyle(.secondary)
+            if let consent = screen.pending {
+                Text("Allow Orbit to analyze the screen/window you choose for this app session? Later screenshot and watch requests reuse this approval and source.")
+                Text("Cloud voice stops before analysis. Images and local answers are not uploaded or saved to history. Done keeps access; Stop screen access revokes it.").font(.caption)
+                questionField
+                modelButton
+                HStack { Button("Cancel", action: screen.finish); Button("Allow screen access for this session") { screen.approve(consent.id, stopCloud: stopCloud) }.disabled(!screen.ready || screen.checking) }
+            } else {
+                Text(screen.phase == "choosing" ? "Choose a source in the macOS picker." : screen.phase == "analyzing" ? "Analyzing locally…" : screen.phase == "sharing" ? "Watching locally. Done pauses analysis and keeps session access." : screen.phase == "result" ? "Local answer · session screen access stays available." : screen.sourceReady ? "Screen access is ready for another question." : "Session approval is remembered. Choose an OS source to reconnect.")
+                questionField
+                if !screen.ready { modelButton }
+                if !screen.answer.isEmpty { Text(screen.answer).textSelection(.enabled) }
+                if screen.sourceReady {
+                    HStack { Button("Analyze screen") { screen.run("snapshot") }; Button("Watch screen") { screen.run("stream") } }.disabled(busy || !screen.ready)
+                } else { Button("Choose screen source") { screen.chooseSource() }.disabled(busy || !screen.ready) }
+                Text("Local models can miss small text. Analysis cannot execute actions. The menu-bar screen-access control stays visible until you stop access.").font(.caption).foregroundStyle(.secondary)
+                HStack { Button("Done · keep screen access", action: screen.finish); Button("Stop screen access", action: screen.stop) }
+            }
+            if !screen.error.isEmpty { Text(screen.error).foregroundStyle(.orange).font(.caption).textSelection(.enabled) }
+        }.padding(22).frame(maxWidth: 560).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+    }
+    private var questionField: some View { TextField("Question for the local model", text: $screen.question).textFieldStyle(.roundedBorder).disabled(busy).accessibilityLabel("Local screen question") }
+    private var modelButton: some View { Button(screen.checking ? "Checking local model…" : screen.ready ? "Local model ready" : "Check local vision model") { screen.checkModel() }.disabled(screen.checking) }
+}

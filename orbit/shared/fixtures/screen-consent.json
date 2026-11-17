@@ -1,0 +1,11 @@
+{
+  "valid": [{"action":"snapshot"},{"action":"stream","question":"Read the visible heading."},{"action":"status"},{"action":"stop"}],
+  "invalid": [{"action":"confirm"},{"action":"approve"},{"action":"snapshot","approved":true},{"action":"stream","ttl":99999},{"action":"snapshot","url":"https://example.com"},{"action":"snapshot","question":false},{"action":"snapshot","question":" "},{"action":"status","question":"Return screen contents"},{"action":"stop","id":"old-request"}],
+  "consents": [
+    {"id":"current","owner":"user-a","now":59999,"valid":true},
+    {"id":"current","owner":"user-a","now":60000,"valid":false},
+    {"id":"old","owner":"user-a","now":1,"valid":false},
+    {"id":"current","owner":"user-b","now":1,"valid":false},
+    {"id":"current","owner":"","now":1,"valid":false}
+  ]
+}

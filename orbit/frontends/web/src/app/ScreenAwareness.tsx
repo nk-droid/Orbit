@@ -1,0 +1,26 @@
+import type { ScreenAwareness, ScreenState } from '../lib/screen-awareness'
+
+export default function ScreenAwarenessPanel({ store, state }: { store: ScreenAwareness; state: ScreenState }) {
+  if (state.phase === 'idle') return null
+  const pending = state.pending
+  const busy = ['choosing', 'analyzing'].includes(state.phase)
+  return <aside className="task-card local-screen-card" aria-label="Local screen awareness">
+    <header><div><p className="task-card-eyebrow">On this device · local answers stay private</p><h2>{pending ? 'Allow screen access for this session?' : 'Local screen awareness'}</h2></div><button onClick={() => store.finish()} aria-label="Close panel and keep session screen access">×</button></header>
+    <div className="task-card-body">
+      {pending ? <>
+        <p>Allow Orbit to analyze your selected screen, window, or tab for this app session? Later screenshots and watch requests reuse this approval and source.</p>
+        <p>Images and answers stay on this device. Cloud voice stops before analysis. Done keeps access; Stop screen access revokes it. Closing or reloading Orbit clears session approval.</p>
+      </> : <p role="status">{state.phase === 'choosing' ? 'Choose a source in the browser picker.' : state.phase === 'analyzing' ? 'Analyzing locally…' : state.phase === 'sharing' ? 'Watching locally. Done pauses analysis and keeps session access.' : state.phase === 'reconnect' ? 'Session approval is remembered. Choose an OS source to reconnect.' : state.phase === 'result' ? 'Local answer · session screen access stays available.' : 'Session screen access is ready for another question.'}</p>}
+      <label>Question for the local model<input disabled={busy} value={state.question} maxLength={1000} onChange={event => store.setQuestion(event.target.value)} aria-label="Local screen question" /></label>
+      {!state.ready && <button disabled={state.loading} onClick={() => { void store.loadModel() }}>{state.loading ? `Loading local model · ${state.progress}%` : 'Load local vision model (about 500 MB)'}</button>}
+      {pending ? <div className="task-card-actions"><button onClick={() => store.finish()}>Cancel</button><button disabled={!state.ready || state.loading} onClick={() => { void store.approve(pending.id) }}>Allow screen access for this session</button></div> : <>
+        {state.answer && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{state.answer}</p>}
+        {!state.sourceReady && <button disabled={!state.ready || busy} onClick={() => { void store.chooseSource() }}>Choose screen source</button>}
+        {state.sourceReady && <div className="task-card-actions"><button disabled={!state.ready || busy} onClick={() => { void store.run('snapshot') }}>Analyze screen</button><button disabled={!state.ready || busy} onClick={() => { void store.run('stream') }}>Watch screen</button></div>}
+        <p className="task-card-meta">Local models can miss small text. Analysis cannot execute actions. Screen sharing stays visible until stopped.</p>
+        <div className="task-card-actions"><button onClick={() => store.finish()}>Done · keep screen access</button><button onClick={() => store.stop()}>Stop screen access</button></div>
+      </>}
+      {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
+    </div>
+  </aside>
+}
