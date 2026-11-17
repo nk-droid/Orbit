@@ -1,8 +1,54 @@
 # Orbit
 
-A personal assistant for web, Android, and macOS, with a shared FastAPI backend.
+A personal assistant for web, native Android, and native macOS, with one FastAPI backend.
 
-- [Application, features, and local setup](orbit/README.md)
-- [Run and configure the three clients](orbit/docs/running.md)
+| Application | Technology | Directory |
+| --- | --- | --- |
+| Web | React and TypeScript | `frontends/web/` |
+| Android | Kotlin and Jetpack Compose | `frontends/android/` |
+| macOS | Swift and SwiftUI | `frontends/macos/` |
+| Shared backend | Python and FastAPI | `backend/` |
 
-Application code lives in `orbit/`. Run the development scripts from `orbit/`. Credentials, local databases, downloaded models, and build outputs are excluded from version control.
+## Current implementation
+
+All three clients begin with Firebase email/password sign-up or sign-in, email verification, and a brief voice introduction. Returning users restore their session. After onboarding, one minimal dark glass surface, styled after the original Orbit UI, shows the Orbit mark, runtime state, and one input bar. Feature tabs and separate reminder/settings screens are removed. Account, notification, sync, and end-conversation controls live in the small overflow menu. Contextual glass cards can show notes, suggested checklists, generated graphs, real reminder results, and reminder lists without separate pages. Voice connects directly through the Firebase AI Logic client SDK to Gemini Live, using project `my-first-firebase-projec-901d0`, model `gemini-3.1-flash-live-preview`, and the Puck voice. The shared model, voice, and system instruction live in [`shared/config/voice.json`](shared/config/voice.json).
+
+Create or sign in to an Orbit account, verify your email, and choose Open Orbit. Type a request immediately, or tap Orbit/the microphone, grant access, and speak. Typing starts speaker playback without microphone capture. Orbit streams microphone audio to the cloud model and plays its spoken response. Ending the conversation releases the microphone and closes the session. Android can continue an explicitly started session with **Background conversation** enabled; optional **Hey Orbit** uses local wake detection and an ongoing Stop notification. See [Android background voice](docs/android-background-voice.md). With background mode off, leaving Android ends voice. Hiding the web tab ends voice; resuming requires another explicit input. On macOS, switching windows keeps an explicitly started conversation running; hiding or closing Orbit, locking the Mac, or sleep ends it. All clients show the latest response transcript in memory. Orbit does not save raw audio or persistent history in this implementation.
+
+Reminders are available through typed and spoken requests on all three clients: create, list, edit, complete, snooze, cancel, and reopen. Type “Remind me to stretch in 10 minutes” from idle, or speak it after starting the microphone. The same signed-in account syncs through FastAPI, with a durable local outbox while offline. Android and macOS offer OS notifications; browser notifications require Orbit to stay open. See [reminders](docs/reminders.md) for timing, permission, and sync limits.
+
+Android also accepts “Open Chrome,” website-opening requests, and Chrome searches through voice or text. Requests from the background show a notification to tap. See [Android app actions](docs/android-app-actions.md).
+
+Screen awareness is available through one confirmation per app session and a reusable OS source picker selection on all three clients. A separate local panel analyzes images on the capturing device, with no cloud fallback or screen content in conversation history. See [local screen awareness and model setup](docs/screen-awareness.md).
+
+Reminders use the current device timezone for input and display, with UTC timestamps in storage. Read-only clock conversions also support current-time questions and Calendar requests. See [timekeeping](docs/timekeeping.md).
+
+FastAPI is independent of Live audio and is not required to try voice, but must run to sync reminders or use Google integrations. Reminder records persist in a private SQLite database on the backend. Gmail, Google Chat, Calendar, Docs, and Sheets now have a shared remote MCP gateway, multiple account connections, sourced result cards, and explicit write reviews on all three clients. Google configuration is deferred; see [Google Workspace setup and behavior](docs/google-workspace.md). Slack, Maps, saved conversation history, and workflow execution remain planned. The earlier connectivity demo and echo endpoint are removed.
+
+## Run locally
+
+Local Firebase configs and registered App Check debug tokens are already configured on this Mac. They are ignored private files. On another checkout, follow [Firebase setup](docs/running.md#firebase-setup).
+
+From the repository root, launch the required client:
+
+```sh
+./scripts/run-web.sh
+./scripts/run-macos.sh
+./scripts/run-android.sh
+```
+
+Run each script in its own terminal. Web opens at [http://localhost:5173](http://localhost:5173); the Mac script builds and opens `frontends/macos/dist/Orbit.app`. Android installs on an authorized USB-connected phone; Android Studio is optional. Use `--build-only` with either native script to build without launching or installing. The phone needs enough free internal storage for installation.
+
+Start the shared backend in another terminal to sync reminders:
+
+```sh
+./scripts/run-backend.sh
+```
+
+These are local development builds. Public distribution requires production App Check providers and platform signing; see [the run guide](docs/running.md). No deployment is included.
+
+See [the shared interface](docs/interface.md), [Google Workspace integrations](docs/google-workspace.md), [task cards](docs/task-cards.md), [the minimal assistant and states](docs/assistant.md), [new-user onboarding](docs/onboarding.md), [running and troubleshooting](docs/running.md), [Android in VS Code](docs/android-vscode.md), and [backend API](docs/api.md).
+
+Chrome profile/Guest/tab/window behavior and web handoff setup: [Browser actions](docs/browser-actions.md).
+
+Generated line, bar, area, pie, and donut graphs: [graph cards](docs/graphs.md).
