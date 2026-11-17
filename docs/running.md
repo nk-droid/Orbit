@@ -4,7 +4,7 @@ Orbit has React web and native SwiftUI macOS clients on the MacBook Air, and a K
 
 ## Sign up and sign in
 
-The same Orbit account works on web, Android, and macOS. Choose **Create account**, enter your email and password (and optional name), open Firebase’s verification email, and return to **I’ve verified my email**. Review the voice introduction and choose **Open Orbit**. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
+The same Orbit account works on web, Android, and macOS. Choose **Create account**, enter your email and password (and optional name), open Firebase’s verification email, and return to **I’ve verified my email**. Verified accounts open the assistant directly, including on a new device. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
 
 Sessions are restored on future launches. The Mac uses its own login-keychain item for the refresh token, avoiding the Apple SDK’s Keychain Sharing requirement in this local build. End users need no Firebase developer credentials or Google/Slack connection for voice. See [the onboarding guide](onboarding.md) for platform differences and release requirements.
 

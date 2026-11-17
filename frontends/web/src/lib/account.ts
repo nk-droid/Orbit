@@ -38,5 +38,3 @@ export async function resetPassword(email: string) {
   }
 }
 export function signOutAccount() { return signOut(accountAuth) }
-
-export const onboardingKey = (uid: string) => `orbit:onboarding:v1:${uid}`

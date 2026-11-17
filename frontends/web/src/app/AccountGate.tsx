@@ -1,14 +1,11 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { onIdTokenChanged, reload, sendEmailVerification, type User } from 'firebase/auth'
-import { accountAuth, accountError, createAccount, onboardingKey, resetPassword, signInAccount, signOutAccount } from '../lib/account'
+import { accountAuth, accountError, createAccount, resetPassword, signInAccount, signOutAccount } from '../lib/account'
 import { OrbitLogo } from '../components/OrbitOrb'
 import { glassVariables } from '../styles/glass-theme'
 
-function completed(uid: string) { try { return localStorage.getItem(onboardingKey(uid)) === '1' } catch { return false } }
-
 export default function AccountGate({ children }: { children: (user: User) => ReactNode }) {
   const [snapshot, setSnapshot] = useState<{ ready: boolean; user: User | null }>({ ready: false, user: null })
-  const [onboarded, setOnboarded] = useState(false)
   const [mode, setMode] = useState<'signin' | 'signup' | 'reset'>('signin')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -19,7 +16,6 @@ export default function AccountGate({ children }: { children: (user: User) => Re
   const [resendAt, setResendAt] = useState(0)
   useEffect(() => onIdTokenChanged(accountAuth, user => {
     setSnapshot({ ready: true, user })
-    setOnboarded(user ? completed(user.uid) : false)
     setPassword('')
     setError('')
     setNotice('')
@@ -45,38 +41,24 @@ export default function AccountGate({ children }: { children: (user: User) => Re
       setPassword('')
     })
   }
-  if (snapshot.ready && user?.emailVerified && onboarded) return children(user)
+  if (snapshot.ready && user?.emailVerified) return children(user)
   return <main className="account-shell glass-scene" style={glassVariables}>
     <div className="glass-landscape" aria-hidden="true"><span /><span /></div>
     <section className="account-card" aria-labelledby="account-title">
     <div className="brand"><OrbitLogo />orbit</div>
     {!snapshot.ready ? <p role="status">Restoring your session…</p> : user ? <>
-      <p className="eyebrow">{user.emailVerified ? 'WELCOME TO ORBIT' : 'ONE MORE STEP'}</p>
-      <h1 id="account-title">{user.emailVerified ? 'A little space for you.' : 'Verify your email.'}</h1>
-      {!user.emailVerified ? <>
-        <p>Open the verification link sent to <strong>{user.email}</strong>, then come back here.</p>
-        <button className="account-primary" disabled={busy} onClick={() => void run(async () => {
-          await reload(user); await user.getIdToken(true)
-          setSnapshot({ ready: true, user: accountAuth.currentUser })
-          if (!accountAuth.currentUser?.emailVerified) setNotice('Your email is not verified yet. Open the link in your inbox first.')
-        })}>I’ve verified my email</button>
-        <button className="account-link" disabled={busy} onClick={() => void run(async () => {
-          if (Date.now() < resendAt) { setNotice('Please wait a minute before requesting another email.'); return }
-          await sendEmailVerification(user); setResendAt(Date.now() + 60_000); setNotice('Verification email sent. Check your spam folder too.')
-        })}>Resend verification email</button>
-      </> : <>
-        <p>Type or talk to Orbit, and hear a response in the moment.</p>
-        <ul className="onboarding-list">
-          <li>Typed requests and voice use Google’s Gemini models through Firebase AI Logic.</li>
-          <li>Typing leaves your microphone off. Tap Orbit or the microphone to talk; tap again to stop.</li>
-          <li>Orbit currently keeps conversations in memory. Raw audio and persistent conversation history are not saved. Reminders are saved separately to your Orbit account when synced.</li>
-          <li>Connecting Google or Slack accounts is a separate step when those integrations are available.</li>
-        </ul>
-        <button className="account-primary" onClick={() => {
-          try { localStorage.setItem(onboardingKey(user.uid), '1') } catch { /* Continue for this session when storage is unavailable. */ }
-          setOnboarded(true)
-        }}>Open Orbit</button>
-      </>}
+      <p className="eyebrow">ONE MORE STEP</p>
+      <h1 id="account-title">Verify your email.</h1>
+      <p>Open the verification link sent to <strong>{user.email}</strong>, then come back here.</p>
+      <button className="account-primary" disabled={busy} onClick={() => void run(async () => {
+        await reload(user); await user.getIdToken(true)
+        setSnapshot({ ready: true, user: accountAuth.currentUser })
+        if (!accountAuth.currentUser?.emailVerified) setNotice('Your email is not verified yet. Open the link in your inbox first.')
+      })}>I’ve verified my email</button>
+      <button className="account-link" disabled={busy} onClick={() => void run(async () => {
+        if (Date.now() < resendAt) { setNotice('Please wait a minute before requesting another email.'); return }
+        await sendEmailVerification(user); setResendAt(Date.now() + 60_000); setNotice('Verification email sent. Check your spam folder too.')
+      })}>Resend verification email</button>
       <button className="account-link" disabled={busy} onClick={() => void run(signOutAccount)}>Sign out / use another account</button>
     </> : <>
       <p className="eyebrow">YOUR PERSONAL ASSISTANT</p>

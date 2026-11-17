@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
-    if (!account.restoring && account.userId != null && account.verified && account.onboarded) { content(); return }
+    if (!account.restoring && account.userId != null && account.verified) { content(); return }
     var mode by rememberSaveable { mutableStateOf("signin") }
     var email by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
@@ -43,23 +43,10 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
                     if (account.restoring) {
                         Text("Restoring your session…"); LinearProgressIndicator(Modifier.fillMaxWidth())
                     } else if (account.userId != null) {
-                        if (!account.verified) {
-                            Text("Verify your email.", fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
-                            Text("Open the verification link sent to ${account.email}, then come back here.")
-                            Button(onClick = account::refreshVerification, enabled = !account.busy, shape = RoundedCornerShape(glassControlRadius), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I’ve verified my email") }
-                            TextButton(onClick = account::resendVerification, enabled = !account.busy) { Text("Resend verification email") }
-                        } else {
-                            Text("A little space for you.", fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
-                            Text("Type or talk to Orbit, and hear a response in the moment.")
-                            Column(Modifier.background(palette.surface.copy(alpha = 0.25f), RoundedCornerShape(18.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                Text("Typed requests and voice use Google’s Gemini models through Firebase AI Logic.", color = palette.muted)
-                                Text("Typing leaves your microphone off. Tap Orbit or the microphone to talk; tap again to stop.", color = palette.muted)
-                                Text("Optional background conversations and Hey Orbit are in the account menu. Hey Orbit listens locally until activation; the listening notification can stop all microphone use.", color = palette.muted)
-                                Text("Orbit keeps conversations in memory. The app does not save raw audio or persistent conversation history. Reminders are saved separately to your Orbit account when synced.", color = palette.muted)
-                                Text("Connecting Google or Slack accounts is a separate step when those integrations are available.", color = palette.muted)
-                            }
-                            Button(onClick = account::finishOnboarding, shape = RoundedCornerShape(glassControlRadius), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Open Orbit") }
-                        }
+                        Text("Verify your email.", fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)
+                        Text("Open the verification link sent to ${account.email}, then come back here.")
+                        Button(onClick = account::refreshVerification, enabled = !account.busy, shape = RoundedCornerShape(glassControlRadius), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("I’ve verified my email") }
+                        TextButton(onClick = account::resendVerification, enabled = !account.busy) { Text("Resend verification email") }
                         TextButton(onClick = account::signOut, enabled = !account.busy) { Text("Sign out / use another account") }
                     } else {
                         Text(when (mode) { "signup" -> "Make room for Orbit."; "reset" -> "Reset your password."; else -> "Welcome back." }, fontSize = 30.sp, fontWeight = FontWeight.Medium, letterSpacing = (-1).sp)

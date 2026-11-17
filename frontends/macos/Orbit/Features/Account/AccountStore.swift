@@ -14,7 +14,6 @@ struct OrbitUser: Equatable {
     @Published private(set) var user: OrbitUser?
     @Published private(set) var restoring = true
     @Published private(set) var busy = false
-    @Published private(set) var onboarded = false
     @Published private(set) var error: String?
     @Published private(set) var notice: String?
     private var restored = false
@@ -115,16 +114,10 @@ struct OrbitUser: Equatable {
         notice = "If an account uses this email, a reset link is on its way. Check your inbox and spam folder."
     }
 
-    func finishOnboarding() {
-        guard let user else { return }
-        UserDefaults.standard.set(true, forKey: "orbit.onboarding.v1.\(user.id)")
-        onboarded = true
-    }
-
     func signOut() throws {
         if !memoryOnly { try vault.delete() }
         user = nil; idToken = nil; refreshToken = nil; expiresAt = .distantPast
-        onboarded = false; clearMessages()
+        clearMessages()
     }
 
     func prepareVoice() async throws {
@@ -172,7 +165,6 @@ struct OrbitUser: Equatable {
             throw AccountError.message("Could not load your Orbit account. Try signing in again.")
         }
         user = OrbitUser(id: uid, email: email, name: data["displayName"] as? String ?? "", emailVerified: data["emailVerified"] as? Bool ?? false)
-        onboarded = UserDefaults.standard.bool(forKey: "orbit.onboarding.v1.\(uid)")
     }
 
     private func request(_ method: String, body: [String: Any], secureToken: Bool = false) async throws -> [String: Any] {

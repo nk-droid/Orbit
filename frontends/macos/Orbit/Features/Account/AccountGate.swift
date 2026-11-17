@@ -19,7 +19,7 @@ struct AccountGate<Content: View>: View {
 
     var body: some View {
         Group {
-            if !account.restoring, account.user?.emailVerified == true, account.onboarded {
+            if !account.restoring, account.user?.emailVerified == true {
                 content()
             } else {
                 ScrollView {
@@ -28,20 +28,9 @@ struct AccountGate<Content: View>: View {
                         if account.restoring {
                             ProgressView("Restoring your session…")
                         } else if let user = account.user {
-                            if !user.emailVerified {
-                                heading("Verify your email.", subtitle: "Open the verification link sent to \(user.email), then come back here.", eyebrow: "ONE MORE STEP")
-                                primary("I’ve verified my email") { try await account.refreshVerification() }
-                                Button("Resend verification email") { account.perform { try await account.sendVerification() } }.disabled(account.busy)
-                            } else {
-                                heading("A little space for you.", subtitle: "Type or talk to Orbit, and hear a response in the moment.", eyebrow: "WELCOME TO ORBIT")
-                                VStack(alignment: .leading, spacing: 18) {
-                                    disclosure("cloud", "Typed requests and voice use Google’s Gemini models through Firebase AI Logic.")
-                                    disclosure("mic", "Typing leaves your microphone off. Tap Orbit or the microphone to talk; tap again to stop.")
-                                    disclosure("clock", "Conversations stay in memory. The app does not save raw audio or persistent conversation history. Reminders are saved separately to your Orbit account when synced.")
-                                    disclosure("link", "Connecting Google or Slack accounts is a separate step when those integrations are available.")
-                                }.padding(18).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18))
-                                Button { account.finishOnboarding() } label: { actionLabel("Open Orbit") }.modifier(OrbitGlassAction())
-                            }
+                            heading("Verify your email.", subtitle: "Open the verification link sent to \(user.email), then come back here.", eyebrow: "ONE MORE STEP")
+                            primary("I’ve verified my email") { try await account.refreshVerification() }
+                            Button("Resend verification email") { account.perform { try await account.sendVerification() } }.disabled(account.busy)
                             Button("Sign out / use another account") { account.perform { try account.signOut() } }.disabled(account.busy)
                         } else {
                             heading(form.mode == "signup" ? "Make room for Orbit." : form.mode == "reset" ? "Reset your password." : "Welcome back.", subtitle: form.mode == "signup" ? "Create one Orbit account to use on your devices." : form.mode == "reset" ? "Enter your email to request a reset link." : "Sign in to your Orbit account.", eyebrow: "YOUR PERSONAL ASSISTANT")
@@ -102,12 +91,6 @@ struct AccountGate<Content: View>: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(label).font(.system(size: 12, weight: .medium))
             content().accessibilityLabel(label).textFieldStyle(.roundedBorder).controlSize(.large)
-        }
-    }
-    private func disclosure(_ symbol: String, _ text: String) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).foregroundStyle(accent).frame(width: 18).accessibilityHidden(true)
-            Text(text).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
         }
     }
 }

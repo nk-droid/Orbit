@@ -15,13 +15,11 @@ import kotlinx.coroutines.tasks.await
 
 class AccountViewModel(application: Application) : AndroidViewModel(application) {
     private val auth = FirebaseAuth.getInstance()
-    private val preferences = application.getSharedPreferences("orbit-onboarding", 0)
     var restoring by mutableStateOf(true); private set
     var userId by mutableStateOf<String?>(null); private set
     var email by mutableStateOf(""); private set
     var name by mutableStateOf(""); private set
     var verified by mutableStateOf(false); private set
-    var onboarded by mutableStateOf(false); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var notice by mutableStateOf<String?>(null); private set
@@ -36,7 +34,6 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         email = user?.email.orEmpty()
         name = user?.displayName.orEmpty()
         verified = user?.isEmailVerified == true
-        onboarded = user?.let { preferences.getBoolean("v1:${it.uid}", false) } ?: false
         restoring = false
     }
 
@@ -92,11 +89,6 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         notice = "Verification email sent. Check your spam folder too."
     }
 
-    fun finishOnboarding() {
-        val uid = userId ?: return
-        preferences.edit().putBoolean("v1:$uid", true).apply()
-        onboarded = true
-    }
     fun signOut() { auth.signOut(); error = null; notice = null; update() }
     fun clearMessages() { error = null; notice = null }
     override fun onCleared() { auth.removeAuthStateListener(listener); super.onCleared() }

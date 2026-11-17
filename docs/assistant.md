@@ -1,6 +1,6 @@
 # One Orbit screen
 
-After sign-in and the first-use introduction, all three apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
+After sign-in with a verified account, all three apps open one assistant surface directly: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
 
 ## Input and microphone behavior
 

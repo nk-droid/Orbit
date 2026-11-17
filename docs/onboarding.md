@@ -9,9 +9,9 @@ Orbit now asks for an account before opening the assistant on web, Android, and 
 | Email address and password | Create account or sign in. Name is optional. The forms require at least eight characters for a new password; Firebase also applies its project password policy. |
 | Access to that inbox | Firebase sends a verification link. Open it, return to Orbit, and choose “I’ve verified my email.” Resend and password-reset flows are available. |
 | Internet access | Account operations and the current Gemini Live feature use the cloud. Offline/on-device inference is future work. |
-| Understanding of audio handling | A short introduction explains cloud processing, explicit microphone start/stop, and the current absence of app-saved raw audio and persistent history. |
+| Understanding of audio handling | Voice and typed requests use cloud processing. Microphone capture starts explicitly; the app does not save raw audio or persistent conversation history. See [running](running.md) for details. |
 | A microphone and permission | Permission is requested when Orbit/the microphone is tapped, after account onboarding. Typing does not request it. Denying it does not delete or prevent access to the account. |
-| Reminder timezone and alerts | Reminder tools use the device timezone and store the resolved instant and IANA zone. Enable notifications from the assistant’s overflow menu when needed; the account introduction does not request this permission. |
+| Reminder timezone and alerts | Reminder tools use the device timezone and store the resolved instant and IANA zone. Enable notifications from the assistant’s overflow menu when needed; sign-in does not request this permission. |
 | A speaker or headphones | Used for Gemini’s spoken response. Existing platform audio routing applies. |
 
 A Google or Slack connection is not required for voice. Orbit sign-in does not grant Calendar, Gmail, Docs, Sheets, Maps, Slack, or Chrome access. Those integrations remain separate features with their own account selection, permissions, and approval flows.
@@ -22,11 +22,11 @@ A Google or Slack connection is not required for voice. Orbit sign-in does not g
 2. Choose **Create account** or **Sign in**. Sign-up accepts an optional name, email, and password. The app does not save the password.
 3. For an unverified account, show the verification page instead of voice. A failed email delivery leaves the account available, with Resend available for another attempt.
 4. Open the email link in a browser. Back in the app, **I’ve verified my email** refreshes the account and token. Verification also works if another device opens the link.
-5. Show the voice introduction once for that account on each device/browser. **Open Orbit** acknowledges it and opens the assistant; it does not turn on the microphone.
+5. Open the assistant immediately once the account is verified. There is no separate welcome/voice-introduction screen or **Open Orbit** button. Entering the assistant does not turn on the microphone.
 6. Typing from idle connects Firebase AI Logic Live with speaker playback only. Tapping Orbit/the microphone refreshes identity as needed and requests capture permission. Tapping again or **End conversation** stops it.
 7. The overflow menu identifies the signed-in account and offers **Sign out**. Sign-out stops/cancels voice and removes the visible transcript before another account can use the workspace. Pending reminder edits trigger a discard warning; sign-out clears that account’s local reminder cache/outbox and native alerts. Server-synced reminders remain in the account.
 
-Returning users use the same account on any client. An already verified account goes straight to that device's voice introduction, or the assistant if it has already been acknowledged. Forgetting the password opens a Firebase reset-link flow with a generic response that does not disclose whether an account exists.
+Returning users use the same account on any client. An already verified account goes straight to the assistant on every device, without a local acknowledgement flag. Forgetting the password opens a Firebase reset-link flow with a generic response that does not disclose whether an account exists.
 
 One Orbit account is active per app/browser session. Within that Orbit account, users can now connect multiple Google accounts through the Google accounts card after server configuration. Connections belong to Firebase UID plus an opaque connection ID; Google subject identity deduplicates reconnects. Slack connections remain planned. See [Google Workspace](google-workspace.md).
 
@@ -42,7 +42,7 @@ Account screens follow the system light/dark appearance using a shared sage, sky
 | Session persistence | Firebase SDK-managed browser persistence | Firebase SDK-managed app persistence | Refresh token in Orbit's own macOS login-keychain item; ID token in memory |
 | Startup | SDK restores account | SDK restores account | Keychain refresh token renews the session, then account details are fetched |
 | Email links | Firebase's hosted browser handler | Same hosted handler; return to app and refresh | Same hosted handler; return to app and refresh |
-| Voice introduction | Local browser flag, keyed by UID and version | App-private preference, keyed by UID and version | UserDefaults flag, keyed by UID and version |
+| After verification | Assistant opens directly | Assistant opens directly | Assistant opens directly |
 | Microphone permission | Browser site permission, localhost or HTTPS | Android runtime permission | macOS microphone permission |
 | Switching apps/tabs | Hiding the tab ends voice | Backgrounding the activity ends voice | Switching windows continues voice; hiding/closing Orbit, lock, sleep, or End voice stops it |
 | Signing out | Firebase SDK clears session; workspace unmounts and stops voice | Firebase SDK clears session; voice and transcript reset | Orbit deletes only its own refresh-token item, clears identity, and stops voice |
@@ -55,7 +55,7 @@ The Mac REST client uses the same Firebase project and creates the same kind of 
 
 The backend uses Google's token-verification library and caches public certificates according to their cache headers. Verification needs internet access but no downloaded service-account private key. `ORBIT_FIREBASE_PROJECT_ID` overrides the repository's shared project mapping when deploying the backend independently. Certificate-service failures return HTTP 503.
 
-Firebase Auth stores account identity and optional display name. The introduction marker is local per account/device. Reminders now persist separately from conversation history in the shared FastAPI SQLite store, with an account-bound local cache and pending outbox. Google connections and action records now use the same private SQLite backend with encrypted credentials and task payloads. No Firestore database or persistent conversation-history store has been added. The clients need FastAPI for reminder sync, but not just to sign in or use voice; `/api/me` is the identity boundary for subsequent shared-backend features.
+Firebase Auth stores account identity and optional display name. Legacy introduction flags are ignored and no longer read or written. Reminders now persist separately from conversation history in the shared FastAPI SQLite store, with an account-bound local cache and pending outbox. Google connections and action records now use the same private SQLite backend with encrypted credentials and task payloads. No Firestore database or persistent conversation-history store has been added. The clients need FastAPI for reminder sync, but not just to sign in or use voice; `/api/me` is the identity boundary for subsequent shared-backend features.
 
 The assistant workspace requires a verified account, but this UI gate is not a per-user billing or quota system. App Check independently protects Firebase AI Logic. Web/Android SDKs can supply Firebase Auth identity to Firebase services; the Mac REST identity currently protects Orbit's app/backend access while Live inference continues through its existing App Check flow. Server-side AI entitlements and per-user limits are separate release work.
 
@@ -111,7 +111,7 @@ The Mac emulator override is debug-only and only accepts `127.0.0.1:9099`. The w
 
 ## Still needed for a public release
 
-Use the production App Check providers and signed native builds described in [running](running.md); do not distribute the local debug tokens. Configure real deployed domains and test Firebase's verification/reset email templates and deliverability. Add published privacy/terms/support links using the actual product details; the voice introduction is product guidance, not a substitute for those policies.
+Use the production App Check providers and signed native builds described in [running](running.md); do not distribute the local debug tokens. Configure real deployed domains and test Firebase's verification/reset email templates and deliverability. Add published privacy/terms/support links using the actual product details.
 
 Account deletion/export, stronger session revocation, per-user usage controls, and provider-data retention remain release work. Google connection ownership checks are implemented; configuration and real-service acceptance remain pending. Language preferences and provider permissions remain future work. Reminder timezone is resolved in the assistant and notification permission is available from its overflow menu.
 
