@@ -72,5 +72,17 @@ try {
  const streaming=screen.request({action:'stream'});await screen.loadModel();const watch=screen.approve(streaming.requestId);await tick()
  current.revoke();inference.resolve('REVOKED PRIVATE ANSWER');await watch
  assert.equal(screen.snapshot().phase,'idle');assert.equal(screen.snapshot().answer,'')
- console.log('Screen privacy checks passed: no capture before user confirmation/model readiness, expiry/owner/ID checks, one-time approval per initialization, repeated source reuse, Done versus Stop, private tool results, and late picker/inference cancellation.')
+ // Chrome's first download can take minutes. Refresh the pending card after the
+ // user's preparation action, without granting consent or opening capture.
+ screen.dispose()
+ const download=deferred();let downloadCaptures=0
+ screen=new ScreenAwareness('user-a',async()=>{}, {...vision,load:()=>download.promise},async()=>{downloadCaptures++;throw Error('No capture during setup')},async()=>({pixels:new ArrayBuffer(16),width:2,height:2}))
+ screen.request({action:'snapshot'});const preparing=screen.loadModel()
+ const clock=Date.now
+ try {
+  Date.now=()=>clock()+120_000;download.resolve();await preparing
+  assert.ok(screen.snapshot().pending.expiresAt>Date.now())
+  assert.equal(screen.snapshot().approved,false);assert.equal(downloadCaptures,0)
+ } finally {Date.now=clock}
+ console.log('Screen privacy checks passed: no capture before user confirmation/model readiness, expiry/owner/ID checks, long-download setup without approval, one-time approval per initialization, repeated source reuse, Done versus Stop, private tool results, and late picker/inference cancellation.')
 } finally {screen?.dispose();await server.close()}

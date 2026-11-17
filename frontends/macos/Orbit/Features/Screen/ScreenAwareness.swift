@@ -129,7 +129,7 @@ struct ScreenTool: Decodable {
                 try await Task.sleep(for: .seconds(5))
             }
         } catch is CancellationError {} catch {
-            if current == epoch { sourceLost(); phase = "error"; ready = false; self.error = "Local analysis could not complete. Check the model and choose a source again; session approval is remembered. No cloud fallback is used." }
+            if current == epoch { sourceLost(); phase = "error"; ready = false; self.error = (error as NSError).domain == "OrbitLocalScreen" ? error.localizedDescription : "Apple’s local screen analysis could not complete. Check Apple Intelligence and choose a smaller text area; session approval is remembered. No cloud fallback is used." }
         }
     }
     private func installStopControl() {

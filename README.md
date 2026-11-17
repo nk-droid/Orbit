@@ -19,7 +19,7 @@ Reminders are available through typed and spoken requests on all three clients: 
 
 Android also accepts “Open Chrome,” website-opening requests, and Chrome searches through voice or text. Requests from the background show a notification to tap. See [Android app actions](docs/android-app-actions.md).
 
-Screen awareness is available through one confirmation per app session and a reusable OS source picker selection on all three clients. A separate local panel analyzes images on the capturing device, with no cloud fallback or screen content in conversation history. See [local screen awareness and model setup](docs/screen-awareness.md).
+Screen awareness is available through one confirmation per app session and a reusable OS source picker selection on all three clients. A separate local panel uses Gemini Nano through Firebase AI Logic in desktop Chrome, or Apple’s on-device model with local OCR in the Mac app. Android retains its local FastVLM model. Screen analysis has no cloud fallback or screen content in conversation history. See [local screen awareness and model setup](docs/screen-awareness.md).
 
 Reminders use the current device timezone for input and display, with UTC timestamps in storage. Read-only clock conversions also support current-time questions and Calendar requests. See [timekeeping](docs/timekeeping.md).
 

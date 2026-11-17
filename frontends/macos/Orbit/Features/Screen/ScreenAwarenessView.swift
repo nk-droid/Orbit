@@ -8,6 +8,7 @@ struct ScreenAwarenessView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack { Text(screen.pending == nil ? "Local screen awareness" : "Allow screen access for this session?").font(.headline); Spacer(); Button("Close", action: screen.finish) }
             Text("On this Mac · no cloud processing").font(.caption).foregroundStyle(.secondary)
+            Text("Apple on-device model + local OCR. Reads visible text; pictures, icons, and chart shapes are not interpreted. Requires Apple Intelligence.").font(.caption).foregroundStyle(.secondary)
             if let consent = screen.pending {
                 Text("Allow Orbit to analyze the screen/window you choose for this app session? Later screenshot and watch requests reuse this approval and source.")
                 Text("Cloud voice stops before analysis. Images and local answers are not uploaded or saved to history. Done keeps access; Stop screen access revokes it.").font(.caption)
@@ -29,5 +30,5 @@ struct ScreenAwarenessView: View {
         }.padding(22).frame(maxWidth: 560).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
     private var questionField: some View { TextField("Question for the local model", text: $screen.question).textFieldStyle(.roundedBorder).disabled(busy).accessibilityLabel("Local screen question") }
-    private var modelButton: some View { Button(screen.checking ? "Checking local model…" : screen.ready ? "Local model ready" : "Check local vision model") { screen.checkModel() }.disabled(screen.checking) }
+    private var modelButton: some View { Button(screen.checking ? "Checking Apple’s local model…" : screen.ready ? "Apple local model ready" : "Check Apple on-device model") { screen.checkModel() }.disabled(screen.checking) }
 }

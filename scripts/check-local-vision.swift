@@ -3,7 +3,7 @@ import Foundation
 
 // Generated fixture only: this executable has no screen-capture API.
 @main enum LocalVisionCheck {
-    static func main() async throws {
+    @MainActor static func main() async throws {
         let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 900, pixelsHigh: 600, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)

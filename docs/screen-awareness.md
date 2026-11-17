@@ -24,24 +24,25 @@ Frames are scaled to at most 1440 pixels on the long edge. Orbit does not create
 
 | Client | Local processing | First-use download | Capture and stop controls |
 | --- | --- | --- | --- |
-| macOS | Qwen3-VL 2B through a dedicated local-only Ollama server | About 1.9 GB | macOS screen/window picker; Orbit card and menu-bar Stop control |
-| Web | Quantized SmolVLM 500M inside a worker using WASM on the current computer | About 511 MB of model files, plus runtime | Browser source picker; Orbit card and browser sharing indicator |
+| macOS | Apple on-device Foundation Models, using text extracted by local Vision OCR | Managed by Apple Intelligence | macOS screen/window picker; Orbit card and menu-bar Stop control |
+| Web | Gemini Nano through Firebase AI Logic in desktop Chrome, `ONLY_ON_DEVICE` | Managed by Chrome; size varies | Browser source picker; Orbit card and browser sharing indicator |
 | Android | FastVLM 0.5B through LiteRT-LM inside Orbit on the phone | 1,156,342,768 bytes | Android MediaProjection source picker; Orbit card and ongoing Stop notification |
 
 ### macOS / M5 MacBook Air
 
-Install [Ollama](https://ollama.com/download/mac) if it is unavailable, then run from `orbit/`:
+Enable **System Settings → Apple Intelligence & Siri → Apple Intelligence** on an eligible Mac with macOS 26 or later. The OS downloads its model; Orbit cannot enable Apple Intelligence or trigger its download. The M5 MacBook Air meets the hardware class, but actual readiness is checked at runtime. Then run:
 
 ```sh
-./scripts/run-local-vision.sh --download
 ./scripts/run-macos.sh
 ```
 
-The runner uses `127.0.0.1:11437`, sets `OLLAMA_NO_CLOUD=1`, disables request-body debugging, and stores model weights under `.cache/local-vision/models/`. It leaves an existing Ollama instance on port 11434 and its models unchanged. Run `./scripts/run-local-vision.sh` after restarting the Mac to start Orbit’s runtime again; screen capture itself never starts automatically.
+Choose **Check Apple on-device model** in the screen card before approving capture. Unavailable-device, disabled-Apple-Intelligence, and model-preparing states have distinct messages. No Ollama server or Qwen download is used. Existing downloaded Qwen files are left untouched and unused; the old runtime-launch script has been removed.
 
-In the confirmation card, choose **Check local vision model**, then approve a capture and choose a screen or window in macOS. Orbit rejects remote model aliases, uses a fixed loopback address with redirects/proxies disabled, and unloads the inference runner after each answer. The card’s local answer stays separate from the normal voice transcript. The menu-bar **◉ Orbit screen** control is available while capture/analysis is active.
+The approved image stays in memory. Apple's Vision framework extracts its visible text locally; only that OCR text and the local question are passed to Apple's system model. OCR is bounded to 6,000 UTF-8 bytes, and answers to 192 generated tokens. A fresh model session is used for each frame, with no tools or cloud fallback. Dense or long screens may be truncated. This is **text-oriented screen awareness**: it cannot interpret pictures, icons, chart shapes, or visual layout, and empty/unreadable OCR produces an explicit error.
 
-Closing the last workspace or signing out clears session approval. Locking the Mac or sleep releases the source and clears local results; the same app initialization remembers approval but requires selecting an OS source again. Switching to another application is allowed so the chosen source can be inspected. A development rebuild may trigger the existing macOS Keychain approval for sign-in restoration; that permission is separate from screen consent.
+Firebase Apple SDK 13 removed its experimental `FirebaseAI.SystemLanguageModel` and `GenerativeModelSession` wrappers. Orbit keeps SDK 13.2.0 and uses the native `FoundationModels.LanguageModelSession(model: SystemLanguageModel.default)` API alongside Firebase AI Logic, following the current framework integration. It does **not** instantiate Firebase's cloud `GeminiLanguageModel` for private screen processing, and does not downgrade the working voice SDK. See [Firebase 13 release notes](https://firebase.google.com/support/release-notes/ios#version_1300_-_october_7_2026) and [current Foundation Models integration](https://firebase.google.com/docs/ai-logic/apple-foundation-models-framework/get-started).
+
+The macOS picker, one approval per initialization/account, Done/Stop behavior, and menu-bar Stop control remain in place. Closing the last workspace or signing out clears approval. Lock/sleep releases the source; selecting a source again reuses the same session approval. A rebuilt development executable can require a fresh Keychain approval for sign-in, separate from screen permission.
 
 ### Web on the Mac
 
@@ -49,11 +50,20 @@ Closing the last workspace or signing out clears session approval. Locking the M
 ./scripts/run-web.sh
 ```
 
-Open `http://localhost:5173`, sign in, and open the screen card from the account menu. Choose **Load local vision model** before approving capture. Public model assets download from Hugging Face before capture, and the browser caches them where supported. Clearing site storage can require downloading again. Remote model loading is disabled after initialization. Inference runs on the current computer, without an image-upload endpoint.
+Use **desktop Google Chrome** on localhost or HTTPS. Firebase's on-device web API uses Chrome's built-in Prompt API and Gemini Nano, not the Gemini Nano Banana cloud image model. Safari, Firefox, native WKWebView, and mobile browsers do not provide this supported path.
 
-Use a desktop browser that implements `getDisplayMedia`, on localhost or HTTPS. The app checks screen-sharing availability before downloading the model. Mobile browsers that lack this API should use the native Android app. A browser may let you choose a tab, window, or display; its available choices are controlled by the browser/OS. Done clears local results and keeps the source available. Stop from the card/account menu releases approval and source; the browser sharing indicator can also end the OS source. Reloading/closing the page or signing out clears approval. Device-lock and page-suspension behavior varies by browser; an ended source must be selected again. No background browser extension/service is installed.
+1. Use a recent desktop Chrome (Firebase documents 139+; Chrome's current Prompt API documentation lists the current feature rollout). On this Mac Chrome 157 is installed.
+2. Follow the [Firebase web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started): enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` if required by your Chrome version, then relaunch Chrome. Orbit does not edit browser profiles or restart your browser automatically.
+3. Sign in to Orbit, open **See my screen**, and click **Prepare Gemini Nano**. This user gesture checks image-and-English-text availability and calls Firebase's `initializeDeviceModel()`. Chrome downloads/manages the model and Orbit displays progress. `chrome://on-device-internals` shows Chrome's model status.
+4. Once ready, press **Allow screen access for this session**, then select a source in the browser picker. Preparing a model never grants screen permission. A long initial download refreshes the pending confirmation window, but still requires that explicit approval.
 
-The browser model is smaller than the native models. Expect less reliable fine text, code, tables, and dense screens. It uses a single WASM thread for broad desktop compatibility and can be slower than native inference. The UI remains in a worker-backed local mode while analysis runs.
+Chrome's [current requirements](https://developer.chrome.com/docs/ai/prompt-api#hardware_requirements) include a supported desktop OS, at least 22 GB free on the Chrome-profile volume, an eligible GPU or a CPU configuration with at least 16 GB RAM and four cores, and an unmetered connection for the initial download. Orbit checks availability instead of treating hardware specifications as proof. Model size changes with Chrome updates. Unsupported, unavailable, missing-flag, or download-error states stay local and show setup guidance. No SmolVLM fallback/download remains.
+
+Orbit uses Firebase AI Logic `InferenceMode.ONLY_ON_DEVICE` with text+image inputs and English text output. Frames become bounded in-memory JPEG inline data; no image URL or upload API is used. Responses must report `InferenceSource.ON_DEVICE`. A non-network fallback endpoint additionally prevents upload if an SDK loses its Chrome adapter. Stop aborts the Chrome sessions; late results after Stop/sign-out cannot appear. No private model question, OCR, image, or local answer is copied into Gemini Live, account sync, or graph tools.
+
+Use **Done** to close the panel and preserve session source/approval, or **Stop screen access** to release both. Chrome's sharing indicator can revoke the source independently. Reload, tab closure, or sign-out clears approval. As before, another OS source selection requires a user click when the old source has ended.
+
+Gemini Nano does not support Orbit's Gemini Live audio transport or its tool-calling assistant. Voice, ordinary typed requests, graphs, and connected-service actions keep their existing cloud Live path; only private local screen analysis switches models. This scope is the same on native macOS, where the local model is Apple's rather than Nano.
 
 ### Android / Samsung S23 FE
 
@@ -97,11 +107,13 @@ The capture service is nonsticky and has no boot receiver. Consent and projectio
 
 The implementation includes shared first-approval vectors, rejection of model-controlled approval, account/ID/initial-expiry checks, and Android single-frame/concurrent-callback checks. Session checks cover repeated screenshots after the initial card expires, source reuse, Done versus Stop, reset on new initialization/account, and OS source reconnection without a second Orbit confirmation. Web tests cover late source-picker results, canceled inference, track shutdown, and isolation from the cloud controller. Native debug/release builds and the web production build validate the platform adapters.
 
-Actual model checks passed on the Mac (Qwen3-VL), browser-model runtime (SmolVLM), and S23 FE (FastVLM), using generated images showing “Status: READY” and “Total: 42”; they did not capture a real display. The browser check runs the actual model in Node’s CPU backend; browser WASM capture/inference still needs an interactive user test. Native Mac confirmation/model-readiness/Cancel UI and Android installed-model/Cancel UI were checked without approving any capture. Actual OS capture/source selection remains for the user to approve and try. The browser-model inference check disables fetch during generation. The Swift check uses the same loopback adapter as the app. On Android, a debug-only `check_screen_model` diagnostic uses an internally generated bitmap and the imported model; it has no capture API or arbitrary image-input option.
+The Nano adapter check runs the **actual Firebase browser SDK** against a fake Chrome Prompt API with HTTP networking blocked. It verifies image routing, model availability, response origin, download progress, cancellation, and a simulated missing-SDK-adapter failure. It is not evidence that the real Nano weights ran in Chrome. This session had no connected interactive browser; real Chrome initialization/inference must be tried after the browser setup above. Previous SmolVLM and Qwen fixture results apply only to the removed implementations.
+
+The Swift generated-image check uses the same Vision OCR and Apple system-model adapter as the app, without capturing a real display. On 17 November 2026, the M5 MacBook Air passed the actual local pipeline on a generated image containing “Status: READY” and “Total: 42”; both values were verified in the model answer. Apple Intelligence was ready on this Mac. The S23 FE's existing FastVLM fixture check is unchanged. Real OS screen selection remains a user action.
 
 Local models can hallucinate and miss small text. Their answers are advisory; no actions execute from them. Current screen answers are text only, are not synchronized across devices, and cannot be followed up through the cloud voice conversation. Enter another question in the local panel or request a new screenshot/watch session; the existing session approval and source are reused.
 
-For the Mac synthetic check after starting the runtime:
+For the Mac synthetic check (Apple Intelligence must be ready):
 
 ```sh
 mkdir -p .cache
@@ -109,7 +121,7 @@ swiftc -parse-as-library frontends/macos/Orbit/Features/Screen/ScreenPolicy.swif
 .cache/check-local-vision
 ```
 
-Web consent checks: `cd frontends/web && npm run test:screen && npm run test:assistant`. The real model check is `node scripts/check-local-vision.mjs`; first generate the fixture from the repository root with `swift scripts/make-screen-fixture.swift .cache/screen-fixture.png`. It may download the public model on first run. Android policy checks run through the existing Gradle `testDebugUnitTest` task.
+Web checks: `cd frontends/web && npm run test:nano && npm run test:screen && npm run test:assistant`. The Nano adapter check uses no real screen, accounts, or network inference. Android policy checks run through the existing Gradle `testDebugUnitTest` task.
 
 ## Primary references and model revisions
 
@@ -117,5 +129,5 @@ Web consent checks: `cd frontends/web && npm run test:screen && npm run test:ass
 - [Apple system content-sharing picker](https://developer.apple.com/documentation/screencapturekit/sccontentsharingpicker)
 - [LiteRT-LM Android SDK](https://developers.google.com/edge/litert-lm/android), pinned at `0.19.1`
 - [Converted FastVLM model and license](https://huggingface.co/litert-community/FastVLM-0.5B), revision `460013246392191f8532e45e518576bb6513eace` (Apple Machine Learning Research Model License)
-- [SmolVLM model and license](https://huggingface.co/HuggingFaceTB/SmolVLM-500M-Instruct), revision `753c1752602b5e739af7a7fa6947a635051897a3`; Transformers.js `3.8.1`, ONNX q8
-- [Ollama Qwen3-VL 2B](https://ollama.com/library/qwen3-vl:2b) and [local-only configuration](https://github.com/ollama/ollama/blob/main/docs/faq.mdx)
+- [Firebase on-device web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started) and [Chrome Prompt API](https://developer.chrome.com/docs/ai/prompt-api)
+- [Apple Foundation Models](https://developer.apple.com/documentation/foundationmodels) and [Vision](https://developer.apple.com/documentation/vision)

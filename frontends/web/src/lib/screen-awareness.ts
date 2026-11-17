@@ -1,5 +1,6 @@
 import config from '../../../../shared/config/screen-awareness.json'
 import { screenRequest, validConsent, type ScreenConsent, type ScreenMode } from './screen-policy'
+import { NanoVision } from './nano-vision'
 
 export interface LocalFrame { pixels: ArrayBuffer; width: number; height: number }
 export interface LocalVision { load(progress: (value: number) => void): Promise<void>; infer(frame: LocalFrame, question: string): Promise<string>; close(): void }
@@ -8,33 +9,6 @@ export interface ScreenState {
   pending: ScreenConsent | null; mode: ScreenMode | null; ready: boolean; loading: boolean; progress: number
   approved: boolean; sourceReady: boolean; question: string; answer: string; error: string; frames: number
 }
-class WorkerVision implements LocalVision {
-  private worker: Worker | null = null
-  private seq = 0
-  private waiting = new Map<number, { resolve: (value: any) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>()
-  private progress: (value: number) => void = () => {}
-  private request(type: string, args: object = {}, transfer: Transferable[] = []): Promise<any> {
-    if (!this.worker) {
-      this.worker = new Worker(new URL('./screen-vision.worker.ts', import.meta.url), { type: 'module' })
-      this.worker.onmessage = ({ data }) => {
-        if (typeof data.progress === 'number') { this.progress(data.progress); return }
-        const pending = this.waiting.get(data.id); if (!pending) return
-        clearTimeout(pending.timer); this.waiting.delete(data.id)
-        if (data.error) pending.reject(Error(data.error)); else pending.resolve(data)
-      }
-      this.worker.onerror = () => this.close()
-    }
-    const id = ++this.seq
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => { this.waiting.delete(id); reject(Error('Local model timed out. Stop and try again.')); this.close() }, type === 'load' ? 900_000 : 90_000)
-      this.waiting.set(id, { resolve, reject, timer }); this.worker!.postMessage({ id, type, ...args }, transfer)
-    })
-  }
-  async load(progress: (value: number) => void) { this.progress = progress; await this.request('load') }
-  async infer(frame: LocalFrame, question: string) { return (await this.request('infer', { ...frame, question }, [frame.pixels])).answer as string }
-  close() { this.worker?.terminate(); this.worker = null; for (const pending of this.waiting.values()) { clearTimeout(pending.timer); pending.reject(Error('Local analysis stopped.')) }; this.waiting.clear() }
-}
-
 const initial = (): ScreenState => ({ phase: 'idle', pending: null, mode: null, approved: false, sourceReady: false, question: '', ready: false, loading: false, progress: 0, answer: '', error: '', frames: 0 })
 export class ScreenAwareness {
   private state = initial()
@@ -43,7 +17,7 @@ export class ScreenAwareness {
   private stream: MediaStream | null = null
   private timer: ReturnType<typeof setTimeout> | null = null
   private busy = false
-  constructor(private owner: string, private stopCloud: () => Promise<void>, private vision: LocalVision = new WorkerVision(), private capture: (options: DisplayMediaStreamOptions) => Promise<MediaStream> = options => navigator.mediaDevices.getDisplayMedia(options), private readFrame?: () => Promise<LocalFrame>) {}
+  constructor(private owner: string, private stopCloud: () => Promise<void>, private vision: LocalVision = new NanoVision(), private capture: (options: DisplayMediaStreamOptions) => Promise<MediaStream> = options => navigator.mediaDevices.getDisplayMedia(options), private readFrame?: () => Promise<LocalFrame>) {}
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private publish(patch: Partial<ScreenState>) { this.state = { ...this.state, ...patch }; this.listeners.forEach(listener => listener()) }
@@ -78,7 +52,14 @@ export class ScreenAwareness {
     if (!this.readFrame && typeof navigator.mediaDevices?.getDisplayMedia !== 'function') { this.publish({ error: 'This browser cannot share its screen. Use a supported desktop browser or the native Orbit app.' }); return }
     const epoch = this.generation
     this.publish({ loading: true, error: '' })
-    try { await this.vision.load(progress => { if (epoch === this.generation) this.publish({ progress }) }); if (epoch === this.generation) this.publish({ ready: true, progress: 100 }) }
+    try {
+      await this.vision.load(progress => { if (epoch === this.generation) this.publish({ progress }) })
+      if (epoch === this.generation) this.publish({ ready: true, progress: 100,
+        // Chrome's first download can outlast the original request. The user's
+        // preparation action refreshes the pending card, never grants approval.
+        pending: this.state.pending ? { ...this.state.pending, expiresAt: Date.now() + config.consentSeconds * 1000 } : null,
+      })
+    }
     catch (error) { if (epoch === this.generation) this.publish({ error: error instanceof Error ? error.message : 'Local model could not load.' }) }
     finally { if (epoch === this.generation) this.publish({ loading: false }) }
   }

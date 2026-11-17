@@ -16,10 +16,10 @@
     "test:time": "node scripts/check-device-time.mjs",
     "test:browser": "node scripts/check-browser.mjs",
     "test:screen": "node scripts/check-screen.mjs",
-    "test:charts": "node scripts/check-chart-render.mjs"
+    "test:charts": "node scripts/check-chart-render.mjs",
+    "test:nano": "node scripts/check-nano.mjs"
   },
   "dependencies": {
-    "@huggingface/transformers": "3.8.1",
     "@js-temporal/polyfill": "^0.5.1",
     "firebase": "^13.3.0",
     "react": "^19.2.0",
