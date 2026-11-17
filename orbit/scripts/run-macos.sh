@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ORBIT_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+MACOS_DIR="$ORBIT_ROOT/frontends/macos"
+APP_DIR="$MACOS_DIR/dist/Orbit.app"
+export CLANG_MODULE_CACHE_PATH="$MACOS_DIR/.build/ModuleCache"
+export SWIFTPM_MODULECACHE_OVERRIDE="$MACOS_DIR/.build/ModuleCache"
+
+swift build --package-path "$MACOS_DIR" --cache-path "$MACOS_DIR/.build/cache" --configuration debug
+BIN_DIR="$(swift build --package-path "$MACOS_DIR" --cache-path "$MACOS_DIR/.build/cache" --configuration debug --show-bin-path)"
+mkdir -p "$APP_DIR/Contents/MacOS" "$APP_DIR/Contents/Resources"
+cp "$BIN_DIR/Orbit" "$APP_DIR/Contents/MacOS/Orbit"
+cp "$ORBIT_ROOT/shared/design/Orbit.icns" "$APP_DIR/Contents/Resources/Orbit.icns"
+cp "$MACOS_DIR/Support/Info.plist" "$APP_DIR/Contents/Info.plist"
+cp "$MACOS_DIR/Support/GoogleService-Info.plist" "$APP_DIR/Contents/Resources/GoogleService-Info.plist"
+cp "$MACOS_DIR/Support/FirebaseDebug.plist" "$APP_DIR/Contents/Resources/FirebaseDebug.plist"
+cp "$ORBIT_ROOT/shared/config/voice.json" "$APP_DIR/Contents/Resources/Voice.json"
+cp "$ORBIT_ROOT/shared/design/glass.json" "$APP_DIR/Contents/Resources/Glass.json"
+cp "$ORBIT_ROOT/shared/config/service.json" "$APP_DIR/Contents/Resources/Service.json"
+cp "$ORBIT_ROOT/shared/config/reminder-tool.json" "$APP_DIR/Contents/Resources/ReminderTool.json"
+cp "$ORBIT_ROOT/shared/config/workspace-tool.json" "$APP_DIR/Contents/Resources/WorkspaceTool.json"
+cp "$ORBIT_ROOT/shared/config/card-tool.json" "$APP_DIR/Contents/Resources/CardTool.json"
+cp "$ORBIT_ROOT/shared/config/browser-tool.json" "$APP_DIR/Contents/Resources/BrowserTool.json"
+cp "$ORBIT_ROOT/shared/config/screen-awareness.json" "$APP_DIR/Contents/Resources/ScreenAwareness.json"
+mkdir -p "$APP_DIR/Contents/Resources/Fonts"
+cp "$ORBIT_ROOT/shared/design/fonts/"* "$APP_DIR/Contents/Resources/Fonts/"
+codesign --force --sign - "$APP_DIR"
+
+# Register the explicit, user-confirmed web-to-native browser handoff, even for --build-only.
+LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
+if [[ -x "$LSREGISTER" ]]; then "$LSREGISTER" -f "$APP_DIR"; fi
+
+printf 'Built %s\n' "$APP_DIR"
+if [[ "${1:-}" == "--check-chart" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --chart
+elif [[ "${1:-}" == "--check-sustained" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --sustained
+elif [[ "${1:-}" == "--check-cards" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --cards
+elif [[ "${1:-}" == "--check-typed" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --typed
+elif [[ "${1:-}" == "--check-voice" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py"
+elif [[ "${1:-}" == "--check-auth" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --auth
+elif [[ "${1:-}" == "--check-audio" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --audio
+elif [[ "${1:-}" != "--build-only" ]]; then
+    if pgrep -x Orbit >/dev/null; then
+        printf 'Orbit is already running. Quit and reopen it to load this newly built executable and tool definitions.\n'
+    fi
+    open "$APP_DIR"
+fi

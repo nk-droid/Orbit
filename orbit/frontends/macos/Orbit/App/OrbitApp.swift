@@ -1,0 +1,261 @@
+import Combine
+import SwiftUI
+import AppKit
+
+@main
+enum OrbitLauncher {
+    @MainActor static func main() async {
+        #if DEBUG
+        if CommandLine.arguments.contains("--check-browser") {
+            do { let count = try ChromeActions.checkConfiguration(); print("ORBIT_BROWSER_NATIVE_CHECK success: bundled tool, Chrome discovery, \(count) local profile(s), Guest/profile queue validation, and OS handoff registration passed; nothing opened, microphone off.") }
+            catch { print("ORBIT_BROWSER_NATIVE_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--preview-design") { OrbitTypography.register(); OrbitDesignPreviewApp.main(); return }
+        if CommandLine.arguments.contains("--check-chart") {
+            do { let bytes = try await VoiceSession.checkTypedInput(showChart: true); print("ORBIT_CHART_CHECK success: real Gemini Live generated a validated chart with the requested numbers and \(bytes) PCM bytes; microphone off, playback muted, no external actions.") }
+            catch { print("ORBIT_CHART_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-cards") {
+            do { let bytes = try await VoiceSession.checkTypedInput(showCard: true); print("ORBIT_CARDS_CHECK success: the native Live controller displayed a validated checklist and received \(bytes) PCM bytes with capture off and playback muted.") }
+            catch { print("ORBIT_CARDS_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-sustained") {
+            do { let bytes = try await VoiceSession.checkTypedInput(sustained: true); print("ORBIT_SUSTAINED_CHECK success: sustained speech completed with its final word and \(bytes) PCM bytes through the native buffered player; microphone off, playback muted.") }
+            catch { print("ORBIT_SUSTAINED_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-typed") {
+            do { let bytes = try await VoiceSession.checkTypedInput(); print("ORBIT_TYPED_CHECK success: typed input from idle received \(bytes) PCM bytes and a transcript, with microphone capture off; playback muted.") }
+            catch { print("ORBIT_TYPED_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-auth") {
+            do { try await AccountStore.checkAuthentication(); print("ORBIT_AUTH_CHECK success: signup, signin, email verification, password reset, refresh, signout, and app-owned keychain storage passed.") }
+            catch { print("ORBIT_AUTH_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-audio") {
+            do {
+                let report = try await LiveAudioIO.checkHardware()
+                print("ORBIT_AUDIO_CHECK success: captured \(report.frames) frames / \(report.bytes) PCM bytes, peak=\(report.peak); audio discarded locally.")
+            } catch {
+                print("ORBIT_AUDIO_CHECK failure: \(error.localizedDescription)")
+                exit(1)
+            }
+            return
+        }
+        if CommandLine.arguments.contains("--check-voice") {
+            do {
+                let bytes = try await VoiceSession.checkConnection()
+                print("ORBIT_VOICE_CHECK success: received \(bytes) bytes of PCM audio from the native Live SDK.")
+            } catch {
+                // The runner captures SDK logs privately and prints only this result.
+                print("ORBIT_VOICE_CHECK failure: \(error.localizedDescription)")
+                exit(1)
+            }
+            return
+        }
+        #endif
+        OrbitTypography.register()
+        OrbitApp.main()
+    }
+}
+
+struct OrbitApp: App {
+    @StateObject private var account = AccountStore()
+    @StateObject private var reminders = ReminderStore()
+    @StateObject private var browser = ChromeActions.shared
+    @StateObject private var screen = ScreenAwareness.shared
+    @StateObject private var browserAlerts = BrowserAlerts()
+    var body: some Scene {
+        WindowGroup("Orbit") {
+            AccountGate(account: account) { OrbitWorkspace(account: account, reminders: reminders, browser: browser, screen: screen).id(account.user?.id) }
+                .onOpenURL { url in
+                    Task { @MainActor in
+                    do {
+                        for _ in 0..<100 { if !account.restoring { break }; try await Task.sleep(for: .milliseconds(100)) }
+                        guard account.user?.emailVerified == true else { throw ChromeRequest.failure("Sign in to the Mac Orbit app, then tap the browser request in Orbit web again.") }
+                        let request = try ChromeRequest.fromHandoff(url)
+                        browser.cancelQueued()
+                        // External links are reviewed locally before executing, including the resolved profile.
+                        browserAlerts.request = request
+                    } catch { browserAlerts.error = error.localizedDescription }
+                    }
+                }
+                .sheet(isPresented: Binding(get: { browserAlerts.request != nil }, set: { if !$0 { browserAlerts.request = nil } })) {
+                    VStack(alignment: .leading, spacing: 18) {
+                        Text("Open Chrome from Orbit web?").font(.headline)
+                        if let request = browserAlerts.request {
+                            Text((try? browser.describe(request)) ?? "Chrome target unavailable. Cancel and ask Orbit to list Chrome profiles.").textSelection(.enabled)
+                            Text("Only continue if you requested this browser action.").foregroundStyle(.secondary)
+                            HStack { Button("Cancel") { browserAlerts.request = nil }; Button("Continue") {
+                                do {
+                                    guard account.user?.emailVerified == true else { throw ChromeRequest.failure("Sign in to Orbit first.") }
+                                    if request.action == "profiles" { browserAlerts.profileListRequested = UUID() }
+                                    else { try browser.launch(request) }
+                                } catch { browserAlerts.error = error.localizedDescription }
+                                browserAlerts.request = nil
+                            }.keyboardShortcut(.defaultAction) }
+                        }
+                    }.padding(28).frame(width: 470)
+                }
+                .alert("Chrome request", isPresented: Binding(get: { !browserAlerts.error.isEmpty }, set: { if !$0 { browserAlerts.error = "" } })) { Button("OK") { browserAlerts.error = "" } } message: { Text(browserAlerts.error) }
+                .onChange(of: browserAlerts.profileListRequested) { NotificationCenter.default.post(name: .init("OrbitShowChromeProfiles"), object: nil) }
+                .onChange(of: account.user?.id) { browser.reset(); browserAlerts.request = nil }
+                .preferredColorScheme(.dark)
+                .font(OrbitTypography.body())
+                .foregroundStyle(OrbitGlassDesign.color("ink"))
+                .tint(OrbitGlassDesign.color("accent"))
+                .task(id: "\(account.restoring)-\(account.user?.id ?? "")-\(account.user?.emailVerified ?? false)") { screen.activate(account.user?.emailVerified == true ? account.user?.id : nil); await reminders.activate(account) }
+                .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in reminders.refreshDeviceTime() }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in reminders.refreshDeviceTime() }
+        }
+        .defaultSize(width: 1100, height: 760)
+    }
+}
+
+@MainActor private final class BrowserAlerts: ObservableObject {
+    @Published var request: ChromeRequest?
+    @Published var error = ""
+    @Published var profileListRequested = UUID()
+}
+
+@MainActor private final class WorkspaceModel: ObservableObject {
+    let windowID = UUID()
+    @Published var input = ""
+    @Published var notice = ""
+}
+
+@MainActor private struct OrbitWorkspace: View {
+    @ObservedObject var account: AccountStore
+    @ObservedObject var reminders: ReminderStore
+    @ObservedObject var browser: ChromeActions
+    @ObservedObject var screen: ScreenAwareness
+    @StateObject private var model = WorkspaceModel()
+    @StateObject private var voice = VoiceSession()
+    @StateObject private var cards = TaskCardStore()
+    @StateObject private var workspace = WorkspaceStore()
+    @Environment(\.scenePhase) private var scenePhase
+    private var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
+    private var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") } }
+    private var displayPhase: String { screen.privateMode ? screen.phase == "analyzing" ? "working" : "approval" : awaiting && ["idle", "standby", "listening"].contains(voice.phase) ? "approval" : voice.phase }
+    private var stateLabel: String { screen.privateMode ? "Local screen mode" : displayPhase == "approval" ? "Awaiting review" : voice.phase == "error" ? "Needs attention" : voice.phase.capitalized }
+    var body: some View {
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                toolbar(wide: geometry.size.width >= 720)
+                Group {
+                    if screen.privateMode { ScrollView { ScreenAwarenessView(screen: screen, stopCloud: voice.stop).padding(28) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    else if cards.visible.isEmpty { presence(compact: false).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    else if geometry.size.width >= 900 {
+                        HStack(spacing: 36) {
+                            presence(compact: false).frame(maxWidth: .infinity)
+                            ScrollView { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop).padding(.vertical, 24) }.frame(maxWidth: 560)
+                        }.padding(.horizontal, 32).frame(maxWidth: 1380, maxHeight: .infinity)
+                    } else {
+                        ScrollView { VStack(spacing: 24) { presence(compact: true); TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }.frame(maxWidth: .infinity).padding(24) }
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                TaskCardShelfView(store: cards)
+                commandDock(wide: geometry.size.width >= 700)
+            }
+        }
+        .background { OrbitGlassBackdrop() }
+        .tint(OrbitGlassDesign.color("accent"))
+        .frame(minWidth: 400, minHeight: 520)
+        .task { workspace.activate(account, cards: cards) }
+        .onAppear { screen.attachWindow(model.windowID) }
+        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop() }
+        .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
+        .onChange(of: account.user?.id) { voice.reset(); cards.clear(); model.input = ""; model.notice = "" }
+        .onChange(of: account.user?.emailVerified) { voice.reset() }
+        .onChange(of: scenePhase) { if scenePhase == .background { voice.stop() } }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in voice.stop() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in voice.stop(); screen.sourceLost() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in voice.stop(); screen.sourceLost() }
+        .onReceive(NotificationCenter.default.publisher(for: .init("OrbitOpenReminders"))) { notification in
+            if let id = notification.object as? String, let item = reminders.items.first(where: { $0.id == id }) { model.notice = "Reminder: \(item.title) — \(item.dueLabel)" }
+            else { model.notice = "Ask Orbit about your reminders." }
+        }
+    }
+    private func toolbar(wide: Bool) -> some View {
+        HStack(spacing: 18) {
+            HStack(spacing: 12) { OrbitLogo().frame(width: 26, height: 26); Text("ORBIT").font(OrbitTypography.title(12)).tracking(2.4) }
+            Spacer()
+            if wide {
+            HStack(spacing: 7) {
+                Circle().fill(OrbitGlassDesign.color(displayPhase == "approval" ? "warm" : "accent")).frame(width: 5, height: 5)
+                Text("VOICE").foregroundStyle(.secondary)
+                Text(stateLabel.uppercased())
+            }.font(OrbitTypography.mono(9))
+            }
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text((wide ? context.date.formatted(.dateTime.day().month(.abbreviated)) + "   " : "") + context.date.formatted(date: .omitted, time: .shortened)).font(OrbitTypography.mono(10)).foregroundStyle(.secondary)
+            }
+            Button { Task { await workspace.refresh(show: true) } } label: { Image(systemName: "slider.horizontal.3").frame(width: 26, height: 30) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Google accounts and tasks")
+            Menu {
+                Text(account.user?.email ?? "Orbit account")
+                Button("Google accounts and tasks") { Task { await workspace.refresh(show: true) } }
+                Button("See my screen") { _ = screen.tool(["action": "snapshot"]) }
+                Button("Watch my screen") { _ = screen.tool(["action": "stream"]) }
+                if screen.approved { Button("Stop screen access", action: screen.stop) }
+                Button("Open Chrome") { browser.openFromMenu() }
+                Button("Open Chrome as Guest") { browser.openFromMenu(guest: true) }
+                Button("Chrome profiles") { browser.showProfiles(cards) }
+                Button("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }
+                Toggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
+                Button("Enable notifications") { Task { await reminders.enableAlerts(); model.notice = reminders.message } }
+                Button("Sync saved changes") { Task { await reminders.sync(); model.notice = reminders.online ? "Saved changes synced." : "Offline. Changes stay on this device until synced." } }
+                if voice.active { Button("End conversation") { voice.stop() } }
+                if !cards.cards.isEmpty { Button("Clear task cards") { cards.clear() } }
+                Divider()
+                Button("Sign out") { if reminders.maySignOut() { screen.stop(); voice.reset(); account.perform { try account.signOut() } } }
+            } label: {
+                Text(String((account.user?.email ?? "O").prefix(1)).uppercased()).font(OrbitTypography.mono(10)).frame(width: 28, height: 28).overlay(Circle().stroke(OrbitGlassDesign.color("accent").opacity(0.5), lineWidth: 1))
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Account and controls")
+        }.padding(.horizontal, 22).frame(height: 54).overlay(alignment: .bottom) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
+    }
+    private func presence(compact: Bool) -> some View {
+        VStack(spacing: 0) {
+            if !compact { Text("PERSONAL ASSISTANT").font(OrbitTypography.mono(9)).tracking(2.5).foregroundStyle(.secondary).padding(.bottom, 36) }
+            Button(action: toggleVoice) { OrbitPresence(phase: displayPhase).frame(width: compact ? 112 : 256, height: compact ? 112 : 256) }
+                .buttonStyle(.plain).accessibilityLabel(running ? "Stop Orbit and turn off microphone" : "Talk to Orbit").help(running ? "Stop conversation" : "Talk to Orbit")
+            Text(stateLabel.uppercased()).font(OrbitTypography.title(compact ? 11 : 13)).tracking(3).foregroundStyle(OrbitGlassDesign.color(displayPhase == "approval" ? "warm" : displayPhase == "error" ? "alert" : "accent")).padding(.top, compact ? 18 : 35)
+            ScrollView {
+                if let error = voice.error ?? account.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")).font(OrbitTypography.body()).textSelection(.enabled) }
+                else if !voice.reply.isEmpty { Text(voice.reply).font(OrbitTypography.title(compact ? 14 : 17)).textSelection(.enabled).padding(.leading, 14).frame(maxWidth: .infinity, alignment: .leading).overlay(alignment: .leading) { Rectangle().fill(OrbitGlassDesign.color("accent").opacity(0.55)).frame(width: 1) } }
+                else { Text("Type a thought. Or tap Orbit to talk.").font(OrbitTypography.body(14)).foregroundStyle(.secondary) }
+            }.multilineTextAlignment(voice.reply.isEmpty ? .center : .leading).frame(maxWidth: 450).frame(maxHeight: voice.reply.isEmpty && voice.error == nil ? 32 : compact ? 80 : 150).padding(.top, compact ? 12 : 20)
+            if browser.needsProfileAccess { Button("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }.controlSize(.small).padding(.top, 12) }
+            if !browser.message.isEmpty { Text(browser.message).font(OrbitTypography.body(11)).foregroundStyle(.secondary).textSelection(.enabled).padding(.top, 12) }
+            if !model.notice.isEmpty || !reminders.message.isEmpty { Text(model.notice.isEmpty ? reminders.message : model.notice).font(OrbitTypography.body(11)).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled).padding(.top, 14) }
+            if let conflict = reminders.queue.first(where: { $0.error != nil }) {
+                Text(conflict.error ?? "A saved change needs review.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).padding(.top, 12)
+                Button("Use latest saved version") { do { try reminders.discard(conflict.id) } catch { model.notice = error.localizedDescription } }.controlSize(.small)
+            }
+        }.padding(.horizontal, 24).padding(.vertical, compact ? 8 : 24)
+    }
+    private func commandDock(wide: Bool) -> some View {
+        HStack(spacing: 17) {
+            if wide {
+                OrbitPresence(phase: displayPhase, small: true).frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 5) { Text(stateLabel.uppercased()).font(OrbitTypography.title(11)).tracking(1.5).foregroundStyle(OrbitGlassDesign.color(displayPhase == "approval" ? "warm" : "accent")); Text(voice.microphoneLabel).font(OrbitTypography.body(11)).foregroundStyle(.secondary) }.frame(width: 144, alignment: .leading)
+            }
+            HStack(spacing: 8) {
+                TextField("Type to Orbit, or just say it…", text: $model.input).disabled(screen.privateMode).font(OrbitTypography.body()).textFieldStyle(.plain).onSubmit(sendTyped).accessibilityLabel("Message Orbit")
+                Button(action: toggleVoice) { Image(systemName: voice.micOn ? "mic.slash" : "mic").frame(width: 34, height: 34) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color(voice.micOn ? "warm" : "accent")).accessibilityLabel(running ? "End conversation" : "Use microphone")
+                Button(action: sendTyped) { Image(systemName: "arrow.right").frame(width: 34, height: 34).background(OrbitGlassDesign.color("accent"), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(OrbitGlassDesign.color("canvas")) }.buttonStyle(.plain).disabled(screen.privateMode || model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.busy).accessibilityLabel("Send message")
+            }.padding(.leading, 16).padding(.trailing, 6).frame(height: 48).background(OrbitGlassDesign.color("canvas").opacity(0.7), in: RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(OrbitGlassDesign.color("accent").opacity(0.28), lineWidth: 1))
+        }.padding(.horizontal, 22).padding(.vertical, 13).background(OrbitGlassDesign.color("surface").opacity(0.38)).overlay(alignment: .top) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
+    }
+    private func toggleVoice() { guard !screen.privateMode else { return }; if running { voice.stop() } else { voice.start(reminders: reminders, cards: cards, workspace: workspace) { try await account.prepareVoice() } } }
+    private func sendTyped() {
+        if let mode = ScreenPolicy.intent(model.input) { _ = screen.tool(["action": mode, "question": model.input]); model.input = ""; return }
+        guard !screen.privateMode, !voice.busy, !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let value = model.input
+        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = "" }) { try await account.prepareVoice() }
+    }
+}

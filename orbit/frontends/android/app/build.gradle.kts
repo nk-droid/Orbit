@@ -1,0 +1,128 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.Properties
+import org.gradle.api.tasks.testing.Test
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.gms.google-services")
+}
+
+val voiceConfig = JsonSlurper().parse(rootProject.file("../../shared/config/voice.json")) as Map<*, *>
+val glassTheme = JsonSlurper().parse(rootProject.file("../../shared/design/glass.json"))
+val serviceConfig = JsonSlurper().parse(rootProject.file("../../shared/config/service.json")) as Map<*, *>
+val workspaceTool = JsonSlurper().parse(rootProject.file("../../shared/config/workspace-tool.json"))
+val screenTool = JsonSlurper().parse(rootProject.file("../../shared/config/screen-awareness.json"))
+val browserTool = JsonSlurper().parse(rootProject.file("../../shared/config/browser-tool.json"))
+val cardTool = JsonSlurper().parse(rootProject.file("../../shared/config/card-tool.json"))
+val reminderTool = JsonSlurper().parse(rootProject.file("../../shared/config/reminder-tool.json"))
+val debugProperties = Properties().apply {
+    val file = rootProject.file("firebase-debug.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
+}
+
+android {
+    namespace = "com.orbit.app"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.orbit.app"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 2
+        versionName = "0.2.0"
+        // Keep the phone APK small. Override with -PorbitAbis=x86_64 for an emulator.
+        ndk { abiFilters += providers.gradleProperty("orbitAbis").orElse("arm64-v8a").get().split(",") }
+        buildConfigField("boolean", "VOICE_PROTECT_REPLIES", voiceConfig["protectSpeakerReplies"].toString())
+        buildConfigField("int", "VOICE_ECHO_GUARD_MS", voiceConfig["replyEchoGuardMs"].toString())
+        buildConfigField("int", "VOICE_MAX_OUTPUT_TOKENS", voiceConfig["maxOutputTokens"].toString())
+        buildConfigField("int", "VOICE_PLAYBACK_BUFFER_MS", voiceConfig["playbackBufferMs"].toString())
+        buildConfigField("String", "LIVE_MODEL", JsonOutput.toJson(voiceConfig["model"]))
+        buildConfigField("String", "LIVE_VOICE", JsonOutput.toJson(voiceConfig["voice"]))
+        buildConfigField("String", "VOICE_INSTRUCTION", JsonOutput.toJson(voiceConfig["systemInstruction"]))
+        buildConfigField("String", "GLASS_THEME", JsonOutput.toJson(JsonOutput.toJson(glassTheme)))
+        buildConfigField("String", "API_BASE_URL", JsonOutput.toJson(serviceConfig["android"]))
+        buildConfigField("String", "REMINDER_TOOL", JsonOutput.toJson(JsonOutput.toJson(reminderTool)))
+        buildConfigField("String", "WORKSPACE_TOOL", JsonOutput.toJson(JsonOutput.toJson(workspaceTool)))
+        buildConfigField("String", "SCREEN_TOOL", JsonOutput.toJson(JsonOutput.toJson(screenTool)))
+        buildConfigField("String", "BROWSER_TOOL", JsonOutput.toJson(JsonOutput.toJson(browserTool)))
+        buildConfigField("String", "CARD_TOOL", JsonOutput.toJson(JsonOutput.toJson(cardTool)))
+    }
+
+    buildTypes {
+        getByName("debug") {
+            val token = debugProperties.getProperty("appCheckDebugToken", "")
+            resValue("string", "firebase_app_check_debug_token", token)
+        }
+    }
+    sourceSets.getByName("main").res.srcDir(layout.buildDirectory.dir("generated/orbit-fonts/res").get().asFile)
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/orbit-fonts/assets").get().asFile)
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/wake-assets").get().asFile)
+    buildFeatures { compose = true; buildConfig = true; resValues = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+}
+
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.08.01"))
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("com.patrykandpatrick.vico:compose:3.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4")
+    implementation("net.java.dev.jna:jna:5.18.1@aar")
+    implementation("com.alphacephei:vosk-android:0.3.75@aar")
+    implementation("com.google.ai.edge.litertlm:litertlm-android:0.19.1")
+    // Explicit Nano installation/availability experiment; never a cloud fallback.
+    debugImplementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
+    testImplementation("junit:junit:4.13.2")
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-auth")
+    debugImplementation("com.google.firebase:firebase-appcheck-debug")
+    releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")
+}
+
+val syncOrbitFonts by tasks.registering(Copy::class) {
+    from(rootProject.file("../../shared/design/fonts")) { include("*.ttf") }
+    into(layout.buildDirectory.dir("generated/orbit-fonts/res/font"))
+}
+val syncOrbitFontLicenses by tasks.registering(Copy::class) {
+    from(rootProject.file("../../shared/design/fonts")) { include("*-LICENSE.txt") }
+    into(layout.buildDirectory.dir("generated/orbit-fonts/assets/fonts"))
+}
+tasks.named("preBuild").configure { dependsOn(syncOrbitFonts, syncOrbitFontLicenses) }
+
+val prepareWakeModel by tasks.registering(Exec::class) {
+    val script = rootProject.file("../../scripts/prepare-wake-model.py")
+    inputs.file(script)
+    outputs.dir(layout.buildDirectory.dir("generated/wake-assets/wake-model"))
+    commandLine("python3", script.absolutePath)
+}
+tasks.named("preBuild").configure { dependsOn(prepareWakeModel) }
+tasks.withType<Test>().configureEach {
+    val chartFixtures = rootProject.file("../../shared/fixtures/charts.json")
+    inputs.file(chartFixtures)
+    systemProperty("orbit.chartFixtures", chartFixtures.absolutePath)
+    val screenFixtures = rootProject.file("../../shared/fixtures/screen-consent.json")
+    inputs.file(screenFixtures)
+    systemProperty("orbit.screenFixtures", screenFixtures.absolutePath)
+    val browserFixtures = rootProject.file("../../shared/fixtures/browser-requests.json")
+    inputs.file(browserFixtures)
+    systemProperty("orbit.browserFixtures", browserFixtures.absolutePath)
+    val fixtures = rootProject.file("../../shared/fixtures/timezones.json")
+    inputs.file(fixtures)
+    systemProperty("orbit.timeFixtures", fixtures.absolutePath)
+}

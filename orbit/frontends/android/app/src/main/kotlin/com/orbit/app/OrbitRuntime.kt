@@ -1,0 +1,277 @@
+package com.orbit.app
+
+import android.Manifest
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
+import androidx.compose.runtime.*
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.*
+
+/** Process-scoped state, kept alive by a user-started foreground service when listening. */
+class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
+    override val viewModelStore = ViewModelStore()
+    private val provider = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(application))
+    val voice = provider[VoiceViewModel::class.java]
+    val reminders = provider[RemindersViewModel::class.java]
+    val cards = TaskCardStore()
+    var workspace by mutableStateOf<WorkspaceStore?>(null); private set
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val preferences = application.getSharedPreferences("orbit-listening", 0)
+    private val wakeResume = WakeResumeStore(application)
+    var backgroundEnabled by mutableStateOf(preferences.getBoolean("background", false)); private set
+    var wakeArmed by mutableStateOf(false); private set
+    var wakeState by mutableStateOf("off"); private set
+    var listeningError by mutableStateOf<String?>(null); private set
+    var transitioning by mutableStateOf(false); private set
+    private val wake = WakeWordEngine(application, scope)
+    private val chrome = ChromeActions(application)
+    private var operation: Job? = null
+    private var owner: String? = null
+    private var uiVisible = false
+    private var workspaceWatching = false
+    private var consentCheckAt = 0L
+    private var service: BackgroundVoiceService? = null
+    private var serviceRequested = false
+    private var whenReady: (() -> Unit)? = null
+    private var startDeadline: Job? = null
+    private var lastNotification = ""
+    private var chromeReadyAt: Long? = null
+    private var stopping = false
+    private val auth = FirebaseAuth.getInstance()
+    val screen = ScreenAwareness(application, scope)
+    private val accountListener = FirebaseAuth.IdTokenListener {
+        val next = auth.currentUser?.takeIf { it.isEmailVerified }?.uid
+        if (next != owner) {
+            // Initial identity attachment has no old session to stop. A real account change does.
+            if (owner != null) { screen.stop(); stopAll() }
+            voice.reset(); cards.clear(); workspace?.close()
+            owner = next; workspace = next?.let { WorkspaceStore(it, cards) }
+            workspaceWatching = false; syncWorkspacePolling()
+        }
+    }
+    val microphoneLabel get() = when {
+        voice.active -> voice.microphoneLabel
+        wakeState == "loading" -> "Preparing Hey Orbit…"
+        wakeState == "armed" -> "Hey Orbit · on device"
+        else -> voice.microphoneLabel
+    }
+
+    init {
+        screen.pauseCloud = { stopAll() }
+        voice.screenTool = { screen.request(it) }
+        voice.chromeTool = { chrome.request(it, uiVisible) }
+        voice.onTurnInterrupted = { chrome.cancelQueued() }
+        // Audio-focus loss ends all listening, including wake re-arming after a phone call.
+        voice.onAudioFocusLost = { stopAll(); listeningError = "Listening stopped because another app needs audio. Start it again when ready." }
+        auth.addIdTokenListener(accountListener)
+        scope.launch {
+            while (isActive) {
+                delay(250)
+                if (stopping || transitioning || serviceRequested) continue
+                if (screen.privateMode && (voice.phase in listOf("idle", "standby", "listening", "error")) && (voice.active || wakeArmed || service != null)) stopAll()
+                if (voice.phase == "error") chrome.cancelQueued()
+                if (chrome.hasQueued && voice.phase in listOf("standby", "listening")) {
+                    // Require a stable drained state: an IO playback worker may still be accepting its first packet.
+                    val now = SystemClock.elapsedRealtime()
+                    if (chromeReadyAt == null) chromeReadyAt = now
+                    if (now - chromeReadyAt!! >= 350) { chromeReadyAt = null; chrome.finishReply(uiVisible)?.let { listeningError = it } }
+                } else chromeReadyAt = null
+                if (service != null && SystemClock.elapsedRealtime() >= consentCheckAt) {
+                    consentCheckAt = SystemClock.elapsedRealtime() + 2000
+                    if (!BackgroundVoiceService.notificationsVisible(application) || ContextCompat.checkSelfPermission(application, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                        stopAll(); listeningError = "Listening stopped because microphone or notification access is off."; continue
+                    }
+                }
+                if (voice.phase == "error" && wakeArmed) {
+                    stopAll(); listeningError = voice.error
+                } else if (ListeningPolicy.returnToWake(wakeArmed, voice.phase == "listening", SystemClock.elapsedRealtime() - voice.lastInteractionAt)) {
+                    voice.stop(); armDetector()
+                } else if (wakeArmed && voice.active && !voice.micOn && voice.phase == "standby") {
+                    voice.stop(); armDetector()
+                } else if (wakeArmed && !voice.active && wakeState == "off") armDetector()
+                updateLifetime()
+                syncWorkspacePolling()
+            }
+        }
+    }
+
+    private fun syncWorkspacePolling() {
+        val shouldWatch = workspace != null && (uiVisible || voice.active)
+        if (shouldWatch == workspaceWatching) return
+        workspaceWatching = shouldWatch
+        if (shouldWatch) workspace?.start() else workspace?.pause()
+    }
+    fun enter() {
+        // A cold manual launch never re-arms listening from a stale pre-force-stop ticket.
+        if (service == null && !serviceRequested && !wakeArmed) wakeResume.clear()
+        uiVisible = true; syncWorkspacePolling()
+    }
+    fun leave() {
+        uiVisible = false
+        if (!ListeningPolicy.keepService(backgroundEnabled, wakeArmed, voice.active) || service == null) stopAll()
+        syncWorkspacePolling()
+    }
+
+    private fun backgroundAllowed(): Boolean {
+        listeningError = null
+        val message = when {
+            owner == null -> "Sign in with a verified Orbit account first."
+            ContextCompat.checkSelfPermission(application, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED -> "Allow microphone access to listen in the background."
+            !BackgroundVoiceService.notificationsVisible(application) -> "Enable Orbit notifications so you can see and stop background listening."
+            else -> null
+        }
+        listeningError = message
+        return message == null
+    }
+    private fun withService(action: () -> Unit) {
+        if (service != null) { action(); return }
+        if (!uiVisible || !backgroundAllowed()) { if (!uiVisible) listeningError = "Open Orbit to start background listening."; transitioning = false; return }
+        whenReady = action
+        if (serviceRequested) return
+        serviceRequested = true
+        try {
+            ContextCompat.startForegroundService(application, Intent(application, BackgroundVoiceService::class.java))
+            startDeadline = scope.launch { delay(8000); if (serviceRequested) serviceFailed("Android could not start background listening. Open Orbit and try again.") }
+        } catch (_: Exception) { serviceFailed("Android could not start background listening. Open Orbit and try again.") }
+    }
+    fun serviceReady(value: BackgroundVoiceService, recoverWake: Boolean = false) {
+        service = value; serviceRequested = false; startDeadline?.cancel(); startDeadline = null
+        val next = whenReady; whenReady = null
+        if (recoverWake) {
+            val currentOwner = auth.currentUser?.takeIf { it.isEmailVerified }?.uid
+            if (!wakeResume.mayResume(currentOwner, systemRestart = true)) { stopAll(); return }
+            backgroundEnabled = true; wakeArmed = true; voice.clearFailure(); armDetector()
+        } else next?.invoke()
+        syncWorkspacePolling(); updateNotification()
+    }
+    fun serviceFailed(message: String) { stopAll(); listeningError = message }
+    fun serviceDestroyed(value: BackgroundVoiceService) {
+        if (service !== value) return
+        service = null; stopAll()
+    }
+
+    fun configureBackground(enabled: Boolean) {
+        if (enabled && !backgroundAllowed()) return
+        backgroundEnabled = enabled; preferences.edit().putBoolean("background", enabled).apply()
+        if (!enabled) stopAll()
+        else if (voice.active) withService { updateNotification() }
+    }
+    fun enableWake() {
+        if (screen.privateMode) return
+        if (wakeArmed || transitioning || !backgroundAllowed()) return
+        voice.clearFailure()
+        backgroundEnabled = true; preferences.edit().putBoolean("background", true).apply()
+        withService {
+            val currentOwner = auth.currentUser?.takeIf { it.isEmailVerified }?.uid
+            if (currentOwner == null || !wakeResume.arm(currentOwner)) { stopAll(); listeningError = "Could not save wake-listening consent. Check device storage and try again."; return@withService }
+            wakeArmed = true
+            if (!voice.active) armDetector()
+        }
+    }
+    fun disableWake() {
+        wakeResume.clear()
+        wakeArmed = false; wakeState = "off"
+        operation?.cancel()
+        operation = scope.launch { transitioning = true; wake.stop(); transitioning = false; updateLifetime() }
+    }
+    private fun armDetector() {
+        if (!wakeArmed || service == null) return
+        operation?.cancel()
+        operation = scope.launch {
+            transitioning = true; wakeState = "loading"; updateNotification()
+            wake.stop()
+            if (!wakeArmed || service == null) { transitioning = false; return@launch }
+            // Do not detect the tail of Orbit's own last reply as a new activation.
+            delay(700)
+            wake.start(ready = { wakeState = "armed"; transitioning = false; updateNotification() }, detected = {
+                wakeState = "off"; android.util.Log.d("OrbitWake", "Wake phrase detected locally")
+                startConversation(fromWake = true)
+            }, failed = { message -> stopAll(); listeningError = message })
+        }
+    }
+    fun startConversation(fromWake: Boolean = false) {
+        if (screen.privateMode) return
+        if (transitioning && !fromWake || voice.micOn || voice.busy) return
+        listeningError = null
+        val begin = {
+            operation?.cancel()
+            operation = scope.launch {
+                transitioning = true; wakeState = "off"; wake.stop()
+                voice.start(reminders, cards, workspace)
+                transitioning = false
+                if (fromWake) {
+                    // The tone means capture is ready, not merely that the wake phrase matched.
+                    while (voice.phase == "connecting") delay(50)
+                    if (voice.micOn) {
+                        runCatching {
+                            voice.protectReadyTone()
+                            val tone = ToneGenerator(AudioManager.STREAM_MUSIC, 35)
+                            tone.startTone(ToneGenerator.TONE_PROP_ACK, 100)
+                            scope.launch { delay(200); tone.release() }
+                        }
+                    }
+                }
+                updateNotification()
+            }
+            Unit
+        }
+        if (backgroundEnabled) withService(begin) else begin()
+    }
+    fun sendText(text: String, accepted: () -> Unit) {
+        ScreenPolicy.intent(text)?.let { screen.request(org.json.JSONObject().put("action", it).put("question", text.take(1000))); accepted(); return }
+        if (screen.privateMode) return
+        if (voice.busy || transitioning) return
+        chrome.cancelQueued()
+        operation?.cancel()
+        operation = scope.launch {
+            transitioning = true; wakeState = "off"; wake.stop(); transitioning = false
+            voice.sendText(text, reminders, cards, workspace, accepted)
+        }
+    }
+    /** End Live but keep an explicitly armed local wake listener. */
+    fun endConversation() {
+        operation?.cancel(); transitioning = false; chrome.cancelQueued(); voice.stop()
+        if (wakeArmed) armDetector() else updateLifetime()
+    }
+    /** Notification Stop, sign-out, focus loss: no automatic re-arm. */
+    fun stopAll() {
+        wakeResume.clear()
+        stopping = true
+        wakeArmed = false; wakeState = "off"
+        whenReady = null; serviceRequested = false; startDeadline?.cancel(); startDeadline = null
+        operation?.cancel(); transitioning = false; chrome.clear(); voice.stop()
+        val oldService = service; service = null; lastNotification = ""
+        oldService?.finish()
+        application.stopService(Intent(application, BackgroundVoiceService::class.java))
+        operation = scope.launch { wake.stop(); stopping = false }
+        syncWorkspacePolling()
+    }
+    fun releaseScreenModel(local: LocalScreenModel) { scope.launch { local.close() } }
+    fun openChrome() { chrome.openFromMenu()?.let { listeningError = it } }
+    private fun updateLifetime() {
+        if (service != null && !ListeningPolicy.keepService(backgroundEnabled, wakeArmed, voice.active)) {
+            val previous = service; service = null; lastNotification = ""; previous?.finish()
+            syncWorkspacePolling()
+        } else updateNotification()
+    }
+    private fun updateNotification() {
+        val text = when {
+            wakeState == "loading" -> "Preparing local Hey Orbit detection…"
+            wakeState == "armed" -> "Say Hey Orbit, then wait for the ready tone. On-device standby."
+            voice.phase == "connecting" -> "Connecting to Orbit…"
+            voice.phase == "speaking" -> if (voice.allowVoiceInterruptions) "Orbit is speaking. Voice interruptions are on." else "Orbit is speaking. Listening resumes after the reply."
+            voice.phase == "working" -> "Orbit is working on your request."
+            voice.micOn -> "Listening to your conversation. Audio is sent to Firebase."
+            else -> "Orbit conversation is active."
+        }
+        if (text != lastNotification) { lastNotification = text; service?.showStatus(text) }
+    }
+}

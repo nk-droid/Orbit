@@ -1,0 +1,131 @@
+# Run Orbit
+
+Orbit has React web and native SwiftUI macOS clients on the MacBook Air, and a Kotlin Android client for the S23 FE. All three use Firebase AI Logic Live for cloud voice. FastAPI stores and syncs account-owned reminders; it does not relay Live audio and does not need to run for voice. Start `./scripts/run-backend.sh` for reminder sync. All clients must reach this same backend; its local SQLite database is durable between restarts.
+
+## Sign up and sign in
+
+The same Orbit account works on web, Android, and macOS. Choose **Create account**, enter your email and password (and optional name), open Firebase’s verification email, and return to **I’ve verified my email**. Review the voice introduction and choose **Open Orbit**. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
+
+Sessions are restored on future launches. The Mac uses its own login-keychain item for the refresh token, avoiding the Apple SDK’s Keychain Sharing requirement in this local build. End users need no Firebase developer credentials or Google/Slack connection for voice. See [the onboarding guide](onboarding.md) for platform differences and release requirements.
+
+## Firebase setup
+
+Project `my-first-firebase-projec-901d0` has AI Logic provisioned, the App Check API enabled, and three registered apps listed in `shared/config/apps.json`. This Mac already has their SDK configs and registered development App Check tokens.
+
+On another checkout, install Node/npm, sign into Firebase with an account that can access this project, and fetch local configuration:
+
+```sh
+cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
+DEBUG= npx -y firebase-tools@latest login
+python3 scripts/configure-firebase.py
+```
+
+The helper downloads platform SDK configs, registers a separate private App Check debug token per client for this installation, and writes ignored local files with restricted permissions. It reuses existing tokens on subsequent runs. Do not share `.firebase/voice-secrets.json`, `frontends/web/.env.local`, `frontends/android/firebase-debug.properties`, or `frontends/macos/Support/FirebaseDebug.plist`.
+
+For a different Firebase project, update the app mapping after registering all three apps and provision AI Logic with `DEBUG= npx -y firebase-tools@latest init ailogic --project YOUR_PROJECT_ID`. SDK configuration alone does not enable the service. The current project is already provisioned.
+
+The model, voice, and instruction are shared in `shared/config/voice.json`; native builds bundle them, so rebuild after changing them. The current model is `gemini-3.1-flash-live-preview`, using Puck and audio output. This first feature uses cloud inference; on-device routing is future work.
+
+## Reminders and backend
+
+Run `./scripts/run-backend.sh` from `orbit/`. The default database is `backend/.data/orbit.sqlite3`; keep this private directory and use a persistent volume when deploying. `ORBIT_DB_PATH` overrides its path. SQLite is the first persistence adapter; Firestore is not required or provisioned for reminders.
+
+Client endpoints are in `shared/config/service.json`. Web uses `/api` with the Vite development proxy to port 8000; production hosting must proxy `/api` to the deployed FastAPI server. Native apps default to `http://127.0.0.1:8000/api`. The Android runner forwards port 8000 over USB. Without USB, configure a reachable backend URL and rebuild; production must use HTTPS. Native builds bundle configuration, so rebuild after changing it. The local backend on the Mac must stay running for the phone to sync.
+
+Type or say a reminder request on the single assistant screen. The overflow menu enables notifications; Android offers optional precise timing access. Saved reminders do not require Calendar or Google account connections. Natural-language requests need internet. Pending operations remain cached offline, and conflicts appear inline. See [reminder behavior and limits](reminders.md).
+
+## Web
+
+```sh
+cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit/frontends/web"
+npm ci
+npm run dev
+```
+
+Open [http://localhost:5173](http://localhost:5173). Type into **Ask Orbit…** without granting microphone access, or tap Orbit/the microphone to speak. Tap again or choose **End conversation** in the overflow menu to stop. The Live SDK handles model transport; Orbit manages separate capture/playback graphs and displays the latest output transcript.
+
+Microphone access requires localhost or HTTPS. A plain HTTP URL using the Mac's Wi-Fi address does not provide microphone access on another device. Hiding or closing the tab, navigating away, or going offline ends the session. Type or tap Orbit to reconnect explicitly.
+
+`npm run build` checks TypeScript and produces the web bundle. The production bundle excludes the development debug token; to use it publicly, register reCAPTCHA Enterprise for the web app and set `VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY` when building. A successful production build alone does not configure that provider.
+
+## Native macOS
+
+```sh
+cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
+./scripts/run-macos.sh
+```
+
+The script builds, ad-hoc signs, and opens `frontends/macos/dist/Orbit.app`. macOS 14+, Swift 6+, and Apple's command-line tools are required for this local development build. Add `--build-only` to build without opening a window.
+
+Type into **Ask Orbit…**, or tap Orbit/the microphone, allow access, and speak. A short transcript appears as the conversation proceeds. Orbit uses Apple's voice processing for echo cancellation. The audio graph explicitly negotiates mono input and output client formats, converts captured audio to 16 kHz PCM for Gemini, and plays the model's 24 kHz PCM through the mixer. It does not downmix the Mac voice processor's initial aggregate microphone/reference channels, which previously produced silent input. Switching windows keeps an explicitly started conversation running. Hiding Orbit, putting the Mac to sleep, locking the session, closing the workspace, or ending voice stops capture and playback.
+
+Developer checks are available:
+
+```sh
+./scripts/run-macos.sh --check-voice
+./scripts/run-macos.sh --check-typed
+./scripts/run-macos.sh --check-audio
+```
+
+`--check-voice` generates a spoken question through the same native Firebase setup, streams that generated speech back through the realtime audio API at 16 kHz, and verifies a complete nonempty spoken response. It uses the cloud model but does not open the microphone or play sound. `--check-audio` requires microphone permission to have already been granted; it starts the local audio engine, verifies 32 converted frames, and reports byte counts and peak amplitude. It discards the audio without saving or sending it. Both checks have a 45-second timeout and suppress SDK logs that may contain credentials.
+
+The development build uses the registered App Check debug provider with fresh limited-use tokens requested by AI Logic. It does not request or periodically refresh a separate cached session token. Firebase's cached-token path uses the Data Protection Keychain and requires proper signing and Keychain Sharing on macOS. Before adding Firebase services that need that path, configure an Apple signing identity, the matching provisioning profile, and Keychain Sharing. The release provider is App Attest, but signed release distribution and provider registration still need verification. [Firebase macOS keychain requirements](https://firebase.google.com/docs/ios/troubleshooting-faq#macos-keychain-sharing), [AI Logic limited-use tokens](https://firebase.google.com/docs/ai-logic/app-check#enhance-protection-by-adding-replay-protection).
+
+## Android from VS Code
+
+The command-line SDK, Java, Gradle wrapper, and VS Code tasks are configured on this Mac. Android Studio and an emulator are optional. Open `orbit` as the VS Code folder so its tasks are available; follow [the Android guide](android-vscode.md) for USB authorization, Wi-Fi pairing, and SDK details.
+
+```sh
+cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
+./scripts/run-android.sh --build-only
+./scripts/run-android.sh
+```
+
+The first command builds without a phone. The second builds, installs, and opens Orbit on one connected authorized device over USB or Wi-Fi. `ANDROID_SERIAL=YOUR_SERIAL ./scripts/run-android.sh` selects a device using its identifier from `adb devices -l` when more than one is attached. The APK is written to `frontends/android/app/build/outputs/apk/debug/app-debug.apk`.
+
+Type directly with the microphone off, or tap Orbit/the microphone, allow capture, and speak. The Firebase Live SDK handles model transport. Orbit separately manages 16 kHz capture, 24 kHz output, interruption, and playback-driven states. The latest output transcript appears below the mark. Backgrounding ends voice by default. Enable **Account and controls → Background conversation** to keep the current session active through a microphone foreground service with a Stop notification. **Hey Orbit · local wake phrase** also provides offline wake detection. Losing Live audio focus ends all listening. See [Android background voice](android-background-voice.md) for usage, permissions, model size, and lifecycle behavior.
+
+The default SDK root is `$HOME/Library/Android/sdk`; the runner detects it automatically. `source ~/.zshrc` also enables `adb` and `sdkmanager` in an existing terminal. adb reverse port forwarding remains available over USB or Wi-Fi for backend features; Live voice uses the phone's internet connection directly.
+
+The S23 FE previously rejected installation for insufficient internal storage. Free some storage on the phone before retrying; around 2 GB free is a practical headroom target. The launcher reports that error and stops before opening the app. See [installation troubleshooting](android-vscode.md#installation-fails-with-insufficient-storage). No phone data was removed during diagnosis. The debug build uses a registered local App Check debug token; a public Android release needs Play Integrity registration and release signing.
+
+## Shared backend
+
+```sh
+cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit/backend"
+uv sync --extra dev
+uv run uvicorn orbit.main:app --host 0.0.0.0 --port 8000 --reload
+```
+
+Health is at [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health); [API docs](http://127.0.0.1:8000/docs) show implemented endpoints. The echo route is removed. Account-owned reminder routes are implemented. Provider integrations, persistent conversation history, and workflows remain planned. The new `GET /api/me` identity endpoint verifies Firebase ID tokens and requires a verified email. Private integration and stored-data APIs must use that identity and enforce ownership. See [the backend API](api.md).
+
+## Troubleshooting
+
+| Symptom | Action |
+| --- | --- |
+| App Check HTTP 403 with `SERVICE_DISABLED` | Enable the [Firebase App Check API for this project](https://console.developers.google.com/apis/api/firebaseappcheck.googleapis.com/overview?project=270482381937), wait for propagation, and restart Orbit. |
+| App Check rejects a debug token | Confirm the token is registered against the matching app in Firebase App Check. Re-run the configuration helper to restore local files; revoked tokens require replacement. |
+| Mac `SecItemAdd (-34018)` | Rebuild this version. Start voice now uses AI Logic's limited-use token flow; the previous explicit cached-token request required a keychain entitlement absent from the ad-hoc build. |
+| Mac audio error `-10875` | Rebuild this version, which matches the voice processor's input and output client formats. Check selected devices in System Settings → Sound if initialization still fails. |
+| Microphone permission denied | Allow Orbit in macOS Privacy & Security → Microphone, the Android app's permissions, or the browser's site permissions; then retry. |
+| Mac connects but no transcript or voice appears | Rebuild this version, which explicitly negotiates a mono microphone format. The earlier aggregate format produced zero-valued PCM. Use `--check-audio` to inspect sustained capture; a very quiet room can still produce a low peak. |
+| Session disconnects or expires | End it and type or tap Orbit again; microphone capture never automatically resumes. |
+| Phone installation fails for storage | Follow the Android guide, free internal space, and rerun the installer. |
+
+## Verification and current limits
+
+All three clients have compiled with Firebase Live. The cloud audio-to-audio protocol and the native Swift SDK's spoken response have been checked. Native Mac audio initialization and sustained microphone capture/resampling passed on this Mac after explicitly negotiating matching mono voice-processing formats. The user also confirmed a full microphone-to-Gemini-to-speaker conversation works in the native Mac app on 15 November 2026. The cloud SDK check independently passed audio-to-audio using generated speech. A cloud connection check alone does not prove device playback. Android hardware voice still requires an installed build on the S23 FE; browser microphone playback needs an interactive browser check.
+
+Debug Mac builds log frame counts, signal peaks, and whether response/transcript parts arrived to the `com.orbit.macos` / `LiveVoice` logging category. These diagnostic messages do not contain audio, conversation text, or credentials.
+
+There is no persistent conversation history yet. Native transcripts are bounded in memory and reset when a new session starts; all clients show only the latest response caption. Google accounts are not preconnected. After backend configuration, users can connect several Google accounts and use Gmail, Chat, Calendar, Docs, and Sheets through the shared MCP gateway with explicit write review. Slack remains planned. The model also manages Orbit reminders through the authenticated reminder tool. See [Google Workspace](google-workspace.md). App code does not save audio; cloud processing follows the selected Firebase/Gemini service's terms and configuration.
+
+Quit the Mac app with **Cmd+Q**. Stop Vite and FastAPI with **Ctrl+C**. No client owns the backend process.
+
+The single-screen interaction and runtime states are described in [assistant behavior](assistant.md). `--check-typed` verifies actual native typed input from idle, spoken PCM, transcript, and disabled microphone capture with diagnostic playback muted.
+
+## Google MCP configuration
+
+The three clients compile without Google OAuth credentials. Run the backend for account/task cards; before configuration they show an explicit unavailable state. Add the backend-only environment and web OAuth client later using [Google Workspace setup](google-workspace.md#server-configuration-when-ready). Google's preview program, API enablement, AI-agent OAuth client setting, and Chat configuration are separate from the existing Firebase setup.
+
+Use one backend process. A native app's browser callback must reach the same backend; Android USB development needs `adb reverse tcp:8000 tcp:8000`, while other devices need a reachable HTTPS callback and matching registered redirect. No Android Studio installation is needed. Do not copy the OAuth client secret or encryption key into any frontend.
