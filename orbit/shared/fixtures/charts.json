@@ -1,0 +1,936 @@
+{
+  "valid": [
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "bar",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "area",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "pie",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Share",
+            "values": [
+              2,
+              3,
+              0
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "donut",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Share",
+            "values": [
+              2,
+              3,
+              0
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "sourced",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km",
+        "source": "Example source attribution"
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "javascript",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Mon",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              1,
+              2
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              true,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              "2",
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              null,
+              null,
+              null
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              10000000000000.0,
+              2,
+              3
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Walk",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "verified",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "sourced",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km",
+        "formatter": "alert(1)"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": " ",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "pie",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Share",
+            "values": [
+              1,
+              -1,
+              2
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "pie",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Share",
+            "values": [
+              0,
+              0,
+              0
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "pie",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Share",
+            "values": [
+              1,
+              null,
+              2
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "pie",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "0",
+          "1",
+          "2",
+          "3",
+          "4",
+          "5",
+          "6",
+          "7",
+          "8",
+          "9",
+          "10",
+          "11",
+          "12",
+          "13",
+          "14",
+          "15",
+          "16",
+          "17",
+          "18",
+          "19",
+          "20",
+          "21",
+          "22",
+          "23",
+          "24",
+          "25",
+          "26",
+          "27",
+          "28",
+          "29",
+          "30",
+          "31",
+          "32",
+          "33",
+          "34",
+          "35",
+          "36",
+          "37",
+          "38",
+          "39",
+          "40",
+          "41",
+          "42",
+          "43",
+          "44",
+          "45",
+          "46",
+          "47",
+          "48",
+          "49",
+          "50",
+          "51",
+          "52",
+          "53",
+          "54",
+          "55",
+          "56",
+          "57",
+          "58",
+          "59",
+          "60"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    }
+  ],
+  "invalidCards": [
+    {
+      "kind": "note",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      }
+    },
+    {
+      "kind": "chart",
+      "title": "Weekly activity",
+      "body": "An illustrative dataset.",
+      "chart": {
+        "type": "line",
+        "dataKind": "illustrative",
+        "labels": [
+          "Mon",
+          "Tue",
+          "Wed"
+        ],
+        "series": [
+          {
+            "name": "Walk",
+            "values": [
+              2,
+              null,
+              4
+            ]
+          },
+          {
+            "name": "Run",
+            "values": [
+              0,
+              3,
+              -1
+            ]
+          }
+        ],
+        "xLabel": "Day",
+        "yLabel": "Distance",
+        "unit": "km"
+      },
+      "items": [
+        "extra"
+      ]
+    }
+  ]
+}
