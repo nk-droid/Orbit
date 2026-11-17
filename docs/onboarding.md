@@ -6,7 +6,7 @@ Orbit now asks for an account before opening the assistant on web, Android, and 
 
 | Needed now | How Orbit handles it |
 | --- | --- |
-| Email address and password | Create account or sign in. Name is optional. The forms require at least eight characters for a new password; Firebase also applies its project password policy. |
+| Name, then email, then a manually entered password | Orbit welcomes new users and asks one question at a time. Skip name is available. Returning users choose Sign in and start at email. Passwords use a secure field and never enter dictation or AI prompts; Firebase also applies its password policy. |
 | Access to that inbox | Firebase sends a verification link. Open it, return to Orbit, and choose “I’ve verified my email.” Resend and password-reset flows are available. |
 | Internet access | Account operations and normal Gemini Live voice/text use the cloud. Private screen inference uses a separate local model. |
 | Understanding of audio handling | Voice and typed requests use cloud processing. Microphone capture starts explicitly; the app does not save raw audio or persistent conversation history. See [running](running.md) for details. |
@@ -18,79 +18,104 @@ A Google or Slack connection is not required for voice. Orbit sign-in does not g
 
 ## Sign-in flow
 
-Web and Android use the Firebase Auth SDK; the Mac uses Firebase's Auth REST API with its own Keychain session storage. All three enforce the same verified-account entry rule.
+Web and Android use the Firebase Auth SDK; the Mac uses Firebase's Auth REST API with its own Keychain session storage. All three require a verified account, then resolve onboarding before rendering the main Orbit screen.
 
 ```mermaid
 flowchart TD
-    Launch["Open Orbit"] --> Restore["Restore a saved Firebase session if available"]
-    Restore --> Account{"Signed-in account available?"}
-    Account -->|"No"| Form["Sign in or create an account"]
-    Form --> Auth["Firebase Authentication"]
-    Auth -->|"Failure"| Retry["Show error; allow retry or password reset"]
-    Retry --> Form
+    Launch["Open Orbit"] --> Restore["Restore a saved Firebase session"]
+    Restore --> Account{"Signed in?"}
+    Account -->|"No"| WelcomeAccount["Orbit on the left; one question on the right"]
+    WelcomeAccount --> Name["Ask name, or allow Skip name"]
+    WelcomeAccount -->|"Returning user: Sign in"| Email["Ask email; type or explicitly dictate"]
+    Name --> Email
+    Email --> Password["Stop dictation; enter password manually in secure field"]
+    Password --> Auth["Firebase Authentication; no password sent to AI"]
+    Auth -->|"Failure; clear password"| Password
     Auth -->|"Success"| Verified{"Email verified?"}
     Account -->|"Yes"| Verified
-    Verified -->|"No"| Verify["Open email link, then refresh verification in Orbit"]
-    Verify --> Auth
-    Verified -->|"Yes"| Assistant["Enter the assistant directly"]
-    Assistant --> Input["Type immediately, or explicitly start the microphone"]
-    Assistant --> Setup{"Unfinished setup on this device?"}
-    Setup -->|"Yes"| Card["Show optional setup card alongside the assistant"]
-    Setup -->|"No"| Normal["Use Orbit normally; reopen setup from account menu"]
+    Verified -->|"No"| Verify["Open email verification link and refresh"]
+    Verify --> Verified
+    Verified -->|"Yes"| Saved{"Onboarding finished or deferred on this device?"}
+    Saved -->|"No"| Welcome["Welcome user and introduce supported integrations"]
+    Welcome --> Guide["Guided onboarding: choices, text, or explicit voice"]
+    Guide -->|"Start using Orbit or Set up later"| Assistant["Show the main Orbit screen"]
+    Saved -->|"Yes"| Assistant
+    Assistant -->|"Account menu: Set up Orbit"| Guide
 ```
 
-There is no welcome/voice-introduction acknowledgement after verification. Entering the assistant does not automatically start the microphone or request screen access. Google service accounts are connected separately; they do not replace the Orbit login.
+The welcome is a useful onboarding step rather than an acknowledgement of a voice introduction. Integrations are optional: **Set up later** enters the main screen, and **Start using Orbit** finishes the guide. Opening onboarding does not start the microphone, request notifications, open Google consent, or capture the screen.
+
+## Account welcome and private password entry
+
+The account screen places the animated Orbit visual and voice controls on the left, with a minimal question and input on the right. Narrow screens use a compact Orbit header above the form. The right side has no duplicate logo or heavy card frame. The signup route opens with **Hello. I’m Orbit.** and asks for a name, then email, then password. Each screen contains one input; previous questions are replaced rather than shown as a form or transcript. The password step displays the selected email with **Edit email**. **Already use Orbit? Sign in** skips the name question; recovery asks only for email.
+
+Prompts come from [`account-journey.json`](../shared/config/account-journey.json). System/browser speech can read prompts before a Firebase account exists. Tap the Orbit visual to read the current prompt if the browser blocks automatic speech. **Use voice** is optional for name/email; recognized text is shown for review before Continue. Common replies such as “My name is Asha” and “My email is asha at example dot com” are normalized locally. There is no AI call for this account conversation, and account details are not passed to `configure_orbit`.
+
+The password screen has no dictation control. Advancing, going back, changing modes, backgrounding, or leaving cancels account dictation; stale results are ignored using a session generation. Speech input has a short timeout. macOS also offers **Finish dictation**. Passwords use browser password input, Android password transformation/keyboard, or macOS SecureField. They are held only for the Auth request and cleared after submission, identity changes, and mode changes. They are never spoken, included in onboarding messages, logged by this UI, or saved in setup preferences. Signing out clears identity drafts.
+
+macOS dictation checks local recognition support and requests both microphone and speech permission only on a voice-button tap; Android uses the on-device SpeechRecognizer when available. Unavailable recognition falls back to typed entry. Web uses its browser's speech service, which may process dictation remotely; it does not use Gemini Live for account entry. See [Apple local recognition](https://developer.apple.com/documentation/speech/sfspeechrecognitionrequest/requiresondevicerecognition), [Android on-device recognition](https://developer.android.com/reference/android/speech/SpeechRecognizer#createOnDeviceSpeechRecognizer(android.content.Context)), and [browser recognition](https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition).
+
+Email verification remains required. After verification, the same split presentation continues into supported integrations before showing the main assistant.
 
 ## Guided setup flow
 
-The first verified-account visit on each device shows an optional glass **Set up Orbit** card within the assistant. It also appears for existing accounts without saved setup progress. It is not an extra page or an **Open Orbit** gate: normal chat remains usable. Choose buttons, type an answer, or tap **Talk through setup** and speak. For example: “Connect Gmail and Calendar,” “Skip for now,” “Go back,” or “Continue setup.” The voice button starts the existing microphone flow; it does not automatically grant access or record before a tap.
+After verification, integrations continue before the main Orbit screen. Orbit, voice controls, and the latest spoken reply stay on the left. Only the current integration question, its required controls, and a compact text input appear on the right. There is a small progress indicator rather than a catalogue or a row of integration tabs. The main orb workspace, main toolbar, and main composer are not rendered underneath this flow. An unfinished guide resumes on the same device; completed or deferred onboarding is not shown again automatically. Choose **Set up Orbit** from the account menu to revisit it.
 
-| Prompt | Choices and actual effect |
+Use integration choices, the onboarding text box, or **Talk with Orbit**. The voice button explicitly requests microphone access and asks the current Live session to welcome and guide the user. It uses the existing reply protection and audio pipeline. **Stop listening** stops the conversation. Typed replies use speaker playback without microphone capture.
+
+| Integration / step | What Orbit can do |
 | --- | --- |
-| Google apps | Select Gmail, Chat, Calendar, Docs, and/or Sheets by checkbox or voice. Tap **Connect Google account**, then **Continue with Google**, and finish Google's consent page. Add more accounts with the same control. Continue is available only when actual connections cover the chosen services. |
-| Reminder notifications | Tap **Enable notifications** for this device's real browser/OS controls. Continue follows actual permission status. Skip leaves reminders available with alerts subject to device settings. Timezone already comes from the device. |
-| Voice | Tap **Use voice** for the real microphone request. Say “Continue setup” when listening. Text and buttons remain available without microphone permission. Android also offers optional **Hey Orbit** using its existing user-started foreground service; setup never arms it automatically. |
-| Private screen awareness | Open the existing local panel to prepare its device-specific model, approve first access, and choose a source. The setup tool cannot approve capture or download a model. Return with **Done · keep screen access** to continue setup. |
-| Finish | Save the setup state and close the card. Skipped features remain optional. **Set up Orbit** in the account menu reopens the guide. |
+| Introduction | Briefly introduce available integrations, then continue through them one at a time. A voice/text command can still jump to a particular integration. Graphs need no separate account connection. |
+| Google apps | Select Gmail, Chat, Calendar, Docs, and/or Sheets. “Connect Gmail and Calendar” starts real backend OAuth preparation directly. “Connect Google” without app choices asks which services are wanted first. The user opens **Continue with Google**, selects an account, and grants access on Google's page. Repeat to add more accounts. Actual connection grants determine readiness. |
+| Reminders / notifications | Reminders need no external account. The existing real notification control requests permission for this device. Timezone already comes from the device. Skip keeps saved reminders available. |
+| Voice | Start explicitly with **Use voice** or **Talk with Orbit**. Android also offers **Enable Hey Orbit**, using its existing permission and foreground-service flow. It is not offered on desktop. |
+| Chrome | Open Chrome on the current device. Native Mac also offers profile discovery and the real profile-folder access picker. Desktop supports profiles and Guest; Android uses its current Chrome profile. Web can show its existing native handoff card. |
+| Private screen awareness | Open the separate local panel, prepare its device-specific model, approve first access, and choose a source. Return using **Done · keep screen access**. Screen images, OCR, private questions, and local answers never enter cloud onboarding. |
+| Ready | Review the connected-account count, then **Start using Orbit**. Skipped features remain available from the main screen and account menu. |
 
 ```mermaid
 flowchart TD
-    Start["Verified user enters the normal assistant"] --> Saved{"Saved setup active for this UID on this device?"}
-    Saved -->|"First visit or unfinished"| Prompt["Show the current setup question"]
-    Saved -->|"Finished or dismissed"| Normal["Normal assistant; Set up Orbit can reopen guide"]
-    Prompt --> Input{"Reply with choices, text, or voice"}
-    Input -->|"Checkbox or navigation button"| Local["Validate local setup action and current step"]
-    Input -->|"Text or explicit microphone"| Live["Gemini Live calls configure_orbit"]
+    Start["Verified account; onboarding not finished"] --> Welcome["Welcome and supported integration choices"]
+    Welcome --> Input{"Choice, typed reply, or explicit voice"}
+    Input -->|"Text or voice"| Live["Gemini Live reads configure_orbit status"]
+    Input -->|"Selection"| Local["Validate current step and choices"]
     Live --> Local
-    Local -->|"Select apps, Back, Skip, or Later"| Save["Save account-bound progress on this device"]
-    Local -->|"Prepare an external step"| Tap["Show requires_tap and the real user control"]
-    Tap --> Consent["User taps; Google consent or OS permission / screen controls"]
-    Consent --> Status["Read actual grant, microphone, notification, or model/source status"]
-    Status -->|"Ready and Continue"| Save
-    Status -->|"Unavailable or denied"| Prompt
-    Save -->|"More questions"| Prompt
-    Save -->|"Finish or Later"| Normal
+    Local -->|"Connect: missing services"| Clarify["Ask which Google apps the user wants"]
+    Clarify --> Input
+    Local -->|"Connect: explicit services"| Config{"Host Google configuration available?"}
+    Config -->|"No"| Other["Explain availability; choose another integration or skip"]
+    Other --> Input
+    Config -->|"Yes"| Prepare["Call the real Google connection preparation endpoint"]
+    Prepare -->|"Prepared"| Consent["User opens Google consent and chooses an account"]
+    Prepare -->|"Failure"| Other
+    Consent --> Status["Read actual connected accounts and granted services"]
+    Local -->|"Device permission"| Device["User uses the real OS / screen permission control"]
+    Device --> Status
+    Local -->|"Navigate, Back, or Skip"| Save["Save account-bound device progress"]
+    Status --> Save
+    Save -->|"More integrations"| Input
+    Local -->|"Start using Orbit or Set up later"| Main["Render the main Orbit screen"]
 ```
 
-The shared question text and model instructions live in [`setup-tool.json`](../shared/config/setup-tool.json). `configure_orbit` is registered in the same Live model used for normal chat on all three clients. It reads status and changes the local card only. `prepare` returns `requires_tap`; a spoken “yes” cannot grant OAuth scopes, enable notifications, start background listening, approve screen access, or approve a Google write. Unrelated requests continue to use Orbit normally. Voice setup guidance uses cloud Gemini Live; screen images, OCR, private questions, and local answers remain outside it.
+The shared contract is [`setup-tool.json`](../shared/config/setup-tool.json). Model actions are `status`, `services`, `connect`, `navigate`, `prepare`, `next`, `skip`, `back`, `dismiss`, and `restart`. `status`/`restart` take only `action`. Other actions bind the current step; `navigate` additionally takes a supported `target`. Stale step replies and unsupported fields/actions are rejected. `connect` can receive exact service IDs from a user command at any active onboarding step. A missing selection returns `needs_details`; unavailable host setup returns `unavailable` without an external request. A valid request invokes the real WorkspaceStore connection handler and reports `awaiting_google_consent` only after a safe Google authorization link was prepared. Replayed Live call IDs reuse the existing result rather than preparing a second connection.
 
-Google host configuration stays with the operator. When the backend is unavailable, setup reports unknown availability and offers Refresh/Skip. When Google OAuth is unconfigured, the Connect button is disabled with an explanation. Users are never asked to paste OAuth client secrets, API keys, or debug tokens. Existing provider review/confirmation cards remain required for writes. OAuth links prepared for a different selection of Google apps are hidden until a matching link is requested.
+OAuth preparation does not grant consent, select a hidden account, or prove an integration is connected. The Google account picker supplies the account identity; Orbit never asks users to type passwords, OAuth client secrets, API keys, or development tokens. Device permission controls remain explicit. Google writes retain their separate review cards and additional provider confirmations. Screen approval remains once per app initialization/account, followed by the real OS source picker. Unsupported Slack, Maps, persistent history, and workflow integrations are not offered as connectable features.
 
-Progress is versioned and keyed by Firebase UID in browser localStorage, Android SharedPreferences, or macOS UserDefaults. It persists the current question, selected service IDs, and active/finished state only. It is not cross-device sync or proof of any grant. Each device checks its own permissions and local model, while Google connections come from the shared backend. Corrupt/missing storage restarts the optional guide; unavailable storage keeps it usable for the current session. Nothing blocks normal voice or typed chat.
+Google host configuration stays with the operator. Before it is configured, Google choices remain visible with an availability explanation and a disabled Connect button. The user can continue with other integrations or **Set up later**. Refresh checks the real backend; a failed request cannot reuse an old consent link. Authorization links for a different app selection stay hidden.
+
+Progress is keyed by Firebase UID in browser localStorage, Android SharedPreferences, or macOS UserDefaults. Version 2 stores a stable step ID, selected service IDs, and active/finished state. Version 1's numeric steps migrate by their original IDs; completed/deferred users stay completed/deferred rather than being forced through onboarding again. Progress is local per device and is never treated as evidence of a grant. Real Google connections are shared backend data. Missing/corrupt storage starts the guide, and storage failure keeps the flow usable for the current session with an explanation. Setup can always be deferred.
 
 ## Implemented journey
 
-1. Open Orbit. A loading state restores the existing session without flashing the assistant.
-2. Choose **Create account** or **Sign in**. Sign-up accepts an optional name, email, and password. The app does not save the password.
-3. For an unverified account, show the verification page instead of voice. A failed email delivery leaves the account available, with Resend available for another attempt.
-4. Open the email link in a browser. Back in the app, **I’ve verified my email** refreshes the account and token. Verification also works if another device opens the link.
-5. Open the assistant immediately once the account is verified. There is no separate welcome/voice-introduction screen or **Open Orbit** button. Entering the assistant does not turn on the microphone.
-6. The optional setup card offers Google apps, notifications, voice, and private screen setup. Skip individual questions or choose Later; reopen **Set up Orbit** from the account menu. Typing from idle connects Firebase AI Logic Live with speaker playback only. Tapping Orbit/the microphone refreshes identity as needed and requests capture permission. Tapping again or **End conversation** stops it.
-7. The overflow menu identifies the signed-in account and offers **Sign out**. Sign-out stops/cancels voice and removes the visible transcript before another account can use the workspace. Pending reminder edits trigger a discard warning; sign-out clears that account’s local reminder cache/outbox and native alerts. Server-synced reminders remain in the account.
+1. Restore a session or start the split welcome conversation. Signup asks name, email, and a manually entered password in sequence; name is optional. Signin skips name, and recovery asks only for email.
+2. Verify email through Firebase's email link and refresh verification in Orbit. Unverified accounts cannot reach onboarding or the main workspace.
+3. Load this account's onboarding progress before showing the main screen. A new user sees the welcome and integration choices; an unfinished user resumes their current step.
+4. Tell Orbit what to connect, select choices, or skip optional integrations. Orbit asks for missing app choices and starts available connection flows on command. Consent and permissions stay in their actual provider/OS controls.
+5. Choose **Start using Orbit** or **Set up later** to enter the minimal main assistant. Returning users with saved completion/defer enter it directly. The account menu can reopen onboarding.
+6. Normal typed and voice requests use the same existing Live session path. The onboarding UI does not add a second model provider or save conversation history.
+7. Sign-out stops voice and clears visible private workspace state. Pending reminder edits retain the existing discard warning; server-synced data remains owned by the same Firebase UID.
 
-Returning users use the same account on any client. An already verified account goes straight to the assistant on every device, without a local acknowledgement flag. Forgetting the password opens a Firebase reset-link flow with a generic response that does not disclose whether an account exists.
-
-One Orbit account is active per app/browser session. Within that Orbit account, users can now connect multiple Google accounts through the Google accounts card after server configuration. Connections belong to Firebase UID plus an opaque connection ID; Google subject identity deduplicates reconnects. Slack connections remain planned. See [Google Workspace](google-workspace.md).
+One Orbit account is active per client session. Multiple Google accounts belong to that Firebase UID and opaque backend connection IDs. Google connections do not replace the Orbit login. See [Google Workspace](google-workspace.md).
 
 ## Glass appearance
 
@@ -104,8 +129,8 @@ Account screens follow the system light/dark appearance using a shared sage, sky
 | Session persistence | Firebase SDK-managed browser persistence | Firebase SDK-managed app persistence | Refresh token in Orbit's own macOS login-keychain item; ID token in memory |
 | Startup | SDK restores account | SDK restores account | Keychain refresh token renews the session, then account details are fetched |
 | Email links | Firebase's hosted browser handler | Same hosted handler; return to app and refresh | Same hosted handler; return to app and refresh |
-| After verification | Assistant opens directly | Assistant opens directly | Assistant opens directly |
-| Optional setup progress | Local to UID in this browser profile | Local to UID in app preferences | Local to UID in UserDefaults |
+| After verification | Onboarding before main screen unless finished/deferred | Same | Same; loading state resolves preferences before main screen |
+| Onboarding progress | Local to UID in this browser profile | Local to UID in app preferences | Local to UID in UserDefaults |
 | Microphone permission | Browser site permission, localhost or HTTPS | Android runtime permission | macOS microphone permission |
 | Switching apps/tabs | Hiding the tab ends voice | Background conversation / Hey Orbit require separate explicit controls; see [background voice](android-background-voice.md) | Switching windows continues voice; hiding/closing Orbit, lock, sleep, or End voice stops it |
 | Signing out | Firebase SDK clears session; workspace unmounts and stops voice | Firebase SDK clears session; voice and transcript reset | Orbit deletes only its own refresh-token item, clears identity, and stops voice |
@@ -176,11 +201,11 @@ The Mac emulator override is debug-only and only accepts `127.0.0.1:9099`. The w
 
 Use the production App Check providers and signed native builds described in [running](running.md); do not distribute the local debug tokens. Configure real deployed domains and test Firebase's verification/reset email templates and deliverability. Add published privacy/terms/support links using the actual product details.
 
-Account deletion/export, stronger session revocation, per-user usage controls, and provider-data retention remain release work. Google connection ownership checks are implemented; host configuration and real-service acceptance remain pending. Language preferences remain future work. The setup card guides existing provider and device permission controls; it does not configure cloud infrastructure. Reminder timezone is resolved from the device and notification permission is available from setup or the account menu.
+Account deletion/export, stronger session revocation, per-user usage controls, and provider-data retention remain release work. Google connection ownership checks are implemented; host configuration and real-service acceptance remain pending. Language preferences remain future work. The onboarding conversation guides existing provider and device permission controls; it does not configure cloud infrastructure. Reminder timezone is resolved from the device and notification permission is available from setup or the account menu.
 
 ### Setup checks
 
-Run `npm run test:setup`, `npm run test:assistant`, and `npm run test:workspace` from `frontends/web/`. The first uses an isolated component DOM and shared invalid-request fixtures; it requests no real permissions. The assistant check exercises actual Live dispatch with a fake transport, including replayed setup call IDs.
+Run `npm run test:account-journey`, `npm run test:setup`, `npm run test:onboarding`, `npm run test:assistant`, and `npm run test:workspace` from `frontends/web/`. The account journey verifies sequential fields, speech-to-password cancellation, verification, identity clearing, signin, and reset using isolated Auth/speech adapters. The setup and onboarding checks use an isolated component DOM, actual App routing, and shared invalid-request fixtures; it requests no real permissions. The assistant check exercises actual Live dispatch with a fake transport, including connection commands and replayed setup call IDs.
 
 From `frontends/android/`, run `GRADLE_USER_HOME="$PWD/.cache/gradle" ./gradlew --no-daemon --max-workers=1 :app:testDebugUnitTest`. From `orbit/`, run the pure native setup check:
 
@@ -189,7 +214,7 @@ swiftc -module-cache-path .cache/setup-swift-modules -parse-as-library frontends
 .cache/check-setup
 ```
 
-These verify real readiness gates, account isolation, persistence, skip/back/dismiss/restart, malformed arguments, and storage failures. Actual microphone/OAuth/notification/screen prompts and voice recognition still require interactive acceptance on each device. No real Google consent or provider action is performed by these tests.
+These verify actual readiness gates, missing-detail questions, connection preparation, account isolation, stable-ID persistence and legacy migration, skip/back/dismiss/restart, malformed arguments, and storage failures. Actual microphone/OAuth/notification/screen prompts and voice recognition still require interactive acceptance on each device. No real Google consent or provider action is performed by these tests.
 
 ## Optional local screen model
 

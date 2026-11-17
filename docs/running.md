@@ -4,7 +4,7 @@ Orbit has React web and native SwiftUI macOS clients on the MacBook Air, and a K
 
 ## Sign up and sign in
 
-The same Orbit account works on web, Android, and macOS. Choose **Create account**, enter your email and password (and optional name), open Firebase’s verification email, and return to **I’ve verified my email**. Verified accounts open the assistant directly, including on a new device. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
+The same Orbit account works on web, Android, and macOS. Orbit welcomes new users and asks name, then email, then a manually entered password with Orbit on the left and one question at a time on the right. Use **Already use Orbit? Sign in** for an existing account. Open Firebase’s verification email and return to **I’ve verified my email**. Verified accounts first see integration onboarding on a new device. Complete it or choose Set up later to open the main assistant; saved completion/defer skips it on later launches. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
 
 Sessions are restored on future launches. The Mac uses its own login-keychain item for the refresh token, avoiding the Apple SDK’s Keychain Sharing requirement in this local build. End users need no Firebase developer credentials or Google/Slack connection for voice. See [the onboarding guide](onboarding.md) for platform differences and release requirements.
 
@@ -103,6 +103,7 @@ Health is at [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health
 
 | Symptom | Action |
 | --- | --- |
+| Mac build succeeds with `CommandLineTools/Developer/...` search-path warnings | These two linker warnings are a [reported Swift 6.4 Command Line Tools build-system issue](https://github.com/swiftlang/swift-package-manager/issues/10557). If the output ends with `Built .../Orbit.app`, the app was built successfully. No Xcode installation or system-directory changes are needed for these warnings. |
 | App Check HTTP 403 with `SERVICE_DISABLED` | Enable the [Firebase App Check API for this project](https://console.developers.google.com/apis/api/firebaseappcheck.googleapis.com/overview?project=270482381937), wait for propagation, and restart Orbit. |
 | App Check rejects a debug token | Confirm the token is registered against the matching app in Firebase App Check. Re-run the configuration helper to restore local files; revoked tokens require replacement. |
 | Mac `SecItemAdd (-34018)` | Rebuild this version. Start voice now uses AI Logic's limited-use token flow; the previous explicit cached-token request required a keychain entitlement absent from the ad-hoc build. |

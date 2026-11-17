@@ -1,12 +1,12 @@
 # One Orbit screen
 
-After sign-in with a verified account, all three apps open one assistant surface directly: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
+After onboarding is finished or deferred, all three apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
 
 ## Voice and text flow
 
 Orbit's shared system instruction in `shared/config/voice.json` gives normal voice/text replies a composed, dry sense of humor with occasional playful sarcasm. Wit stays brief and aimed at the situation. Setup questions, permission requests, errors, confirmations, and serious topics stay clear and warm. Successful tool results remain the basis for every claim about actions and access. All three clients load this same instruction when creating a new Live session; native clients need a rebuild to bundle changes.
 
-New verified users also see an optional [guided setup card](onboarding.md#guided-setup-flow) on this surface. Selection, text, and voice use the same setup state; no additional welcome screen blocks chat.
+New verified users first see a separate [guided onboarding conversation](onboarding.md#guided-setup-flow). Orbit welcomes them, offers supported integrations, asks for missing details, and starts Google connection preparation on command. Selection, text, and voice share the same setup state. Start using Orbit or Set up later opens this main surface.
 
 Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
 

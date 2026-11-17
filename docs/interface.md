@@ -51,3 +51,7 @@ open -n frontends/macos/dist/Orbit.app --args --preview-design
 It uses the actual orb, typography, task-card renderer, and shelf with clearly labeled sample notes/checklists. It does not restore an account, activate backend stores, open audio, or use Firebase models. `--approval` also previews the amber orb. This preview is separate from the normal signed-in application and is excluded from release builds.
 
 Validation includes all three platform builds, existing web assistant/reminder/workspace checks, and card checks for minimizing, restoring, update preservation, and dismissal. Native visual QA uses the isolated Mac preview and the installed Android app, including keyboard resizing and dark text-contrast correction; browser visual preview depends on browser availability in the environment.
+
+## Account and onboarding conversation
+
+Before the main assistant, account creation and integrations share a split layout: Orbit on the left, a minimal current question and input on the right. The welcome asks name, then email, then a manual secure password; each question replaces the previous one. Optional name/email dictation stops before the password step. Email verification is preserved. Integration setup continues with one current question and a small progress indicator, with no catalogue or integration tabs. Narrow screens use the available width. See [onboarding](onboarding.md) for speech availability, privacy, consent, and step behavior.
