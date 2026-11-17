@@ -45,3 +45,4 @@ frontends/macos/Support/FirebaseDebug.plist
 *.litertlm
 *.gguf
 *.safetensors
+/docs/pending-tasks.md
