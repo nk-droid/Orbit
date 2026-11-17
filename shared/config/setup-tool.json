@@ -1,13 +1,57 @@
 {
   "name": "configure_orbit",
-  "description": "Guide the optional Orbit setup card by voice or text. Select Google services, inspect real readiness, prepare a user action, continue, go back, or skip. This tool never grants permissions, opens OAuth, or approves screen access or Google writes.",
-  "instruction": "Orbit has an optional setup card inside its normal assistant screen. When the user asks to set up Orbit or answers its visible setup question, call configure_orbit status first, ask only one short question at a time, and offer the same choices as the card. Do not turn unrelated requests into setup. When setup is closed, restart it only if the user explicitly asks. Actions: status; services with step=google and exact service IDs; prepare with the current step to highlight its human-action button; next with the current step after the tool reports readiness; skip with the current step to move on without configuring it; back with the current step; dismiss with the current step to leave setup; restart to reopen it. Never infer an OAuth grant, permission, microphone state, or model readiness from a spoken yes. prepare returns requires_tap: tell the user to press the highlighted button. Only real Google consent and OS permission controls can authorize those actions. Google connection setup is distinct from host OAuth configuration. If services are not configured or the backend is unavailable, explain briefly and offer Skip for now. Never request client secrets, API keys, passwords, debug tokens, or cloud-project changes in chat. Google writes retain their separate review cards. Screen approval remains once per app initialization plus the OS picker; this tool cannot grant it. Setup data is local to the account on this device; connections remain shared account data. Status metadata is authoritative. Keep voice guidance concise.",
+  "description": "Welcome and onboard the user before the main Orbit screen. Guide supported integrations, ask for missing details, select Google services, start a requested Google account connection, inspect actual readiness, navigate, or skip. This tool cannot grant Google consent, OS permissions, screen approval, or write approval.",
+  "instruction": "Orbit has a guided onboarding conversation before its main assistant screen. While onboarding is active, welcome the user warmly, explain that integrations are optional, and ask one concise question at a time. Offer Gmail, Google Chat, Google Calendar, Google Docs, Google Sheets, reminders and notifications, voice, Chrome, and private screen awareness. Hey Orbit is Android-only. Graphs need no separate account connection. Slack, Maps, saved conversation history, and workflow execution are not supported integrations yet: never offer to connect them. Read configure_orbit status before acting on a setup reply. The user can choose buttons, type, or speak. When the user says Connect Gmail and Calendar, call connect with the current step and services=[gmail,calendar] directly; do not merely tell them to find a setup button. connect starts the real backend OAuth preparation and returns awaiting_google_consent only if a real authorization link was prepared. Google still needs the user to open Continue with Google, choose their account, and grant access. If services are missing, ask which Google apps they want; never assume all scopes or ask for passwords or secrets. Additional accounts use another connect request; the Google account picker supplies the account identity. Never claim connected before actual backend status confirms it. services changes the selected app IDs; navigate with current step and target switches to any onboarding question; prepare shows the real device-permission control; next continues only after actual readiness; skip continues without enabling anything; back revisits; dismiss enters Orbit with optional features deferred; restart reopens onboarding only on an explicit request. status/restart take only action. Do not repeat questions already answered. After consent, recheck status and offer another account or the next integration. A spoken yes cannot grant Google scopes, enable notifications, arm Hey Orbit, approve screen access, or approve Google writes. Real Google consent, OS permission dialogs, screen approval, and write review controls remain mandatory. If host configuration or the backend is unavailable, explain what is unavailable and offer another integration or Skip. Never request OAuth client secrets, API keys, passwords, debug tokens, or cloud-project changes from the user. Screen images, OCR, local questions, and local answers must remain outside this cloud conversation. Preferences are local per account/device; actual Google connections are backend data. Stay helpful and brief; setup questions and permissions should be clear rather than sarcastic. Once onboarding is closed, normal Orbit requests work as usual.",
   "steps": [
-    { "id": "google", "title": "Connect your Google apps?", "prompt": "Choose the Google apps you want to use, then connect an account. You can add several accounts or skip for now.", "button": "Connect Google account" },
-    { "id": "notifications", "title": "Want reminder notifications?", "prompt": "Allow notifications on this device for reminder alerts. Reminders can still be saved if you skip.", "button": "Enable notifications" },
-    { "id": "voice", "title": "Want to talk with Orbit?", "prompt": "Tap Use voice, allow microphone access, then say: Continue setup. You can also use text and buttons.", "button": "Use voice" },
-    { "id": "screen", "title": "Set up private screen awareness?", "prompt": "Open the private screen panel to prepare the local model and choose a source. Orbit asks before first screen access in each app initialization.", "button": "Open screen setup" },
-    { "id": "done", "title": "You're ready to use Orbit", "prompt": "Your setup choices are saved on this device. Skipped features can be set up later from the account menu.", "button": "Finish setup" }
+    {
+      "id": "welcome",
+      "title": "Let’s connect your apps.",
+      "prompt": "I can help with Google apps, reminders, voice, Chrome, and private screen access. Shall we start with Google?",
+      "button": "Connect my apps"
+    },
+    {
+      "id": "google",
+      "title": "Connect your Google apps?",
+      "prompt": "Choose the Google apps you want to use, then connect an account. You can add several accounts or skip for now.",
+      "button": "Connect Google account"
+    },
+    {
+      "id": "notifications",
+      "title": "Want reminder notifications?",
+      "prompt": "Allow notifications on this device for reminder alerts. Reminders can still be saved if you skip.",
+      "button": "Enable notifications"
+    },
+    {
+      "id": "voice",
+      "title": "Want to talk with Orbit?",
+      "prompt": "Tap Use voice, allow microphone access, then say: Continue setup. You can also use text and buttons.",
+      "button": "Use voice"
+    },
+    {
+      "id": "browser",
+      "title": "Bring your browser along.",
+      "prompt": "Orbit can open Chrome, search, and add tabs on this device. Desktop Chrome also supports profiles and Guest; Android uses its current Chrome profile.",
+      "button": "Open Chrome"
+    },
+    {
+      "id": "screen",
+      "title": "Set up private screen awareness?",
+      "prompt": "Open the private screen panel to prepare the local model and choose a source. Orbit asks before first screen access in each app initialization.",
+      "button": "Open screen setup"
+    },
+    {
+      "id": "done",
+      "title": "You're all set.",
+      "prompt": "Your connected accounts and device preferences are ready to review. You can revisit integrations from the account menu.",
+      "button": "Start using Orbit"
+    }
   ],
-  "services": ["gmail", "chat", "calendar", "docs", "sheets"]
+  "services": [
+    "gmail",
+    "chat",
+    "calendar",
+    "docs",
+    "sheets"
+  ],
+  "voiceWelcome": "Continue onboarding from the current question. Briefly greet the user if needed, read onboarding status, and ask only the current integration question. Name, email, and password were handled by the account flow; do not ask for them again. Never request passwords, secrets, or permission approval in speech. Do not change integrations until the user asks."
 }

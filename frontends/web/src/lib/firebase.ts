@@ -59,7 +59,7 @@ export function createVoiceModel(config: FirebaseOptions, options: {
     }, optionalProperties: ['items', 'chart'] }) }] : []), ...(options.workspace ? [{ name: workspaceTool.name, description: workspaceTool.description, parameters: Schema.object({ properties: {
       operation: Schema.enumString({ enum: ['status', 'connections', 'tools', 'call', 'task'] }), service: Schema.enumString({ enum: ['gmail', 'chat', 'calendar', 'docs', 'sheets'] }), connectionId: Schema.string(), toolName: Schema.string(), argumentsJson: Schema.string(), taskId: Schema.string(),
     }, optionalProperties: ['service', 'connectionId', 'toolName', 'argumentsJson', 'taskId'] }) }] : []), ...(options.setupContext ? [{ name: setupTool.name, description: setupTool.description, parameters: Schema.object({ properties: {
-      action: Schema.enumString({ enum: ['status', 'services', 'prepare', 'next', 'skip', 'back', 'dismiss', 'restart'] }), step: Schema.enumString({ enum: setupTool.steps.map(step => step.id) }), services: Schema.array({ items: Schema.enumString({ enum: setupTool.services }) }),
-    }, optionalProperties: ['step', 'services'] }) }] : [])] }] } : {}),
+      action: Schema.enumString({ enum: ['status', 'services', 'connect', 'navigate', 'prepare', 'next', 'skip', 'back', 'dismiss', 'restart'] }), step: Schema.enumString({ enum: setupTool.steps.map(step => step.id) }), target: Schema.enumString({ enum: setupTool.steps.map(step => step.id) }), services: Schema.array({ items: Schema.enumString({ enum: setupTool.services }) }),
+    }, optionalProperties: ['step', 'services', 'target'] }) }] : [])] }] } : {}),
   })
 }

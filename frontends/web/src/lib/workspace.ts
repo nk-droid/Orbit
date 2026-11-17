@@ -98,6 +98,12 @@ export class WorkspaceStore {
     const url = safeGoogleURL(result.authorizationUrl, true); if (!url) throw Error('Google returned an unsupported authorization link.')
     this.emit({ authorizationUrl: url })
   }) }
+  async connectForSetup(services: string[]) {
+    if (this.state.busy) return { status: 'busy', message: 'A Google account operation is already running. Wait for its result.' }
+    await this.connect(services)
+    if (this.state.error || !this.state.authorizationUrl) return { status: 'error', error: this.state.error || 'Google did not return an authorization link.' }
+    return { status: 'awaiting_google_consent', consentGranted: false, message: 'The Google connection is ready. Open Continue with Google, choose your account, and grant access. Then return here; Orbit checks the actual connection status.' }
+  }
   disconnect(id: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/disconnect', {}); await this.refresh(true) }) }
   rename(id: string, label: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/label', { label }); await this.refresh(true) }) }
   action(row: WorkspaceAction, operation: 'approve' | 'cancel') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest } : {})) }) }

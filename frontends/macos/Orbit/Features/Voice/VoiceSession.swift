@@ -36,7 +36,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     private var idleAt = Date()
     private var receivedBytes = 0
     private var mutePlayback = false
-    var setupTool: (([String: Any]) -> [String: Any])?
+    var setupTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var setupContext: (() -> String)?
 
     private func refresh() {
@@ -81,7 +81,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                             guard current == self.generation, !Task.isCancelled else { break }
                             let args = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(call.args))) as? [String: Any] ?? [:]
                             let output: [String: Any]
-                            if call.name == "configure_orbit" { output = self.setupTool?(args) ?? ["status": "error", "error": "Setup workspace unavailable."] }
+                            if call.name == "configure_orbit" { output = await self.setupTool?(args) ?? ["status": "error", "error": "Setup workspace unavailable."] }
                             else if call.name == "request_screen_awareness" { output = ScreenAwareness.shared.tool(args) }
                             else if call.name == "open_chrome" {
                                 output = ChromeActions.shared.tool(args)
@@ -129,7 +129,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             }
         }
     }
-    func start(reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
+    func start(reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, greeting: String? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
         guard !ScreenAwareness.shared.privateMode, !micOn, !busy else { return }
         let current = generation
         phase = "connecting"; error = nil
@@ -149,6 +149,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                     }
                 }
                 refresh()
+                if let greeting { waiting = true; newReply = true; phase = "working"; await live.sendContent(greeting, turnComplete: true) }
             } catch is CancellationError {} catch {
                 if current == generation {
                     // Speaker-only typing remains usable after a denied mic request.

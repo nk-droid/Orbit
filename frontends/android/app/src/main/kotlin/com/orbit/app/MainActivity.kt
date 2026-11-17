@@ -116,7 +116,11 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     val awaiting = cards.visible.any { it.workspace?.optString("status") in listOf("pending", "confirmation_required") }
     val phase = if (screen.privateMode) if (screen.phase == "analyzing") "working" else "approval" else if (awaiting && voice.phase in listOf("idle", "standby", "listening")) "approval" else if (runtime.transitioning) "connecting" else if (runtime.wakeState == "armed" && !voice.active) "standby" else voice.phase
     val stateLabel = if (screen.privateMode) "Local screen mode" else if (phase == "approval") "Awaiting review" else if (phase == "error") "Needs attention" else if (runtime.wakeState == "armed" && !voice.active) "Say Hey Orbit" else phase.replaceFirstChar(Char::uppercase)
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) runtime.startConversation() else voice.permissionDenied() }
+    var guidedVoice by remember { mutableStateOf(false) }
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) runtime.startConversation(guidedSetup = guidedVoice) else voice.permissionDenied()
+        guidedVoice = false
+    }
     val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         reminders.refreshAlerts(); notice = ReminderNotifications.status(context)
         if (setup.progress.active && setup.stepId == "notifications" && ReminderNotifications.enabled(context)) setup.choose("next")
@@ -135,8 +139,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     fun toggleVoice() { if (screen.privateMode) return; if (running) runtime.endConversation() else permission.launch(Manifest.permission.RECORD_AUDIO) }
     fun talkThroughSetup() {
-        if (!voice.micOn) permission.launch(Manifest.permission.RECORD_AUDIO)
-        notice = "Say Help me set up Orbit, or answer the setup question."
+        if (voice.micOn) runtime.endConversation() else { guidedVoice = true; permission.launch(Manifest.permission.RECORD_AUDIO) }
+        notice = ""
     }
     fun enableNotifications() {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) alerts.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -145,7 +149,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     val setupCard: @Composable () -> Unit = {
         SetupCard(setup, workspace, ::talkThroughSetup, ::enableNotifications,
             { screen.request(org.json.JSONObject().put("action", "snapshot")) }, runtime::stopAll,
-            { requestBackground("wake") }, reminders.alertStatus)
+            { requestBackground("wake") }, reminders.alertStatus, runtime::openChrome)
     }
     fun send() {
         val value = input
@@ -163,11 +167,21 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
         confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); account.signOut() }) { Text("Discard and sign out") } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Keep working") } })
+    if (setup.progress.active) {
+        OnboardingScreen(account.name, setup, voice, input, { input = it }, ::send, ::talkThroughSetup,
+            onLater = { screen.stop(); runtime.endConversation(); setup.choose("dismiss") },
+            onSignOut = { if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); account.signOut() } },
+            privateMode = screen.privateMode, notice = notice) {
+            if (screen.privateMode) ScreenAwarenessPanel(screen)
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll) }
+        }
+        return
+    }
     Box(Modifier.fillMaxSize()) {
         OrbitGlassBackdrop()
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
             val compact = maxHeight < 520.dp
-            val hasCards = setup.progress.active || cards.visible.isNotEmpty()
+            val hasCards = cards.visible.isNotEmpty()
             val beside = hasCards && (maxWidth >= 840.dp || maxWidth >= 600.dp && maxHeight < 500.dp)
             val wide = maxWidth >= 700.dp
             val showDate = maxWidth > 360.dp
@@ -221,13 +235,12 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 else if (beside) {
                     Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { content(compact) }
-                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { setupCard(); TaskCards(cards, reminders, workspace, runtime::stopAll) }
+                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { TaskCards(cards, reminders, workspace, runtime::stopAll) }
                     }
                 } else {
                     Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (!hasCards) Alignment.Center else Alignment.TopCenter) {
                         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             content(hasCards || compact)
-                            if (setup.progress.active) { Spacer(Modifier.height(24.dp)); setupCard() }
                             if (cards.visible.isNotEmpty()) { Spacer(Modifier.height(24.dp)); TaskCards(cards, reminders, workspace, runtime::stopAll) }
                         }
                     }

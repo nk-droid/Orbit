@@ -1,0 +1,40 @@
+import SwiftUI
+
+struct OnboardingView: View {
+    let name: String
+    @ObservedObject var store: SetupStore
+    @ObservedObject var workspace: WorkspaceStore
+    @ObservedObject var reminders: ReminderStore
+    @ObservedObject var voice: VoiceSession
+    @ObservedObject var screen: ScreenAwareness
+    @ObservedObject var cards: TaskCardStore
+    @Binding var input: String
+    let notice: String
+    let onVoice: () -> Void
+    let onSend: () -> Void
+    let onSignOut: () -> Void
+    let onLater: () -> Void
+    private var canTalk: Bool { !screen.privateMode && (!voice.busy || voice.micOn) }
+    var body: some View {
+        WelcomeLayout(phase: screen.privateMode ? "approval" : voice.phase, caption: store.step?.id == "welcome" && !name.isEmpty ? "Good to have you, \(name.split(separator: " ").first.map(String.init) ?? name)." : nil, actionLabel: voice.micOn ? "Stop listening" : "Talk with Orbit", orbitEnabled: canTalk, onOrbit: onVoice) {
+            if !screen.privateMode && !voice.reply.isEmpty { ScrollView { Text(voice.reply).textSelection(.enabled) }.frame(maxHeight: 130) }
+            Button(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).buttonStyle(.bordered).disabled(!canTalk)
+            if let error = voice.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")) }
+        } content: {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack { Text("\(store.progress.index + 1) / \(store.definition?.steps.count ?? 7)").font(OrbitTypography.mono(10)).foregroundStyle(.secondary); Spacer(); Button("Sign out", action: onSignOut); Button("Set up later", action: onLater) }.font(.caption).buttonStyle(.plain)
+                ProgressView(value: Double(store.progress.index + 1), total: Double(max(1, store.definition?.steps.count ?? 7)))
+                if screen.privateMode { ScreenAwarenessView(screen: screen, stopCloud: voice.stop) }
+                else {
+                    SetupCardView(store: store, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, onVoice: onVoice)
+                    if !cards.visible.isEmpty { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }
+                }
+                if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }
+                HStack {
+                    TextField("Or tell Orbit…", text: $input).textFieldStyle(.roundedBorder).onSubmit(onSend).disabled(screen.privateMode).accessibilityLabel("Reply to Orbit during onboarding")
+                    Button("Send", action: onSend).disabled(screen.privateMode || voice.busy || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }.controlSize(.large).padding(.top, 8)
+            }
+        }
+    }
+}

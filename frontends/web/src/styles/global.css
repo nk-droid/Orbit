@@ -66,6 +66,53 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
 .setup-card .task-card-actions { margin-top:0; }
 .setup-card button:focus-visible { outline:2px solid var(--glass-accent); outline-offset:3px; }
 
+/* The assistant stays on the left; the right side contains one active question. */
+.welcome-split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:clamp(40px,7vw,120px); min-height:100dvh; padding:40px clamp(28px,7vw,130px); align-items:center; position:relative; isolation:isolate; }
+.welcome-presence { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; min-width:0; text-align:center; }
+.welcome-presence>.orbit-orb { width:clamp(190px,25vw,290px); height:clamp(190px,25vw,290px); }
+.welcome-identity h2 { margin:0; font:500 20px/1.4 var(--display); letter-spacing:.18em; text-transform:uppercase; color:var(--glass-accent); }
+.welcome-identity p { margin:12px 0 0; font-size:14px; line-height:1.7; color:var(--glass-muted); }
+.welcome-assistant-controls { width:100%; max-width:330px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+.welcome-assistant-controls button { padding:9px 14px; border:1px solid var(--glass-edge); border-radius:7px; background:var(--glass-field); color:var(--glass-accent); font-size:12px; }
+.welcome-assistant-controls p { margin:0; font-size:12px; line-height:1.7; color:var(--glass-muted); }
+.welcome-assistant-controls .welcome-reply { max-height:150px; overflow:auto; font-size:14px; white-space:pre-wrap; }
+.welcome-split .account-card,.onboarding-surface { min-width:0; width:100%; max-width:480px; justify-self:end; padding:0; border:0; border-radius:0; background:none; box-shadow:none; backdrop-filter:none; }
+.welcome-split .account-card h1 { font-size:26px; line-height:1.5; letter-spacing:0; margin:10px 0 24px; }
+.welcome-split .account-card form { margin-top:0; gap:14px; }
+.welcome-split .account-card .eyebrow { color:var(--glass-muted); }
+.welcome-split .account-primary { margin:4px 0; }
+.account-detail { margin:0; font-size:12px; color:var(--glass-muted); overflow-wrap:anywhere; }
+.account-edit { border:0; background:none; color:var(--glass-accent); padding:6px 8px; font-size:12px; }
+.account-secondary-actions { display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:14px; }
+.account-secondary-actions .account-link { font-size:11px; padding:8px 0; color:var(--glass-muted); }
+.onboarding-surface { max-height:calc(100dvh - 80px); overflow:auto; padding:2px 3px 12px; }
+.onboarding-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+.onboarding-topbar>div { display:flex; gap:12px; }
+.onboarding-topbar button { border:0; background:none; color:var(--glass-muted); font-size:11px; padding:6px 0; }
+.onboarding-step-progress { height:2px; border-radius:2px; background:var(--glass-field); margin-bottom:24px; overflow:hidden; }
+.onboarding-step-progress>span { display:block; height:100%; background:var(--glass-accent); }
+.onboarding-screen .setup-card { background:none; border:0; border-radius:0; box-shadow:none; backdrop-filter:none; overflow:visible; }
+.onboarding-screen .setup-card::before,.onboarding-screen .setup-card::after { display:none; }
+.onboarding-screen .setup-card>header { padding:0 0 14px; border:0; }
+.onboarding-screen .setup-card h2 { font:500 26px/1.4 var(--display); letter-spacing:0; }
+.onboarding-screen .setup-card .task-card-body { padding:0; gap:12px; }
+.onboarding-compose { display:flex; align-items:center; gap:8px; margin-top:24px; border:1px solid var(--glass-edge); border-radius:8px; background:var(--glass-field); padding:5px; }
+.onboarding-compose input { flex:1; min-width:0; background:none; color:inherit; border:0; outline:none; padding:9px; font-size:14px; }
+.onboarding-compose button { padding:9px 12px; border:0; border-radius:5px; background:var(--glass-field); color:var(--glass-accent); font-size:12px; }
+@media(max-width:720px) {
+ .welcome-split { grid-template-columns:1fr; padding:24px 20px; gap:30px; align-content:center; }
+ .welcome-presence { flex-direction:row; flex-wrap:wrap; justify-content:flex-start; text-align:left; gap:16px; }
+ .welcome-presence>.orbit-orb { width:80px; height:80px; }
+ .welcome-identity { flex:1; min-width:130px; }
+ .welcome-identity h2 { font-size:16px; }
+ .welcome-identity p { margin-top:7px; font-size:12px; }
+ .welcome-assistant-controls { flex-basis:100%; max-width:none; align-items:flex-start; }
+ .welcome-assistant-controls:empty { display:none; }
+ .welcome-split .account-card,.onboarding-surface { max-width:none; max-height:none; }
+ .welcome-split input { font-size:16px; }
+ .welcome-split .account-card h1 { font-size:23px; }
+}
+
 .browser-handoff { display: inline-block; padding: 9px 14px; border: 1px solid var(--glass-accent, #69e8f6); border-radius: 8px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .browser-handoff:focus-visible { outline: 2px solid #69e8f6; outline-offset: 3px; }
 

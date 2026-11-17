@@ -3,14 +3,14 @@ import Foundation
 
 struct SetupStep: Decodable { let id: String; let title: String; let prompt: String; let button: String }
 struct SetupDefinition: Decodable {
-    let name: String; let description: String; let instruction: String; let steps: [SetupStep]; let services: [String]
+    let name: String; let description: String; let instruction: String; let steps: [SetupStep]; let services: [String]; let voiceWelcome: String
     static func load() throws -> Self {
         guard let url = Bundle.main.url(forResource: "SetupTool", withExtension: "json") else { throw NSError(domain: "OrbitSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Setup prompts are missing. Rebuild Orbit."]) }
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
     }
 }
 struct SetupProgress: Codable {
-    var version = 1; var active = true; var index = 0; var services: [String] = []
+    var version = 2; var active = true; var index = 0; var services: [String] = []; var step: String? = nil
 }
 
 /// Local choices only: no OAuth, microphone, notifications, capture, or network APIs.
@@ -35,17 +35,23 @@ struct SetupProgress: Codable {
         case "notifications": return ready["notificationsEnabled"] as? Bool == true
         case "voice": return ready["voiceEnabled"] as? Bool == true
         case "screen": return ready["screenReady"] as? Bool == true
-        case "done": return true
+        case "welcome", "browser", "done": return true
         default: return false
         }
     }
     func activate(_ uid: String?) {
         owner = uid; error = ""; actionRequested = false
         guard uid != nil, let definition else { progress = SetupProgress(active: false); return }
-        if let data = read(key), let row = try? JSONDecoder().decode(SetupProgress.self, from: data), row.version == 1, definition.steps.indices.contains(row.index), row.services.allSatisfy(definition.services.contains), Set(row.services).count == row.services.count { progress = row }
+        if let data = read(key), var row = try? JSONDecoder().decode(SetupProgress.self, from: data), [1, 2].contains(row.version), row.services.allSatisfy(definition.services.contains), Set(row.services).count == row.services.count {
+            let legacy = ["google", "notifications", "voice", "screen", "done"]
+            let id = row.version == 1 && legacy.indices.contains(row.index) ? legacy[row.index] : row.version == 2 ? row.step : nil
+            if let index = definition.steps.firstIndex(where: { $0.id == id }) { row.index = index; row.version = 2; progress = row }
+            else { progress = SetupProgress() }
+        }
         else { progress = SetupProgress() }
     }
-    private func save(_ row: SetupProgress) {
+    private func save(_ value: SetupProgress) {
+        var row = value; row.version = 2; row.step = definition?.steps[row.index].id
         progress = row; error = ""
         if let data = try? JSONEncoder().encode(row), write(key, data) { return }
         error = "Setup choices are available for this session. Device storage could not save them for next time."
@@ -61,20 +67,31 @@ struct SetupProgress: Codable {
             func require(_ value: Bool, _ message: String) throws { if !value { throw NSError(domain: "OrbitSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) } }
             try require(owner != nil && definition != nil, "This setup workspace has closed.")
             guard let definition, let action = args["action"] as? String else { throw NSError(domain: "OrbitSetup", code: 1) }
-            try require(Set(args.keys).isSubset(of: ["action", "step", "services"]), "Unsupported setup fields.")
+            try require(Set(args.keys).isSubset(of: ["action", "step", "services", "target"]), "Unsupported setup fields.")
             if ["status", "restart"].contains(action) {
                 try require(Set(args.keys) == ["action"], "This action takes only action.")
                 if action == "restart" { var row = progress; row.active = true; row.index = 0; actionRequested = false; save(row) }
                 return status()
             }
             try require(progress.active && args["step"] as? String == step?.id, "The setup question changed. Read setup status before answering.")
-            try require(action == "services" || args["services"] == nil, "Only services can change selected Google apps.")
+            try require(["services", "connect"].contains(action) || args["services"] == nil, "Only services/connect can select Google apps.")
+            try require(action == "navigate" || args["target"] == nil, "Only navigate takes a target.")
             var row = progress
             switch action {
-            case "services":
-                guard let selected = args["services"] as? [String] else { throw NSError(domain: "OrbitSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose Google service IDs."]) }
-                try require(step?.id == "google" && selected.count <= definition.services.count && selected.allSatisfy(definition.services.contains) && Set(selected).count == selected.count, "Choose only Gmail, Chat, Calendar, Docs, or Sheets once each.")
-                row.services = selected; actionRequested = false; save(row)
+            case "navigate":
+                guard let target = args["target"] as? String, let index = definition.steps.firstIndex(where: { $0.id == target }) else { throw NSError(domain: "OrbitSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose a supported onboarding step."]) }
+                row.index = index; actionRequested = false; save(row)
+            case "services", "connect":
+                guard let selected = args["services"] as? [String] ?? (action == "connect" && args["services"] == nil ? row.services : nil) else { throw NSError(domain: "OrbitSetup", code: 1, userInfo: [NSLocalizedDescriptionKey: "Choose Google service IDs."]) }
+                try require((action == "connect" || ["welcome", "google"].contains(step?.id ?? "")) && selected.count <= definition.services.count && selected.allSatisfy(definition.services.contains) && Set(selected).count == selected.count, "Choose only Gmail, Chat, Calendar, Docs, or Sheets once each.")
+                row.index = definition.steps.firstIndex(where: { $0.id == "google" })!; row.services = selected; actionRequested = false; save(row)
+                if action == "connect" {
+                    var result = status()
+                    if selected.isEmpty { result["status"] = "needs_details"; result["missing"] = ["services"]; result["message"] = "Which Google apps would you like to connect: Gmail, Chat, Calendar, Docs, or Sheets?" }
+                    else if readiness()["googleConfigured"] as? Bool != true { result["status"] = "unavailable"; result["message"] = "Google connection setup is not available on this host yet. You can set up another integration or skip for now." }
+                    else { actionRequested = true; result = status(); result["status"] = "connect_requested"; result["services"] = selected }
+                    return result
+                }
             case "prepare":
                 try require(step?.id != "done", "Choose Finish setup or go back.")
                 try require(step?.id != "google" || !row.services.isEmpty && readiness()["googleConfigured"] as? Bool == true, "Select Google apps and wait for the host to configure Google services. You can skip for now.")

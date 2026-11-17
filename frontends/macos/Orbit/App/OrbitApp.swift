@@ -141,6 +141,7 @@ struct OrbitApp: App {
     let windowID = UUID()
     @Published var input = ""
     @Published var notice = ""
+    @Published var setupLoaded = false
 }
 
 @MainActor private struct OrbitWorkspace: View {
@@ -159,12 +160,19 @@ struct OrbitApp: App {
     private var displayPhase: String { screen.privateMode ? screen.phase == "analyzing" ? "working" : "approval" : awaiting && ["idle", "standby", "listening"].contains(voice.phase) ? "approval" : voice.phase }
     private var stateLabel: String { screen.privateMode ? "Local screen mode" : displayPhase == "approval" ? "Awaiting review" : voice.phase == "error" ? "Needs attention" : voice.phase.capitalized }
     var body: some View {
+        Group {
+        if !model.setupLoaded { ProgressView("Preparing Orbit…").frame(maxWidth: .infinity, maxHeight: .infinity) }
+        else if setup.progress.active {
+            OnboardingView(name: account.user?.name ?? "", store: setup, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, input: $model.input, notice: model.notice, onVoice: talkThroughSetup, onSend: sendTyped,
+                onSignOut: { if reminders.maySignOut() { screen.stop(); voice.reset(); account.perform { try account.signOut() } } },
+                onLater: { screen.stop(); voice.stop(); setup.choose("dismiss") })
+        } else {
         GeometryReader { geometry in
             VStack(spacing: 0) {
                 toolbar(wide: geometry.size.width >= 720)
                 Group {
                     if screen.privateMode { ScrollView { ScreenAwarenessView(screen: screen, stopCloud: voice.stop).padding(28) }.frame(maxWidth: .infinity, maxHeight: .infinity) }
-                    else if cards.visible.isEmpty && !setup.progress.active { presence(compact: false).frame(maxWidth: .infinity, maxHeight: .infinity) }
+                    else if cards.visible.isEmpty { presence(compact: false).frame(maxWidth: .infinity, maxHeight: .infinity) }
                     else if geometry.size.width >= 900 {
                         HStack(spacing: 36) {
                             presence(compact: false).frame(maxWidth: .infinity)
@@ -178,6 +186,8 @@ struct OrbitApp: App {
                 commandDock(wide: geometry.size.width >= 700)
             }
         }
+        }
+        }
         .background { OrbitGlassBackdrop() }
         .tint(OrbitGlassDesign.color("accent"))
         .frame(minWidth: 400, minHeight: 520)
@@ -189,8 +199,16 @@ struct OrbitApp: App {
                  "googleServices": Array(Set(workspace?.connections.flatMap { $0["services"] as? [String] ?? [] } ?? [])),
                  "notificationsEnabled": reminders?.alertsEnabled == true, "voiceEnabled": voice?.micOn == true, "screenReady": screen?.ready == true && screen?.approved == true]
             }
-            voice.setupTool = { [weak setup = setup] in setup?.tool($0) ?? ["status": "error", "error": "This setup workspace has closed."] }
+            voice.setupTool = { [weak setup = setup, weak workspace = workspace] args in
+                guard let setup else { return ["status": "error", "error": "This setup workspace has closed."] }
+                let result = setup.tool(args)
+                if result["status"] as? String == "connect_requested" {
+                    return await workspace?.connectForSetup(setup.progress.services) ?? ["status": "error", "error": "Google account connections are unavailable."]
+                }
+                return result
+            }
             voice.setupContext = { [weak setup = setup] in setup?.context() ?? "" }
+            model.setupLoaded = true
         }
         .onAppear { screen.attachWindow(model.windowID) }
         .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop() }
@@ -208,7 +226,6 @@ struct OrbitApp: App {
     }
     private var taskPanel: some View {
         VStack(spacing: 18) {
-            SetupCardView(store: setup, workspace: workspace, reminders: reminders, voice: voice, screen: screen, onVoice: talkThroughSetup)
             TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop)
         }
     }
@@ -286,8 +303,9 @@ struct OrbitApp: App {
     private func toggleVoice() { guard !screen.privateMode else { return }; if running { voice.stop() } else { voice.start(reminders: reminders, cards: cards, workspace: workspace) { try await account.prepareVoice() } } }
     private func talkThroughSetup() {
         guard !screen.privateMode else { return }
-        if !voice.micOn { voice.start(reminders: reminders, cards: cards, workspace: workspace) { try await account.prepareVoice() } }
-        model.notice = "Say Help me set up Orbit, or answer the setup question."
+        if voice.micOn { voice.stop() }
+        else { voice.start(reminders: reminders, cards: cards, workspace: workspace, greeting: setup.definition?.voiceWelcome) { try await account.prepareVoice() } }
+        model.notice = ""
     }
     private func sendTyped() {
         if let mode = ScreenPolicy.intent(model.input) { _ = screen.tool(["action": mode, "question": model.input]); model.input = ""; return }

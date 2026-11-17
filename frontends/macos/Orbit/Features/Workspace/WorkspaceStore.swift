@@ -126,11 +126,25 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     }
     func connect(_ services: [String], id: String? = nil) {
         guard !busy else { return }
+        perform { try await self.prepareConnection(services, id: id) }
+    }
+    private func prepareConnection(_ services: [String], id: String? = nil) async throws {
         authorizationURL = nil; authorizationServices = services
-        perform { var body: [String: Any] = ["services": services]; if let id { body["connectionId"] = id }
-            let result = try await self.request("/google/connect", body)
-            guard let raw = result["authorizationUrl"] as? String, let url = safeGoogleURL(raw, authorization: true) else { throw self.failure("Google returned an unsupported authorization link.") }
-            self.authorizationURL = url
+        var body: [String: Any] = ["services": services]; if let id { body["connectionId"] = id }
+        let result = try await request("/google/connect", body)
+        guard let raw = result["authorizationUrl"] as? String, let url = safeGoogleURL(raw, authorization: true) else { throw failure("Google returned an unsupported authorization link.") }
+        authorizationURL = url
+    }
+    func connectForSetup(_ services: [String]) async -> [String: Any] {
+        guard !busy else { return ["status": "busy", "message": "A Google account operation is already running. Wait for its result."] }
+        busy = true; error = ""; let stamp = generation
+        defer { if stamp == generation { busy = false } }
+        do {
+            try current(stamp); try await prepareConnection(services)
+            return ["status": "awaiting_google_consent", "consentGranted": false, "message": "The Google connection is ready. Use Continue with Google, choose your account, grant access, then return here. Orbit checks the actual connection status."]
+        } catch {
+            if stamp == generation { self.error = error.localizedDescription }
+            return ["status": "error", "error": error.localizedDescription]
         }
     }
     func disconnect(_ id: String) { perform { _ = try await self.request("/google/connections/\(id)/disconnect", [:]); await self.refresh(show: true) } }

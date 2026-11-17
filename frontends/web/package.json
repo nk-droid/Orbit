@@ -9,6 +9,7 @@
     "preview": "vite preview --host 0.0.0.0 --port 4173 --strictPort",
     "test:auth": "node scripts/check-auth.mjs",
     "test:setup": "node scripts/check-setup.mjs",
+    "test:onboarding": "node scripts/check-onboarding.mjs",
     "test:reminders": "node scripts/check-reminders.mjs",
     "test:assistant": "node scripts/check-assistant.mjs",
     "test:cards": "node scripts/check-cards.mjs",

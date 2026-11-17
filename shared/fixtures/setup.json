@@ -1,17 +1,96 @@
 {
   "invalidGoogle": [
     {},
-    {"action": "approve", "step": "google"},
-    {"action": "status", "step": "google"},
-    {"action": "restart", "services": []},
-    {"action": "skip", "step": "voice"},
-    {"action": "next", "step": "google", "approved": true},
-    {"action": "prepare", "step": "google", "services": ["gmail"]},
-    {"action": "services", "step": "google", "services": ["gmail", "gmail"]},
-    {"action": "services", "step": "google", "services": ["slack"]},
-    {"action": "services", "step": "google", "services": "gmail"},
-    {"action": "services", "step": "google", "services": [true]},
-    {"action": "services", "step": "google", "services": null},
-    {"action": "dismiss", "step": "google", "services": []}
+    {
+      "action": "approve",
+      "step": "google"
+    },
+    {
+      "action": "status",
+      "step": "google"
+    },
+    {
+      "action": "restart",
+      "services": []
+    },
+    {
+      "action": "skip",
+      "step": "voice"
+    },
+    {
+      "action": "next",
+      "step": "google",
+      "approved": true
+    },
+    {
+      "action": "prepare",
+      "step": "google",
+      "services": [
+        "gmail"
+      ]
+    },
+    {
+      "action": "services",
+      "step": "google",
+      "services": [
+        "gmail",
+        "gmail"
+      ]
+    },
+    {
+      "action": "services",
+      "step": "google",
+      "services": [
+        "slack"
+      ]
+    },
+    {
+      "action": "services",
+      "step": "google",
+      "services": "gmail"
+    },
+    {
+      "action": "services",
+      "step": "google",
+      "services": [
+        true
+      ]
+    },
+    {
+      "action": "services",
+      "step": "google",
+      "services": null
+    },
+    {
+      "action": "dismiss",
+      "step": "google",
+      "services": []
+    },
+    {
+      "action": "navigate",
+      "step": "google",
+      "target": "slack"
+    },
+    {
+      "action": "skip",
+      "step": "google",
+      "target": "voice"
+    },
+    {
+      "action": "connect",
+      "step": "google",
+      "services": [
+        "gmail",
+        "gmail"
+      ]
+    },
+    {
+      "action": "connect",
+      "step": "google",
+      "services": [
+        "calendar"
+      ],
+      "approved": true
+    }
   ]
 }

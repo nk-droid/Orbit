@@ -9,7 +9,7 @@ import type { ReminderStore } from './reminders'
 import { LiveAudio } from './live-audio'
 import type { WorkspaceStore } from './workspace'
 import type { TaskCardStore } from './task-cards'
-import type { SetupStore } from './setup'
+import { handleSetup, setupVoiceWelcome, type SetupStore } from './setup'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
@@ -87,7 +87,7 @@ export class LiveVoice {
             if (call.id && cancelled.has(call.id)) { responses.push({ id: call.id, name: call.name, response: { status: 'error', error: 'Action cancelled.' } }); continue }
             if (call.id && handled.has(call.id)) { responses.push(handled.get(call.id)!); continue }
             const response = call.id && cancelled.has(call.id) ? { status: 'error', error: 'Action cancelled before it started.' }
-              : call.name === 'configure_orbit' && this.setup ? this.setup.tool(call.args as Record<string, unknown>)
+              : call.name === 'configure_orbit' && this.setup ? await handleSetup(call.args as Record<string, unknown>, this.setup, this.workspace)
               : call.name === 'request_screen_awareness' && this.screen ? this.screen.request(call.args as Record<string, unknown>)
               : call.name === 'open_chrome' && this.browser ? this.browser.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_reminders' ? await this.reminders.tool(call.args as Record<string, unknown>)
@@ -115,6 +115,11 @@ export class LiveVoice {
       }
       if (generation === this.generation) await this.fail('The connection ended. Type or tap Orbit to reconnect.', generation)
     } catch (error) { if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'The connection ended.', generation) }
+  }
+  async startOnboarding() {
+    if (this.state.micOn) { await this.stop(); return }
+    await this.start()
+    if (this.state.micOn) await this.sendText(setupVoiceWelcome)
   }
   async start() {
     if (this.screen?.privateMode || this.state.micOn || this.state.phase === 'connecting') return

@@ -81,7 +81,10 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
 
     init {
         screen.pauseCloud = { stopAll() }
-        voice.setupTool = { args -> JSONObject(setup.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) }
+        voice.setupTool = { args ->
+            val result = JSONObject(setup.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString())
+            if (result.optString("status") == "connect_requested") workspace?.connectForSetup(setup.progress.services) ?: JSONObject().put("status", "error").put("error", "Google account connections are unavailable.") else result
+        }
         voice.setupContext = setup::context
         voice.screenTool = { screen.request(it) }
         voice.chromeTool = { chrome.request(it, uiVisible) }
@@ -214,7 +217,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             }, failed = { message -> stopAll(); listeningError = message })
         }
     }
-    fun startConversation(fromWake: Boolean = false) {
+    fun startConversation(fromWake: Boolean = false, guidedSetup: Boolean = false) {
         if (screen.privateMode) return
         if (transitioning && !fromWake || voice.micOn || voice.busy) return
         listeningError = null
@@ -222,7 +225,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             operation?.cancel()
             operation = scope.launch {
                 transitioning = true; wakeState = "off"; wake.stop()
-                voice.start(reminders, cards, workspace)
+                voice.start(reminders, cards, workspace, if (guidedSetup && setup.progress.active) JSONObject(BuildConfig.SETUP_TOOL).getString("voiceWelcome") else null)
                 transitioning = false
                 if (fromWake) {
                     // The tone means capture is ready, not merely that the wake phrase matched.

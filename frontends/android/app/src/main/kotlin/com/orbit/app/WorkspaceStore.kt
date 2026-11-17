@@ -98,11 +98,25 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         busy = true; error = ""; val stamp = generation
         scope.launch { try { current(stamp); operation() } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "Google task failed. Refresh status before retrying." } finally { if (stamp == generation) busy = false } }
     }
-    fun connect(services: List<String>, id: String? = null) = perform {
+    fun connect(services: List<String>, id: String? = null) = perform { prepareConnection(services, id) }
+    private suspend fun prepareConnection(services: List<String>, id: String?) {
         authorizationUrl = ""; authorizationServices = services.toList()
         val body = JSONObject().put("services", org.json.JSONArray(services)); if (id != null) body.put("connectionId", id)
         val value = request("/google/connect", body)
         authorizationUrl = safeGoogleURL(value.getString("authorizationUrl"), true) ?: error("Google returned an unsupported authorization link.")
+    }
+    suspend fun connectForSetup(services: List<String>): JSONObject {
+        if (busy) return JSONObject().put("status", "busy").put("message", "A Google account operation is already running. Wait for its result.")
+        busy = true; error = ""; val stamp = generation
+        return try {
+            current(stamp); prepareConnection(services, null)
+            JSONObject().put("status", "awaiting_google_consent").put("consentGranted", false).put("message", "The Google connection is ready. Use Continue with Google, choose your account, grant access, then return here. Orbit checks the actual connection status.")
+        } catch (cancelled: CancellationException) { throw cancelled }
+        catch (cause: Exception) {
+            val message = cause.message ?: "Google did not return an authorization link."
+            if (stamp == generation) error = message
+            JSONObject().put("status", "error").put("error", message)
+        } finally { if (stamp == generation) busy = false }
     }
     fun disconnect(id: String) = perform { request("/google/connections/$id/disconnect", JSONObject()); refresh(true) }
     fun rename(id: String, label: String) = perform { request("/google/connections/$id/label", JSONObject().put("label", label)); refresh(true) }

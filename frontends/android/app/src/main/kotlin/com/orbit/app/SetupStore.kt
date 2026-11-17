@@ -28,15 +28,20 @@ class SetupStore(val definition: JsonObject, private val read: (String) -> Strin
         owner = uid
         progress = if (uid == null) SetupProgress(active = false) else runCatching {
             val row = Json.parseToJsonElement(read(key()) ?: "null").jsonObject
-            val index = row.getValue("index").jsonPrimitive.int
+            val id = when (row.getValue("version").jsonPrimitive.int) {
+                1 -> listOf("google", "notifications", "voice", "screen", "done").getOrNull(row.getValue("index").jsonPrimitive.int)
+                2 -> row.getValue("step").jsonPrimitive.content
+                else -> null
+            }
+            val index = steps.indexOfFirst { it.jsonObject["id"] == JsonPrimitive(id) }
             val selected = row.getValue("services").jsonArray.map { require(it.jsonPrimitive.isString); it.jsonPrimitive.content }
-            require(row["version"] == JsonPrimitive(1) && index in steps.indices && selected.all { it in services } && selected.distinct().size == selected.size)
+            require(index in steps.indices && selected.all { it in services } && selected.distinct().size == selected.size)
             SetupProgress(row.getValue("active").jsonPrimitive.boolean, index, selected)
         }.getOrDefault(SetupProgress())
     }
     private fun save(value: SetupProgress) {
         progress = value.copy(error = "")
-        val data = buildJsonObject { put("version", 1); put("active", value.active); put("index", value.index); put("services", JsonArray(value.services.map(::JsonPrimitive))) }
+        val data = buildJsonObject { put("version", 2); put("active", value.active); put("step", stepId); put("services", JsonArray(value.services.map(::JsonPrimitive))) }
         if (!runCatching { write(key(), data.toString()) }.getOrDefault(false)) progress = progress.copy(error = "Setup choices are available for this session. Device storage could not save them for next time.")
     }
     fun status() = buildJsonObject {
@@ -50,7 +55,7 @@ class SetupStore(val definition: JsonObject, private val read: (String) -> Strin
     fun restart() = tool(buildJsonObject { put("action", "restart") })
     fun tool(args: JsonObject): JsonObject = try {
         require(owner != null) { "This setup workspace has closed." }
-        require(args.keys.all { it in setOf("action", "step", "services") }) { "Unsupported setup fields." }
+        require(args.keys.all { it in setOf("action", "step", "services", "target") }) { "Unsupported setup fields." }
         val action = (args["action"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: error("Use a supported setup action.")
         if (action in listOf("status", "restart")) {
             require(args.keys == setOf("action")) { "This action takes only action." }
@@ -58,13 +63,28 @@ class SetupStore(val definition: JsonObject, private val read: (String) -> Strin
             status()
         } else {
             require(progress.active && args["step"] == JsonPrimitive(stepId)) { "The setup question changed. Read setup status before answering." }
-            require(action == "services" || "services" !in args) { "Only services can change selected Google apps." }
+            require(action in listOf("services", "connect") || "services" !in args) { "Only services/connect can select Google apps." }
+            require(action == "navigate" || "target" !in args) { "Only navigate takes a target." }
             var tap = false
+            var resultStatus = "setup"
+            var message = ""
             when (action) {
-                "services" -> {
-                    val selected = (args["services"] as? JsonArray)?.map { require(it.jsonPrimitive.isString); it.jsonPrimitive.content } ?: error("Choose Google service IDs.")
-                    require(stepId == "google" && selected.size <= services.size && selected.all { it in services } && selected.distinct().size == selected.size) { "Choose only Gmail, Chat, Calendar, Docs, or Sheets once each." }
-                    save(progress.copy(services = selected, actionRequested = false))
+                "navigate" -> {
+                    val index = steps.indexOfFirst { it.jsonObject["id"] == args["target"] }
+                    require(index >= 0) { "Choose a supported onboarding step." }
+                    save(progress.copy(index = index, actionRequested = false))
+                }
+                "services", "connect" -> {
+                    val selected = if (action == "connect" && "services" !in args) progress.services else (args["services"] as? JsonArray)?.map { require(it.jsonPrimitive.isString); it.jsonPrimitive.content } ?: error("Choose Google service IDs.")
+                    require((action == "connect" || stepId in listOf("welcome", "google")) && selected.size <= services.size && selected.all { it in services } && selected.distinct().size == selected.size) { "Choose only Gmail, Chat, Calendar, Docs, or Sheets once each." }
+                    save(progress.copy(index = steps.indexOfFirst { it.jsonObject["id"] == JsonPrimitive("google") }, services = selected, actionRequested = false))
+                    if (action == "connect") {
+                        when {
+                            selected.isEmpty() -> { resultStatus = "needs_details"; message = "Which Google apps would you like to connect: Gmail, Chat, Calendar, Docs, or Sheets?" }
+                            readiness()["googleConfigured"] != JsonPrimitive(true) -> { resultStatus = "unavailable"; message = "Google connection setup is not available on this host yet. You can set up another integration or skip for now." }
+                            else -> { save(progress.copy(actionRequested = true)); resultStatus = "connect_requested" }
+                        }
+                    }
                 }
                 "prepare" -> {
                     require(stepId != "done") { "Choose Finish setup or go back." }
@@ -79,7 +99,13 @@ class SetupStore(val definition: JsonObject, private val read: (String) -> Strin
                 }
                 else -> error("Unsupported setup action. This tool cannot approve external services.")
             }
-            buildJsonObject { status().forEach { (key, value) -> put(key, value) }; if (tap) { put("status", "requires_tap"); put("message", "Press ${step.getValue("button").jsonPrimitive.content} in the setup card. Voice cannot grant permissions or consent.") } }
+            buildJsonObject {
+                status().forEach { (key, value) -> put(key, value) }; put("status", resultStatus)
+                if (message.isNotEmpty()) put("message", message)
+                if (resultStatus == "needs_details") put("missing", JsonArray(listOf(JsonPrimitive("services"))))
+                if (resultStatus == "connect_requested") put("services", JsonArray(progress.services.map(::JsonPrimitive)))
+                if (tap) { put("status", "requires_tap"); put("message", "Use ${step.getValue("button").jsonPrimitive.content} in onboarding to finish the real permission or browser step.") }
+            }
         }
     } catch (error: Exception) {
         val message = error.message ?: "Setup could not change."

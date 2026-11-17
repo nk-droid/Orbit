@@ -15,6 +15,7 @@ import ScreenAwarenessPanel from './ScreenAwareness'
 import OrbitOrb, { OrbitLogo } from '../components/OrbitOrb'
 import { SetupStore } from '../lib/setup'
 import SetupCard from './SetupCard'
+import Onboarding from './Onboarding'
 
 const labels = { idle: 'Idle', standby: 'Standby', connecting: 'Connecting', listening: 'Listening', speaking: 'Speaking', working: 'Working', error: 'Needs attention' }
 function MicIcon({ on }: { on: boolean }) {
@@ -70,6 +71,15 @@ function OrbitWorkspace({ user }: { user: User }) {
     try { await signOutAccount() } catch (error) { setNotice(accountError(error)) }
   }
   const conflict = saved.queue.find(item => item.error)
+  if (setupState.active) return <Onboarding name={user.displayName?.split(' ')[0] ?? ''} store={setup} voice={voice} onSignOut={() => { void signOut() }} onLeaveSetup={() => screen.stop()} localMode={localMode}>
+    {localMode ? <ScreenAwarenessPanel store={screen} state={screenState} /> : <>
+      <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
+        onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
+        onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} />
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} stopVoice={() => { void voice.stop() }} />}
+      {notice && <p role="status">{notice}</p>}
+    </>}
+  </Onboarding>
   return <main className={`orbit-stage glass-scene state-${displayPhase}${visible.length || localMode || setupState.active ? ' has-task-cards' : ''}`} style={glassVariables}>
     <header className="orbit-topbar">
       <div className="orbit-wordmark"><OrbitLogo /><span>Orbit</span></div>
@@ -105,11 +115,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           {conflict && <div className="orbit-feedback orbit-conflict"><p>{conflict.error}</p><button onClick={() => { reminders.discard(conflict.id); setNotice('Local changes discarded. Syncing the latest version.') }}>Use latest saved version</button></div>}
         </section>
         {localMode && <ScreenAwarenessPanel store={screen} state={screenState} />}
-        {!localMode && (visible.length > 0 || setupState.active) && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} stopVoice={() => { void voice.stop() }}>
-          {setupState.active && <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.start() }}
-            onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
-            onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} />}
-        </TaskCards>}
+        {!localMode && visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} stopVoice={() => { void voice.stop() }} />}
       </div>
       <TaskCardShelf cards={shownCards} store={cards} />
     </div>

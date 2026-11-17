@@ -7,38 +7,42 @@ struct SetupCardView: View {
     @ObservedObject var reminders: ReminderStore
     @ObservedObject var voice: VoiceSession
     @ObservedObject var screen: ScreenAwareness
+    @ObservedObject var cards: TaskCardStore
     let onVoice: () -> Void
     var body: some View {
         if store.progress.active, let step = store.step {
             VStack(alignment: .leading, spacing: 14) {
-                HStack { Text("SET UP ORBIT · \(store.progress.index + 1) OF 5").font(OrbitTypography.mono(10)); Spacer(); Button("Later") { store.choose("dismiss") } }
                 Text(step.title).font(.title2)
                 Text(step.prompt)
                 if step.id == "google" { googleChoices }
                 if step.id == "notifications" {
-                    Text("The device timezone is detected automatically. Notifications are optional.").foregroundStyle(.secondary)
+                    Text("Reminder times follow this device’s timezone.").foregroundStyle(.secondary)
                     Button("Enable notifications") { store.choose("prepare"); Task { await reminders.enableAlerts(); if reminders.alertsEnabled, store.step?.id == "notifications" { store.choose("next") } } }
                     Text(reminders.alertStatus).font(.caption).foregroundStyle(.secondary)
                 }
                 if step.id == "voice" {
-                    Text("Voice and typed chat use cloud Gemini Live. Microphone access starts only when you choose it.").foregroundStyle(.secondary)
+                    Text("Voice uses cloud AI. The microphone starts when you choose it.").foregroundStyle(.secondary)
                     Button("Use voice", action: onVoice)
                 }
                 if step.id == "screen" {
                     Text("Images and answers stay on this Mac. Opening setup does not approve capture.").foregroundStyle(.secondary)
                     Button("Open screen setup") { store.choose("prepare"); _ = screen.tool(["action": "snapshot"]) }
                 }
-                if step.id == "done" { Text("Connected Google accounts: \(workspace.connections.count). Reopen Set up Orbit from the account menu to revisit skipped choices.") }
+                if step.id == "browser" {
+                    Text("Use the current Chrome window, a named profile, or Guest. Profile discovery may need access to Chrome’s profile folder.").foregroundStyle(.secondary)
+                    Button("Open Chrome") { ChromeActions.shared.openFromMenu() }
+                    Button("Choose Chrome profiles") { ChromeActions.shared.showProfiles(cards) }
+                    Button("Allow Chrome profile access…") { voice.stop(); ChromeActions.shared.allowProfileAccess(cards) }
+                }
+                if step.id == "done" { Text("Connected Google accounts: \(workspace.connections.count). You can add accounts or revisit integrations from your account menu whenever you like.") }
                 if store.actionRequested { Text("Use the button above to finish. Google consent and OS permissions need your interaction.").font(.caption) }
                 HStack {
                     if store.progress.index > 0 { Button("Back") { store.choose("back") } }
-                    if store.canContinue() { Button(step.id == "done" ? "Finish setup" : "Continue") { store.choose("next") } }
+                    if store.canContinue() { Button(step.id == "done" ? "Start using Orbit" : step.id == "welcome" ? "Connect my apps" : "Continue") { store.choose("next") }.buttonStyle(.borderedProminent) }
                     if step.id != "done" { Button("Skip for now") { store.choose("skip") } }
                 }
-                Button("Talk through setup", action: onVoice)
-                Text("Choose an option, type a reply, or tap Talk through setup and answer by voice. Say Skip for now or Back at any step.").font(.caption).foregroundStyle(.secondary)
                 if !store.error.isEmpty { Text(store.error).font(.caption).foregroundStyle(.orange) }
-            }.padding(22).frame(maxWidth: 560, alignment: .leading).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     private var googleChoices: some View {
@@ -49,7 +53,7 @@ struct SetupCardView: View {
                     store.tool(["action": "services", "step": "google", "services": services])
                 })).toggleStyle(.checkbox)
             }
-            Text(workspace.status["configured"] == nil ? "Google availability is not known yet. Keep the shared backend running, refresh, or skip for now." : workspace.configured ? "\(workspace.connections.count) Google account(s) connected. You can add more." : "Google services are not configured by this Orbit host yet. Skip for now and connect later.").foregroundStyle(.secondary)
+            Text(workspace.status["configured"] == nil ? "Google availability is not known yet. Keep the shared backend running, refresh, or skip for now." : workspace.configured ? "\(workspace.connections.count) Google account(s) connected. You can add more." : "Google is not configured yet. You can skip this step.").foregroundStyle(.secondary)
             Button("Connect Google account") { store.choose("prepare"); workspace.connect(store.progress.services) }.disabled(!workspace.configured || workspace.busy || store.progress.services.isEmpty)
             if let url = workspace.authorizationURL, Set(workspace.authorizationServices) == Set(store.progress.services) { Button("Continue with Google ↗") { voice.stop(); NSWorkspace.shared.open(url) } }
             Button("Refresh Google status") { Task { await workspace.refresh(reportErrors: true) } }.disabled(workspace.busy)

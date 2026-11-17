@@ -24,5 +24,5 @@ export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, wo
       stop()
     }
   }, [])
-  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text) }
+  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), startOnboarding: () => controller.current!.startOnboarding(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text) }
 }

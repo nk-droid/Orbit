@@ -32,7 +32,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var onAudioFocusLost: () -> Unit = { stop() }
     var screenTool: ((JSONObject) -> JSONObject)? = null
     var chromeTool: ((JSONObject) -> JSONObject)? = null
-    var setupTool: ((JSONObject) -> JSONObject)? = null
+    var setupTool: (suspend (JSONObject) -> JSONObject)? = null
     var setupContext: (() -> String)? = null
     var onTurnInterrupted: () -> Unit = {}
     var lastInteractionAt = SystemClock.elapsedRealtime(); private set
@@ -96,8 +96,8 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             optionalParameters = listOf("id", "revision", "title", "dueLocal", "utcOffset", "delayMinutes", "includeHistory", "offset"))
         val declarations = mutableListOf(declaration)
         if (setupTool != null) declarations.add(FunctionDeclaration("configure_orbit", JSONObject(BuildConfig.SETUP_TOOL).getString("description"), parameters = mapOf(
-            "action" to Schema.enumeration(listOf("status", "services", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("google", "notifications", "voice", "screen", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
-        ), optionalParameters = listOf("step", "services")))
+            "action" to Schema.enumeration(listOf("status", "services", "connect", "navigate", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "done")), "target" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
+        ), optionalParameters = listOf("step", "services", "target")))
         val screen = JSONObject(BuildConfig.SCREEN_TOOL)
         if (screenTool != null) declarations.add(FunctionDeclaration(screen.getString("name"), screen.getString("description"), parameters = mapOf("action" to Schema.enumeration(listOf("snapshot", "stream", "status", "stop")), "question" to Schema.string()), optionalParameters = listOf("question")))
         if (chromeTool != null) declarations.add(FunctionDeclaration(ChromeActions.NAME, JSONObject(BuildConfig.BROWSER_TOOL).getString("description"),
@@ -175,7 +175,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         }
         monitor = viewModelScope.launch { while (isActive && current == generation) { refresh(); delay(80) } }
     }
-    fun start(reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null) {
+    fun start(reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null, greeting: String? = null) {
         if (micOn || busy) return
         if (ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { permissionDenied(); return }
         val current = generation; phase = "connecting"; error = null
@@ -186,6 +186,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 val live = session ?: return@launch
                 audio?.enableMic { bytes -> live.sendAudioRealtime(InlineData(bytes, "audio/pcm;rate=16000")) }
                 micOn = true; phase = "listening"; lastInteractionAt = SystemClock.elapsedRealtime(); refresh()
+                if (greeting != null) { waiting = true; newReply = true; phase = "working"; withTimeout(10_000) { live.send(greeting, true) } }
             } catch (timeout: TimeoutCancellationException) { fail("Connection timed out during $connectionStage. Check your internet connection and try again.", current) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (cause: Exception) { if (current == generation) { micOn = false; phase = if (session == null) "error" else "standby"; error = cause.message ?: "Could not start the microphone. You can still type." } }
