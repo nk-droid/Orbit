@@ -1,0 +1,86 @@
+{
+  "valid": [
+    {
+      "local": "2026-11-16T20:30:00",
+      "zone": "Asia/Kolkata",
+      "utc": "2026-11-16T15:00:00.000Z"
+    },
+    {
+      "local": "2026-11-17T00:15:00.123",
+      "zone": "Asia/Kolkata",
+      "utc": "2026-11-16T18:45:00.123Z"
+    },
+    {
+      "local": "2026-11-16T09:00:00",
+      "zone": "Asia/Kathmandu",
+      "utc": "2026-11-16T03:15:00.000Z"
+    },
+    {
+      "local": "2026-01-15T09:00:00",
+      "zone": "America/New_York",
+      "utc": "2026-01-15T14:00:00.000Z"
+    },
+    {
+      "local": "2026-07-15T09:00:00",
+      "zone": "America/New_York",
+      "utc": "2026-07-15T13:00:00.000Z"
+    },
+    {
+      "local": "2026-11-16T23:30:00",
+      "zone": "America/Los_Angeles",
+      "utc": "2026-11-17T07:30:00.000Z"
+    },
+    {
+      "local": "2026-11-16T09:00:00",
+      "zone": "UTC",
+      "utc": "2026-11-16T09:00:00.000Z"
+    },
+    {
+      "local": "2026-11-01T01:30:00",
+      "zone": "America/New_York",
+      "offset": "-04:00",
+      "utc": "2026-11-01T05:30:00.000Z"
+    },
+    {
+      "local": "2026-11-01T01:30:00",
+      "zone": "America/New_York",
+      "offset": "-05:00",
+      "utc": "2026-11-01T06:30:00.000Z"
+    }
+  ],
+  "invalid": [
+    {
+      "local": "2026-03-08T02:30:00",
+      "zone": "America/New_York"
+    },
+    {
+      "local": "2026-11-01T01:30:00",
+      "zone": "America/New_York"
+    },
+    {
+      "local": "2026-02-30T09:00:00",
+      "zone": "Asia/Kolkata"
+    },
+    {
+      "local": "2026-11-16T20:30:00Z",
+      "zone": "Asia/Kolkata"
+    },
+    {
+      "local": "2026-11-16T20:30:00",
+      "zone": "Asia/Kolkata",
+      "offset": "-05:00"
+    },
+    {
+      "local": "2011-12-30T12:00:00",
+      "zone": "Pacific/Apia"
+    },
+    {
+      "local": "2026-11-16T20:30:60",
+      "zone": "Asia/Kolkata"
+    },
+    {
+      "local": "0000-01-01T09:00:00",
+      "zone": "UTC"
+    }
+  ]
+}
