@@ -1,0 +1,374 @@
+@preconcurrency import AVFoundation
+@preconcurrency import FirebaseCore
+@preconcurrency import FirebaseAppCheck
+@preconcurrency import FirebaseAILogic
+import AppKit
+import Combine
+import Foundation
+import os
+
+struct VoiceConfiguration: Decodable { let model: String; let voice: String; let systemInstruction: String; let maxOutputTokens: Int; let playbackBufferMs: Int; let protectSpeakerReplies: Bool; let replyEchoGuardMs: Int }
+
+@MainActor final class VoiceSession: ObservableObject {
+    @Published private(set) var phase = "idle"
+    @Published private(set) var micOn = false
+    @Published var allowVoiceInterruptions = false { didSet { audio?.protectReplies = !allowVoiceInterruptions } }
+    var microphoneLabel: String { !micOn ? "Microphone off" : phase == "speaking" && !allowVoiceInterruptions ? "Listening after reply" : "Microphone on" }
+    private var screenPrivacyWatch: AnyCancellable?
+    init() {
+        screenPrivacyWatch = NotificationCenter.default.publisher(for: .init("OrbitScreenPrivacy")).sink { [weak self] _ in MainActor.assumeIsolated { self?.stop() } }
+        if let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url), let config = try? JSONDecoder().decode(VoiceConfiguration.self, from: data) { allowVoiceInterruptions = !config.protectSpeakerReplies }
+    }
+    @Published private(set) var error: String?
+    @Published private(set) var heard = ""
+    @Published private(set) var reply = ""
+    var active: Bool { session != nil || phase == "connecting" }
+    var busy: Bool { phase == "connecting" || phase == "working" }
+    private var generation = 0
+    private var startTask: Task<Void, Never>?
+    private var sender: Task<Void, Never>?
+    private var receiver: Task<Void, Never>?
+    private var monitor: Task<Void, Never>?
+    private var session: LiveSession?
+    private var audio: LiveAudioIO?
+    private var waiting = false
+    private var newReply = true
+    private var idleAt = Date()
+    private var receivedBytes = 0
+    private var mutePlayback = false
+
+    private func refresh() {
+        guard session != nil, phase != "connecting", phase != "error" else { return }
+        if audio?.isRunning != true { fail("Audio stopped. Type or tap Orbit to reconnect.", expected: generation); return }
+        let next: String
+        if audio?.isPlaying == true || (micOn && audio?.replyProtected == true) { next = "speaking"; idleAt = Date() }
+        else if waiting { next = "working"; idleAt = Date() }
+        else if micOn { next = "listening" }
+        else { next = "standby"; if Date().timeIntervalSince(idleAt) > 60 { stop(); return } }
+        if phase != next { phase = next }
+        if ScreenAwareness.shared.privateMode && ["standby", "listening"].contains(next) { stop(); return }
+        ChromeActions.shared.finishReply(ready: ["standby", "listening"].contains(next))
+    }
+    private func connect(reminders: ReminderStore?, cards: TaskCardStore?, workspace: WorkspaceStore?, authorize: (@MainActor () async throws -> Void)?, current: Int) async throws {
+        if session != nil { return }
+        try await authorize?()
+        try Task.checkCancellation()
+        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil).connect()
+        guard current == generation, !Task.isCancelled else { await live.close(); throw CancellationError() }
+        let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds())
+        io.muted = mutePlayback; io.protectReplies = !allowVoiceInterruptions
+        do { try io.startPlayback() } catch { await live.close(); throw error }
+        session = live; audio = io; idleAt = Date()
+        receiver = Task { [weak self] in
+            var handled: [String: FunctionResponsePart] = [:]
+            var cancelled = Set<String>()
+            var browserCallID: String?
+            do {
+                for try await message in live.responses {
+                    guard let self, current == self.generation, !Task.isCancelled else { break }
+                    switch message.payload {
+                    case .toolCallCancellation(let cancellation):
+                        let ids = cancellation.ids ?? []; cancelled.formUnion(ids)
+                        if let browserCallID, ids.contains(browserCallID) { ChromeActions.shared.cancelQueued() }
+                    case .toolCall(let request):
+                        self.waiting = true; self.refresh()
+                        var responses: [FunctionResponsePart] = []
+                        for call in request.functionCalls ?? [] {
+                            if let id = call.functionId, cancelled.contains(id) { continue }
+                            if let id = call.functionId, let cached = handled[id] { responses.append(cached); continue }
+                            guard current == self.generation, !Task.isCancelled else { break }
+                            let args = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(call.args))) as? [String: Any] ?? [:]
+                            let output: [String: Any]
+                            if call.name == "request_screen_awareness" { output = ScreenAwareness.shared.tool(args) }
+                            else if call.name == "open_chrome" {
+                                output = ChromeActions.shared.tool(args)
+                                if output["status"] as? String == "opening" { browserCallID = call.functionId }
+                                if args["action"] as? String == "profiles", output["status"] as? String == "ok", let cards { ChromeActions.shared.showProfiles(cards) }
+                            }
+                            else if call.name == "manage_reminders" {
+                                output = await reminders?.tool(args) ?? ["status": "error", "error": "Reminder tools unavailable."]
+                                if current == self.generation, let reminders { cards?.recordReminder(args, output, reminders) }
+                            } else if call.name == "google_workspace", let workspace { output = await workspace.tool(args) }
+                            else if call.name == "show_task_card", let cards { output = cards.present(args) }
+                            else { output = ["status": "error", "error": "Unknown tool."] }
+                            let json = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: output))
+                            let result = FunctionResponsePart(name: call.name, response: json, functionId: call.functionId)
+                            responses.append(result); if let id = call.functionId { handled[id] = result }
+                        }
+                        if current == self.generation, !Task.isCancelled { await live.sendFunctionResponses(responses) }
+                    case .content(let content):
+                        if content.wasInterrupted { ChromeActions.shared.cancelQueued(); print("ORBIT_AUDIO_EVENT interrupted microphone=\(self.micOn)"); self.audio?.interruptPlayback(); self.waiting = false; self.newReply = true }
+                        if let text = content.inputAudioTranscription?.text {
+                            if !self.waiting { self.newReply = true }
+                            self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
+                        }
+                        if let text = content.outputAudioTranscription?.text {
+                            self.reply = String(((self.newReply ? "" : self.reply) + text).suffix(6000)); self.newReply = false
+                        }
+                        for part in content.modelTurn?.parts ?? [] {
+                            if let data = part as? InlineDataPart, data.mimeType.hasPrefix("audio/pcm") { self.receivedBytes += data.data.count; self.audio?.play(data.data) }
+                        }
+                        if content.isTurnComplete { self.waiting = false }
+                        self.refresh()
+                    case .goingAwayNotice:
+                        self.fail("The session ended. Type or tap Orbit to continue.", expected: current)
+                    default: break
+                    }
+                }
+                self?.fail("The connection ended. Type or tap Orbit to reconnect.", expected: current)
+            } catch { if !Task.isCancelled { self?.fail(error.localizedDescription, expected: current) } }
+        }
+        monitor = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, current == self.generation else { return }
+                self.refresh()
+                do { try await Task.sleep(for: .milliseconds(80)) } catch { return }
+            }
+        }
+    }
+    func start(reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
+        guard !ScreenAwareness.shared.privateMode, !micOn, !busy else { return }
+        let current = generation
+        phase = "connecting"; error = nil
+        startTask = Task {
+            do {
+                try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
+                guard await AVCaptureDevice.requestAccess(for: .audio) else { throw SetupError.message("Microphone access is off. You can still type, or allow Orbit in System Settings → Privacy & Security → Microphone.") }
+                guard current == generation, !Task.isCancelled, let live = session else { return }
+                audio?.stop()
+                let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds()); io.protectReplies = !allowVoiceInterruptions; audio = io
+                let frames = try io.start()
+                micOn = true; phase = "listening"
+                sender = Task {
+                    for await frame in frames {
+                        guard !Task.isCancelled, current == self.generation else { break }
+                        await live.sendAudioRealtime(frame)
+                    }
+                }
+                refresh()
+            } catch is CancellationError {} catch {
+                if current == generation {
+                    // Speaker-only typing remains usable after a denied mic request.
+                    micOn = false; phase = session == nil ? "error" : "standby"; self.error = error.localizedDescription
+                    if session != nil {
+                        audio?.stop()
+                        let output = LiveAudioIO(); audio = output
+                        do { try output.startPlayback() } catch { fail(error.localizedDescription, expected: current) }
+                    }
+                }
+            }
+        }
+    }
+    func sendText(_ text: String, reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, accepted: (@MainActor () -> Void)? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
+        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        guard !ScreenAwareness.shared.privateMode, !text.isEmpty, !busy else { return }
+        let current = generation
+        if session == nil { phase = "connecting" }
+        error = nil
+        startTask = Task {
+            do {
+                try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
+                guard current == generation, !Task.isCancelled, let live = session else { return }
+                ChromeActions.shared.cancelQueued(); audio?.interruptPlayback(); waiting = true; newReply = true; reply = ""; phase = "working"
+                await live.sendContent(text, turnComplete: true)
+                if current == generation { accepted?() }
+            } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current) }
+        }
+    }
+    func stop() {
+        ChromeActions.shared.cancelQueued()
+        generation += 1
+        sender?.cancel(); sender = nil; receiver?.cancel(); receiver = nil; monitor?.cancel(); monitor = nil; startTask?.cancel(); startTask = nil
+        audio?.stop(); audio = nil
+        let previous = session; session = nil; micOn = false; waiting = false
+        phase = reply.isEmpty ? "idle" : "standby"
+        if let previous { Task { await previous.close() } }
+    }
+    func reset() { stop(); heard = ""; reply = ""; error = nil; phase = "idle" }
+    private func fail(_ message: String, expected: Int) {
+        guard generation == expected else { return }
+        stop(); error = message; phase = "error"
+    }
+    private static func replyEchoGuardMilliseconds() -> Int {
+        guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url), let config = try? JSONDecoder().decode(VoiceConfiguration.self, from: data) else { return 200 }
+        return config.replyEchoGuardMs
+    }
+    private static func playbackBufferMilliseconds() -> Int {
+        guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url), let config = try? JSONDecoder().decode(VoiceConfiguration.self, from: data) else { return 160 }
+        return config.playbackBufferMs
+    }
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false) throws -> LiveGenerativeModel {
+        try configureFirebase()
+        guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
+            throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
+        }
+        let config = try JSONDecoder().decode(VoiceConfiguration.self, from: Data(contentsOf: url))
+        let tool = reminders ? try ReminderTool.load() : nil
+        let presentation = cards ? try CardTool.load() : nil
+        let google = workspace ? try WorkspaceTool.load() : nil
+        let browser = try BrowserTool.load()
+        let screen = try ScreenTool.load()
+        var declarations: [FunctionDeclaration] = [browser.declaration, screen.declaration]
+        if let google { declarations.append(google.declaration) }
+        if let tool { declarations.append(tool.declaration) }
+        if let presentation { declarations.append(presentation.declaration) }
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "")
+        return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
+            modelName: config.model,
+            generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],
+                speech: SpeechConfig(voiceName: config.voice),
+                inputAudioTranscription: AudioTranscriptionConfig(), outputAudioTranscription: AudioTranscriptionConfig()),
+            tools: declarations.isEmpty ? nil : [.functionDeclarations(declarations)],
+            systemInstruction: ModelContent(role: "system", parts: [TextPart(instruction)])
+        )
+    }
+
+    private static func configureFirebase() throws {
+        guard FirebaseApp.app() == nil else { return }
+        guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
+              let options = FirebaseOptions(contentsOfFile: path) else {
+            throw SetupError.message("Firebase configuration is missing. Run scripts/configure-firebase.py, then rebuild Orbit.")
+        }
+        #if DEBUG
+        guard let tokenFile = Bundle.main.url(forResource: "FirebaseDebug", withExtension: "plist"),
+              let settings = try PropertyListSerialization.propertyList(from: Data(contentsOf: tokenFile), format: nil) as? [String: String],
+              let token = settings["AppCheckDebugToken"], !token.isEmpty else {
+            throw SetupError.message("The local App Check configuration is missing. Run scripts/configure-firebase.py and rebuild.")
+        }
+        setenv("AppCheckDebugToken", token, 1)
+        AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+        #else
+        AppCheck.setAppCheckProviderFactory(OrbitAttestationFactory())
+        #endif
+        FirebaseApp.configure(options: options)
+        #if DEBUG
+        // This development client only uses per-request limited-use tokens. Avoid
+        // periodic refresh of unused cached session tokens on the ad-hoc build.
+        AppCheck.appCheck().isTokenAutoRefreshEnabled = false
+        #endif
+    }
+
+    #if DEBUG
+    static func checkTypedInput(showCard: Bool = false, showChart: Bool = false, sustained: Bool = false) async throws -> Int {
+        let controller = VoiceSession(); controller.mutePlayback = true
+        defer { controller.stop() }
+        let cards = TaskCardStore()
+        let prompt = showChart ? "Generate an illustrative bar chart of daily steps for Monday, Tuesday, and Wednesday using values 3200, 4800, and 4100. Use show_task_card kind=chart with dataKind=illustrative and unit=steps, then briefly confirm. Do not use any other tools." : sustained ? "Count slowly and clearly from one to twenty. Say every number. End by saying the single word finished. Do not use any tools." : showCard ? "Show a checklist card for preparing a short presentation, with exactly two steps. Use show_task_card, then briefly confirm." : "What is two plus two? Answer in one short sentence."
+        controller.sendText(prompt, cards: showCard || showChart ? cards : nil)
+        for _ in 0..<(sustained ? 800 : 400) {
+            try await Task.sleep(for: .milliseconds(100))
+            if let error = controller.error { throw SetupError.message(error) }
+            guard !controller.micOn, controller.audio?.capturesMicrophone != true else { throw SetupError.message("Typed input unexpectedly started microphone capture.") }
+            if controller.phase == "standby", controller.receivedBytes > 0, !controller.reply.isEmpty {
+                if showCard && !cards.cards.contains(where: { $0.kind == "checklist" && $0.items.count == 2 }) { throw SetupError.message("No valid checklist card was displayed.") }
+                if showChart && !cards.cards.contains(where: { $0.kind == "chart" && $0.chart?.type == "bar" && $0.chart?.dataKind == "illustrative" && $0.chart?.series.first?.values == [3200, 4800, 4100] }) { throw SetupError.message("The generated chart was not displayed with the requested data.") }
+                if sustained && (!controller.reply.lowercased().contains("finished") || controller.receivedBytes < 48_000) { throw SetupError.message("The sustained reply ended before its expected final word.") }
+                return controller.receivedBytes
+            }
+        }
+        throw SetupError.message("Typed input did not finish with transcript and audio.")
+    }
+
+    /// Uses the same native SDK setup as Start voice, without opening the microphone.
+    /// Invoked by scripts/run-macos.sh --check-voice; the runner enforces a timeout.
+    static func checkConnection() async throws -> Int {
+        let live = try await makeModel().connect()
+        do {
+            await live.sendContent("Say only the question: What is two plus two?", turnComplete: true)
+            var bytes = 0
+            var nonzero = false
+            var fixture = Data()
+            for try await message in live.responses {
+                guard case .content(let content) = message.payload else { continue }
+                for part in content.modelTurn?.parts ?? [] {
+                    if let data = part as? InlineDataPart, data.mimeType.hasPrefix("audio/pcm") {
+                        bytes += data.data.count
+                        fixture.append(data.data)
+                        nonzero = nonzero || data.data.contains { $0 != 0 }
+                    }
+                }
+                if content.isTurnComplete { break }
+            }
+            await live.close()
+            guard bytes > 0, nonzero else {
+                throw SetupError.message("The Live model returned no audible PCM data.")
+            }
+            // Exercise the same realtime sending API used by the microphone. Use
+            // generated speech, never a user's recording, for a reproducible check.
+            let input = resampleFixture(fixture)
+            let answer = try await makeModel().connect()
+            let sending = Task {
+                let chunkSize = 1_280 // 40 ms of 16 kHz signed 16-bit PCM.
+                for offset in stride(from: 0, to: input.count, by: chunkSize) {
+                    try Task.checkCancellation()
+                    await answer.sendAudioRealtime(input.subdata(in: offset..<min(offset + chunkSize, input.count)))
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+                for _ in 0..<35 {
+                    try Task.checkCancellation()
+                    await answer.sendAudioRealtime(Data(repeating: 0, count: chunkSize))
+                    try await Task.sleep(for: .milliseconds(40))
+                }
+            }
+            do {
+                var answerBytes = 0
+                var answerNonzero = false
+                for try await message in answer.responses {
+                    guard case .content(let content) = message.payload else { continue }
+                    for part in content.modelTurn?.parts ?? [] {
+                        if let data = part as? InlineDataPart, data.mimeType.hasPrefix("audio/pcm") {
+                            answerBytes += data.data.count
+                            answerNonzero = answerNonzero || data.data.contains { $0 != 0 }
+                        }
+                    }
+                    if content.isTurnComplete { break }
+                }
+                sending.cancel()
+                _ = try? await sending.value
+                await answer.close()
+                guard answerBytes > 0, answerNonzero else {
+                    throw SetupError.message("Native realtime audio input produced no audible response.")
+                }
+                return answerBytes
+            } catch {
+                sending.cancel()
+                _ = try? await sending.value
+                await answer.close()
+                throw error
+            }
+        } catch {
+            await live.close()
+            throw error
+        }
+    }
+
+    private static func resampleFixture(_ pcm24k: Data) -> Data {
+        let count = pcm24k.count / 2
+        let samples: [Int16] = pcm24k.withUnsafeBytes { raw in
+            let bytes = raw.bindMemory(to: UInt8.self)
+            return (0..<count).map { Int16(bitPattern: UInt16(bytes[2 * $0]) | UInt16(bytes[2 * $0 + 1]) << 8) }
+        }
+        var output = Data(capacity: count * 4 / 3)
+        for index in 0..<(count * 2 / 3) {
+            let position = Double(index) * 1.5
+            let lower = Int(position)
+            let upper = min(lower + 1, count - 1)
+            let sample = Int16(Double(samples[lower]) + (Double(samples[upper]) - Double(samples[lower])) * (position - Double(lower)))
+            var littleEndian = sample.littleEndian
+            withUnsafeBytes(of: &littleEndian) { output.append(contentsOf: $0) }
+        }
+        return output
+    }
+    #endif
+
+    enum SetupError: LocalizedError {
+        case message(String)
+        var errorDescription: String? { if case let .message(text) = self { text } else { nil } }
+    }
+}
+
+private final class OrbitAttestationFactory: NSObject, AppCheckProviderFactory {
+    func createProvider(with app: FirebaseApp) -> AppCheckProvider? {
+        AppAttestProvider(app: app)
+    }
+}

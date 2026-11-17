@@ -1,0 +1,27 @@
+import voiceConfig from '../../../../shared/config/voice.json'
+import { useEffect, useRef, useState } from 'react'
+import { LiveVoice, type VoiceState } from './live-voice'
+import type { ReminderStore } from './reminders'
+import type { WorkspaceStore } from './workspace'
+import type { ScreenAwareness } from './screen-awareness'
+import type { TaskCardStore } from './task-cards'
+
+export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness) {
+  const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
+  const controller = useRef<LiveVoice | null>(null)
+  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen)
+  useEffect(() => {
+    const stop = () => { void controller.current?.stop() }
+    const visibility = () => { if (document.hidden) stop() }
+    window.addEventListener('pagehide', stop)
+    window.addEventListener('offline', stop)
+    document.addEventListener('visibilitychange', visibility)
+    return () => {
+      window.removeEventListener('pagehide', stop)
+      window.removeEventListener('offline', stop)
+      document.removeEventListener('visibilitychange', visibility)
+      stop()
+    }
+  }, [])
+  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text) }
+}

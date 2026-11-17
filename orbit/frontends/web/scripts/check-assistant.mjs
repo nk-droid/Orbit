@@ -1,0 +1,138 @@
+// Exercise the real controller with isolated audio/network adapters. No devices,
+// accounts, or cloud APIs are touched by this check.
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+import { createServer } from 'vite'
+const wait = () => new Promise(resolve => setTimeout(resolve, 120))
+const sessions = [], outputs = []
+let deferConnect, denied = false
+class FakeAudio {
+ playing = false
+ captures = 0
+ closed = false
+ constructor(failed) { this.failed = failed; outputs.push(this) }
+ async prepare() {}
+ play() { this.playing = true }
+ interrupt() { this.playing = false }
+ async enableMic() { this.captures++; if (denied) throw new DOMException('denied', 'NotAllowedError'); return true }
+ disableMic() {}
+ async close() { this.closed = true; this.playing = false }
+}
+class FakeSession {
+ isClosed = false
+ sent = []
+ queue = []
+ wake = null
+ constructor() { sessions.push(this) }
+ push(message) { this.queue.push(message); this.wake?.(); this.wake = null }
+ async *receive() { while (!this.isClosed) { if (!this.queue.length) await new Promise(resolve => { this.wake = resolve }); while(this.queue.length) yield this.queue.shift() } }
+ async send(text, complete) { this.sent.push({ text, complete }) }
+ async sendAudioRealtime() {}
+ async sendFunctionResponses(responses) { this.results = responses }
+ async close() { this.isClosed = true; this.wake?.() }
+}
+globalThis.orbitTestAudio = FakeAudio
+globalThis.orbitTestAuth = { currentUser: { emailVerified:true, getIdToken:async()=> 'isolated-token' } }
+globalThis.orbitTestModel = { connect: async () => { if (deferConnect) await deferConnect; return new FakeSession() } }
+globalThis.window = { isSecureContext:true }
+Object.defineProperty(globalThis, 'navigator', { configurable:true, value:{ mediaDevices:{ getUserMedia:()=>{ throw Error('Unit test must never open a microphone') } } } })
+const server = await createServer({ configFile:false, server:{ middlewareMode:true, hmr:false, ws:false }, optimizeDeps:{ noDiscovery:true, include:[] }, logLevel:'error', plugins:[{
+ name:'isolated-assistant-adapters', enforce:'pre',
+ resolveId(id, importer) {
+  if (!importer?.endsWith('/src/lib/live-voice.ts')) return
+  return ({'./live-audio':'\0orbit-test-audio','./firebase':'\0orbit-test-model','./account':'\0orbit-test-auth'})[id]
+ },
+ load(id) {
+  if(id==='\0orbit-test-audio') return 'export const LiveAudio = globalThis.orbitTestAudio'
+  if(id==='\0orbit-test-model') return 'export const createVoiceModel = () => globalThis.orbitTestModel'
+  if(id==='\0orbit-test-auth') return 'export const accountAuth = globalThis.orbitTestAuth'
+ }
+}] })
+let controller
+try {
+ const { LiveVoice } = await server.ssrLoadModule('/src/lib/live-voice.ts')
+ const { TaskCardStore } = await server.ssrLoadModule('/src/lib/task-cards.ts')
+ const cards = new TaskCardStore()
+ let state, workspaceCalls = 0
+ const workspace = { tool: async args => { workspaceCalls++; return {status:'task',action:{id:'isolated',status:'pending',account:'work@example.invalid'}} } }
+ controller = new LiveVoice(value=>{ state=value }, { tool:async()=>({status:'error',error:'Isolated diagnostic'}) }, cards, workspace)
+ assert.equal(await controller.sendText('Hello'), true)
+ assert.equal(outputs[0].captures,0,'Typing does not start microphone capture')
+ assert.equal(outputs[0].protectReplies,true)
+ controller.setVoiceInterruptions(true); assert.equal(outputs[0].protectReplies,false); assert.equal(state.allowVoiceInterruptions,true)
+ controller.setVoiceInterruptions(false); assert.equal(outputs[0].protectReplies,true)
+ assert.equal(state.micOn,false); assert.equal(state.phase,'working')
+ assert.deepEqual(sessions[0].sent,[{text:'Hello',complete:true}])
+ sessions[0].push({type:'serverContent',outputTranscription:{text:'Hello back.'},modelTurn:{parts:[{type:'inlineData',inlineData:{mimeType:'audio/pcm',data:'AAAA'}}]},turnComplete:true})
+ await wait()
+ assert.equal(state.phase,'speaking','Server turn completion must not hide queued audio playback')
+ assert.equal(state.reply,'Hello back.')
+ outputs[0].playing=false; await wait(); assert.equal(state.phase,'standby')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'browser-one',name:'open_chrome',args:{action:'new_tab',url:'https://example.com'}}]})
+ await wait(); assert.equal(sessions[0].results[0].response.status,'requires_tap'); assert.equal(cards.snapshot().filter(card=>card.kind==='browser').length,1)
+ sessions[0].push({type:'toolCallCancellation',functionIds:['browser-one']}); await wait(); assert.equal(cards.snapshot().length,0)
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'browser-one',name:'open_chrome',args:{action:'new_tab',url:'https://example.com'}}]})
+ await wait(); assert.equal(cards.snapshot().length,0,'A repeated cancelled call cannot recreate a handoff card'); assert.equal(sessions[0].results[0].response.status,'error')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'card-one',name:'show_task_card',args:{kind:'checklist',title:'A plan',body:'Suggested steps.',items:['Choose a topic','Rehearse']}}]})
+ await wait(); assert.equal(cards.snapshot().length,1); assert.equal(sessions[0].results[0].response.status,'displayed')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'card-one',name:'show_task_card',args:{kind:'checklist',title:'A plan',body:'Suggested steps.',items:['Choose a topic','Rehearse']}}]})
+ await wait(); assert.equal(cards.snapshot().length,1,'A repeated Live call ID cannot add another card')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'card-bad',name:'show_task_card',args:{kind:'reminder',title:'Forged result',body:'Done',status:'synced'}}]})
+ await wait(); assert.equal(sessions[0].results[0].response.status,'error'); assert.equal(cards.snapshot().length,1)
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'google-one',name:'google_workspace',args:{operation:'call',service:'sheets',toolName:'update_values',argumentsJson:'{}'}}]})
+ await wait(); assert.equal(workspaceCalls,1); assert.equal(sessions[0].results[0].response.action.status,'pending')
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'google-one',name:'google_workspace',args:{operation:'call',service:'sheets',toolName:'update_values',argumentsJson:'{}'}}]})
+ await wait(); assert.equal(workspaceCalls,1,'Repeated Live call IDs must not prepare duplicate Google writes')
+ const graphArgs=JSON.parse(await readFile('../../shared/fixtures/charts.json')).valid[0]
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'graph-one',name:'show_task_card',args:graphArgs}]});await wait()
+ assert.equal(sessions[0].results[0].response.status,'displayed');assert.equal(cards.snapshot().filter(card=>card.kind==='chart').length,1)
+ assert.deepEqual(cards.snapshot().find(card=>card.kind==='chart').chart.series[0].values,[2,null,4])
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'graph-one',name:'show_task_card',args:graphArgs}]});await wait()
+ assert.equal(cards.snapshot().filter(card=>card.kind==='chart').length,1,'Replayed tool IDs cannot duplicate graph cards')
+ sessions[0].push({type:'serverContent',turnComplete:true}); await wait()
+ await controller.start()
+ assert.equal(sessions.length,1,'Voice after typing reuses the Live conversation')
+ assert.equal(state.phase,'listening'); assert.equal(state.micOn,true)
+ outputs[0].failed('Microphone disconnected')
+ await wait(); assert.equal(state.phase,'error'); assert.equal(state.micOn,false)
+ await controller.stop()
+ assert.equal(state.micOn,false); assert.equal(outputs[0].closed,true)
+ sessions[0].push({type:'serverContent',outputTranscription:{text:'Stale response'}})
+ await wait(); assert.equal(state.reply,'Hello back.','Late response cannot update a stopped session')
+ denied=true
+ await controller.start()
+ assert.equal(state.micOn,false)
+ assert.match(state.error,/still type/)
+ assert.equal(await controller.sendText('Typing after microphone denial'),true)
+ assert.equal(state.phase,'working')
+ await controller.stop()
+ denied=false
+ let release
+ deferConnect=new Promise(resolve=>{ release=resolve })
+ const pending=controller.sendText('Cancelled before connection')
+ await wait()
+ assert.equal(await controller.sendText('Duplicate click'),false)
+ await controller.stop(); release(); assert.equal(await pending,false)
+ assert.equal(sessions.at(-1).sent.length,0,'Stop during connect prevents the queued message from being sent')
+ assert.equal(sessions.at(-1).isClosed,true)
+ deferConnect=undefined
+ // A screen tool can request approval, but the local panel never feeds its
+ // question/answer into the real cloud controller or reopens its microphone.
+ const { ScreenAwareness } = await server.ssrLoadModule('/src/lib/screen-awareness.ts')
+ const local = new ScreenAwareness('user-a',async()=>controller.stop(),{load:async()=>{},infer:async()=>{throw Error('No approved capture in this check')},close:()=>{}},async()=>{throw Error('No UI approval in this check')},async()=>{throw Error('No frame in this check')})
+ controller=new LiveVoice(value=>{state=value},{tool:async()=>({status:'error'})},cards,workspace,local)
+ assert.equal(await controller.sendText('Can you see my screen?'),true)
+ const live=sessions.at(-1), audio=outputs.at(-1)
+ live.push({type:'toolCall',functionCalls:[{id:'screen-one',name:'request_screen_awareness',args:{action:'snapshot'}}]})
+ await wait();assert.equal(live.results[0].response.status,'confirmation_required')
+ assert.equal(local.snapshot().phase,'confirmation')
+ local.setQuestion('PRIVATE SCREEN QUESTION')
+ assert.equal(await controller.sendText('PRIVATE SCREEN QUESTION'),false)
+ await controller.start();assert.equal(audio.captures,0,'A local panel cannot enable cloud microphone capture')
+ live.push({type:'serverContent',turnComplete:true});await wait()
+ assert.equal(live.isClosed,true,'The screen tool acknowledgement drains before the cloud session closes')
+ assert.ok(!JSON.stringify(live.sent).includes('PRIVATE SCREEN QUESTION'))
+ assert.ok(!JSON.stringify(live.results).includes('PRIVATE SCREEN QUESTION'))
+ local.dispose()
+ console.log('ORBIT_ASSISTANT_CHECK success: text without microphone, playback-driven states, shared voice/text session, denied permission fallback, stale events, and connection cancellation passed.')
+} finally { await controller?.stop(); await server.close() }

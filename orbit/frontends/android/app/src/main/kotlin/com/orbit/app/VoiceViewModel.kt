@@ -1,0 +1,216 @@
+package com.orbit.app
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import android.media.*
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.compose.runtime.*
+import com.google.firebase.FirebaseApp
+import com.google.firebase.ai.FirebaseAI
+import com.google.firebase.ai.type.*
+import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.*
+import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import org.json.JSONObject
+import java.time.Instant
+import java.time.ZoneId
+
+@OptIn(PublicPreviewAPI::class)
+class VoiceViewModel(application: Application) : AndroidViewModel(application) {
+    var onAudioFocusLost: () -> Unit = { stop() }
+    var screenTool: ((JSONObject) -> JSONObject)? = null
+    var chromeTool: ((JSONObject) -> JSONObject)? = null
+    var onTurnInterrupted: () -> Unit = {}
+    var lastInteractionAt = SystemClock.elapsedRealtime(); private set
+    var phase by mutableStateOf("idle"); private set
+    var micOn by mutableStateOf(false); private set
+    var allowVoiceInterruptions by mutableStateOf(!BuildConfig.VOICE_PROTECT_REPLIES); private set
+    val microphoneLabel get() = if (!micOn) "Microphone off" else if (phase == "speaking" && !allowVoiceInterruptions) "Listening after reply" else "Microphone on"
+    fun setVoiceInterruptions(allowed: Boolean) { allowVoiceInterruptions = allowed; audio?.protectReplies = !allowed }
+    var error by mutableStateOf<String?>(null); private set
+    var heard by mutableStateOf(""); private set
+    var reply by mutableStateOf(""); private set
+    val active get() = session != null || phase == "connecting"
+    val busy get() = phase == "connecting" || phase == "working"
+    private var generation = 0
+    private var opening: Job? = null
+    private var receiver: Job? = null
+    private var monitor: Job? = null
+    private var session: LiveSession? = null
+    private var audio: LiveAudioIO? = null
+    private var waiting = false
+    private var newReply = true
+    private var idleAt = SystemClock.elapsedRealtime()
+    private var lastProgressAt = SystemClock.elapsedRealtime()
+    private var connectionStage = "starting"
+    private val audioManager = application.getSystemService(AudioManager::class.java)
+    private val focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        .setOnAudioFocusChangeListener({ change -> if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) onAudioFocusLost() }, Handler(Looper.getMainLooper())).build()
+
+    fun permissionDenied() { error = "Microphone access is off. You can still type, or allow it in Android app settings." }
+    fun clearFailure() { error = null; if (phase == "error") phase = if (reply.isBlank()) "idle" else "standby" }
+    fun protectReadyTone() { audio?.suppressReadyTone() }
+    private fun refresh() {
+        if (session == null || phase == "connecting" || phase == "error") return
+        if (waiting && SystemClock.elapsedRealtime() - lastProgressAt > 75_000) {
+            fail("Orbit stopped receiving a response. Type or tap Orbit to reconnect. Check any Google task’s status before repeating a change.", generation); return
+        }
+        phase = when {
+            audio?.playing == true || (micOn && audio?.replyProtected == true) -> { idleAt = SystemClock.elapsedRealtime(); lastInteractionAt = idleAt; "speaking" }
+            waiting -> { idleAt = SystemClock.elapsedRealtime(); lastInteractionAt = idleAt; "working" }
+            micOn -> "listening"
+            else -> { if (SystemClock.elapsedRealtime() - idleAt > 60_000) { stop(); return }; "standby" }
+        }
+    }
+    private suspend fun connect(reminders: RemindersViewModel, cards: TaskCardStore?, workspace: WorkspaceStore?, current: Int) {
+        if (session != null) return
+        connectionStage = "sign-in"; Log.d("OrbitVoice", "Connecting: sign-in")
+        val user = FirebaseAuth.getInstance().currentUser
+        check(user?.isEmailVerified == true) { "Sign in with a verified Orbit account first." }
+        user.getIdToken(false).await()
+        check(audioManager.requestAudioFocus(focusRequest) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) { "Audio is in use by another app. Try again when it is available." }
+        val app = FirebaseApp.getInstance()
+        connectionStage = "App Check"; Log.d("OrbitVoice", "Connecting: App Check")
+        FirebaseAppCheck.getInstance(app).getAppCheckToken(false).await()
+        val tool = JSONObject(BuildConfig.REMINDER_TOOL)
+        val google = JSONObject(BuildConfig.WORKSPACE_TOOL)
+        val presentation = JSONObject(BuildConfig.CARD_TOOL)
+        val declaration = FunctionDeclaration(tool.getString("name"), tool.getString("description"),
+            parameters = mapOf("action" to Schema.enumeration(listOf("clock", "create", "list", "edit", "complete", "cancel", "snooze", "reopen")),
+                "id" to Schema.string(), "revision" to Schema.integer(), "title" to Schema.string(), "dueLocal" to Schema.string(), "utcOffset" to Schema.string(), "delayMinutes" to Schema.double(), "includeHistory" to Schema.boolean(), "offset" to Schema.integer()),
+            optionalParameters = listOf("id", "revision", "title", "dueLocal", "utcOffset", "delayMinutes", "includeHistory", "offset"))
+        val declarations = mutableListOf(declaration)
+        val screen = JSONObject(BuildConfig.SCREEN_TOOL)
+        if (screenTool != null) declarations.add(FunctionDeclaration(screen.getString("name"), screen.getString("description"), parameters = mapOf("action" to Schema.enumeration(listOf("snapshot", "stream", "status", "stop")), "question" to Schema.string()), optionalParameters = listOf("question")))
+        if (chromeTool != null) declarations.add(FunctionDeclaration(ChromeActions.NAME, JSONObject(BuildConfig.BROWSER_TOOL).getString("description"),
+            parameters = mapOf("action" to Schema.enumeration(ChromeRequest.actions), "mode" to Schema.enumeration(ChromeRequest.modes), "profile" to Schema.string(), "url" to Schema.string(), "query" to Schema.string()), optionalParameters = listOf("mode", "profile", "url", "query")))
+        if (cards != null) declarations.add(FunctionDeclaration(presentation.getString("name"), presentation.getString("description"), parameters = mapOf(
+            "kind" to Schema.enumeration(listOf("note", "checklist", "chart")), "title" to Schema.string(), "body" to Schema.string(), "items" to Schema.array(Schema.string()),
+            "chart" to Schema.obj(properties = mapOf("type" to Schema.enumeration(listOf("line", "bar", "area", "pie", "donut")), "dataKind" to Schema.enumeration(listOf("illustrative", "provided", "calculated", "sourced")), "labels" to Schema.array(Schema.string()), "series" to Schema.array(Schema.obj(properties = mapOf("name" to Schema.string(), "values" to Schema.array(Schema.double(nullable = true))))), "xLabel" to Schema.string(), "yLabel" to Schema.string(), "unit" to Schema.string(), "source" to Schema.string()), optionalProperties = listOf("xLabel", "yLabel", "unit", "source"))
+        ), optionalParameters = listOf("items", "chart")))
+        if (workspace != null) declarations.add(FunctionDeclaration(google.getString("name"), google.getString("description"), parameters = mapOf(
+            "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task")), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
+            "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
+        ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId")))
+        connectionStage = "Live handshake"; Log.d("OrbitVoice", "Connecting: Live handshake")
+        val live = FirebaseAI.getInstance(app, GenerativeBackend.googleAI(), true).liveModel(
+            modelName = BuildConfig.LIVE_MODEL,
+            generationConfig = liveGenerationConfig {
+                responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
+                inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
+            }, tools = listOf(Tool.functionDeclarations(declarations)),
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+        ).connect()
+        if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
+        val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
+        io.protectReplies = !allowVoiceInterruptions
+        session = live; audio = io; idleAt = SystemClock.elapsedRealtime(); lastProgressAt = idleAt; lastInteractionAt = idleAt
+        Log.d("OrbitVoice", "Live connected")
+        receiver = viewModelScope.launch {
+            val handled = mutableMapOf<String, FunctionResponsePart>()
+            try {
+                // The preview SDK receive() polls with delay(0), which does not suspend.
+                // Keep its upstream loop off Main; collect UI state on Main through flowOn.
+                live.receive().flowOn(Dispatchers.IO).collect { event ->
+                    if (current != generation) return@collect
+                    lastProgressAt = SystemClock.elapsedRealtime()
+                    when (event) {
+                        is LiveServerToolCall -> {
+                            waiting = true; refresh()
+                            val responses = mutableListOf<FunctionResponsePart>()
+                            for (call in event.functionCalls) {
+                                if (current != generation || !isActive) break
+                                val cached = call.id?.let { handled[it] }
+                                if (cached != null) { responses.add(cached); continue }
+                                val args = JSONObject(JsonObject(call.args).toString())
+                                val result = when (call.name) {
+                                    "request_screen_awareness" -> screenTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Local screen awareness unavailable.")
+                                    ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
+                                    tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }
+                                    google.getString("name") -> workspace?.tool(args) ?: JSONObject().put("status", "error").put("error", "Google tools unavailable.")
+                                    presentation.getString("name") -> cards?.present(args) ?: JSONObject().put("status", "error").put("error", "Task cards unavailable.")
+                                    else -> JSONObject().put("status", "error").put("error", "Unknown tool.")
+                                }
+                                val response = FunctionResponsePart(call.name, Json.parseToJsonElement(result.toString()).jsonObject, call.id)
+                                call.id?.let { handled[it] = response }; responses.add(response)
+                            }
+                            if (current == generation && isActive) { withTimeout(10_000) { live.sendFunctionResponse(responses) }; lastProgressAt = SystemClock.elapsedRealtime() }
+                        }
+                        is LiveServerContent -> {
+                            if (event.interrupted) Log.d("OrbitVoice", "Server interrupted the turn; microphone=$micOn")
+                            if (event.turnComplete) Log.d("OrbitVoice", "Turn complete: ${audio?.diagnostics}")
+                            if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true }
+                            event.inputTranscription?.text?.let { if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            event.outputTranscription?.text?.let { reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
+                            event.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { if (it.mimeType.startsWith("audio/pcm")) audio?.play(it.inlineData) }
+                            if (event.turnComplete) { audio?.finishTurn(); waiting = false }
+                            refresh()
+                        }
+                        is LiveServerGoAway -> fail("The session ended. Type or tap Orbit to continue.", current)
+                    }
+                }
+                fail("The connection ended. Type or tap Orbit to reconnect.", current)
+            } catch (timeout: TimeoutCancellationException) { fail("The connection stopped while returning a tool result. Check the task status before retrying.", current) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (cause: Exception) { fail(cause.message ?: "The connection ended.", current) }
+        }
+        monitor = viewModelScope.launch { while (isActive && current == generation) { refresh(); delay(80) } }
+    }
+    fun start(reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null) {
+        if (micOn || busy) return
+        if (ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { permissionDenied(); return }
+        val current = generation; phase = "connecting"; error = null
+        opening = viewModelScope.launch {
+            try {
+                withTimeout(30_000) { connect(reminders, cards, workspace, current) }
+                if (current != generation || !isActive) return@launch
+                val live = session ?: return@launch
+                audio?.enableMic { bytes -> live.sendAudioRealtime(InlineData(bytes, "audio/pcm;rate=16000")) }
+                micOn = true; phase = "listening"; lastInteractionAt = SystemClock.elapsedRealtime(); refresh()
+            } catch (timeout: TimeoutCancellationException) { fail("Connection timed out during $connectionStage. Check your internet connection and try again.", current) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (cause: Exception) { if (current == generation) { micOn = false; phase = if (session == null) "error" else "standby"; error = cause.message ?: "Could not start the microphone. You can still type." } }
+        }
+    }
+    fun sendText(text: String, reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null, accepted: () -> Unit = {}) {
+        val text = text.trim().take(2000)
+        if (text.isEmpty() || busy) return
+        val current = generation
+        if (session == null) phase = "connecting"
+        error = null
+        opening = viewModelScope.launch {
+            try {
+                withTimeout(30_000) { connect(reminders, cards, workspace, current) }
+                if (current != generation || !isActive) return@launch
+                audio?.interrupt(); waiting = true; lastProgressAt = SystemClock.elapsedRealtime(); newReply = true; reply = ""; phase = "working"
+                withTimeout(10_000) { session?.send(text, true) }; Log.d("OrbitVoice", "Typed turn sent"); accepted()
+            } catch (timeout: TimeoutCancellationException) { fail("Orbit’s connection timed out during $connectionStage. Type or tap Orbit to reconnect.", current) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (cause: Exception) { fail(cause.message ?: "Could not send your message.", current) }
+        }
+    }
+    private fun fail(message: String, expected: Int) { if (expected == generation) { stop(); phase = "error"; error = message } }
+    fun stop() {
+        ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
+        audio?.close(); audio = null
+        val previous = session; session = null; micOn = false; waiting = false
+        audioManager.abandonAudioFocusRequest(focusRequest)
+        phase = if (reply.isBlank()) "idle" else "standby"
+        if (previous != null) viewModelScope.launch(NonCancellable) { previous.close() }
+    }
+    fun reset() { stop(); setVoiceInterruptions(!BuildConfig.VOICE_PROTECT_REPLIES); heard = ""; reply = ""; error = null; phase = "idle" }
+    override fun onCleared() { stop(); super.onCleared() }
+}

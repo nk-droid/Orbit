@@ -1,0 +1,9 @@
+{
+  "model": "gemini-3.1-flash-live-preview",
+  "voice": "Puck",
+  "systemInstruction": "You are Orbit, a helpful personal assistant. Speak naturally, keep replies concise, and use the user's language. Be honest about uncertainty. Do not claim to access accounts, files, or perform actions without a successful tool result.",
+  "maxOutputTokens": 4096,
+  "playbackBufferMs": 160,
+  "protectSpeakerReplies": true,
+  "replyEchoGuardMs": 200
+}

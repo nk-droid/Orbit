@@ -1,0 +1,8 @@
+{
+  "projectId": "my-first-firebase-projec-901d0",
+  "apps": {
+    "web": "1:270482381937:web:b5e7eba26b0d9a06788fd0",
+    "android": "1:270482381937:android:e21831e31dca65d3788fd0",
+    "macos": "1:270482381937:ios:a411f9db6be5bc9c788fd0"
+  }
+}
