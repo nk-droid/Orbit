@@ -1,0 +1,86 @@
+// Renders the real card deck, shelf and undo toast in an isolated DOM and drives the card controls.
+import assert from 'node:assert/strict'
+import { createElement, act } from 'react'
+import { JSDOM } from 'jsdom'
+import { createServer } from 'vite'
+
+const dom = new JSDOM('<!doctype html><html><body><div id="root"></div></body></html>', { url: 'http://orbit.test' })
+for (const key of ['window', 'document', 'HTMLElement', 'Element', 'Node', 'KeyboardEvent']) globalThis[key] = dom.window[key]
+globalThis.requestAnimationFrame = callback => setTimeout(() => callback(Date.now()), 0); globalThis.cancelAnimationFrame = id => clearTimeout(id)
+globalThis.CSS ??= { escape: value => String(value).replace(/["\\]/g, '\\$&') }
+globalThis.IS_REACT_ACT_ENVIRONMENT = true
+const { createRoot } = await import('react-dom/client')
+const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, logLevel: 'error' })
+const root = createRoot(document.getElementById('root'))
+const button = label => [...document.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === label || node.textContent === label)
+const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+try {
+  const { TaskCardStore } = await server.ssrLoadModule('/src/lib/task-cards.ts')
+  const { default: TaskCards, TaskCardShelf, CardUndo } = await server.ssrLoadModule('/src/app/TaskCards.tsx')
+  const store = new TaskCardStore()
+  const reminders = { snapshot: () => ({ items: [], queue: [], online: true, syncing: false }) }
+  const render = () => act(async () => root.render(createElement('div', null,
+    createElement(TaskCards, { cards: store.snapshot().filter(card => !card.minimized), store, reminders, stopVoice: () => {} }),
+    createElement(CardUndo, { store }), createElement(TaskCardShelf, { cards: store.snapshot(), store }))))
+  await act(async () => {
+    store.present({ kind: 'note', title: 'Plan', body: 'Body' })
+    store.present({ kind: 'checklist', title: 'Steps', body: 'Body', items: ['One'] })
+    store.recordWorkspace({ action: { id: 'w1', digest: 'd'.repeat(64), status: 'pending', readOnly: false } })
+  })
+  await render()
+  assert.equal(document.querySelectorAll('article.task-card').length, 3)
+  assert.ok(document.querySelector('[data-card-id="workspace:w1"] .card-attention'), 'A card that needs the user says so')
+
+  // Maximize shows one card, says how many others there are, and Esc restores focus to its Maximize control.
+  await act(async () => button('Maximize Plan').click()); await render()
+  assert.equal(document.querySelectorAll('article.task-card').length, 1)
+  assert.ok(document.querySelector('article.is-maximized[role=region]'))
+  assert.match(document.body.textContent, /\+2 more cards/)
+  await act(async () => { window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })); await tick() }); await render(); await act(tick)
+  assert.equal(store.deckView().maximized, null); assert.equal(document.querySelectorAll('article.task-card').length, 3)
+  assert.equal(document.activeElement?.getAttribute('aria-label'), 'Maximize Plan', 'Focus returns to the Maximize control')
+
+  // Minimize to the shelf, which counts cards that need the user; then maximize from the shelf.
+  await act(async () => button('Minimize Google task card').click()); await act(async () => button('Minimize Steps card').click()); await render()
+  assert.match(document.querySelector('.task-card-shelf').textContent, /In background · 2 · 1 needs you/)
+  await act(async () => button('Maximize Steps').click()); await render()
+  assert.equal(store.deckView().maximized, store.snapshot().find(card => card.kind === 'checklist').id)
+  await act(async () => button('Restore Steps to normal size').click()); await render()
+
+  // Close offers Undo, and Undo brings the card back.
+  await act(async () => button('Close Plan card').click()); await render()
+  assert.match(document.querySelector('.card-undo').textContent, /Closed ‘Plan’/)
+  await act(async () => button('Undo').click()); await render()
+  assert.ok(store.snapshot().some(card => card.title === 'Plan'))
+
+  // Close all keeps the pending Google review and reports it.
+  await act(async () => { store.closeAll() }); await render()
+  assert.deepEqual(store.snapshot().map(card => card.kind), ['workspace'])
+  assert.match(document.querySelector('.card-undo').textContent, /Closed 2 cards/)
+  await act(async () => button('Undo').click()); await render()
+  assert.equal(store.snapshot().length, 3)
+  await act(async () => { store.minimizeAll() }); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 0)
+  await act(async () => button('Restore all').click()); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 3)
+  // Stage mode (spec: card-layout): positions from the layout model, newest on top, covered cards reachable by a strip button, opened announcement.
+  const staged = new TaskCardStore()
+  const renderStage = () => act(async () => root.render(createElement(TaskCards, { stage: true, cards: staged.snapshot().filter(card => !card.minimized), store: staged, reminders, stopVoice: () => {} })))
+  await act(async () => { staged.setStage(1440, 800); for (let i = 1; i <= 8; i++) staged.present({ kind: 'note', title: `Note ${i}`, body: 'Body' }) })
+  await renderStage(); await act(tick)
+  const slots = [...document.querySelectorAll('.task-card-slot')]
+  assert.equal(slots.length, 8)
+  const placed = staged.layoutState().placements
+  assert.equal(placed.filter(p => p.covered && !p.hidden).length, 2, 'cards seven and eight overlap earlier cards')
+  const newest = slots.find(slot => slot.querySelector('h2')?.textContent === 'Note 8')
+  assert.equal(Number(newest.style.zIndex), 8, 'the newest card has the highest z-order')
+  assert.equal(newest.style.transform, `translate(${placed.find(p => p.z === 8).rect.x}px, ${placed.find(p => p.z === 8).rect.y}px)`, 'position comes from the layout model')
+  assert.match(document.querySelector('.task-card-stage [role=status]').textContent, /opened/, 'new cards are announced')
+  assert.equal([...document.querySelectorAll('article')].map(a => a.getAttribute('aria-label'))[0], 'Note 8', 'reading order is newest first')
+  const raise = document.querySelector('button.task-card-raise')
+  assert.match(raise.getAttribute('aria-label'), /^Bring Note \d to front$/)
+  const raisedTitle = raise.getAttribute('aria-label').slice(6, -9)
+  await act(async () => raise.click())
+  const after = staged.layoutState().placements, raised = after.find(p => !p.covered && p.slot === placed.find(q => q.covered && !q.hidden).slot)
+  assert.equal(document.querySelector(`[data-card-id="${staged.snapshot().find(c => c.title === raisedTitle).id}"]`).closest('.task-card-slot').classList.contains('is-covered'), false, 'a raised card is no longer covered')
+  assert.ok(raised, 'the stack has a top card')
+  console.log('ORBIT_CARD_CONTROLS_CHECK success: maximize with count and Esc focus return, shelf with attention count and maximize, close with undo, close all keeping cards that need the user, minimize all and restore all passed in the DOM.')
+} finally { await act(async () => root.unmount()); await server.close(); dom.window.close() }
