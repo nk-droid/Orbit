@@ -1,0 +1,57 @@
+---
+inclusion: always
+---
+
+# Orbit tech stack and commands
+
+## Stack (from manifests in the repo)
+
+| Part | Technology | Key versions |
+| --- | --- | --- |
+| Backend `backend/` | Python, FastAPI, Uvicorn, SQLite, `mcp` client, `google-auth`, `cryptography` (Fernet) | Python >=3.11 (local venv is 3.14), managed with `uv` |
+| Web `frontends/web/` | React 19, TypeScript 5.9 (strict), Vite 7, `firebase` JS SDK ^13.3, Recharts 3.10, Temporal polyfill | Node ^20.19 or >=22.12 |
+| Android `frontends/android/` | Kotlin, Jetpack Compose (BOM 2025.08.01), Firebase BoM 35.2.0 (`firebase-ai`, `firebase-auth`, App Check), Vosk, LiteRT-LM, Vico charts | compileSdk/targetSdk 36, minSdk 26, JVM 17, arm64-v8a only by default |
+| macOS `frontends/macos/` | Swift 6 tools, SwiftUI, Swift Package Manager, `firebase-ios-sdk` 13.2.0 (FirebaseAILogic, FirebaseAppCheck), ScreenCaptureKit, Vision, FoundationModels | macOS 14 minimum; screen analysis needs macOS 26 |
+
+Firebase project: `my-first-firebase-projec-901d0` (`shared/config/apps.json`, `.firebaserc`).
+
+## Firebase AI Logic usage
+
+- Live voice on all clients: `GoogleAIBackend` / `.googleAI()`, `useLimitedUseAppCheckTokens: true`, audio response modality, input and output transcription.
+- On-device through Firebase AI Logic: web screen analysis only (`InferenceMode.ONLY_ON_DEVICE`, checks `inferenceSource === ON_DEVICE`). Never switch this to `PREFER_ON_DEVICE`.
+- App Check providers: web uses a debug token in dev or reCAPTCHA Enterprise (`VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY`, not configured). Android uses debug or Play Integrity. macOS uses debug or App Attest.
+- macOS signs in with the Firebase Auth REST API (`AccountStore.swift`), not the Auth SDK, to avoid Keychain Sharing on ad-hoc builds.
+
+## Shared contracts
+
+- `shared/config/*.json` holds tool names, descriptions, instructions, the voice model, service URLs and setup steps. Android bakes them into `BuildConfig` at build time; macOS copies them into the app bundle in `scripts/run-macos.sh`; web imports them. Rebuild native apps after changing them.
+- Tool parameter schemas are hand-written separately in `frontends/web/src/lib/firebase.ts`, `VoiceViewModel.kt`, and the Swift tool files. Change all three together.
+- `shared/fixtures/*.json` are cross-platform test vectors (time, charts, setup, browser requests, screen consent, browser and workflow API contracts).
+
+## Commands (run from the repo root unless noted)
+
+```sh
+./scripts/run-backend.sh                 # FastAPI on :8000
+./scripts/run-web.sh                     # Vite on :5173, proxies /api to :8000
+./scripts/run-macos.sh [--build-only]    # builds frontends/macos/dist/Orbit.app (debug, ad-hoc signed)
+./scripts/run-android.sh [--build-only]  # builds and installs debug APK, sets up adb reverse
+```
+
+Verification (last full run 19 Nov 2026 on this Mac, `python3 scripts/regression.py --all --real`: all passed; `test:auth` needs the Auth emulator):
+
+```sh
+cd backend && .venv/bin/python -m pytest -q          # 129 tests (+2 real Playwright tests with ORBIT_TEST_PLAYWRIGHT=1)
+cd frontends/web && npm run build && npm run test:<name>   # card-layout, card-controls, workflows, browser-session, setup, onboarding, account-journey, reminders, assistant, cards, workspace, audio, time, browser, screen, charts, nano, auth
+cd frontends/android && ./gradlew testDebugUnitTest assembleDebug   # about 37 JVM tests
+cd frontends/macos && swift build --configuration debug
+# Swift logic checks: swiftc -parse-as-library <Feature>.swift scripts/check-<name>.swift (see docs/*.md)
+```
+
+There is no CI, no XCTest target and no Android instrumented tests. `python3 scripts/regression.py` runs every suite affected by uncommitted changes (`--all` for everything, `--real` adds the real Playwright test). Kiro hooks run it on save (`regression-on-save`, fast and targeted) and when an agent run finishes (`regression-on-stop`, all affected suites). After any change, make sure it passes; after an intended browser API change, regenerate `shared/fixtures/browser-automation-contract.json` or `shared/fixtures/workflow-contract.json` with `ORBIT_UPDATE_FIXTURES=1`; the card deck fixture comes from `python3 scripts/generate-card-deck-fixture.py` and the card layout fixture from `python3 scripts/generate-card-layout-fixture.py`. `--real` also runs `check-card-layout-browser.mjs` in real Chrome.
+
+## Engineering rules
+
+- Long-running commands (dev servers, `run-*.sh` without `--build-only`) are run by the user in their own terminal.
+- Never commit or print files ignored for secrets: `.firebase/`, `frontends/web/.env.local`, `frontends/web/src/lib/firebase-config.json`, `frontends/android/app/google-services.json`, `frontends/android/firebase-debug.properties`, `frontends/macos/Support/GoogleService-Info.plist`, `frontends/macos/Support/FirebaseDebug.plist`, `backend/.env`, `backend/.secrets/`.
+- Backend routes that touch user data depend on `current_account` (verified Firebase ID token with verified email) and filter by `uid`.
+- Mutating operations from clients carry an `operationId` for idempotent retries.

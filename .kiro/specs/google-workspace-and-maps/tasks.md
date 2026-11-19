@@ -1,0 +1,199 @@
+# Implementation plan: Google Workspace and Maps
+
+Ordering rule: every task depends only on earlier tasks. Following decision D6, Maps comes first, because it needs only an API key. Gmail and Chat follow once preview access and OAuth are configured. Native parity follows each web slice.
+
+**Before starting:** resolve D1–D6 in `design.md` §14. The plan assumes the recommended choices: REST send with undo, Grounding Lite, a session-only conversation panel, Model Armor optional and off, recipients resolved from Gmail history, and the build order Maps → Gmail → Chat → native → Calendar.
+
+## Phase 0: Configuration and contracts
+
+- [ ] 1. Shared configuration
+  - `shared/config/maps.json`:
+    - tool name `google_maps`, description and instruction (disclosure line, no invented directions, ask for an area when location is missing);
+    - operations, limits, rate limits;
+    - allowed Maps URL hosts.
+  - `shared/config/workspace-intents.json`: intent → MCP tool, argument template, result extractor, card kind.
+  - Update `shared/config/workspace-tool.json`: add `operation=intent`, plus instruction text for intents, recipient confirmation and the 10 s undo.
+  - Update `google-workspace.json` `readTools` to the current Gmail and Chat tool lists.
+  - Add the disclosure text and version.
+  - _Requirements: 1.3, 5.1–5.6, 6.2, 8.1_
+
+- [ ] 2. Record real tool schemas (needs your credentials; can run in parallel with the Maps work)
+  - **Maps:** with `ORBIT_MAPS_API_KEY` (or the Demo Key), run `tools/list` on `mapstools.googleapis.com/mcp` and save `shared/fixtures/mcp-schemas/mapstools.json`.
+  - **Gmail and Chat:** after OAuth and preview access, run `tools/list` with a test account and save `gmail.json` and `chat.json`.
+  - Record one sanitised sample result per used tool, with no personal data, into `shared/fixtures/mcp-samples/`.
+  - **Stop and report** if a mapped tool or field doesn't exist.
+  - _Requirements: 1.3_
+
+## Phase 1: Maps vertical (backend → web)
+
+- [ ] 3. Backend Maps client: `backend/src/orbit/maps/`
+  - `client.py`: a Streamable HTTP MCP session with `X-Goog-Api-Key`, a tool allowlist, and a schema-hash check against the fixture.
+  - `shape.py`: Place, Route and Weather payloads that keep the summary, citations and attribution.
+  - `limits.py`: per-account hourly and daily counters in SQLite, plus a process concurrency cap.
+  - `api.py`: `POST /api/maps/tool {operation, operationId, params, nearMe?}`. Location isn't persisted or logged.
+  - Map Maps URLs from `resolve_maps_urls`.
+  - Return `not_configured` without a key.
+  - _Requirements: 5.1–5.7, 7.2_
+
+- [ ] 4. Backend Maps tests
+  - A fake mapstools FastMCP server built from the recorded schema covers:
+    - page-size and detail caps;
+    - traffic only on request;
+    - reuse of the route token;
+    - only the requested weather kinds;
+    - rate limits (W10);
+    - a missing key (W12);
+    - no location in the database or logs (assert by capturing logging);
+    - the schema-mismatch error.
+  - Hypothesis:
+    - location rounding (never more precise than 0.01°);
+    - the Maps URL validator (only allowed hosts and https).
+  - _Requirements: 5.x, 6.5, 7.2_
+
+- [ ] 5. Web: Maps tool, location and cards
+  - Add the `google_maps` declaration in `firebase.ts` and the dispatch in `live-voice.ts`.
+  - `lib/location.ts` uses coarse geolocation with explicit prompting and rounding.
+  - Add the `places` and `route` cards (sources right after the summary, Google Maps links, attribution, Open in Google Maps).
+  - Add **About Google content** to the menu.
+  - Add the location step in `setup.ts` and `setup-tool.json`.
+  - _Requirements: 6.1, 6.3, 6.5, 7.1, 7.3, 7.4_
+
+- [ ] 6. Web Conversation panel
+  - An in-memory list of input and output transcription segments and card references per `LiveVoice` session, opened from the menu and from "Sources" on Maps cards.
+  - It is cleared on `stop()` when a session ends, and on sign-out.
+  - _Requirements: 6.4_
+
+- [ ] 7. Web Maps checks: `scripts/check-maps.mjs`
+  - Contract replay.
+  - Sources come directly after the summary.
+  - The disclosure flag is honoured once per session.
+  - Model-built URLs are refused (W11).
+  - Location denial (W9).
+  - The panel clears on session end (W14).
+  - _Requirements: 6.1–6.5, 7.3, 9.2_
+
+- [ ] 8. Checkpoint: Maps on web
+  - With the key configured, ask "Find coffee near me" and "How long to drive from here to the airport at 8 am?". Check the cards, sources, spoken disclosure and Conversation panel.
+  - Run `npm run build` and all `test:*` scripts.
+
+## Phase 2: Gmail vertical (needs OAuth, preview access and task 2)
+
+- [ ] 9. Prerequisites in the existing gateway
+  - Add the catalog cache (§5). `get_tool` and `approve` use it, with re-listing on a hash mismatch.
+  - Add the disclosure acceptance table and `POST /api/google/disclosure`. `/google/connect` refuses with `disclosure_required` until it is accepted.
+  - The existing tests must pass unchanged.
+  - Add tests for cache invalidation on reconnect and relabel, and for the disclosure gate (W13).
+  - _Requirements: 1.1, 1.4, 8.1, 8.2_
+
+- [ ] 10. Intent layer: `backend/src/orbit/workspace/intents.py` and route `POST /api/workspace/tool` with `operation=intent`
+  - Template-based argument building, validated against the cached schema.
+  - Result extractors that produce `MailThreadSummary` and `MailMessage`, with HTML converted to text using a safe stdlib parser.
+  - Screening.
+  - `unsupported` on a missing tool or changed schema (W7).
+  - Intents: `mail.check`, `mail.search`, `mail.read`, `mail.resolve_recipient`, `mail.draft` (a review through the existing pending action).
+  - _Requirements: 1.3, 2.1–2.5, 3.1_
+
+- [ ] 11. Gmail send: `backend/src/orbit/workspace/gmail_send.py`
+  - The MIME builder (§6.3), with the Orbit Message-ID and reply headers fetched by the backend.
+  - The `gmail.send` action kind added to `workspace_actions`, with the new states `sending_scheduled` and `sending`.
+  - The 10 s undo timer, which survives a client disconnect but not a backend restart. On restart, scheduled actions become `cancelled`: nothing was sent, and the user is told.
+  - REST `drafts.create` then `drafts.send` through `httpx` with the connection's access token.
+  - `unknown` on timeouts, and reconciliation through `messages.list q=rfc822msgid:`.
+  - The first-time recipient flag.
+  - _Requirements: 3.2–3.10_
+
+- [ ] 12. Gmail backend tests
+  - A fake gmail MCP server built from the fixture, plus an `httpx.MockTransport` Gmail REST fake, covering:
+    - recipient candidates come only from real messages (W1);
+    - header injection is rejected (W2);
+    - undo creates nothing (W3);
+    - a timeout gives `unknown`, then reconciliation to `succeeded` or `failed` (W4);
+    - concurrent Send runs once (W5);
+    - injected content is screened (W6);
+    - draft-only mode (D1).
+  - Hypothesis:
+    - MIME round trip and no header injection for arbitrary Unicode and adversarial input;
+    - recipient extraction never invents addresses;
+    - a `RuleBasedStateMachine` for send: at most one `drafts.send`, never after undo or cancel, no automatic resend from `unknown`, and `succeeded` is never downgraded.
+  - _Requirements: 3.x_
+
+- [ ] 13. Web mail cards and tool
+  - Add `operation=intent` to the `google_workspace` declaration.
+  - Cards: `mail_list`, `mail_thread`, and `email_review` (with first-time flags, Send/Cancel, the Undo countdown, then the result with Open in Gmail, and Check Gmail when `unknown`).
+  - Add the disclosure acceptance UI on the Google accounts card.
+  - Extend `scripts/check-workspace.mjs` with contract replay, the countdown and Undo, the model having no Send, and the disclosure gate.
+  - _Requirements: 2.x, 3.2, 3.3, 3.5, 3.7, 8.1, 9.2_
+
+- [ ] 14. Checkpoint: Gmail on web
+  - With a test Google account: check unread, read one, resolve a recipient, prepare an email to yourself, Undo once, then Send.
+  - Simulate an unknown outcome with the test hook and reconcile.
+
+## Phase 3: Chat vertical
+
+- [ ] 15. Chat intents
+  - `chat.spaces`, `chat.read`, `chat.search`, and `chat.send` (a review through the existing pending action).
+  - The conversation name is resolved by the backend.
+  - The missing Chat app is detected and reported as a setup problem (W8).
+  - Elicitation passthrough is unchanged.
+  - Add backend tests with a fake chat MCP server.
+  - _Requirements: 4.1–4.5_
+
+- [ ] 16. Web chat cards
+  - Add the `chat_messages` and `chat_review` cards, with checks.
+  - Checkpoint: post to a test space after review.
+  - _Requirements: 4.x, 9.3_
+
+## Phase 4: Native parity (Android, then macOS)
+
+- [ ] 17. Android
+  - Add the `google_maps` declaration and `intent` in `VoiceViewModel.kt`.
+  - `LocationHelper.kt` uses `ACCESS_COARSE_LOCATION` in the manifest, with a runtime request on the first "near me".
+  - Add the cards in `TaskCards.kt` and `WorkspaceCards.kt`.
+  - "Open in Google Maps" sends `ACTION_VIEW` without a package, after host validation.
+  - Add the Conversation panel, About Google content, the location setup step, and the disclosure acceptance.
+  - Add JVM contract tests for mail, chat and maps.
+  - Run `./gradlew testDebugUnitTest assembleDebug`.
+  - _Requirements: 9.1, 9.2_
+
+- [ ] 18. macOS
+  - Add the declarations in `VoiceSession.swift`.
+  - `LocationHelper.swift` uses CoreLocation, with `NSLocationUsageDescription` in `Info.plist`.
+  - Add the SwiftUI cards. "Open in Google Maps" uses `NSWorkspace.open` after host validation.
+  - Add the Conversation panel, menu item, setup step and disclosure.
+  - Copy `Maps.json` and `WorkspaceIntents.json` in `run-macos.sh`.
+  - Add `scripts/check-google-cards.swift` for contract replay.
+  - Run `swift build`.
+  - _Requirements: 9.1, 9.2_
+
+## Phase 5: Calendar (phase 2 scope; separate approval)
+
+- [ ] 19. Calendar intents
+  - `calendar.agenda`, `calendar.free`, and `calendar.create` (a review, with the location from a selected Maps place).
+  - Cards and tests on all three clients.
+  - _Requirements: design §10_
+
+## Phase 6: Docs and acceptance
+
+- [ ] 20. Documentation
+  - Update `docs/google-workspace.md`: intents, Gmail send through REST, the undo window, reconciliation, Chat, and the disclosure.
+  - Add `docs/google-maps.md`: setup, the key, limits, attribution, location, and the Conversation panel.
+  - Update `docs/api.md`, `README.md` and `.kiro/steering/product.md`.
+
+- [ ] 21. Manual acceptance on all three platforms
+  - Edge cases W1–W14.
+  - A cross-device check: prepare an email on the phone and send it from the Mac card (W5).
+  - Regression of the generic `tools`/`call` path and existing review cards.
+
+## Test plan summary
+
+| Layer | Tool | What it proves |
+| --- | --- | --- |
+| MIME and send | Hypothesis (task 12) | No header injection; exact round trip; at most one send; undo and cancel never send; `unknown` never resends |
+| Recipients | Hypothesis (task 12) | Only addresses present in real messages |
+| Maps | Hypothesis (task 4) | Location rounding, URL host validation |
+| Gateway | pytest + fake MCP servers built from recorded schemas (tasks 4, 9, 12, 15) | Intent mapping, caps, limits, screening, `unsupported` fallback, cache invalidation, disclosure gate |
+| Gmail REST | `httpx.MockTransport` (task 12) | Create, send, timeout and reconcile paths |
+| Regression | Existing 18 workspace tests | Generic gateway unchanged |
+| Contract | Shared fixtures (tasks 7, 13, 17, 18) | All clients render the same cards |
+| UI | jsdom checks; native contract checks | Sources placement, disclosure, Undo countdown, model can't send |
+| Live | Manual with test accounts (tasks 8, 14, 16, 21) | Real Google behaviour, attribution, cross-device approval |

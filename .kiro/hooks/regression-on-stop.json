@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Regression suites when the agent finishes",
+      "trigger": "Stop",
+      "description": "When an agent run completes, runs every suite (backend, web, Android, macOS) whose files changed since that suite's last passing run, and reports failures.",
+      "action": {
+        "type": "command",
+        "command": "python3 scripts/regression.py",
+        "timeout": 1800
+      }
+    }
+  ]
+}
