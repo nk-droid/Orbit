@@ -1,0 +1,373 @@
+{
+ "description": "Recorded by backend/tests/test_browser_contract.py from the fake Playwright server. IDs, digests and times are normalised.",
+ "steps": [
+  {
+   "name": "start",
+   "request": {
+    "body": {
+     "operation": "start"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "message": "A signed-out browser is ready. Navigate to a website.",
+    "session": {
+     "error": null,
+     "expiresAt": 1795000000.0,
+     "grants": [],
+     "id": "00000000-0000-4000-8000-000000000001",
+     "idleExpiresAt": 1795000000.0,
+     "log": [
+      {
+       "at": 1795000000.0,
+       "operation": "start",
+       "status": "ok",
+       "summary": "Browser started"
+      }
+     ],
+     "origin": null,
+     "startedAt": 1795000000.0,
+     "status": "ready",
+     "title": "",
+     "url": ""
+    },
+    "status": "ok"
+   }
+  },
+  {
+   "name": "navigate",
+   "request": {
+    "body": {
+     "operation": "navigate",
+     "url": "https://shop.example/"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "externalContent": true,
+    "snapshot": "- generic [active] [ref=e1]:\n  - heading \"Welcome\" [level=1] [ref=e2]\n  - button \"Add to basket\" [ref=e3]\n  - textbox \"Password\" [ref=e4]\n  - textbox \"Card number\" [ref=e5]\n  - textbox \"Search\" [ref=e6]\n  - combobox \"Size\" [ref=e7]\n  - button \"Show alert\" [ref=e8]\n  - link \"Other site\" [ref=e9]",
+    "status": "ok",
+    "title": "Shop",
+    "truncated": false,
+    "untrustedData": true,
+    "url": "https://shop.example/"
+   }
+  },
+  {
+   "name": "find",
+   "request": {
+    "body": {
+     "operation": "find",
+     "text": "basket"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "externalContent": true,
+    "matches": "- button \"Add to basket\" [ref=e3]",
+    "status": "ok",
+    "untrustedData": true,
+    "url": "https://shop.example/"
+   }
+  },
+  {
+   "name": "sensitive_field",
+   "request": {
+    "body": {
+     "element": "Password",
+     "operation": "type",
+     "ref": "e4",
+     "text": "secret"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "message": "That looks like a password, code or payment field. Orbit won't type into it.",
+    "status": "sensitive_field"
+   }
+  },
+  {
+   "name": "url_blocked",
+   "request": {
+    "body": {
+     "operation": "navigate",
+     "url": "http://127.0.0.1:8000/"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "message": "Orbit's browser only uses the standard web ports.",
+    "status": "url_blocked"
+   }
+  },
+  {
+   "name": "approval_required",
+   "request": {
+    "body": {
+     "element": "Add to basket",
+     "operation": "click",
+     "ref": "e3"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "action": {
+     "createdAt": 1795000000.0,
+     "decidedBy": null,
+     "decidedByDevice": null,
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "element": "button \"Add to basket\"",
+     "expiresAt": 1795000000.0,
+     "fileName": null,
+     "id": "00000000-0000-4000-8000-000000000002",
+     "key": null,
+     "message": null,
+     "origin": "https://shop.example",
+     "ref": "e3",
+     "requestedByDevice": null,
+     "requestedElement": "Add to basket",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "status": "pending_approval",
+     "submit": false,
+     "text": null,
+     "tool": "click",
+     "updatedAt": 1795000000.0,
+     "url": "https://shop.example/",
+     "values": []
+    },
+    "message": "Waiting for the user to review this on the Orbit browser card. It hasn't happened yet.",
+    "status": "approval_required"
+   }
+  },
+  {
+   "name": "current_with_pending",
+   "request": {
+    "method": "GET",
+    "path": "/api/browser/sessions/current"
+   },
+   "response": {
+    "actions": [
+     {
+      "createdAt": 1795000000.0,
+      "decidedBy": null,
+      "decidedByDevice": null,
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "element": "button \"Add to basket\"",
+      "expiresAt": 1795000000.0,
+      "fileName": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "key": null,
+      "message": null,
+      "origin": "https://shop.example",
+      "ref": "e3",
+      "requestedByDevice": null,
+      "requestedElement": "Add to basket",
+      "sessionId": "00000000-0000-4000-8000-000000000001",
+      "status": "pending_approval",
+      "submit": false,
+      "text": null,
+      "tool": "click",
+      "updatedAt": 1795000000.0,
+      "url": "https://shop.example/",
+      "values": []
+     }
+    ],
+    "notice": "Page text from this browser is sent to Orbit's cloud assistant while it browses. The browser is signed out and separate from your own.",
+    "session": {
+     "error": null,
+     "expiresAt": 1795000000.0,
+     "grants": [],
+     "id": "00000000-0000-4000-8000-000000000001",
+     "idleExpiresAt": 1795000000.0,
+     "log": [
+      {
+       "at": 1795000000.0,
+       "operation": "start",
+       "status": "ok",
+       "summary": "Browser started"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "navigate",
+       "status": "ok",
+       "summary": "Opened https://shop.example"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "type",
+       "status": "blocked",
+       "summary": "Refused to type into a sensitive field"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "click",
+       "status": "pending",
+       "summary": "Waiting for approval: click button \"Add to basket\""
+      }
+     ],
+     "origin": "https://shop.example",
+     "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "startedAt": 1795000000.0,
+     "status": "ready",
+     "title": "Shop",
+     "url": "https://shop.example/"
+    },
+    "status": "ok"
+   }
+  },
+  {
+   "name": "approved",
+   "request": {
+    "body": {
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "method": "POST",
+    "path": "/api/browser/actions/00000000-0000-4000-8000-000000000002/approve"
+   },
+   "response": {
+    "action": {
+     "createdAt": 1795000000.0,
+     "decidedBy": "user",
+     "decidedByDevice": null,
+     "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+     "element": "button \"Add to basket\"",
+     "expiresAt": 1795000000.0,
+     "fileName": null,
+     "id": "00000000-0000-4000-8000-000000000002",
+     "key": null,
+     "message": null,
+     "origin": "https://shop.example",
+     "ref": "e3",
+     "requestedByDevice": null,
+     "requestedElement": "Add to basket",
+     "sessionId": "00000000-0000-4000-8000-000000000001",
+     "status": "succeeded",
+     "submit": false,
+     "text": null,
+     "tool": "click",
+     "updatedAt": 1795000000.0,
+     "url": "https://shop.example/",
+     "values": []
+    },
+    "status": "task"
+   }
+  },
+  {
+   "name": "current_after",
+   "request": {
+    "method": "GET",
+    "path": "/api/browser/sessions/current"
+   },
+   "response": {
+    "actions": [
+     {
+      "createdAt": 1795000000.0,
+      "decidedBy": "user",
+      "decidedByDevice": null,
+      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
+      "element": "button \"Add to basket\"",
+      "expiresAt": 1795000000.0,
+      "fileName": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "key": null,
+      "message": null,
+      "origin": "https://shop.example",
+      "ref": "e3",
+      "requestedByDevice": null,
+      "requestedElement": "Add to basket",
+      "sessionId": "00000000-0000-4000-8000-000000000001",
+      "status": "succeeded",
+      "submit": false,
+      "text": null,
+      "tool": "click",
+      "updatedAt": 1795000000.0,
+      "url": "https://shop.example/",
+      "values": []
+     }
+    ],
+    "notice": "Page text from this browser is sent to Orbit's cloud assistant while it browses. The browser is signed out and separate from your own.",
+    "session": {
+     "error": null,
+     "expiresAt": 1795000000.0,
+     "grants": [],
+     "id": "00000000-0000-4000-8000-000000000001",
+     "idleExpiresAt": 1795000000.0,
+     "log": [
+      {
+       "at": 1795000000.0,
+       "operation": "start",
+       "status": "ok",
+       "summary": "Browser started"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "navigate",
+       "status": "ok",
+       "summary": "Opened https://shop.example"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "type",
+       "status": "blocked",
+       "summary": "Refused to type into a sensitive field"
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "click",
+       "status": "pending",
+       "summary": "Waiting for approval: click button \"Add to basket\""
+      },
+      {
+       "at": 1795000000.0,
+       "operation": "click",
+       "status": "ok",
+       "summary": "Clicked button \"Add to basket\""
+      }
+     ],
+     "origin": "https://shop.example",
+     "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "startedAt": 1795000000.0,
+     "status": "ready",
+     "title": "Shop",
+     "url": "https://shop.example/"
+    },
+    "status": "ok"
+   }
+  },
+  {
+   "name": "close",
+   "request": {
+    "body": {
+     "operation": "close"
+    },
+    "method": "POST",
+    "path": "/api/browser/tool"
+   },
+   "response": {
+    "message": "The browser session is closed.",
+    "status": "ok"
+   }
+  },
+  {
+   "name": "current_closed",
+   "request": {
+    "method": "GET",
+    "path": "/api/browser/sessions/current"
+   },
+   "response": {
+    "actions": [],
+    "notice": "Page text from this browser is sent to Orbit's cloud assistant while it browses. The browser is signed out and separate from your own.",
+    "session": {
+     "status": "none"
+    },
+    "status": "none"
+   }
+  }
+ ]
+}

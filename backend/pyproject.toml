@@ -21,10 +21,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["httpx>=0.28,<1", "pytest>=8,<10"]
+dev = ["httpx>=0.28,<1", "pytest>=8,<10", "hypothesis>=6.100,<7"]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/orbit"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["playwright: launches the real Playwright MCP server and Chrome (set ORBIT_TEST_PLAYWRIGHT=1)"]

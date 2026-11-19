@@ -1,6 +1,8 @@
 # Chrome on Mac, Android, and Orbit web
 
-Use voice or the input box. The assistant calls `open_chrome` locally; FastAPI and Google Workspace MCP do not launch browsers. Chrome profiles are local browser identities, separate from Orbit sign-in and connected Google accounts.
+Use voice or the input box. The assistant calls `open_chrome` locally to open **your own** Chrome; FastAPI and Google Workspace MCP never launch or control your browser. Chrome profiles are local browser identities, separate from Orbit sign-in and connected Google accounts.
+
+Orbit can also **browse for you** in a separate, signed-out browser that runs next to the backend. That is a different tool, `browse_web`; see [browser automation](browser-automation.md). It never touches your Chrome, profiles, cookies or tabs.
 
 Try one request at a time:
 

@@ -1,0 +1,75 @@
+package com.orbit.app
+
+import android.graphics.BitmapFactory
+import android.util.Base64
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.*
+import org.json.JSONObject
+
+private fun remaining(until: Double, nowMillis: Long): String {
+    val seconds = maxOf(0L, (until - nowMillis / 1000.0).toLong())
+    return if (seconds >= 60) "${seconds / 60} min" else "$seconds s"
+}
+
+@Composable
+fun BrowserSessionCard(store: BrowserSessionStore) {
+    val glass = orbitGlassPalette()
+    val context = LocalContext.current
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { delay(1000); now = System.currentTimeMillis() } }
+    val session = store.session
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (session == null) { Text("The Orbit browser is closed.", style = MaterialTheme.typography.bodySmall); return@Column }
+        val text = { key: String -> BrowserSessionModel.text(session, key) }
+        val origin = text("origin")
+        Text("${BrowserSessionModel.label(text("status"))} · ${origin ?: "No page yet"}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        text("url")?.takeIf { it.isNotBlank() }?.let { Text((text("title")?.takeIf { t -> t.isNotBlank() }?.let { t -> "$t — " } ?: "") + it, style = MaterialTheme.typography.bodySmall, fontFamily = orbitMono) }
+        val shot = text("screenshot")
+        val bitmap = remember(shot) {
+            shot?.substringAfter("base64,", "")?.takeIf { it.isNotEmpty() }?.let { runCatching { Base64.decode(it, Base64.DEFAULT).let { bytes -> BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() } }.getOrNull() }
+        }
+        bitmap?.let { Image(it, contentDescription = "Latest view of ${text("url") ?: "the Orbit browser"}", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), contentScale = ContentScale.Fit) }
+        Text(BrowserSessionModel.text(store.state, "notice") ?: BrowserSessionModel.notice, style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        BrowserSessionModel.pending(store.state).forEach { action ->
+            key(BrowserSessionModel.text(action, "id")) {
+                Column(Modifier.fillMaxWidth().semantics { contentDescription = "Browser action awaiting approval" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HorizontalDivider(color = glass.warm.copy(alpha = 0.4f))
+                    Text(BrowserSessionModel.describe(action), style = MaterialTheme.typography.titleSmall)
+                    Text("On ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")} · expires in ${remaining((action["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+                    Row {
+                        Button(enabled = !store.busy, onClick = { store.approve(action) }) { Text("Approve") }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(enabled = !store.busy, onClick = { store.reject(action) }) { Text("Reject") }
+                    }
+                }
+            }
+        }
+        BrowserSessionModel.actions(store.state).filter { BrowserSessionModel.text(it, "status") != "pending_approval" }.take(4).forEach { action ->
+            Text(BrowserSessionModel.describe(action) + " · " + BrowserSessionModel.label(BrowserSessionModel.text(action, "status")) + (BrowserSessionModel.text(action, "message")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        }
+        (session["log"] as? JsonArray)?.takeLast(5)?.takeIf { it.isNotEmpty() }?.let { log ->
+            Text("Steps: " + log.joinToString(" · ") { BrowserSessionModel.text(it.jsonObject, "summary") ?: "" }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        }
+        if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        val grant = (session["grants"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { BrowserSessionModel.text(it, "origin") == origin }
+        if (origin != null) {
+            if (grant != null) Text("Clicks allowed on $origin for ${remaining((grant["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            else TextButton(enabled = !store.busy, onClick = { store.grant(origin) }) { Text("Allow clicks on this site for 10 min") }
+        }
+        BrowserSessionModel.safeWebUrl(text("url"))?.let { url ->
+            TextButton(onClick = { runCatching { ChromeActions(context).openImmediately(JSONObject().put("action", "open").put("url", url)) } }) { Text("Open this page in Chrome ↗") }
+        }
+        TextButton(enabled = !store.busy, onClick = { store.stop() }) { Text("Stop browsing") }
+    }
+}

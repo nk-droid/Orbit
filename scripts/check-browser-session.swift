@@ -1,0 +1,56 @@
+// Compile with frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift and run from the repo root:
+// swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session
+import Foundation
+
+@main struct CheckBrowserSession {
+    static func load(_ path: String) -> [String: Any] {
+        (try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path)))) as! [String: Any]
+    }
+    static func main() throws {
+        let model = try BrowserSessionModel(contentsOf: URL(fileURLWithPath: "shared/config/browser-automation.json"))
+        let steps = load("shared/fixtures/browser-automation-contract.json")["steps"] as! [[String: Any]]
+        func step(_ name: String) -> [String: Any] { steps.first { $0["name"] as? String == name }!["response"] as! [String: Any] }
+
+        let pending = step("current_with_pending")
+        precondition(BrowserSessionModel.needsFastPolling(pending))
+        let action = BrowserSessionModel.pending(pending)[0]
+        precondition(BrowserSessionModel.describe(action) == "Click button \"Add to basket\"", "card shows the backend element")
+        precondition(model.label(action["status"] as? String) == "Needs your approval")
+        precondition((BrowserSessionModel.session(pending)?["screenshot"] as? String ?? "").hasPrefix("data:image/jpeg;base64,"))
+        let after = step("current_after")
+        precondition(!BrowserSessionModel.needsFastPolling(after))
+        precondition(model.label(BrowserSessionModel.actions(after)[0]["status"] as? String) == "Done")
+        precondition(BrowserSessionModel.session(step("current_closed"))?["id"] == nil)
+        for name in ["approval_required", "sensitive_field", "url_blocked"] { precondition(step(name)["status"] as? String == name) }
+
+        for bad: [String: Any] in [["operation": "approve", "actionId": "x"], ["operation": "click", "digest": String(repeating: "f", count: 64)], ["operation": "evaluate"], ["operation": "grant", "origin": "https://a.example"]] {
+            precondition((try? model.requestBody(bad, operationID: "id")) == nil, "model call rejected: \(bad)")
+        }
+        let body = try model.requestBody(["operation": "click", "ref": "e3", "element": "Add", "url": ""], operationID: "op")
+        precondition(Set(body.keys) == ["operationId", "operation", "ref", "element"])
+
+        precondition(BrowserSessionModel.safeWebURL("https://shop.example/") != nil)
+        for bad in ["javascript:alert(1)", "file:///etc/hosts", "https://user:pass@example.org/", ""] { precondition(BrowserSessionModel.safeWebURL(bad) == nil, bad) }
+
+        // Seeded random property: a body is built iff every key is allowed and the operation is known.
+        var generator = SplitMix(seed: 20261119)
+        let keys = BrowserSessionModel.modelFields + ["digest", "actionId", "origin", "approve", "function", "filename"]
+        let operations = model.operations + ["approve", "evaluate", "run_code", ""]
+        for _ in 0..<500 {
+            var chosen = Set(keys.shuffled(using: &generator).prefix(Int.random(in: 1...4, using: &generator))); chosen.insert("operation")
+            let operation = operations.randomElement(using: &generator)!
+            var args: [String: Any] = [:]
+            for key in chosen { args[key] = key == "operation" ? operation : "v\(Int.random(in: 0...9, using: &generator))" }
+            let valid = chosen.isSubset(of: Set(BrowserSessionModel.modelFields)) && model.operations.contains(operation)
+            let result = try? model.requestBody(args, operationID: "op")
+            precondition((result != nil) == valid, "\(args)")
+        }
+        print("ORBIT_BROWSER_SESSION_CHECK success: Swift contract replay, model cannot reach approval fields, safe page hand-off, and 500 seeded request shapes passed.")
+    }
+}
+
+struct SplitMix: RandomNumberGenerator {
+    var state: UInt64
+    init(seed: UInt64) { state = seed }
+    mutating func next() -> UInt64 { state &+= 0x9E3779B97F4A7C15; var z = state; z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9; z = (z ^ (z >> 27)) &* 0x94D049BB133111EB; return z ^ (z >> 31) }
+}
