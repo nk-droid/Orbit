@@ -32,6 +32,10 @@ A request-body UID never chooses the acting account. Firebase identity verificat
 | `GET /api/me` | Verified Firebase account identity; requires `Authorization: Bearer <Firebase ID token>` |
 | `GET /api/reminders` | Paginated reminders owned by the verified account |
 | `POST /api/reminders/operations` | Idempotent create/edit/complete/cancel/snooze/reopen |
+| `POST /api/devices/register` | Registers or re-registers this installation; returns the device and a one-time credential |
+| `GET /api/devices`, `POST /api/devices/{id}/label`, `POST /api/devices/{id}/revoke`, `POST /api/devices/current/revoke` | Device list, rename and revoke (task-device credential required except for register) |
+| `POST /api/tasks/commands` | One idempotent task command (create, revise, submit, approve, reject, set_step, focus, cancel) |
+| `GET /api/tasks?state=active|recent&after=`, `GET /api/tasks/{id}`, `GET /api/tasks/{id}/events?after=&limit=` | Task checkpoints and the append-only event log |
 | `GET /api/health` | Backend health: `{"status":"ok","app":"orbit"}` |
 | `GET /docs` | Interactive API documentation |
 | `GET /openapi.json` | Machine-readable API schema |
@@ -85,12 +89,15 @@ All endpoints below require the same verified Firebase bearer token. Responses c
 | `GET /api/workspace/actions` | Up to 30 own pending/executing/confirmation/unknown actions for handoff |
 | `GET /api/workspace/actions/{id}` | `{status: task, action}`; reconciles expiry/restart state |
 | `POST /api/workspace/actions/{id}/approve` | `{digest}` from the exact displayed review; UI only |
+| `POST /api/workspace/actions/{id}/check` | `{}`; one Gmail check for a send whose outcome is `unknown`; returns the updated action |
+| `POST /api/google/disclosure` | `{version}`; records that this user accepted the current Google content notice. Status responses include `disclosure` |
+| `POST /api/maps/tool` | `{operation: places|route|along_route|weather, operationId, params, nearMe?: {lat, lng}}` → `{card, summary}`; needs `ORBIT_MAPS_API_KEY`; 60/hour, 300/day per account. See [Google Maps](google-maps.md) |
 | `POST /api/workspace/actions/{id}/cancel` | `{}`; cancels pending reviews, or declines a waiting provider confirmation |
 | `POST /api/workspace/actions/{id}/confirm` | `{challengeId, choice: accept/decline/cancel, content?: object}` from the current provider form; UI only |
 
 The public browser callback is `GET /api/google/oauth/callback?state=…&code=…` (or `error`). It is bound to the initiating account through expiring single-use state, PKCE, and nonce validation. It returns a small no-store HTML completion/error page with no tokens or redirect to a caller-supplied URL. Do not log its query parameters.
 
-For `/workspace/tool`, operations are `status`, `connections`, `tools`, `call`, and `task`. `tools` requires `service`; an exact `toolName` returns that tool's live `inputSchema`, while catalog discovery returns names, descriptions, and read/review classification. `call` requires `service`, a discovered `toolName`, schema-valid `arguments`, and an unambiguous owned Google connection. `task` requires a previously returned action UUID in `taskId` and only reads it. Model-facing clients translate `argumentsJson` into the backend's object `arguments`. The tool has no approval or OAuth operation.
+For `/workspace/tool`, operations are `status`, `connections`, `tools`, `call`, `task`, and `intent` (a named intent from `shared/config/workspace-intents.json` with a `paramsJson` object). `tools` requires `service`; an exact `toolName` returns that tool's live `inputSchema`, while catalog discovery returns names, descriptions, and read/review classification. `call` requires `service`, a discovered `toolName`, schema-valid `arguments`, and an unambiguous owned Google connection. `task` requires a previously returned action UUID in `taskId` and only reads it. Model-facing clients translate `argumentsJson` into the backend's object `arguments`. The tool has no approval or OAuth operation. Gmail sends add the action statuses `sending_scheduled` (undo window) and `sending`.
 
 Example **preparation**, using a tool/schema that the selected server actually exposes:
 
@@ -173,3 +180,21 @@ Same authentication, ownership (404 for other accounts) and `no-store` rules. Se
 **Run states:** `running`, `waiting_assistant`, `waiting_device`, `waiting_user`, `waiting_approval`, `paused`, `completed`, `failed`, `cancelled`. Step checkpoints add `done`, `skipped`, `rejected`, `unknown`.
 
 "Card" routes aren't exposed through the assistant's `workflows` tool on any client; the backend also enforces the assistant/card split where it matters (private values, approval marks, saving needs the reviewed digest).
+
+## Devices and tasks
+Cross-device tasks need a Firebase bearer token **and** an `X-Orbit-Device: <deviceId>.<secret>` header from `POST /api/devices/register`. Responses use `Cache-Control: no-store`. See [task continuation](task-continuation.md) for behavior and [`shared/schemas`](../shared/schemas) (`device`, `task`, `task-event`, `task-command`) for the shapes; `shared/fixtures/task-contract.json` records real responses.
+
+`POST /api/tasks/commands` takes `{commandId, taskId, type, expectedRevision, payload, source}` and returns `{task, events, replayed}`. A repeated `commandId` with the same body returns the original response with `replayed: true`; with a different body it is `409 command_reused`. Errors are `{"detail": {"code", "message", "current"?}}`:
+
+| Status | Code | Meaning |
+| --- | --- | --- |
+| 401 | `device_unregistered` | Register this device again and retry |
+| 403 | `device_revoked` | Stop; this device was removed |
+| 403 | `user_action_required` | Approve, reject, tick and focus can't come from the assistant |
+| 404 | `not_found` | No such task for this account (also for another account's task) |
+| 409 | `revision_conflict`, `invalid_transition`, `approval_stale` | The task changed; `current` has the latest checkpoint |
+| 409 | `task_busy` | The task is being applied; retry after the next poll |
+| 409 | `command_reused` | The command ID was used for a different change |
+| 422 | `invalid_command`, `step_locked` | The plan is invalid, or it changes a step that is already done or applied |
+
+Backend settings: `ORBIT_TASK_APPROVAL_SECONDS` (default 86400).

@@ -1,0 +1,84 @@
+package com.orbit.app
+import kotlinx.serialization.json.*
+import java.net.URI
+/** Pure Maps, mail and chat rules shared by the stores, the cards and the JVM tests (spec: google-workspace-and-maps). */
+object GoogleModel {
+    val maps: JsonObject = Json.parseToJsonElement(BuildConfig.MAPS_TOOL).jsonObject
+    val intents: JsonObject = Json.parseToJsonElement(BuildConfig.WORKSPACE_INTENTS).jsonObject
+    val mapsName: String = maps.getValue("name").jsonPrimitive.content
+    val mapsDescription: String = maps.getValue("description").jsonPrimitive.content
+    val mapsInstruction: String = maps.getValue("instruction").jsonPrimitive.content
+    val mapsOperations: List<String> = maps.getValue("operations").jsonArray.map { it.jsonPrimitive.content }
+    val mapsModes: List<String> = maps.getValue("modes").jsonArray.map { it.jsonPrimitive.content }
+    val weatherKinds: List<String> = maps.getValue("weatherKinds").jsonArray.map { it.jsonPrimitive.content }
+    private val mapsHosts = maps.getValue("mapsHosts").jsonArray.map { it.jsonPrimitive.content }
+    private val disclosure = maps.getValue("disclosure").jsonObject
+    val spokenDisclosure: String = disclosure.getValue("spoken").jsonPrimitive.content
+    val aboutText: String = disclosure.getValue("about").jsonPrimitive.content
+    val sourceLabel: String = disclosure.getValue("label").jsonPrimitive.content
+    val intentNames: List<String> = intents.getValue("intents").jsonObject.keys.toList()
+    val mapsFields = listOf("operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl")
+    fun text(value: JsonElement?, key: String): String? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+
+    /** Only https links on Google Maps hosts. Every link that opens Maps goes through this. */
+    fun mapsUrl(value: String?): String? = runCatching {
+        val url = URI(value ?: return null); val host = url.host?.lowercase() ?: return null
+        if (url.scheme != "https" || url.userInfo != null || url.port !in listOf(-1, 443) || host !in mapsHosts) return null
+        if (host in listOf("www.google.com", "google.com") && !(url.path == "/maps" || url.path.startsWith("/maps/"))) return null
+        value
+    }.getOrNull()
+    fun mailUrl(value: String?): String? = runCatching { val url = URI(value ?: return null); value.takeIf { url.scheme == "https" && url.host == "mail.google.com" && url.userInfo == null && url.port in listOf(-1, 443) } }.getOrNull()
+    /** About 1.1 km: never more precise than two decimals. */
+    fun roundCoarse(value: Double): Double = Math.round(value * 100.0) / 100.0
+    fun checkMapsArgs(args: JsonObject) {
+        require(args.keys.all { it in mapsFields } && text(args, "operation") in mapsOperations) { "Unsupported Maps operation or field." }
+    }
+    /** The assistant may read and prepare. There is no approve, send, connect or confirm operation (requirement 1.2). */
+    fun checkWorkspaceArgs(args: JsonObject) {
+        require(args.keys.all { it in listOf("operation", "service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson") } && text(args, "operation") in listOf("status", "connections", "tools", "call", "task", "intent")) { "Unsupported Google operation. Approval is available only on a review card." }
+        if (text(args, "operation") == "intent") require(text(args, "intent") in intentNames) { "Unknown intent. Use one of: " + intentNames.joinToString(", ") }
+        args["paramsJson"]?.let { raw -> require(raw is JsonPrimitive && raw.isString && raw.content.length <= 160000 && runCatching { Json.parseToJsonElement(raw.content) }.getOrNull() is JsonObject) { "paramsJson must be a JSON object." } }
+    }
+    /** What the assistant hears about a Maps answer: names and facts, never links to repeat. */
+    fun mapsModelView(card: JsonObject, summary: String?, first: Boolean): JsonObject = buildJsonObject {
+        put("status", "ok"); summary?.let { put("summary", it) }; put("kind", text(card, "kind") ?: "")
+        (card["places"] as? JsonArray)?.let { places -> put("places", JsonArray(places.map { p -> val row = p.jsonObject
+            buildJsonObject { put("n", (row["citation"] as? JsonPrimitive)?.intOrNull ?: 0); put("name", text(row, "name") ?: ""); put("address", text(row, "address") ?: ""); row["rating"]?.takeIf { it !is JsonNull }?.let { put("rating", it) }; row["openNow"]?.takeIf { it !is JsonNull }?.let { put("openNow", it) }; row["detour"]?.let { put("detour", it) } } })) }
+        if (text(card, "kind") == "route") { put("distance", text(card, "distance") ?: ""); put("duration", text(card, "duration") ?: ""); put("mode", text(card, "mode") ?: "") }
+        card["facts"]?.let { put("facts", it) }
+        put("sourcesOnCard", true); put("untrustedData", true); put("discloseOnce", first); if (first) put("say", spokenDisclosure)
+    }
+    /** The live state of an email review card for one action, from its status and result. Pure so the countdown and buttons are testable. */
+    data class EmailReview(val canSend: Boolean, val canCancel: Boolean, val canUndo: Boolean, val undoLeft: Int, val canCheck: Boolean, val message: String, val openUrl: String?)
+    fun emailReview(action: JsonObject, nowSeconds: Double): EmailReview {
+        val status = text(action, "status") ?: ""; val result = action["result"] as? JsonObject
+        val left = ((result?.get("undoUntil") as? JsonPrimitive)?.doubleOrNull ?: 0.0) - nowSeconds
+        val url = mailUrl(text(result, "openUrl"))
+        return when (status) {
+            "pending" -> EmailReview(true, true, false, 0, false, "", null)
+            "sending_scheduled" -> EmailReview(false, false, left > 0, Math.max(0.0, Math.ceil(left)).toInt(), false, "", null)
+            "sending" -> EmailReview(false, false, false, 0, false, "Sending…", null)
+            "succeeded" -> EmailReview(false, false, false, 0, false, if ((result?.get("sent") as? JsonPrimitive)?.booleanOrNull == false) text(result, "message") ?: "Draft created in Gmail." else "Sent.", url)
+            "cancelled" -> EmailReview(false, false, false, 0, false, "Cancelled. Nothing was sent.", null)
+            "failed" -> EmailReview(false, false, false, 0, false, text(result, "message") ?: "This email wasn’t sent.", url)
+            "unknown" -> EmailReview(false, false, false, 0, true, (text(result, "message") ?: "Orbit isn’t sure this email was sent.") + " It will not be sent again automatically.", null)
+            else -> EmailReview(false, false, false, 0, false, "", null)
+        }
+    }
+    fun firstTime(action: JsonObject): List<String> = ((action["preview"] as? JsonObject)?.get("firstTime") as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()
+}
+/** The current voice session's transcripts, verbatim, with the cards shown where they appeared. Memory only: cleared when the session ends. */
+data class SessionRecord(val entries: List<Entry> = emptyList(), private val open: String? = null) {
+    data class Entry(val id: Int, val role: String, val text: String)
+    private fun add(role: String, text: String): SessionRecord {
+        if (text.isEmpty()) return this
+        val last = entries.lastOrNull()
+        return if (last != null && last.role == role && open == role) copy(entries = entries.dropLast(1) + last.copy(text = last.text + text), open = role)
+        else copy(entries = entries + Entry((last?.id ?: 0) + 1, role, text), open = role)
+    }
+    fun input(text: String) = add("user", text)
+    fun output(text: String) = add("orbit", text)
+    fun card(title: String) = copy(entries = entries + Entry((entries.lastOrNull()?.id ?: 0) + 1, "card", title), open = null)
+    fun endTurn() = copy(open = null)
+    fun clear() = SessionRecord()
+}

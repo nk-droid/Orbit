@@ -1,0 +1,322 @@
+{
+  "disclosure": {
+    "version": "google_disclosure_v1",
+    "title": "Before you connect Google",
+    "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for you to press the button on the card. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
+    "accept": "I understand"
+  },
+  "limits": {
+    "max": 10,
+    "chatMax": 20,
+    "snippet": 200,
+    "body": 8000,
+    "chatText": 2000,
+    "sendText": 4000,
+    "query": 300,
+    "candidates": 5,
+    "recipients": 20,
+    "subject": 250,
+    "bodyBytes": 100000,
+    "undoSeconds": 10,
+    "scanThreads": 20
+  },
+  "intents": {
+    "mail.check": {
+      "service": "gmail",
+      "tool": "search_threads",
+      "class": "read",
+      "card": "mail_list",
+      "params": {
+        "since": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,2}[dhm]$",
+          "default": "1d"
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 10,
+          "default": 10
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "query": "in:inbox is:unread newer_than:{since}",
+        "pageSize": "{max}"
+      }
+    },
+    "mail.search": {
+      "service": "gmail",
+      "tool": "search_threads",
+      "class": "read",
+      "card": "mail_list",
+      "params": {
+        "query": {
+          "type": "string",
+          "required": true,
+          "max": 300
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 10,
+          "default": 10
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "query": "{query}",
+        "pageSize": "{max}"
+      }
+    },
+    "mail.read": {
+      "service": "gmail",
+      "tool": "get_thread",
+      "class": "read",
+      "card": "mail_thread",
+      "params": {
+        "threadId": {
+          "type": "string",
+          "required": true,
+          "max": 64,
+          "pattern": "^[A-Za-z0-9_-]+$"
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "threadId": "{threadId}",
+        "messageFormat": "FULL_CONTENT"
+      }
+    },
+    "mail.resolve_recipient": {
+      "service": "gmail",
+      "tool": "search_threads",
+      "class": "read",
+      "card": "recipients",
+      "params": {
+        "name": {
+          "type": "string",
+          "required": true,
+          "max": 80
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "query": "from:\"{name}\" OR to:\"{name}\"",
+        "pageSize": 20
+      }
+    },
+    "mail.draft": {
+      "service": "gmail",
+      "tool": "create_draft",
+      "class": "review",
+      "card": "email_review",
+      "params": {
+        "to": {
+          "type": "array",
+          "required": true,
+          "max": 20
+        },
+        "cc": {
+          "type": "array",
+          "max": 20,
+          "optional": true
+        },
+        "subject": {
+          "type": "string",
+          "required": true,
+          "max": 250
+        },
+        "body": {
+          "type": "string",
+          "required": true,
+          "max": 100000
+        },
+        "replyToMessageId": {
+          "type": "string",
+          "optional": true,
+          "max": 64
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "to": "{to}",
+        "cc": "{cc}",
+        "subject": "{subject}",
+        "body": "{body}",
+        "replyToMessageId": "{replyToMessageId}"
+      }
+    },
+    "mail.send": {
+      "service": "gmail",
+      "tool": "gmail.send",
+      "class": "send",
+      "card": "email_review",
+      "params": {
+        "to": {
+          "type": "array",
+          "required": true,
+          "max": 20
+        },
+        "cc": {
+          "type": "array",
+          "max": 20,
+          "optional": true
+        },
+        "subject": {
+          "type": "string",
+          "required": true,
+          "max": 250
+        },
+        "body": {
+          "type": "string",
+          "required": true,
+          "max": 100000
+        },
+        "replyToMessageId": {
+          "type": "string",
+          "optional": true,
+          "max": 64
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      }
+    },
+    "chat.spaces": {
+      "service": "chat",
+      "tool": "search_conversations",
+      "class": "read",
+      "card": "chat_spaces",
+      "params": {
+        "query": {
+          "type": "string",
+          "optional": true,
+          "max": 100
+        },
+        "participants": {
+          "type": "array",
+          "optional": true,
+          "max": 5
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "spaceNameQuery": "{query}",
+        "participants": "{participants}",
+        "pageSize": 20
+      }
+    },
+    "chat.read": {
+      "service": "chat",
+      "tool": "list_messages",
+      "class": "read",
+      "card": "chat_messages",
+      "params": {
+        "conversationId": {
+          "type": "string",
+          "required": true,
+          "max": 128,
+          "pattern": "^spaces/[A-Za-z0-9_-]+$"
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 20,
+          "default": 20
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "conversationId": "{conversationId}",
+        "pageSize": "{max}"
+      }
+    },
+    "chat.search": {
+      "service": "chat",
+      "tool": "search_messages",
+      "class": "read",
+      "card": "chat_messages",
+      "params": {
+        "query": {
+          "type": "string",
+          "required": true,
+          "max": 300
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 20,
+          "default": 20
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "searchParameters": {
+          "keywords": [
+            "{query}"
+          ]
+        },
+        "pageSize": "{max}"
+      }
+    },
+    "chat.send": {
+      "service": "chat",
+      "tool": "send_message",
+      "class": "review",
+      "card": "chat_review",
+      "params": {
+        "conversationId": {
+          "type": "string",
+          "required": true,
+          "max": 128,
+          "pattern": "^spaces/[A-Za-z0-9_-]+$"
+        },
+        "text": {
+          "type": "string",
+          "required": true,
+          "max": 4000
+        },
+        "threadId": {
+          "type": "string",
+          "optional": true,
+          "max": 200
+        },
+        "connectionId": {
+          "type": "string",
+          "optional": true
+        }
+      },
+      "args": {
+        "conversationId": "{conversationId}",
+        "messageText": "{text}",
+        "threadId": "{threadId}"
+      }
+    }
+  }
+}

@@ -181,3 +181,18 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
   .orbit-orb-anchor { transition:none; } .orbit-orb-anchor.is-pulsing .orbit-orb { animation:none; }
 }
 @keyframes card-fade { to { opacity:0; } }
+/* Cross-device task card */
+.task-plan { display:grid; gap:2px; } .task-plan p { margin:0; } .task-plan-status { font-size:13px; line-height:1.6; margin-bottom:4px !important; } .task-plan-origin,.task-plan-focus,.task-plan-approval { margin-top:2px !important; }
+.task-plan-steps { list-style:none; padding:0; margin:12px 0 4px; display:grid; gap:12px; } .task-plan-steps label { display:flex; align-items:flex-start; gap:10px; font-size:13px; line-height:1.5; cursor:pointer; } .task-plan-steps input { width:16px; height:16px; margin:2px 0 0; accent-color:var(--glass-accent); flex:none; } .task-plan-steps .checked { text-decoration:line-through; color:var(--subtle); }
+.task-plan-steps strong { font-size:13px; } .task-plan-result { margin-top:2px !important; } .task-plan-link { border:0; background:none; color:var(--glass-accent); font-size:11px; text-decoration:underline; padding:0; cursor:pointer; }
+.task-plan-summary { font-size:12px; margin-top:10px !important; } .task-plan .task-card-actions button:disabled { opacity:.5; cursor:default; } .task-plan-focus .card-attention-dot { margin-right:6px; }
+.task-card[data-tone=warm] .task-plan .task-plan-approve { color:#110c05; background:var(--warm); border-color:var(--warm); }
+/* Google Maps, mail and chat cards */
+.maps-card p,.mail-card p { margin:0 0 6px; } .maps-summary { font-size:13px; line-height:1.6; } .maps-sources { margin:8px 0 10px !important; } .maps-sources a,.maps-places a,.email-review a { color:var(--glass-accent); }
+.maps-places,.mail-list { list-style:decimal; margin:10px 0 0; padding-left:20px; display:grid; gap:12px; } .mail-list { list-style:none; padding:0; } .maps-facts { list-style:none; margin:8px 0; padding:0; display:grid; gap:4px; font-size:12px; }
+.mail-list li { border-top:1px solid var(--glass-edge); padding-top:10px; } .mail-list li[data-unread=true] strong { color:var(--glass-accent); } .mail-message { border-top:1px solid var(--glass-edge); padding-top:10px; margin-top:10px; }
+.mail-body { white-space:pre-wrap; overflow-wrap:anywhere; font:13px/1.6 inherit; margin:8px 0; padding:10px; background:var(--glass-field); border:1px solid var(--glass-edge); border-radius:4px; max-height:320px; overflow:auto; }
+.email-fields { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:8px 0; font-size:13px; } .email-fields dt { color:var(--subtle); } .email-fields dd { margin:0; overflow-wrap:anywhere; }
+.orbit-warn { color:var(--warm); font-size:12px; margin:4px 0; } .google-notice { border:1px solid var(--warm); border-radius:4px; padding:12px; margin:10px 0; } .google-notice h3 { margin:0 0 6px; font-size:14px; }
+.conversation-panel { position:fixed; right:16px; bottom:76px; width:min(380px,calc(100vw - 32px)); max-height:60vh; overflow:auto; z-index:50; background:var(--glass-surface,#101820f2); border:1px solid var(--glass-edge); border-radius:6px; padding:14px; }
+.conversation-panel header { display:flex; justify-content:space-between; align-items:center; } .conversation-panel h2 { margin:0; font-size:14px; } .conversation-panel ol { list-style:none; padding:0; display:grid; gap:8px; font-size:13px; line-height:1.5; } .conversation-panel li[data-role=card] { color:var(--subtle); }

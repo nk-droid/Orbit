@@ -21,10 +21,13 @@ def database():
             status TEXT NOT NULL, result TEXT, confirmation TEXT, process_id TEXT,
             created_at REAL NOT NULL, updated_at REAL NOT NULL, expires_at REAL NOT NULL,
             PRIMARY KEY(uid,id), UNIQUE(uid,operation_id));
+        CREATE TABLE IF NOT EXISTS google_disclosures (uid TEXT PRIMARY KEY, version TEXT NOT NULL, accepted_at REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS chat_conversations (uid TEXT NOT NULL, connection_id TEXT NOT NULL, conversation_id TEXT NOT NULL, name TEXT NOT NULL, seen_at REAL NOT NULL, PRIMARY KEY(uid,connection_id,conversation_id));
         CREATE INDEX IF NOT EXISTS workspace_actions_owner ON workspace_actions(uid,status,created_at);
         ''')
         # Read payloads/results are short-lived coordination data, not full history.
         db.execute("DELETE FROM google_oauth_states WHERE expires_at<?", (time.time(),))
+        db.execute("DELETE FROM chat_conversations WHERE seen_at<?", (time.time()-86400,))
         db.execute("DELETE FROM workspace_actions WHERE read_only=1 AND updated_at<?", (time.time()-86400,))
         yield db
 
@@ -50,6 +53,9 @@ def resolve_connection(uid, service, identifier=None):
     if service not in json.loads(row["services"]): raise WorkspaceError("scope_required", "Reconnect this Google account and grant access to the requested service.", 403)
     return row
 
+def disclosure_accepted(uid, version):
+    with database() as db: row = db.execute("SELECT version FROM google_disclosures WHERE uid=?", (uid,)).fetchone()
+    return bool(row and row["version"] == version)
 def action(uid, identifier):
     with database() as db: row = db.execute("SELECT * FROM workspace_actions WHERE uid=? AND id=?", (uid, identifier)).fetchone()
     if row is None: raise WorkspaceError("action_missing", "That Google task is unavailable.", 404)
@@ -60,7 +66,7 @@ def public_action(row):
     with database() as db: account = db.execute("SELECT email,label FROM google_connections WHERE uid=? AND id=?", (row["uid"],row["connection_id"])).fetchone()
     return {"id": row["id"], "connectionId": row["connection_id"], "account": account["email"] if account else "Disconnected account",
             "label": account["label"] if account else "Disconnected account", "service": row["service"], "tool": row["tool"],
-            "arguments": payload["arguments"], "preview": {key:value for key,value in payload.items() if key != "arguments"}, "digest": row["digest"], "readOnly": bool(row["read_only"]), "status": row["status"],
+            "arguments": payload["arguments"], "preview": {key:value for key,value in payload.items() if key != "arguments" and not key.startswith("_")}, "digest": row["digest"], "readOnly": bool(row["read_only"]), "status": row["status"],
             "createdAt": row["created_at"], "updatedAt": row["updated_at"], "expiresAt": row["expires_at"],
             "result": unseal(row["result"]) if row["result"] else None,
             "confirmation": unseal(row["confirmation"]) if row["confirmation"] else None}

@@ -1,0 +1,46 @@
+{
+ "summary": "Two quiet caf\u00e9s nearby: Blue Door Coffee [0] and Paper Moon [1].",
+ "contentToken": "token",
+ "places": [
+  {
+   "place": "places/PLACE0",
+   "id": "PLACE0",
+   "name": "Blue Door Coffee",
+   "formattedAddress": "12 Example Street",
+   "rating": 4.6,
+   "openNow": true,
+   "location": {
+    "latitude": 12.97,
+    "longitude": 77.59
+   },
+   "googleMapsLinks": {
+    "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE0",
+    "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE0",
+    "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE0&review=1"
+   },
+   "attribution": {
+    "title": "Google Maps",
+    "url": "https://www.google.com/maps"
+   }
+  },
+  {
+   "place": "places/PLACE1",
+   "id": "PLACE1",
+   "name": "Paper Moon",
+   "formattedAddress": "3 Sample Road",
+   "location": {
+    "latitude": 12.98,
+    "longitude": 77.6
+   },
+   "googleMapsLinks": {
+    "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE1",
+    "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE1",
+    "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE1&review=1"
+   },
+   "attribution": {
+    "title": "Google Maps",
+    "url": "https://www.google.com/maps"
+   }
+  }
+ ]
+}

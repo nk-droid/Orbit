@@ -1,0 +1,15 @@
+{
+ "messages": [
+  {
+   "messageId": "spaces/AAAADesign/messages/1",
+   "threadId": "spaces/AAAADesign/threads/9",
+   "plaintextBody": "Mockups are ready for review.",
+   "sender": {
+    "userId": "users/1",
+    "displayName": "Sam Example",
+    "email": "sam@example.test"
+   },
+   "createTime": "2026-11-19T07:00:00Z"
+  }
+ ]
+}

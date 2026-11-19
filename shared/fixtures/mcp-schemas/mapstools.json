@@ -1,0 +1,471 @@
+{
+ "recorded": false,
+ "source": "Google published reference pages, checked 19 Nov 2026; not a live tools/list recording",
+ "endpoint": "https://mapstools.googleapis.com/mcp",
+ "tools": [
+  {
+   "name": "search_places",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "textQuery": {
+      "type": "string"
+     },
+     "languageCode": {
+      "type": "string"
+     },
+     "regionCode": {
+      "type": "string"
+     },
+     "pageSize": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 10
+     },
+     "includeExtendedDetails": {
+      "type": "boolean"
+     },
+     "locationBias": {
+      "type": "object",
+      "properties": {
+       "circle": {
+        "type": "object",
+        "properties": {
+         "center": {
+          "type": "object",
+          "properties": {
+           "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+           },
+           "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+           }
+          },
+          "required": [
+           "latitude",
+           "longitude"
+          ]
+         },
+         "radiusMeters": {
+          "type": "number",
+          "maximum": 50000
+         }
+        },
+        "required": [
+         "center"
+        ],
+        "additionalProperties": false
+       }
+      },
+      "required": [],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "textQuery"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "fad5e3e543f79ea6c27b3fdc0d8e1f3b34ecd0b685e1c97d04950ae3ce23f9c4"
+  },
+  {
+   "name": "compute_routes",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "origin": {
+      "type": "object",
+      "properties": {
+       "latLng": {
+        "type": "object",
+        "properties": {
+         "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+         },
+         "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+         }
+        },
+        "required": [
+         "latitude",
+         "longitude"
+        ]
+       },
+       "placeId": {
+        "type": "string"
+       },
+       "address": {
+        "type": "string"
+       }
+      },
+      "minProperties": 1,
+      "maxProperties": 1
+     },
+     "destination": {
+      "type": "object",
+      "properties": {
+       "latLng": {
+        "type": "object",
+        "properties": {
+         "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+         },
+         "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+         }
+        },
+        "required": [
+         "latitude",
+         "longitude"
+        ]
+       },
+       "placeId": {
+        "type": "string"
+       },
+       "address": {
+        "type": "string"
+       }
+      },
+      "minProperties": 1,
+      "maxProperties": 1
+     },
+     "travelMode": {
+      "enum": [
+       "ROUTE_TRAVEL_MODE_UNSPECIFIED",
+       "DRIVE",
+       "WALK",
+       "BICYCLE",
+       "TRANSIT"
+      ]
+     },
+     "intermediateWaypoints": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "properties": {
+        "latLng": {
+         "type": "object",
+         "properties": {
+          "latitude": {
+           "type": "number",
+           "minimum": -90,
+           "maximum": 90
+          },
+          "longitude": {
+           "type": "number",
+           "minimum": -180,
+           "maximum": 180
+          }
+         },
+         "required": [
+          "latitude",
+          "longitude"
+         ]
+        },
+        "placeId": {
+         "type": "string"
+        },
+        "address": {
+         "type": "string"
+        }
+       },
+       "minProperties": 1,
+       "maxProperties": 1
+      }
+     },
+     "routingPreference": {
+      "enum": [
+       "ROUTING_PREFERENCE_UNSPECIFIED",
+       "ROUTING_PREFERENCE_TRAFFIC_UNAWARE",
+       "ROUTING_PREFERENCE_TRAFFIC_AWARE_OPTIMAL"
+      ]
+     },
+     "locationBias": {
+      "type": "object",
+      "properties": {
+       "latitude": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
+       },
+       "longitude": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+       }
+      },
+      "required": [
+       "latitude",
+       "longitude"
+      ]
+     },
+     "includePolyline": {
+      "type": "boolean"
+     },
+     "computeAlternativeRoutes": {
+      "type": "boolean"
+     },
+     "departureTime": {
+      "type": "string"
+     },
+     "arrivalTime": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "origin",
+     "destination"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "aec787cd6525ebdf5dc09ac4517f4dddef576dbe8094b893a242900480923e3a"
+  },
+  {
+   "name": "search_along_route",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "textQuery": {
+      "type": "string"
+     },
+     "languageCode": {
+      "type": "string"
+     },
+     "regionCode": {
+      "type": "string"
+     },
+     "routingPreference": {
+      "type": "string"
+     },
+     "includeExtendedDetails": {
+      "type": "boolean"
+     },
+     "travelMode": {
+      "type": "string"
+     },
+     "encodedPolyline": {
+      "type": "string"
+     },
+     "retrievalToken": {
+      "type": "string"
+     },
+     "routeEndpoints": {
+      "type": "object",
+      "properties": {
+       "origin": {
+        "type": "object",
+        "properties": {
+         "latLng": {
+          "type": "object",
+          "properties": {
+           "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+           },
+           "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+           }
+          },
+          "required": [
+           "latitude",
+           "longitude"
+          ]
+         },
+         "placeId": {
+          "type": "string"
+         },
+         "address": {
+          "type": "string"
+         }
+        },
+        "minProperties": 1,
+        "maxProperties": 1
+       },
+       "destination": {
+        "type": "object",
+        "properties": {
+         "latLng": {
+          "type": "object",
+          "properties": {
+           "latitude": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+           },
+           "longitude": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+           }
+          },
+          "required": [
+           "latitude",
+           "longitude"
+          ]
+         },
+         "placeId": {
+          "type": "string"
+         },
+         "address": {
+          "type": "string"
+         }
+        },
+        "minProperties": 1,
+        "maxProperties": 1
+       }
+      },
+      "required": [
+       "origin",
+       "destination"
+      ],
+      "additionalProperties": false
+     }
+    },
+    "required": [
+     "textQuery"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "53a3b45cee7f57af8f5bb566e0cf5ef20d74f42825d549df450d76df2dfc6d9c"
+  },
+  {
+   "name": "lookup_weather",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "unitsSystem": {
+      "type": "string"
+     },
+     "location": {
+      "type": "object",
+      "properties": {
+       "latLng": {
+        "type": "object",
+        "properties": {
+         "latitude": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+         },
+         "longitude": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+         }
+        },
+        "required": [
+         "latitude",
+         "longitude"
+        ]
+       },
+       "placeId": {
+        "type": "string"
+       },
+       "address": {
+        "type": "string"
+       }
+      },
+      "required": [],
+      "additionalProperties": false
+     },
+     "capabilities": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "WEATHER",
+        "AIR_QUALITY",
+        "POLLEN"
+       ]
+      },
+      "minItems": 1
+     },
+     "date": {
+      "type": "object",
+      "properties": {
+       "year": {
+        "type": "integer"
+       },
+       "month": {
+        "type": "integer"
+       },
+       "day": {
+        "type": "integer"
+       }
+      },
+      "required": [],
+      "additionalProperties": false
+     },
+     "hour": {
+      "type": "integer"
+     },
+     "languageCode": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "location",
+     "capabilities"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "363f9463ca211397aa43694fc9d4c3221b79e262beb834eb8072a643b4b3df6c"
+  },
+  {
+   "name": "resolve_names",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "2dda086776a1b39492ac6557a79e604a0b2c0084c5ce59904adab0d5b4719382"
+  },
+  {
+   "name": "resolve_maps_urls",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "urls": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "urls"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "25fc200d20e99f8c09a5542fd87d10213d5657023677bfe48c4a4dd38e138e21"
+  }
+ ]
+}

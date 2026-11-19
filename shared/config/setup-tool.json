@@ -40,6 +40,12 @@
       "button": "Open screen setup"
     },
     {
+      "id": "location",
+      "title": "Want nearby results?",
+      "prompt": "Orbit can use your approximate location, rounded to about a kilometre and never saved, when you ask for places near you. Skip it and you can name an area instead.",
+      "button": "Allow approximate location"
+    },
+    {
       "id": "done",
       "title": "You're all set.",
       "prompt": "Your connected accounts and device preferences are ready to review. You can revisit integrations from the account menu.",

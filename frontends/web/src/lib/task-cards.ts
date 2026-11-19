@@ -2,6 +2,7 @@ import { chartData, type OrbitChart } from './chart-data'
 import definition from '../../../../shared/config/card-tool.json'
 import type { WorkspaceAction } from './workspace'
 import type { ReminderStore } from './reminders'
+import type { Task } from './tasks'
 import type { BrowserRequest } from './browser-actions'
 import { CardDeck, needsAttention, type CloseBy } from './card-deck'
 import { CardLayout, type LayoutState } from './card-layout'
@@ -9,8 +10,8 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows'
-  workflowRef?: string
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages'
+  workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
   minimized?: boolean; workspace?: WorkspaceAction; status?: string; nextOffset?: number; includeHistory?: boolean
   chart?: OrbitChart
@@ -149,6 +150,17 @@ export class TaskCardStore {
     const kind = type === 'list' ? 'workflows' : type === 'draft' ? 'workflow_draft' : 'workflow_run'
     this.upsert({ id, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], status, workflowRef: ref }, explicit)
   }
+  /** Projected only from authenticated /api/tasks checkpoints; the model can't create this kind. */
+  recordTask(task: Task, explicit = false) {
+    const id = `task:${task.id}`
+    if (this.explicitGuard(id, explicit)) return
+    this.upsert({ id, kind: 'task', title: task.title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], status: task.status, taskRef: task.id }, explicit)
+  }
+  /** Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the model can't create these kinds. */
+  recordGoogle(kind: 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages', title: string, data: Record<string, unknown>) {
+    this.upsert({ id: `google:${kind}:${++this.googleCards}`, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data }, true)
+  }
+  private googleCards = 0
   recordReminder(args: Record<string, unknown>, result: any, reminders: ReminderStore, explicit = true) {
     if (args.action === 'clock') return
     if (!result || typeof result !== "object") return

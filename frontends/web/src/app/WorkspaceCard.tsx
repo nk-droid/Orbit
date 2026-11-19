@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { googleServices, safeGoogleURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { ChatReviewCard, EmailReviewCard } from './GoogleCards'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
@@ -7,6 +8,8 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
   const [labels, setLabels] = useState<Record<string, string>>({})
   return <div className="workspace-content">
     <p>{state.status?.message || 'Loading Google connection status…'}</p>
+    {state.status?.disclosure && !state.status.disclosure.accepted && <section className="google-notice" aria-label={state.status.disclosure.title}><h3>{state.status.disclosure.title}</h3><p>{state.status.disclosure.text}</p>
+      <button disabled={state.busy} onClick={() => { void store.acceptDisclosure() }}>{state.status.disclosure.accept}</button></section>}
     <p className="task-card-meta">Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.</p>
     <div className="workspace-services">{Object.entries(googleServices).map(([id, label]) => <label key={id}><input type="checkbox" checked={services.includes(id)} onChange={() => setServices(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])} />{label}</label>)}</div>
     {state.status?.connections.map(row => <div className="workspace-account" key={row.id}>
@@ -19,7 +22,7 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
       </div>
     </div>)}
     <div className="task-card-actions">
-      <button disabled={!state.status?.configured || state.busy || !services.length} onClick={() => { void store.connect(services) }}>Add Google account</button>
+      <button disabled={!state.status?.configured || state.busy || !services.length || state.status?.disclosure?.accepted === false} onClick={() => { void store.connect(services) }}>Add Google account</button>
       <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>Refresh accounts and tasks</button>
     </div>
     {state.authorizationUrl && <a className="workspace-continue" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Continue with Google ↗</a>}
@@ -28,6 +31,12 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
   </div>
 }
 export function WorkspaceActionCard({ row, store, stopVoice }: { row: WorkspaceAction; store: WorkspaceStore; stopVoice: () => void }) {
+  const preview = row.preview as { emailPreview?: unknown; chatPreview?: unknown } | undefined
+  if (row.service === 'gmail' && preview?.emailPreview && !row.readOnly && row.status !== 'confirmation_required') return <EmailReviewCard row={row} store={store} />
+  if (row.service === 'chat' && preview?.chatPreview && !row.readOnly && row.status !== 'confirmation_required') return <ChatReviewCard row={row} store={store} />
+  return <GenericActionCard row={row} store={store} stopVoice={stopVoice} />
+}
+function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; store: WorkspaceStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const [values, setValues] = useState<Record<string, unknown>>({})
   const confirmation = row.confirmation, properties = confirmation?.requestedSchema?.properties || {}

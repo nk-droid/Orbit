@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react'
 import { handleSetup, SetupStore } from '../lib/setup'
 import { googleServices, type WorkspaceStore } from '../lib/workspace'
 
-export default function SetupCard({ store, workspace, onVoice, onNotifications, onScreen, onStopVoice, onBrowser }: {
-  store: SetupStore; workspace: WorkspaceStore; onVoice: () => void; onNotifications: () => Promise<unknown>; onScreen: () => void; onStopVoice: () => void; onBrowser?: () => void
+export default function SetupCard({ store, workspace, onVoice, onNotifications, onScreen, onStopVoice, onBrowser, onLocation }: {
+  store: SetupStore; workspace: WorkspaceStore; onVoice: () => void; onNotifications: () => Promise<unknown>; onScreen: () => void; onStopVoice: () => void; onBrowser?: () => void; onLocation: () => void
 }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const google = useSyncExternalStore(workspace.subscribe, workspace.snapshot)
@@ -25,6 +25,7 @@ export default function SetupCard({ store, workspace, onVoice, onNotifications, 
       {step.id === 'notifications' && <><p className="task-card-meta">Reminder times follow this device’s timezone.</p><button className="setup-action" onClick={() => { choose('prepare'); void onNotifications().then(() => { if (store.step.id === 'notifications' && typeof Notification !== 'undefined' && Notification.permission === 'granted') choose('next') }) }}>{step.button}</button></>}
       {step.id === 'voice' && <><p className="task-card-meta">Voice uses cloud AI. The microphone starts when you choose it.</p><button className="setup-action" onClick={onVoice}>{step.button}</button></>}
       {step.id === 'browser' && <><p className="task-card-meta">Open Chrome on this device.</p><button className="setup-action" onClick={onBrowser}>Open Chrome</button></>}
+      {step.id === 'location' && <><p className="task-card-meta">Asked only now, on your tap. Orbit rounds it to about 1 km before use and doesn’t save it.</p><button className="setup-action" onClick={() => { choose('prepare'); onLocation() }}>{step.button}</button></>}
       {step.id === 'screen' && <><p className="task-card-meta">Images and answers stay on this device. Opening setup does not approve capture.</p><button className="setup-action" onClick={() => { choose('prepare'); onScreen() }}>{step.button}</button></>}
       {step.id === 'done' && <p>Connected Google accounts: {google.status?.connections.length ?? 'not checked'}. You can add accounts or revisit integrations from your account menu whenever you like.</p>}
       {state.actionRequested && <p role="status">Use the button above to finish this step. Google consent and OS permissions need your interaction.</p>}

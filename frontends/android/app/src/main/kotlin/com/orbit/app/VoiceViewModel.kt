@@ -35,6 +35,10 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var chromeTool: ((JSONObject) -> JSONObject)? = null
     var browseTool: (suspend (JSONObject) -> JSONObject)? = null
     var workflowTool: (suspend (JSONObject) -> JSONObject)? = null
+    var taskTool: (suspend (JSONObject) -> JSONObject)? = null
+    var mapsTool: (suspend (JSONObject) -> JSONObject)? = null
+    /** Transcripts for the Conversation panel: input text, output text, turn end, card shown, and session end. */
+    var onInputText: (String) -> Unit = {}; var onOutputText: (String) -> Unit = {}; var onTurnEnd: () -> Unit = {}; var onCardShown: (String) -> Unit = {}; var onSessionEnd: () -> Unit = {}
     /** Every tool result, so saved workflows can learn from local actions (metadata only). */
     var onToolResult: (String, JSONObject, JSONObject) -> Unit = { _, _, _ -> }
     var setupTool: (suspend (JSONObject) -> JSONObject)? = null
@@ -101,7 +105,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             optionalParameters = listOf("id", "revision", "title", "dueLocal", "utcOffset", "delayMinutes", "includeHistory", "offset"))
         val declarations = mutableListOf(declaration)
         if (setupTool != null) declarations.add(FunctionDeclaration("configure_orbit", JSONObject(BuildConfig.SETUP_TOOL).getString("description"), parameters = mapOf(
-            "action" to Schema.enumeration(listOf("status", "services", "connect", "navigate", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "done")), "target" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
+            "action" to Schema.enumeration(listOf("status", "services", "connect", "navigate", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "target" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
         ), optionalParameters = listOf("step", "services", "target")))
         val screen = JSONObject(BuildConfig.SCREEN_TOOL)
         if (screenTool != null) declarations.add(FunctionDeclaration(screen.getString("name"), screen.getString("description"), parameters = mapOf("action" to Schema.enumeration(listOf("snapshot", "stream", "status", "stop")), "question" to Schema.string()), optionalParameters = listOf("question")))
@@ -122,10 +126,19 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "operation" to Schema.enumeration(WorkflowModel.operations), "workflow" to Schema.string(), "name" to Schema.string(), "draftId" to Schema.string(), "changesJson" to Schema.string(),
             "paramsJson" to Schema.string(), "runId" to Schema.string(), "path" to Schema.string(), "outputJson" to Schema.string(), "param" to Schema.string(), "value" to Schema.string(), "ref" to Schema.string()
         ), optionalParameters = WorkflowModel.modelFields.drop(1)))
+        if (mapsTool != null) declarations.add(FunctionDeclaration(GoogleModel.mapsName, GoogleModel.mapsDescription, parameters = mapOf(
+            "operation" to Schema.enumeration(GoogleModel.mapsOperations), "query" to Schema.string(), "origin" to Schema.string(), "destination" to Schema.string(), "stops" to Schema.array(Schema.string()),
+            "mode" to Schema.enumeration(GoogleModel.mapsModes), "departAt" to Schema.string(), "arriveAt" to Schema.string(), "traffic" to Schema.boolean(), "details" to Schema.boolean(), "pageSize" to Schema.integer(),
+            "nearMe" to Schema.boolean(), "kinds" to Schema.array(Schema.enumeration(GoogleModel.weatherKinds)), "place" to Schema.string(), "placeUrl" to Schema.string()
+        ), optionalParameters = GoogleModel.mapsFields.drop(1)))
+        if (taskTool != null) declarations.add(FunctionDeclaration(TaskModel.name, TaskModel.description, parameters = mapOf(
+            "operation" to Schema.enumeration(TaskModel.operations), "taskId" to Schema.string(), "title" to Schema.string(), "summary" to Schema.string(),
+            "steps" to Schema.array(Schema.obj(properties = mapOf("id" to Schema.string(), "kind" to Schema.enumeration(TaskModel.stepKinds), "title" to Schema.string(), "dueLocal" to Schema.string(), "delayMinutes" to Schema.double(), "utcOffset" to Schema.string()), optionalProperties = listOf("id", "dueLocal", "delayMinutes", "utcOffset")))
+        ), optionalParameters = listOf("taskId", "title", "summary", "steps")))
         if (workspace != null) declarations.add(FunctionDeclaration(google.getString("name"), google.getString("description"), parameters = mapOf(
-            "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task")), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
+            "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task", "intent")), "intent" to Schema.enumeration(GoogleModel.intentNames), "paramsJson" to Schema.string(), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
             "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
-        ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId")))
+        ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson")))
         connectionStage = "Live handshake"; Log.d("OrbitVoice", "Connecting: Live handshake")
         val live = FirebaseAI.getInstance(app, GenerativeBackend.googleAI(), true).liveModel(
             modelName = BuildConfig.LIVE_MODEL,
@@ -133,7 +146,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
                 inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
         ).connect()
         if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
         val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
@@ -162,6 +175,8 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     "request_screen_awareness" -> screenTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Local screen awareness unavailable.")
                                     ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
                                     browse.getString("name") -> browseTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "The Orbit browser is unavailable.")
+                                    GoogleModel.mapsName -> mapsTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Google Maps is unavailable.")
+                                    TaskModel.name -> taskTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Tasks are unavailable.")
                                     WorkflowModel.name -> workflowTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Saved workflows are unavailable.")
                                     tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }
                                     google.getString("name") -> workspace?.tool(args) ?: JSONObject().put("status", "error").put("error", "Google tools unavailable.")
@@ -170,6 +185,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     else -> JSONObject().put("status", "error").put("error", "Unknown tool.")
                                 }
                                 if (current == generation) onToolResult(call.name, args, result)
+                                if (current == generation) { val shown = result.optString("kind").ifBlank { result.optJSONObject("card")?.optString("kind") ?: result.optJSONObject("action")?.optString("tool") ?: "" }; if (shown.isNotBlank() && call.name in listOf(GoogleModel.mapsName, "google_workspace")) onCardShown(shown.replace('_', ' ')) }
                                 val response = FunctionResponsePart(call.name, Json.parseToJsonElement(result.toString()).jsonObject, call.id)
                                 call.id?.let { handled[it] = response }; responses.add(response)
                             }
@@ -179,10 +195,10 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                             if (event.interrupted) Log.d("OrbitVoice", "Server interrupted the turn; microphone=$micOn")
                             if (event.turnComplete) Log.d("OrbitVoice", "Turn complete: ${audio?.diagnostics}")
                             if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true }
-                            event.inputTranscription?.text?.let { if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
-                            event.outputTranscription?.text?.let { reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
+                            event.inputTranscription?.text?.let { onInputText(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            event.outputTranscription?.text?.let { onOutputText(it); reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
                             event.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { if (it.mimeType.startsWith("audio/pcm")) audio?.play(it.inlineData) }
-                            if (event.turnComplete) { audio?.finishTurn(); waiting = false }
+                            if (event.turnComplete) { audio?.finishTurn(); waiting = false; onTurnEnd() }
                             refresh()
                         }
                         is LiveServerGoAway -> fail("The session ended. Type or tap Orbit to continue.", current)
@@ -231,6 +247,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     }
     private fun fail(message: String, expected: Int) { if (expected == generation) { stop(); phase = "error"; error = message } }
     fun stop() {
+        onSessionEnd()
         ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
         audio?.close(); audio = null
         val previous = session; session = null; micOn = false; waiting = false

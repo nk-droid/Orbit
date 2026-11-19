@@ -23,6 +23,11 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
     var services by remember { mutableStateOf(googleServiceLabels.keys.toSet()) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(store.status.optString("message", "Loading Google connection status…"), style = MaterialTheme.typography.bodySmall)
+        val notice = store.status.optJSONObject("disclosure")
+        if (notice != null && !notice.optBoolean("accepted")) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(notice.optString("title"), style = MaterialTheme.typography.titleSmall); Text(notice.optString("text"), style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(notice.optString("accept")) }
+        }
         Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.", style = MaterialTheme.typography.labelSmall)
         googleServiceLabels.forEach { (id, label) -> Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(id in services, { services = if (id in services) services - id else services + id }); Text(label, style = MaterialTheme.typography.bodySmall)
@@ -40,7 +45,7 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
             Row { TextButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; TextButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") } }
             TextButton(enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") }
         } }
-        TextButton(enabled = store.configured && !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
+        TextButton(enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
         TextButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text("Refresh accounts and tasks") }
         safeGoogleURL(store.authorizationUrl, true)?.let { url ->
             TextButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Continue with Google ↗") }
@@ -51,6 +56,13 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
 }
 @Composable
 fun WorkspaceActionCard(row: JSONObject, store: WorkspaceStore, stopVoice: () -> Unit) {
+    val preview = row.optJSONObject("preview")
+    if (row.optString("service") == "gmail" && preview?.has("emailPreview") == true && !row.optBoolean("readOnly") && row.optString("status") != "confirmation_required") { EmailReviewCard(row, store); return }
+    if (row.optString("service") == "chat" && preview?.has("chatPreview") == true && !row.optBoolean("readOnly") && row.optString("status") != "confirmation_required") { ChatReviewCard(row, store); return }
+    GenericActionCard(row, store, stopVoice)
+}
+@Composable
+private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice: () -> Unit) {
     val context = LocalContext.current
     val status = row.optString("status")
     val confirmation = row.optJSONObject("confirmation")

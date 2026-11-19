@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.*
+import kotlinx.coroutines.launch
 import java.time.Instant
 
 class MainActivity : ComponentActivity() {
@@ -110,6 +111,12 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     var notice by remember { mutableStateOf("") }
     var menu by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var panel by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    // "Near me" asks for approximate location the first time, never at launch.
+    var locationAnswer by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> locationAnswer?.invoke(granted); locationAnswer = null }
+    DisposableEffect(runtime) { runtime.locationHelper.requestPermission = { answer -> locationAnswer = answer; locationPermission.launch(android.Manifest.permission.ACCESS_COARSE_LOCATION) }; onDispose { runtime.locationHelper.requestPermission = null } }
     var now by remember { mutableStateOf(java.time.LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { now = java.time.LocalDateTime.now(); kotlinx.coroutines.delay(30_000) } }
     val running = runtime.transitioning || voice.micOn || voice.phase in listOf("connecting", "working", "speaking")
@@ -149,7 +156,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     val setupCard: @Composable () -> Unit = {
         SetupCard(setup, workspace, ::talkThroughSetup, ::enableNotifications,
             { screen.request(org.json.JSONObject().put("action", "snapshot")) }, runtime::stopAll,
-            { requestBackground("wake") }, reminders.alertStatus, runtime::openChrome)
+            { requestBackground("wake") }, reminders.alertStatus, runtime::openChrome) { scope.launch { val result = runtime.locationHelper.coarse(); notice = if (result is CoarseLocation.Ok) "Approximate location works for nearby searches this session. It isn’t saved." else (result as CoarseLocation.Unavailable).message } }
     }
     fun send() {
         val value = input
@@ -163,6 +170,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             if (item != null || notificationId == null || reminders.online) opened()
         }
     }
+    if (panel == "conversation") ConversationDialog(runtime.record) { panel = null }
+    if (panel == "about") AboutGoogleDialog { panel = null }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
         confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
@@ -170,10 +179,10 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     if (setup.progress.active) {
         OnboardingScreen(account.name, setup, voice, input, { input = it }, ::send, ::talkThroughSetup,
             onLater = { screen.stop(); runtime.endConversation(); setup.choose("dismiss") },
-            onSignOut = { if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
+            onSignOut = { if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
-            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows) }
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }) }
         }
         return
     }
@@ -204,6 +213,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             DropdownMenuItem(text = { Text("Open Chrome") }, onClick = { menu = false; runtime.openChrome() })
                             DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
                             DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
+                            DropdownMenuItem(text = { Text("Conversation") }, onClick = { menu = false; panel = "conversation" })
+                            DropdownMenuItem(text = { Text("About Google content") }, onClick = { menu = false; panel = "about" })
                             DropdownMenuItem(text = { Text("Allow voice interruptions") }, trailingIcon = { Checkbox(voice.allowVoiceInterruptions, null) }, onClick = { menu = false; voice.setVoiceInterruptions(!voice.allowVoiceInterruptions); notice = if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before listening again." })
                             DropdownMenuItem(text = { Text("Background conversation") }, trailingIcon = { Checkbox(runtime.backgroundEnabled, null) }, onClick = { menu = false; if (runtime.backgroundEnabled) runtime.configureBackground(false) else requestBackground("background") })
                             DropdownMenuItem(text = { Text("Hey Orbit · local wake phrase") }, trailingIcon = { Checkbox(runtime.wakeArmed, null) }, onClick = { menu = false; if (runtime.wakeArmed) runtime.disableWake() else requestBackground("wake") })
@@ -219,14 +230,14 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             if (cards.cards.any { it.minimized }) DropdownMenuItem(text = { Text("Restore all cards") }, onClick = { menu = false; cards.restoreAll() })
                             if (cards.cards.isNotEmpty()) DropdownMenuItem(text = { Text("Close all cards") }, onClick = { menu = false; cards.closeAll() })
                             if (voice.active) DropdownMenuItem(text = { Text("End conversation") }, onClick = { menu = false; runtime.endConversation() })
-                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
+                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
                         }
                     }
                 }
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
                 androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
-                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
+                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
                     notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f))
                 CardUndo(cards)
                 TaskCardShelf(cards)

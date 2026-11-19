@@ -1,3 +1,4 @@
+import time
 from html import escape
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
@@ -5,9 +6,9 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from orbit.accounts import Account, current_account
-from . import auth, gateway
-from .config import SERVICES, WorkspaceError, ready
-from .store import database, connections, connection
+from . import auth, gateway, gmail_send, intents
+from .config import SERVICES, WorkspaceError, ready, unseal
+from .store import action, database, connections, connection, disclosure_accepted
 
 router=APIRouter(prefix="/api",tags=["Google Workspace MCP"])
 Owner=Annotated[Account,Depends(current_account)]
@@ -19,7 +20,9 @@ class Connect(Model):
     label: str=Field(default="",max_length=80)
 class Label(Model): label: str=Field(min_length=1,max_length=80)
 class ToolRequest(Model):
-    operation: Literal["status","connections","tools","call","task"]
+    operation: Literal["status","connections","tools","call","task","intent"]
+    intent: str|None=Field(default=None,max_length=40,pattern=r"^[a-z]+\.[a-z_]+$")
+    params: dict[str,Any]=Field(default_factory=dict)
     service: Service|None=None
     connectionId: str|None=Field(default=None,max_length=128)
     toolName: str|None=Field(default=None,max_length=200,pattern=r"^[A-Za-z0-9_.:-]+$")
@@ -31,10 +34,13 @@ class ToolRequest(Model):
         if self.operation in ("tools","call") and self.service is None: raise ValueError("Choose a Google service.")
         if self.operation=="call" and not self.toolName: raise ValueError("Choose a discovered Google tool.")
         if self.operation=="task" and self.taskId is None: raise ValueError("Choose a returned task ID.")
+        if self.operation=="intent" and not self.intent: raise ValueError("Choose an intent.")
         try:
+            if len(gateway.canonical(self.params).encode())>160000: raise ValueError("Parameters are too large.")
             if len(gateway.canonical(self.arguments).encode())>64000: raise ValueError("Arguments are too large.")
         except (RecursionError,TypeError): raise ValueError("Invalid tool arguments.")
         return self
+class Disclosure(Model): version: str=Field(max_length=64)
 class Approval(Model): digest: str=Field(min_length=64,max_length=64,pattern=r"^[0-9a-f]+$")
 class Confirmation(Model):
     challengeId: UUID
@@ -46,8 +52,8 @@ class Confirmation(Model):
         return self
 
 def status(uid):
-    configured=ready()
-    return {"status":"ok","configured":configured,"services":[{"id":name,"label":value["label"],"configured":configured,"preview":True} for name,value in SERVICES.items()],
+    configured=ready(); notice=intents.CONFIG["disclosure"]
+    return {"status":"ok","configured":configured,"disclosure":{**notice,"accepted":disclosure_accepted(uid,notice["version"])},"services":[{"id":name,"label":value["label"],"configured":configured,"preview":True} for name,value in SERVICES.items()],
             "connections":connections(uid),"message":"Choose a Google account for the task." if configured else "Google services aren’t set up for this Orbit installation yet. Add the server configuration to connect accounts."}
 
 @router.get("/workspace/status")
@@ -55,7 +61,15 @@ def workspace_status(owner: Owner,response: Response): response.headers["Cache-C
 @router.get("/google/connections")
 def list_connections(owner: Owner,response: Response): response.headers["Cache-Control"]="no-store"; return status(owner.uid)
 @router.post("/google/connect")
-def connect(body: Connect,owner: Owner): return auth.start(owner.uid,body.services,body.connectionId,body.label)
+def connect(body: Connect,owner: Owner):
+    if not disclosure_accepted(owner.uid,intents.CONFIG["disclosure"]["version"]): raise WorkspaceError("disclosure_required","Read and accept the Google content notice before connecting an account.",403)
+    return auth.start(owner.uid,body.services,body.connectionId,body.label)
+@router.post("/google/disclosure")
+def accept_disclosure(body: Disclosure,owner: Owner):
+    notice=intents.CONFIG["disclosure"]
+    if body.version!=notice["version"]: raise WorkspaceError("disclosure_changed","This notice has changed. Review the current version.",409)
+    with database() as db: db.execute("INSERT INTO google_disclosures VALUES (?,?,?) ON CONFLICT(uid) DO UPDATE SET version=excluded.version,accepted_at=excluded.accepted_at",(owner.uid,body.version,time.time()))
+    return status(owner.uid)
 @router.post("/google/connections/{identifier}/disconnect")
 def disconnect(identifier: UUID,owner: Owner): return auth.disconnect(owner.uid,str(identifier))
 @router.post("/google/connections/{identifier}/label")
@@ -63,6 +77,7 @@ def label(identifier: UUID,body: Label,owner: Owner):
     connection(owner.uid,str(identifier)); value=body.label.strip()
     if not value: raise WorkspaceError("invalid_label","Enter an account label.")
     with database() as db: db.execute("UPDATE google_connections SET label=?,revision=revision+1 WHERE uid=? AND id=?",(value,owner.uid,str(identifier)))
+    gateway.invalidate(owner.uid,str(identifier))
     return status(owner.uid)
 
 @router.get("/google/oauth/callback",response_class=HTMLResponse,include_in_schema=False)
@@ -77,6 +92,7 @@ async def tool(body: ToolRequest,owner: Owner,response: Response):
     if body.operation in ("status","connections"): return status(owner.uid)
     if not ready(): raise WorkspaceError("not_configured","Google services aren’t set up for this Orbit installation yet.",503)
     if body.operation=="task": return {"status":"task","action":gateway.reconcile(gateway.action(owner.uid,str(body.taskId)))}
+    if body.operation=="intent": return await intents.run(owner.uid,body)
     if body.operation=="tools": return await gateway.tools(owner.uid,body.service,body.connectionId,body.toolName)
     return await gateway.invoke(owner.uid,body)
 
@@ -84,14 +100,20 @@ async def tool(body: ToolRequest,owner: Owner,response: Response):
 def actions(owner: Owner,response: Response):
     response.headers["Cache-Control"]="no-store"
     if not ready(): return {"actions":[]}
-    with database() as db: rows=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND status IN ('pending','executing','confirmation_required','unknown') ORDER BY created_at DESC LIMIT 30",(owner.uid,)).fetchall()
+    with database() as db: rows=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND status IN ('pending','executing','confirmation_required','unknown','sending_scheduled','sending') ORDER BY created_at DESC LIMIT 30",(owner.uid,)).fetchall()
     return {"actions":[gateway.reconcile(row) for row in rows]}
 @router.get("/workspace/actions/{identifier}")
-def get_action(identifier: UUID,owner: Owner,response: Response):
+async def get_action(identifier: UUID,owner: Owner,response: Response):
     response.headers["Cache-Control"]="no-store"
+    row=action(owner.uid,str(identifier))
+    if row["status"]=="unknown" and row["tool"]==gateway.SEND_TOOL and not (row["result"] and unseal(row["result"]).get("checkedAt")):
+        try: return await gmail_send.check_gmail(owner.uid,str(identifier))  # one automatic look in Gmail the first time an uncertain send is read
+        except WorkspaceError: pass
     return {"status":"task","action":gateway.reconcile(gateway.action(owner.uid,str(identifier)))}
 @router.post("/workspace/actions/{identifier}/approve")
 async def approve(identifier: UUID,body: Approval,owner: Owner): return await gateway.approve(owner.uid,str(identifier),body.digest)
+@router.post("/workspace/actions/{identifier}/check")
+async def check_send(identifier: UUID,owner: Owner): return await gmail_send.check_gmail(owner.uid,str(identifier))
 @router.post("/workspace/actions/{identifier}/cancel")
 async def cancel(identifier: UUID,owner: Owner): return gateway.cancel(owner.uid,str(identifier))
 @router.post("/workspace/actions/{identifier}/confirm")

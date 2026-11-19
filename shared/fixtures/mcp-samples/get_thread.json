@@ -1,0 +1,17 @@
+{
+ "id": "t1",
+ "messages": [
+  {
+   "id": "m1",
+   "snippet": "Can we move the review to Friday?",
+   "subject": "Review time",
+   "sender": "Priya Example <priya@example.test>",
+   "toRecipients": [
+    "me@example.test"
+   ],
+   "date": "2026-11-19T08:30:00Z",
+   "plaintextBody": "Hi,\nCan we move the review to Friday at 3?\nThanks, Priya",
+   "htmlBody": "<p>Hi,<br>Can we move the review to <b>Friday</b> at 3?</p><img src=\"https://tracker.example/pixel.gif\"><script>alert(1)</script>"
+  }
+ ]
+}

@@ -23,6 +23,9 @@ val accountJourney = JsonSlurper().parse(rootProject.file("../../shared/config/a
 val browserAutomation = JsonSlurper().parse(rootProject.file("../../shared/config/browser-automation.json"))
 val workflowSettings = JsonSlurper().parse(rootProject.file("../../shared/config/workflows.json"))
 val cardLayoutSettings = JsonSlurper().parse(rootProject.file("../../shared/config/card-layout.json"))
+val taskSettings = JsonSlurper().parse(rootProject.file("../../shared/config/task-tool.json"))
+val mapsSettings = JsonSlurper().parse(rootProject.file("../../shared/config/maps.json"))
+val workspaceIntents = JsonSlurper().parse(rootProject.file("../../shared/config/workspace-intents.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -61,6 +64,9 @@ android {
         buildConfigField("String", "BROWSER_AUTOMATION", JsonOutput.toJson(JsonOutput.toJson(browserAutomation)))
         buildConfigField("String", "WORKFLOWS", JsonOutput.toJson(JsonOutput.toJson(workflowSettings)))
         buildConfigField("String", "CARD_LAYOUT", JsonOutput.toJson(JsonOutput.toJson(cardLayoutSettings)))
+        buildConfigField("String", "TASK_TOOL", JsonOutput.toJson(JsonOutput.toJson(taskSettings)))
+        buildConfigField("String", "MAPS_TOOL", JsonOutput.toJson(JsonOutput.toJson(mapsSettings)))
+        buildConfigField("String", "WORKSPACE_INTENTS", JsonOutput.toJson(JsonOutput.toJson(workspaceIntents)))
     }
 
     buildTypes {
@@ -154,6 +160,14 @@ tasks.withType<Test>().configureEach {
     val workflowContract = rootProject.file("../../shared/fixtures/workflow-contract.json")
     inputs.file(workflowContract)
     systemProperty("orbit.workflowContract", workflowContract.absolutePath)
+    val googleContract = rootProject.file("../../shared/fixtures/google-contract.json")
+    inputs.file(googleContract)
+    systemProperty("orbit.googleContract", googleContract.absolutePath)
+    val taskContract = rootProject.file("../../shared/fixtures/task-contract.json")
+    val taskTransitions = rootProject.file("../../shared/fixtures/task-transitions.json")
+    inputs.files(taskContract, taskTransitions)
+    systemProperty("orbit.taskContract", taskContract.absolutePath)
+    systemProperty("orbit.taskTransitions", taskTransitions.absolutePath)
     val fixtures = rootProject.file("../../shared/fixtures/timezones.json")
     inputs.file(fixtures)
     systemProperty("orbit.timeFixtures", fixtures.absolutePath)

@@ -15,6 +15,13 @@ struct GoogleAccountsCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(store.status["message"] as? String ?? "Loading Google connection status…").font(OrbitTypography.body(13))
+            if let notice = store.status["disclosure"] as? [String: Any], notice["accepted"] as? Bool != true {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(notice["title"] as? String ?? "About Google content").font(OrbitTypography.body(13)).fontWeight(.medium)
+                    Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
+                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.controlSize(.small).disabled(store.busy)
+                }.padding(12).background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+            }
             Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.").font(OrbitTypography.body(12)).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
                 ForEach(googleServiceLabels.keys.sorted(), id: \.self) { id in
@@ -25,7 +32,7 @@ struct GoogleAccountsCardView: View {
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
             HStack {
-                Button("Add Google account") { store.connect(Array(form.services)) }.disabled(!store.configured || form.services.isEmpty || store.busy)
+                Button("Add Google account") { store.connect(Array(form.services)) }.disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
                 Button("Refresh") { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
             if let url = store.authorizationURL {
@@ -60,6 +67,11 @@ struct WorkspaceActionCardView: View {
     private var status: String { row["status"] as? String ?? "unknown" }
     private var confirmation: [String: Any]? { row["confirmation"] as? [String: Any] }
     var body: some View {
+        if row["readOnly"] as? Bool != true, status != "confirmation_required", row["service"] as? String == "gmail", (row["preview"] as? [String: Any])?["emailPreview"] != nil { EmailReviewView(row: row, store: store) }
+        else if row["readOnly"] as? Bool != true, status != "confirmation_required", row["service"] as? String == "chat", (row["preview"] as? [String: Any])?["chatPreview"] != nil { ChatReviewView(row: row, store: store) }
+        else { generic }
+    }
+    private var generic: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(10)).foregroundStyle(.secondary).textSelection(.enabled)
             Text(row["tool"] as? String ?? "Google task").font(OrbitTypography.body(13)).fontWeight(.medium)

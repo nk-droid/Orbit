@@ -14,9 +14,7 @@
       "get_thread",
       "get_message",
       "list_labels",
-      "list_drafts",
-      "get_draft",
-      "get_profile"
+      "list_drafts"
     ]
   },
   "chat": {

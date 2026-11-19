@@ -10,6 +10,11 @@ import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
 import { BrowserSessionStore } from '../lib/browser-session'
 import { WorkflowStore } from '../lib/workflows'
+import { TaskStore } from '../lib/tasks'
+import { MapsStore } from '../lib/maps'
+import { ConversationLog } from '../lib/conversation'
+import { coarseLocation, forgetLocation } from '../lib/location'
+import { AboutGoogle, ConversationPanel } from './GoogleCards'
 import TaskCards, { CardUndo, TaskCardShelf } from './TaskCards'
 import { ScreenAwareness } from '../lib/screen-awareness'
 import { screenIntent } from '../lib/screen-policy'
@@ -40,6 +45,13 @@ function OrbitWorkspace({ user }: { user: User }) {
   const workflowDevice = useMemo(() => new BrowserActions(cards), [cards])
   const workflows = useMemo(() => new WorkflowStore(user, cards, args => workflowDevice.tool(args)), [user.uid])
   useEffect(() => { workflows.start(); return () => workflows.stop() }, [workflows])
+  const tasks = useMemo(() => new TaskStore(user, cards, reminders), [user.uid])
+  const taskState = useSyncExternalStore(tasks.subscribe, tasks.snapshot)
+  useEffect(() => { tasks.start(); return () => tasks.stop() }, [tasks])
+  const conversation = useMemo(() => new ConversationLog(), [user.uid])
+  const maps = useMemo(() => new MapsStore(user, cards), [user.uid])
+  const [panel, setPanel] = useState<'conversation' | 'about' | null>(null)
+  useEffect(() => () => { conversation.clear(); forgetLocation() }, [conversation])
   const cloudStop = useRef<() => Promise<void>>(async () => {})
   const screen = useMemo(() => new ScreenAwareness(user.uid, () => cloudStop.current()), [user.uid])
   const screenState = useSyncExternalStore(screen.subscribe, screen.snapshot)
@@ -53,7 +65,7 @@ function OrbitWorkspace({ user }: { user: User }) {
     screenReady: screen.snapshot().ready && screen.snapshot().approved })), [user.uid, workspace, screen])
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
-  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows)
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
@@ -93,8 +105,8 @@ function OrbitWorkspace({ user }: { user: User }) {
     if (await voice.sendText(value)) setInput(current => current === value ? '' : current)
   }
   async function signOut() {
-    if (saved.queue.length && !window.confirm('Sign out with pending changes? Local unsynced reminder changes will be discarded. Synced reminders stay in your account.')) return
-    screen.stop(); await voice.stop(); await browse.close()
+    if ((saved.queue.length || taskState.outbox.length) && !window.confirm('Sign out with pending changes? Local unsynced reminder and task changes will be discarded. Synced reminders and tasks stay in your account.')) return
+    screen.stop(); await voice.stop(); await browse.close(); await tasks.signOut()
     try { await signOutAccount() } catch (error) { setNotice(accountError(error)) }
   }
   const conflict = saved.queue.find(item => item.error)
@@ -102,8 +114,8 @@ function OrbitWorkspace({ user }: { user: User }) {
     {localMode ? <ScreenAwarenessPanel store={screen} state={screenState} /> : <>
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
         onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
-        onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} />
-      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} stopVoice={() => { void voice.stop() }} />}
+        onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
       <CardUndo store={cards} />
     </>}
@@ -120,6 +132,8 @@ function OrbitWorkspace({ user }: { user: User }) {
         <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
         <button onClick={() => { void browse.refresh(true) }}>Orbit browser</button>
         <button onClick={() => { void workflows.refresh() }}>Saved workflows</button>
+        <button onClick={() => setPanel('conversation')}>Conversation</button>
+        <button onClick={() => setPanel('about')}>About Google content</button>
         <button onClick={() => { screen.request({ action: 'snapshot' }) }}>See my screen</button>
         <button onClick={() => { screen.request({ action: 'stream' }) }}>Watch my screen</button>
         {screenState.approved && <button onClick={() => screen.stop()}>Stop screen access</button>}
@@ -151,11 +165,13 @@ function OrbitWorkspace({ user }: { user: User }) {
           </div>
         </section>
         {localMode && <div className="orbit-local-panel"><ScreenAwarenessPanel store={screen} state={screenState} /></div>}
-        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       </div>
       </div>
       <CardUndo store={cards} />
       <TaskCardShelf cards={shownCards} store={cards} />
+      {panel === 'conversation' && <ConversationPanel log={conversation} onClose={() => setPanel(null)} />}
+      {panel === 'about' && <AboutGoogle onClose={() => setPanel(null)} />}
     </div>
     <footer className="orbit-dock">
       <OrbitOrb phase={displayPhase} small />

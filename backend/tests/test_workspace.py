@@ -23,6 +23,8 @@ def setup(tmp_path,monkeypatch):
         with database() as db:
             db.execute("INSERT INTO google_connections VALUES (?,?,?,?,?,?,?,?,?,'connected',?,?)",(uid,cid,subject,subject+'@example.invalid','Work',json.dumps([]),json.dumps(list(SERVICES)),seal({'access_token':'access-secret','refresh_token':'refresh-secret','expires_at':time.time()+3600}),1,time.time(),time.time()))
     add('alice',identifier,'google-one'); add('bob',second,'google-two')
+    with database() as db:  # these tests are about connections, not the content notice (see test_google_curated.py for the gate)
+        for uid in ('alice','bob'): db.execute("INSERT INTO google_disclosures VALUES (?,?,?)",(uid,'google_disclosure_v1',time.time()))
     schema={'type':'object','properties':{'value':{'type':'string'}},'required':['value'],'additionalProperties':False}
     toolset=[Tool(name='get_values',inputSchema=schema,annotations=ToolAnnotations(readOnlyHint=True)),Tool(name='update_values',inputSchema=schema,annotations=ToolAnnotations(readOnlyHint=False)),Tool(name='send_message',inputSchema=schema,annotations=ToolAnnotations(readOnlyHint=True))]
     calls=[]

@@ -1,0 +1,15 @@
+{
+ "conversations": [
+  {
+   "conversationId": "spaces/AAAADesign",
+   "displayName": "Design",
+   "conversationType": "NAMED_SPACE",
+   "lastActiveTimestamp": "2026-11-19T07:00:00Z"
+  },
+  {
+   "conversationId": "spaces/AAAAEng",
+   "displayName": "Engineering",
+   "conversationType": "NAMED_SPACE"
+  }
+ ]
+}

@@ -31,7 +31,7 @@ import Foundation
         ready["voiceEnabled"] = true; store.choose("next"); precondition(store.step?.id == "browser"); store.choose("next"); precondition(store.step?.id == "screen")
         precondition(store.choose("prepare")["status"] as? String == "requires_tap")
         precondition(ready["screenReady"] as? Bool == false)
-        store.choose("skip"); precondition(store.step?.id == "done"); store.choose("next"); precondition(!store.progress.active)
+        store.choose("skip"); precondition(store.step?.id == "location"); store.choose("skip"); precondition(store.step?.id == "done"); store.choose("next"); precondition(!store.progress.active)
         store.activate("alice"); precondition(!store.progress.active && store.progress.services == ["gmail", "docs"])
         store.activate("bob"); precondition(store.progress.active && store.progress.services.isEmpty)
         store.activate("alice"); store.restart(); precondition(store.step?.id == "welcome"); store.choose("next")

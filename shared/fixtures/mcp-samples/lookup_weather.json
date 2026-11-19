@@ -1,0 +1,15 @@
+{
+ "weather": {
+  "current": {
+   "temperature": {
+    "degrees": 24.1,
+    "unit": "CELSIUS"
+   },
+   "conditionDescription": "Partly cloudy"
+  }
+ },
+ "attribution": {
+  "title": "Google Maps",
+  "url": "https://www.google.com/maps"
+ }
+}

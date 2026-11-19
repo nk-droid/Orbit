@@ -1,0 +1,159 @@
+{
+ "recorded": false,
+ "source": "Google published reference pages, checked 19 Nov 2026; not a live tools/list recording",
+ "endpoint": "https://gmailmcp.googleapis.com/mcp/v1",
+ "tools": [
+  {
+   "name": "search_threads",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "pageSize": {
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     },
+     "query": {
+      "type": "string"
+     },
+     "includeTrash": {
+      "type": "boolean"
+     },
+     "view": {
+      "type": "string"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "af891aa69cbd4f2cb918b04e66f25a0f7b22b2a120cb13234e1a8cbd710a6862"
+  },
+  {
+   "name": "get_thread",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "threadId": {
+      "type": "string"
+     },
+     "messageFormat": {
+      "enum": [
+       "FULL_CONTENT",
+       "MINIMAL",
+       "METADATA_ONLY"
+      ]
+     }
+    },
+    "required": [
+     "threadId"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "72e61a9de5e789bc849422d593a47f9045b6ae488fd337bc8da81532a64ffedb"
+  },
+  {
+   "name": "get_message",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "messageId": {
+      "type": "string"
+     },
+     "messageFormat": {
+      "enum": [
+       "FULL_CONTENT",
+       "MINIMAL",
+       "METADATA_ONLY"
+      ]
+     }
+    },
+    "required": [
+     "messageId"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "bf1d3abd2ea7a00d9877a3ca8ea4631c235fe517c2c8bb9120e4063f8121b153"
+  },
+  {
+   "name": "create_draft",
+   "readOnly": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "to": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cc": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "bcc": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "subject": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "htmlBody": {
+      "type": "string"
+     },
+     "replyToMessageId": {
+      "type": "string"
+     },
+     "attachments": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "43b7cbfec4bae3b51e45cc99b21e7725d67845702af68962f48decc36d67add7"
+  },
+  {
+   "name": "list_labels",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f"
+  },
+  {
+   "name": "list_drafts",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "pageSize": {
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "ff77117d5a7c13bd5cc0a0cabb95f7880628a09f13b43a9aabbeba37afba26f3"
+  }
+ ]
+}

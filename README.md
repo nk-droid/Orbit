@@ -21,9 +21,11 @@ Android also accepts “Open Chrome,” website-opening requests, and Chrome sea
 
 Screen awareness is available through one confirmation per app session and a reusable OS source picker selection on all three clients. A separate local panel uses Gemini Nano through Firebase AI Logic in desktop Chrome, or Apple’s on-device model with local OCR in the Mac app. Android retains its local FastVLM model. Screen analysis has no cloud fallback or screen content in conversation history. See [local screen awareness and model setup](docs/screen-awareness.md).
 
+Plans continue across devices: ask Orbit for a task with checklist steps and reminders, review and approve it on any of your signed-in devices, and every device shows who started it, who approved it and the real result of each step. Offline approvals are delivered once when the device reconnects. See [task continuation](docs/task-continuation.md).
+
 Reminders use the current device timezone for input and display, with UTC timestamps in storage. Read-only clock conversions also support current-time questions and Calendar requests. See [timekeeping](docs/timekeeping.md).
 
-FastAPI is independent of Live audio and is not required to try voice, but must run to sync reminders or use Google integrations. Reminder records persist in a private SQLite database on the backend. Gmail, Google Chat, Calendar, Docs, and Sheets now have a shared remote MCP gateway, multiple account connections, sourced result cards, and explicit write reviews on all three clients. Google configuration is deferred; see [Google Workspace setup and behavior](docs/google-workspace.md). Slack, Maps, saved conversation history, and workflow execution remain planned. The earlier connectivity demo and echo endpoint are removed.
+FastAPI is independent of Live audio and is not required to try voice, but must run to sync reminders or use Google integrations. Reminder records persist in a private SQLite database on the backend. Gmail, Google Chat, Calendar, Docs, and Sheets now have a shared remote MCP gateway, multiple account connections, sourced result cards, and explicit write reviews on all three clients. Google configuration is deferred; see [Google Workspace setup and behavior](docs/google-workspace.md). Google Maps (places, routes, weather) answers through the backend with an `ORBIT_MAPS_API_KEY`, and Gmail can send with a 10 second undo; see [Google Maps](docs/google-maps.md). Neither has been run against real Google yet. Slack remains planned. The earlier connectivity demo and echo endpoint are removed.
 
 Start with the [visual flow guide](docs/flows.md) for Mermaid diagrams of request handling, permissions, local/cloud processing, and platform behavior.
 
@@ -51,7 +53,7 @@ Start the shared backend in another terminal to sync reminders:
 
 These are local development builds. Public distribution requires production App Check providers and platform signing; see [the run guide](docs/running.md). No deployment is included.
 
-See [the shared interface](docs/interface.md), [Google Workspace integrations](docs/google-workspace.md), [task cards](docs/task-cards.md), [the minimal assistant and states](docs/assistant.md), [new-user onboarding](docs/onboarding.md), [running and troubleshooting](docs/running.md), [Android in VS Code](docs/android-vscode.md), and [backend API](docs/api.md).
+See [the shared interface](docs/interface.md), [Google Workspace integrations](docs/google-workspace.md), [Google Maps](docs/google-maps.md), [task cards](docs/task-cards.md), [the minimal assistant and states](docs/assistant.md), [new-user onboarding](docs/onboarding.md), [running and troubleshooting](docs/running.md), [Android in VS Code](docs/android-vscode.md), and [backend API](docs/api.md).
 
 Chrome profile/Guest/tab/window behavior and web handoff setup: [Browser actions](docs/browser-actions.md).
 

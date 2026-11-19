@@ -9,6 +9,7 @@ struct SetupCardView: View {
     @ObservedObject var screen: ScreenAwareness
     @ObservedObject var cards: TaskCardStore
     let onVoice: () -> Void
+    var onLocate: () -> Void = {}
     var body: some View {
         if store.progress.active, let step = store.step {
             VStack(alignment: .leading, spacing: 14) {
@@ -27,6 +28,10 @@ struct SetupCardView: View {
                 if step.id == "screen" {
                     Text("Images and answers stay on this Mac. Opening setup does not approve capture.").foregroundStyle(.secondary)
                     Button("Open screen setup") { store.choose("prepare"); _ = screen.tool(["action": "snapshot"]) }
+                }
+                if step.id == "location" {
+                    Text("Orbit asks your Mac for an approximate location only when you say things like near me. It is rounded to about a kilometre and never saved. You can skip this and name a city instead.").foregroundStyle(.secondary)
+                    Button("Allow approximate location", action: onLocate)
                 }
                 if step.id == "browser" {
                     Text("Use the current Chrome window, a named profile, or Guest. Profile discovery may need access to Chrome’s profile folder.").foregroundStyle(.secondary)

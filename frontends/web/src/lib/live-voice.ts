@@ -12,6 +12,9 @@ import type { TaskCardStore } from './task-cards'
 import { handleSetup, setupVoiceWelcome, type SetupStore } from './setup'
 import type { BrowserSessionStore } from './browser-session'
 import type { WorkflowStore } from './workflows'
+import type { TaskStore } from './tasks'
+import type { MapsStore } from './maps'
+import type { ConversationLog } from './conversation'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
@@ -27,7 +30,7 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore) { this.browser = cards ? new BrowserActions(cards) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog) { this.browser = cards ? new BrowserActions(cards) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     this.state = { ...this.state, ...patch }; this.update(this.state)
@@ -57,7 +60,7 @@ export class LiveVoice {
         if (generation !== this.generation) return
         const live = await createVoiceModel(config, { ...voice,
           debugToken: import.meta.env.DEV ? import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN : undefined,
-          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
+          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
         if (generation !== this.generation) { await live.close(); return }
         this.session = live; this.idleAt = Date.now(); this.publish({ phase: 'standby' })
         this.monitor = setInterval(() => {
@@ -94,12 +97,16 @@ export class LiveVoice {
               : call.name === 'open_chrome' && this.browser ? this.browser.tool(call.args as Record<string, unknown>)
               : call.name === 'browse_web' && this.browse ? await this.browse.tool(call.args as Record<string, unknown>)
               : call.name === 'workflows' && this.workflows ? await this.workflows.tool(call.args as Record<string, unknown>)
+              : call.name === 'google_maps' && this.maps ? await this.maps.tool(call.args as Record<string, unknown>)
+              : call.name === 'manage_tasks' && this.tasks ? await this.tasks.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_reminders' ? await this.reminders.tool(call.args as Record<string, unknown>)
               : call.name === 'google_workspace' && this.workspace ? await this.workspace.tool(call.args as Record<string, unknown>)
               : call.name === 'show_task_card' && this.cards ? this.cards.present(call.args as Record<string, unknown>)
               : call.name === 'manage_cards' && this.cards ? this.cards.manage(call.args as Record<string, unknown>) : { status: 'error', error: 'Unknown tool.' }
             if (call.name === 'open_chrome' && (response as { status?: string }).status === 'requires_tap') browserCallID = call.id
             if (generation === this.generation) this.workflows?.report(call.name ?? '', call.args as Record<string, unknown>, response)
+            if (generation === this.generation && call.name === 'google_maps') { const card = (response as { kind?: string }).kind; if (card) this.conversation?.card(card === 'route' ? 'Route' : card === 'weather' ? 'Weather' : 'Places') }
+            if (generation === this.generation && call.name === 'google_workspace') { const result = response as { card?: { kind?: string }; action?: { tool?: string } }; const label = result.card?.kind ?? (result.action ? result.action.tool : undefined); if (label) this.conversation?.card(String(label).replace('_', ' ')) }
             if (generation === this.generation && call.name === 'manage_reminders') this.cards?.recordReminder(call.args as Record<string, unknown>, response, this.reminders)
             const result = { id: call.id, name: call.name, response }
             if (call.id) handled.set(call.id, result)
@@ -108,12 +115,13 @@ export class LiveVoice {
           if (generation === this.generation) await live.sendFunctionResponses(responses)
         } else if (message.type === 'serverContent') {
           if (message.interrupted) { if (import.meta.env.DEV) console.debug('[Orbit audio] server interrupted the turn; microphone:', this.state.micOn); audio.interrupt(); this.cards?.cancelBrowser(); this.waiting = false; this.newReply = true }
-          if (message.inputTranscription?.text) { this.waiting = true; this.newReply = true }
+          if (message.inputTranscription?.text) { this.waiting = true; this.newReply = true; this.conversation?.input(message.inputTranscription.text) }
           if (message.outputTranscription?.text) {
+            this.conversation?.output(message.outputTranscription.text)
             this.publish({ reply: ((this.newReply ? '' : this.state.reply) + message.outputTranscription.text).slice(-6000) }); this.newReply = false
           }
           for (const part of message.modelTurn?.parts ?? []) if (part.type === 'inlineData' && part.inlineData.mimeType.startsWith('audio/pcm')) audio.play(part.inlineData.data)
-          if (message.turnComplete) this.waiting = false
+          if (message.turnComplete) { this.waiting = false; this.conversation?.endTurn() }
           this.refresh()
         } else if (message.type === 'goingAwayNotice') {
           await this.fail('The session ended. Type or tap Orbit to continue.', generation); return
@@ -158,6 +166,7 @@ export class LiveVoice {
   }
   async stop() {
     this.cards?.cancelBrowser()
+    this.conversation?.clear(); this.maps?.endSession()
     ++this.generation
     if (this.monitor) clearInterval(this.monitor)
     this.monitor = null; this.connecting = null; this.waiting = false

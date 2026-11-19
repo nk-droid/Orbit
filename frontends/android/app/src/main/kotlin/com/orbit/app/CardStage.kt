@@ -23,7 +23,7 @@ import androidx.compose.ui.zIndex
  * large screens; cards sit in slots around it, overlap with the newest on top, and pop out of the orb.
  */
 @Composable
-fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: WorkspaceStore, stopVoice: () -> Unit, browse: BrowserSessionStore?, workflows: WorkflowStore?,
+fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: WorkspaceStore, stopVoice: () -> Unit, browse: BrowserSessionStore?, workflows: WorkflowStore?, tasks: TaskStore?, onSources: () -> Unit,
                phase: String, label: String, reply: String, error: String?, notice: String, running: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier) {
     val glass = orbitGlassPalette()
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -64,7 +64,7 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
                         TextButton(onClick = { reminders.perform { reminders.discard(conflict.getString("id")) } }) { Text("Use latest saved version") }
                     }
                 }
-                TaskCards(cards, reminders, workspace, stopVoice, browse, workflows, stage = true)
+                TaskCards(cards, reminders, workspace, stopVoice, browse, workflows, tasks, onSources, stage = true)
             }
         }
     }

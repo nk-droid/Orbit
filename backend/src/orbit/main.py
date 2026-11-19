@@ -17,6 +17,10 @@ from orbit.workspace.gateway import shutdown as workspace_shutdown
 from orbit.browser.api import router as browser_router
 from orbit.browser import sessions as browser_sessions, store as browser_store
 from orbit.workflows.api import router as workflows_router
+from orbit.devices import router as devices_router
+from orbit.maps.api import router as maps_router
+from orbit.tasks.api import router as tasks_router
+from orbit.tasks import engine as task_engine, store as task_store
 from orbit.workflows import engine as workflow_engine, trace as workflow_trace
 
 # Successful actions feed the workflow trace so a session can be saved as a workflow.
@@ -28,6 +32,9 @@ async def lifespan(app):
     browser_sessions.cleanup_orphans()
     browser_store.recover_after_restart()
     workflow_engine.recover_after_restart()
+    with task_store.database() as db:
+        task_store.cleanup(db)
+    task_engine.housekeeping()  # expire stale approvals and finish interrupted task executions
     browser_sessions.MANAGER.start_reaper()
     ticker = asyncio.create_task(workflow_engine.run_ticker())
     yield
@@ -42,13 +49,16 @@ app.include_router(workspace_router)
 app.include_router(reminders_router)
 app.include_router(browser_router)
 app.include_router(workflows_router)
+app.include_router(devices_router)
+app.include_router(maps_router)
+app.include_router(tasks_router)
 # Local development can use web clients on localhost or the LAN.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Orbit-Device"],
 )
 
 

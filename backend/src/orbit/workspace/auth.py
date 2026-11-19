@@ -12,6 +12,7 @@ from google.auth.exceptions import GoogleAuthError
 from orbit.accounts import verification_request
 from .config import AUTH_URL, TOKEN_URL, SERVICES, WorkspaceError, client_config, cipher, seal, unseal
 from .store import database, connection, public_connection
+from .catalog_cache import invalidate
 
 _locks = {}
 
@@ -75,6 +76,7 @@ async def exchange_code(code, state, error=None):
         db.execute("INSERT INTO google_connections VALUES (?,?,?,?,?,?,?,?,?,'connected',?,?) ON CONFLICT(uid,subject) DO UPDATE SET email=excluded.email,label=excluded.label,scopes=excluded.scopes,services=excluded.services,tokens=excluded.tokens,revision=google_connections.revision+1,status='connected',updated_at=excluded.updated_at",
                    (row["uid"],identifier,claims["sub"],claims["email"],label,json.dumps(sorted(scopes)),json.dumps(services),seal(tokens),1,now,now))
         db.execute("COMMIT")
+    invalidate(row["uid"],identifier)
     return public_connection(connection(row["uid"],identifier))
 
 async def access_token(uid, identifier):
@@ -102,4 +104,5 @@ def disconnect(uid, identifier):
         db.execute("UPDATE google_connections SET tokens=NULL,status='disconnected',revision=revision+1,updated_at=? WHERE uid=? AND id=?",(time.time(),uid,identifier))
         db.execute("UPDATE workspace_actions SET status='cancelled',updated_at=? WHERE uid=? AND connection_id=? AND status='pending'",(time.time(),uid,identifier))
         db.execute("COMMIT")
+    invalidate(uid,identifier)
     return {"status":"disconnected", "message":"This account is disconnected from Orbit. Other Google accounts remain connected."}

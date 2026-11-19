@@ -40,6 +40,10 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     var setupContext: (() -> String)?
     var browseTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var workflowTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    var taskTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    var mapsTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    /// Transcripts for the Conversation panel: input text, output text, turn end, a card shown, and the session ending.
+    var onInputText: (@MainActor (String) -> Void)?; var onOutputText: (@MainActor (String) -> Void)?; var onTurnEnd: (@MainActor () -> Void)?; var onCardShown: (@MainActor (String) -> Void)?; var onSessionEnd: (@MainActor () -> Void)?
     /// Every tool result, so saved workflows can learn from local actions (metadata only).
     var onToolResult: (@MainActor (String, [String: Any], [String: Any]) -> Void)?
 
@@ -59,7 +63,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         if session != nil { return }
         try await authorize?()
         try Task.checkCancellation()
-        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, browse: browseTool != nil, workflows: workflowTool != nil, setupContext: setupContext?()).connect()
+        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, browse: browseTool != nil, workflows: workflowTool != nil, tasks: taskTool != nil, maps: mapsTool != nil, setupContext: setupContext?()).connect()
         guard current == generation, !Task.isCancelled else { await live.close(); throw CancellationError() }
         let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds())
         io.muted = mutePlayback; io.protectReplies = !allowVoiceInterruptions
@@ -98,10 +102,13 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                             } else if call.name == "google_workspace", let workspace { output = await workspace.tool(args) }
                             else if call.name == "browse_web", let browseTool = self.browseTool { output = await browseTool(args) }
                             else if call.name == "workflows", let workflowTool = self.workflowTool { output = await workflowTool(args) }
+                            else if call.name == "manage_tasks", let taskTool = self.taskTool { output = await taskTool(args) }
+                            else if call.name == "google_maps", let mapsTool = self.mapsTool { output = await mapsTool(args) }
                             else if call.name == "show_task_card", let cards { output = cards.present(args) }
                             else if call.name == "manage_cards", let cards { output = cards.manage(args) }
                             else { output = ["status": "error", "error": "Unknown tool."] }
                             if current == self.generation { self.onToolResult?(call.name, args, output) }
+                            if current == self.generation, ["google_maps", "google_workspace"].contains(call.name) { let shown = (output["kind"] as? String) ?? ((output["card"] as? [String: Any])?["kind"] as? String) ?? ((output["action"] as? [String: Any])?["tool"] as? String) ?? ""; if !shown.isEmpty { self.onCardShown?(shown.replacingOccurrences(of: "_", with: " ")) } }
                             let json = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: output))
                             let result = FunctionResponsePart(name: call.name, response: json, functionId: call.functionId)
                             responses.append(result); if let id = call.functionId { handled[id] = result }
@@ -111,15 +118,15 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                         if content.wasInterrupted { ChromeActions.shared.cancelQueued(); print("ORBIT_AUDIO_EVENT interrupted microphone=\(self.micOn)"); self.audio?.interruptPlayback(); self.waiting = false; self.newReply = true }
                         if let text = content.inputAudioTranscription?.text {
                             if !self.waiting { self.newReply = true }
-                            self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
+                            self.onInputText?(text); self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
                         }
                         if let text = content.outputAudioTranscription?.text {
-                            self.reply = String(((self.newReply ? "" : self.reply) + text).suffix(6000)); self.newReply = false
+                            self.onOutputText?(text); self.reply = String(((self.newReply ? "" : self.reply) + text).suffix(6000)); self.newReply = false
                         }
                         for part in content.modelTurn?.parts ?? [] {
                             if let data = part as? InlineDataPart, data.mimeType.hasPrefix("audio/pcm") { self.receivedBytes += data.data.count; self.audio?.play(data.data) }
                         }
-                        if content.isTurnComplete { self.waiting = false }
+                        if content.isTurnComplete { self.waiting = false; self.onTurnEnd?() }
                         self.refresh()
                     case .goingAwayNotice:
                         self.fail("The session ended. Type or tap Orbit to continue.", expected: current)
@@ -188,6 +195,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         }
     }
     func stop() {
+        onSessionEnd?()
         ChromeActions.shared.cancelQueued()
         generation += 1
         sender?.cancel(); sender = nil; receiver?.cancel(); receiver = nil; monitor?.cancel(); monitor = nil; startTask?.cancel(); startTask = nil
@@ -210,7 +218,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         return config.playbackBufferMs
     }
     // Each call creates a fresh model, transferred exclusively to connect().
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, browse: Bool = false, workflows: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, browse: Bool = false, workflows: Bool = false, tasks: Bool = false, maps: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
@@ -224,14 +232,18 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let setup = setupContext != nil ? try SetupDefinition.load() : nil
         let automation = browse ? try BrowseTool.load() : nil
         let saved = workflows ? try WorkflowTool.load() : nil
+        let planner = tasks ? try TaskTool.load() : nil
+        let atlas = maps ? try MapsTool.load() : nil
         var declarations: [FunctionDeclaration] = [browser.declaration, screen.declaration]
         if let automation { declarations.append(automation.declaration) }
         if let saved { declarations.append(saved.declaration) }
+        if let planner { declarations.append(planner.declaration) }
+        if let atlas { declarations.append(atlas.declaration) }
         if let google { declarations.append(google.declaration) }
         if let tool { declarations.append(tool.declaration) }
         if let presentation { declarations.append(presentation.declaration); declarations.append(presentation.manageDeclaration) }
         if let setup { declarations.append(setup.declaration) }
-        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (planner.map { "\n\($0.model.instruction)" } ?? "") + (atlas.map { "\n\($0.model.mapsInstruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
         return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
             modelName: config.model,
             generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],

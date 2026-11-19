@@ -14,6 +14,7 @@ struct OnboardingView: View {
     let onSend: () -> Void
     let onSignOut: () -> Void
     let onLater: () -> Void
+    var onLocate: () -> Void = {}
     private var canTalk: Bool { !screen.privateMode && (!voice.busy || voice.micOn) }
     var body: some View {
         WelcomeLayout(phase: screen.privateMode ? "approval" : voice.phase, caption: store.step?.id == "welcome" && !name.isEmpty ? "Good to have you, \(name.split(separator: " ").first.map(String.init) ?? name)." : nil, actionLabel: voice.micOn ? "Stop listening" : "Talk with Orbit", orbitEnabled: canTalk, onOrbit: onVoice) {
@@ -26,7 +27,7 @@ struct OnboardingView: View {
                 ProgressView(value: Double(store.progress.index + 1), total: Double(max(1, store.definition?.steps.count ?? 7)))
                 if screen.privateMode { ScreenAwarenessView(screen: screen, stopCloud: voice.stop) }
                 else {
-                    SetupCardView(store: store, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, onVoice: onVoice)
+                    SetupCardView(store: store, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, onVoice: onVoice, onLocate: onLocate)
                     if !cards.visible.isEmpty { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }
                 }
                 if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }

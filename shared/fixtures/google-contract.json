@@ -1,0 +1,1367 @@
+{
+ "description": "Recorded by backend/tests/test_google_contract.py from the real routes against fake MCP servers built from shared/fixtures/mcp-schemas (published references, not live recordings).",
+ "steps": [
+  {
+   "name": "maps places",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "places",
+     "params": {
+      "query": "quiet cafe",
+      "near": true
+     },
+     "operationId": "id-1",
+     "nearMe": {
+      "lat": 12.97,
+      "lng": 77.59
+     }
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "operation": "places",
+    "card": {
+     "kind": "places",
+     "summary": "Two quiet cafés nearby: Blue Door Coffee [0] and Paper Moon [1].",
+     "places": [
+      {
+       "name": "Blue Door Coffee",
+       "address": "12 Example Street",
+       "rating": 4.6,
+       "openNow": true,
+       "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE0",
+       "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE0",
+       "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE0&review=1",
+       "citation": 0,
+       "attribution": {
+        "title": "Google Maps",
+        "url": "https://www.google.com/maps"
+       },
+       "placeId": "PLACE0",
+       "location": null
+      },
+      {
+       "name": "Paper Moon",
+       "address": "3 Sample Road",
+       "rating": null,
+       "openNow": null,
+       "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE1",
+       "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE1",
+       "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE1&review=1",
+       "citation": 1,
+       "attribution": {
+        "title": "Google Maps",
+        "url": "https://www.google.com/maps"
+       },
+       "placeId": "PLACE1",
+       "location": null
+      }
+     ],
+     "sources": [
+      {
+       "title": "Google Maps",
+       "url": "https://www.google.com/maps"
+      }
+     ]
+    },
+    "summary": "Two quiet cafés nearby: Blue Door Coffee [0] and Paper Moon [1].",
+    "disclosure": "From Google Maps",
+    "untrustedData": true,
+    "sourcesOnCard": true
+   }
+  },
+  {
+   "name": "maps places need an area",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "places",
+     "params": {
+      "query": "quiet cafe",
+      "near": true
+     },
+     "operationId": "id-2"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "needs_area",
+     "message": "Location isn't available. Ask the user for a city or area instead."
+    }
+   }
+  },
+  {
+   "name": "maps route",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "route",
+     "params": {
+      "origin": "Indiranagar",
+      "destination": "Kempegowda Airport",
+      "mode": "DRIVE"
+     },
+     "operationId": "id-3"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "operation": "route",
+    "card": {
+     "kind": "route",
+     "mode": "DRIVE",
+     "distance": "18.4 km",
+     "duration": "31 min",
+     "trafficAware": false,
+     "departAt": null,
+     "arriveAt": null,
+     "openUrl": "https://www.google.com/maps/dir/?api=1&destination=Kempegowda+Airport&travelmode=driving&origin=Indiranagar",
+     "sources": [
+      {
+       "title": "Google Maps",
+       "url": "https://www.google.com/maps"
+      }
+     ],
+     "found": true
+    },
+    "summary": "31 min, 18.4 km",
+    "disclosure": "From Google Maps",
+    "untrustedData": true,
+    "sourcesOnCard": true
+   }
+  },
+  {
+   "name": "maps along route",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "along_route",
+     "params": {
+      "query": "petrol",
+      "origin": "Indiranagar",
+      "destination": "Kempegowda Airport"
+     },
+     "operationId": "id-4"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "operation": "along_route",
+    "card": {
+     "kind": "places",
+     "alongRoute": true,
+     "summary": "Fuel Stop [0] adds about 4 minutes.",
+     "places": [
+      {
+       "name": "Fuel Stop",
+       "address": "",
+       "rating": null,
+       "openNow": null,
+       "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE2",
+       "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE2",
+       "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE2&review=1",
+       "citation": 0,
+       "attribution": {
+        "title": "Google Maps",
+        "url": "https://www.google.com/maps"
+       },
+       "placeId": "PLACE2",
+       "location": null,
+       "detour": {
+        "duration": "4 min",
+        "distance": "1.2 km"
+       }
+      }
+     ],
+     "sources": [
+      {
+       "title": "Google Maps",
+       "url": "https://www.google.com/maps"
+      }
+     ]
+    },
+    "summary": "Fuel Stop [0] adds about 4 minutes.",
+    "disclosure": "From Google Maps",
+    "untrustedData": true,
+    "sourcesOnCard": true
+   }
+  },
+  {
+   "name": "maps weather",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "weather",
+     "params": {
+      "place": "Pune",
+      "kinds": [
+       "WEATHER"
+      ]
+     },
+     "operationId": "id-5"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "operation": "weather",
+    "card": {
+     "kind": "weather",
+     "kinds": [
+      "WEATHER"
+     ],
+     "summary": "",
+     "facts": [
+      {
+       "label": "weather current temperature degrees",
+       "value": "24.1"
+      },
+      {
+       "label": "weather current temperature unit",
+       "value": "CELSIUS"
+      },
+      {
+       "label": "weather current condition description",
+       "value": "Partly cloudy"
+      }
+     ],
+     "sources": [
+      {
+       "title": "Google Maps",
+       "url": "https://www.google.com/maps"
+      }
+     ]
+    },
+    "summary": "",
+    "disclosure": "From Google Maps",
+    "untrustedData": true,
+    "sourcesOnCard": true
+   }
+  },
+  {
+   "name": "maps invalid",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "weather",
+     "params": {
+      "place": "Pune",
+      "kinds": []
+     },
+     "operationId": "id-6"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_request",
+     "message": "1 validation error for Weather"
+    }
+   }
+  },
+  {
+   "name": "maps not configured",
+   "request": {
+    "method": "POST",
+    "path": "/api/maps/tool",
+    "body": {
+     "operation": "places",
+     "params": {
+      "query": "x"
+     },
+     "operationId": "id-7"
+    }
+   },
+   "status": 503,
+   "response": {
+    "detail": {
+     "code": "not_configured",
+     "message": "Google Maps isn't set up for this Orbit installation yet."
+    }
+   }
+  },
+  {
+   "name": "status",
+   "request": {
+    "method": "GET",
+    "path": "/api/workspace/status"
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "google_disclosure_v1",
+     "title": "Before you connect Google",
+     "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for you to press the button on the card. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "services": [
+     {
+      "id": "gmail",
+      "label": "Gmail",
+      "configured": true,
+      "preview": true
+     },
+     {
+      "id": "chat",
+      "label": "Google Chat",
+      "configured": true,
+      "preview": true
+     },
+     {
+      "id": "calendar",
+      "label": "Google Calendar",
+      "configured": true,
+      "preview": true
+     },
+     {
+      "id": "docs",
+      "label": "Google Docs",
+      "configured": true,
+      "preview": true
+     },
+     {
+      "id": "sheets",
+      "label": "Google Sheets",
+      "configured": true,
+      "preview": true
+     }
+    ],
+    "connections": [
+     {
+      "id": "id-8",
+      "email": "me@example.invalid",
+      "label": "Work",
+      "services": [
+       "gmail",
+       "chat"
+      ],
+      "status": "connected",
+      "revision": 1
+     },
+     {
+      "id": "id-9",
+      "email": "second@example.invalid",
+      "label": "Work",
+      "services": [
+       "gmail",
+       "chat"
+      ],
+      "status": "connected",
+      "revision": 1
+     }
+    ],
+    "message": "Choose a Google account for the task."
+   }
+  },
+  {
+   "name": "mail check",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.check",
+     "params": {
+      "connectionId": "id-8"
+     },
+     "operationId": "id-10"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "intent": "mail.check",
+    "account": "me@example.invalid",
+    "connectionId": "id-8",
+    "card": {
+     "kind": "mail_list",
+     "threads": [
+      {
+       "threadId": "t1",
+       "messageId": "m1",
+       "from": {
+        "name": "Priya Example",
+        "email": "priya@example.test"
+       },
+       "subject": "Review time",
+       "snippet": "Can we move the review to Friday?",
+       "date": "2026-11-19T08:30:00Z",
+       "unread": true,
+       "messages": 1
+      },
+      {
+       "threadId": "t2",
+       "messageId": "m2",
+       "from": {
+        "name": "Alex Example",
+        "email": "alex@example.test"
+       },
+       "subject": "Agenda",
+       "snippet": "Agenda attached",
+       "date": "2026-11-18T17:00:00Z",
+       "unread": false,
+       "messages": 1
+      }
+     ],
+     "estimate": "2"
+    },
+    "untrustedData": true,
+    "externalContent": true
+   }
+  },
+  {
+   "name": "mail read",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.read",
+     "params": {
+      "connectionId": "id-8",
+      "threadId": "t1"
+     },
+     "operationId": "id-11"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "intent": "mail.read",
+    "account": "me@example.invalid",
+    "connectionId": "id-8",
+    "card": {
+     "kind": "mail_thread",
+     "threadId": "t1",
+     "messages": [
+      {
+       "messageId": "m1",
+       "from": {
+        "name": "Priya Example",
+        "email": "priya@example.test"
+       },
+       "to": [
+        {
+         "name": "",
+         "email": "me@example.test"
+        }
+       ],
+       "cc": [],
+       "subject": "Review time",
+       "date": "2026-11-19T08:30:00Z",
+       "text": "Hi,\nCan we move the review to Friday at 3?\nThanks, Priya",
+       "attachments": []
+      }
+     ]
+    },
+    "untrustedData": true,
+    "externalContent": true
+   }
+  },
+  {
+   "name": "mail recipients",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.resolve_recipient",
+     "params": {
+      "connectionId": "id-8",
+      "name": "Alex"
+     },
+     "operationId": "id-12"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "intent": "mail.resolve_recipient",
+    "account": "me@example.invalid",
+    "connectionId": "id-8",
+    "card": {
+     "kind": "recipients",
+     "query": "Alex",
+     "candidates": [
+      {
+       "name": "Alex Kim",
+       "email": "alex.kim@example.test",
+       "lastContact": "2026-11-01",
+       "threadCount": 1
+      }
+     ],
+     "note": "These addresses come only from your own mail. Ask the user which one when there are several or none; never guess."
+    },
+    "untrustedData": true,
+    "externalContent": true
+   }
+  },
+  {
+   "name": "mail account choice",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.check",
+     "params": {},
+     "operationId": "id-13"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "account_selection_required",
+     "message": "Choose which connected Google account to use."
+    }
+   }
+  },
+  {
+   "name": "mail invalid email",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.send",
+     "params": {
+      "connectionId": "id-8",
+      "to": [
+       "bad"
+      ],
+      "subject": "s",
+      "body": "b"
+     },
+     "operationId": "id-14"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_email",
+     "message": "“bad” isn't a valid email address. Use plain addresses such as name@example.com."
+    }
+   }
+  },
+  {
+   "name": "mail send review",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.send",
+     "params": {
+      "connectionId": "id-8",
+      "to": [
+       "alex.kim@example.test",
+       "new.person@example.test"
+      ],
+      "subject": "Agenda",
+      "body": "See you Friday."
+     },
+     "operationId": "id-15"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test",
+       "new.person@example.test"
+      ],
+      "cc": [],
+      "subject": "Agenda",
+      "body": "See you Friday.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test, new.person@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Agenda",
+       "body": "See you Friday.",
+       "attachments": []
+      },
+      "firstTime": [
+       "new.person@example.test"
+      ],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-1",
+     "readOnly": false,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send approved",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-16/approve",
+    "body": {
+     "digest": "digest-1"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test",
+       "new.person@example.test"
+      ],
+      "cc": [],
+      "subject": "Agenda",
+      "body": "See you Friday.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test, new.person@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Agenda",
+       "body": "See you Friday.",
+       "attachments": []
+      },
+      "firstTime": [
+       "new.person@example.test"
+      ],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-1",
+     "readOnly": false,
+     "status": "sending_scheduled",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "undoUntil": 1700000000.0,
+      "undoSeconds": 0.2
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send done",
+   "request": {
+    "method": "GET",
+    "path": "/api/workspace/actions/id-16"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test",
+       "new.person@example.test"
+      ],
+      "cc": [],
+      "subject": "Agenda",
+      "body": "See you Friday.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test, new.person@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Agenda",
+       "body": "See you Friday.",
+       "attachments": []
+      },
+      "firstTime": [
+       "new.person@example.test"
+      ],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-1",
+     "readOnly": false,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "sent": true,
+      "messageId": "m-sent",
+      "threadId": "thr-sent",
+      "openUrl": "https://mail.google.com/mail/#all/thr-sent",
+      "messageIdHeader": "<orbit.id-16@example.invalid>"
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send review two",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.send",
+     "params": {
+      "connectionId": "id-8",
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "subject": "Second",
+      "body": "Again."
+     },
+     "operationId": "id-17"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-18",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Second",
+      "body": "Again.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Second",
+       "body": "Again.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-2",
+     "readOnly": false,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send two approved",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-18/approve",
+    "body": {
+     "digest": "digest-2"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-18",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Second",
+      "body": "Again.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Second",
+       "body": "Again.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-2",
+     "readOnly": false,
+     "status": "sending_scheduled",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "undoUntil": 1700000000.0,
+      "undoSeconds": 0.2
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send checked",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-18/check"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-18",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Second",
+      "body": "Again.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Second",
+       "body": "Again.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-2",
+     "readOnly": false,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "sent": true,
+      "messageId": "m-real",
+      "threadId": "thr-real",
+      "openUrl": "https://mail.google.com/mail/#all/thr-real",
+      "reconciled": true,
+      "messageIdHeader": "<orbit.id-18@example.invalid>"
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send review three",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.send",
+     "params": {
+      "connectionId": "id-8",
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "subject": "Third",
+      "body": "Undo me."
+     },
+     "operationId": "id-19"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-20",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Third",
+      "body": "Undo me.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Third",
+       "body": "Undo me.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-3",
+     "readOnly": false,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send three approved",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-20/approve",
+    "body": {
+     "digest": "digest-3"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-20",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Third",
+      "body": "Undo me.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Third",
+       "body": "Undo me.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-3",
+     "readOnly": false,
+     "status": "sending_scheduled",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "undoUntil": 1700000000.0,
+      "undoSeconds": 0.2
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail send undone",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-20/cancel"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-20",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "gmail",
+     "tool": "gmail.send",
+     "arguments": {
+      "to": [
+       "alex.kim@example.test"
+      ],
+      "cc": [],
+      "subject": "Third",
+      "body": "Undo me.",
+      "replyToMessageId": null
+     },
+     "preview": {
+      "emailPreview": {
+       "from": "me@example.invalid",
+       "to": "alex.kim@example.test",
+       "cc": "",
+       "bcc": "",
+       "subject": "Third",
+       "body": "Undo me.",
+       "attachments": []
+      },
+      "firstTime": [],
+      "reply": null,
+      "sendMode": "send"
+     },
+     "digest": "digest-3",
+     "readOnly": false,
+     "status": "cancelled",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "chat spaces",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "chat.spaces",
+     "params": {
+      "connectionId": "id-8",
+      "query": "design"
+     },
+     "operationId": "id-21"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "intent": "chat.spaces",
+    "account": "me@example.invalid",
+    "connectionId": "id-8",
+    "card": {
+     "kind": "chat_spaces",
+     "conversations": [
+      {
+       "conversationId": "spaces/AAAADesign",
+       "name": "Design",
+       "type": "NAMED_SPACE",
+       "lastActive": "2026-11-19T07:00:00Z"
+      },
+      {
+       "conversationId": "spaces/AAAAEng",
+       "name": "Engineering",
+       "type": "NAMED_SPACE",
+       "lastActive": ""
+      }
+     ]
+    },
+    "untrustedData": true,
+    "externalContent": true
+   }
+  },
+  {
+   "name": "chat read",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "chat.read",
+     "params": {
+      "connectionId": "id-8",
+      "conversationId": "spaces/AAAADesign"
+     },
+     "operationId": "id-22"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "intent": "chat.read",
+    "account": "me@example.invalid",
+    "connectionId": "id-8",
+    "card": {
+     "kind": "chat_messages",
+     "messages": [
+      {
+       "messageId": "spaces/AAAADesign/messages/1",
+       "threadId": "spaces/AAAADesign/threads/9",
+       "sender": "Sam Example",
+       "text": "Mockups are ready for review.",
+       "time": "2026-11-19T07:00:00Z"
+      }
+     ]
+    },
+    "untrustedData": true,
+    "externalContent": true
+   }
+  },
+  {
+   "name": "chat send unknown space",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "chat.send",
+     "params": {
+      "connectionId": "id-8",
+      "conversationId": "spaces/NotSeen",
+      "text": "hi"
+     },
+     "operationId": "id-23"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "conversation_unknown",
+     "message": "Find the conversation first with chat.spaces so Orbit can show its real name on the review."
+    }
+   }
+  },
+  {
+   "name": "chat send review",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "chat.send",
+     "params": {
+      "connectionId": "id-8",
+      "conversationId": "spaces/AAAADesign",
+      "text": "Running ten minutes late."
+     },
+     "operationId": "id-24"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "chat",
+     "tool": "send_message",
+     "arguments": {
+      "conversationId": "spaces/AAAADesign",
+      "messageText": "Running ten minutes late."
+     },
+     "preview": {
+      "chatPreview": {
+       "conversationId": "spaces/AAAADesign",
+       "conversation": "Design",
+       "threadId": null,
+       "text": "Running ten minutes late."
+      }
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    },
+    "intent": "chat.send"
+   }
+  },
+  {
+   "name": "chat send approved",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/actions/id-25/approve",
+    "body": {
+     "digest": "digest-4"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "chat",
+     "tool": "send_message",
+     "arguments": {
+      "conversationId": "spaces/AAAADesign",
+      "messageText": "Running ten minutes late."
+     },
+     "preview": {
+      "chatPreview": {
+       "conversationId": "spaces/AAAADesign",
+       "conversation": "Design",
+       "threadId": null,
+       "text": "Running ten minutes late."
+      }
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null,
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "chat send done",
+   "request": {
+    "method": "GET",
+    "path": "/api/workspace/actions/id-25"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-8",
+     "account": "me@example.invalid",
+     "label": "Work",
+     "service": "chat",
+     "tool": "send_message",
+     "arguments": {
+      "conversationId": "spaces/AAAADesign",
+      "messageText": "Running ten minutes late."
+     },
+     "preview": {
+      "chatPreview": {
+       "conversationId": "spaces/AAAADesign",
+       "conversation": "Design",
+       "threadId": null,
+       "text": "Running ten minutes late."
+      }
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"message\": {\"messageId\": \"spaces/AAAADesign/messages/2\", \"threadId\": \"spaces/AAAADesign/threads/9\", \"plaintextBody\": \"Running ten minutes late.\", \"createTime\": \"2026-11-19T09:00:00Z\"}}"
+       }
+      ],
+      "structuredContent": {
+       "message": {
+        "messageId": "spaces/AAAADesign/messages/2",
+        "threadId": "spaces/AAAADesign/threads/9",
+        "plaintextBody": "Running ten minutes late.",
+        "createTime": "2026-11-19T09:00:00Z"
+       }
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     },
+     "confirmation": null
+    }
+   }
+  },
+  {
+   "name": "mail unsupported",
+   "request": {
+    "method": "POST",
+    "path": "/api/workspace/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "mail.check",
+     "params": {
+      "connectionId": "id-8"
+     },
+     "operationId": "id-26"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "unsupported",
+    "reason": "Google no longer offers search_threads.",
+    "message": "Google no longer offers search_threads. Use operation=tools and call for this request instead.",
+    "untrustedData": true
+   }
+  }
+ ]
+}

@@ -1,0 +1,45 @@
+{
+ "threads": [
+  {
+   "id": "t1",
+   "messages": [
+    {
+     "id": "m1",
+     "snippet": "Can we move the review to Friday?",
+     "subject": "Review time",
+     "sender": "Priya Example <priya@example.test>",
+     "toRecipients": [
+      "me@example.test"
+     ],
+     "date": "2026-11-19T08:30:00Z",
+     "labelIds": [
+      "INBOX",
+      "UNREAD"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "t2",
+   "messages": [
+    {
+     "id": "m2",
+     "snippet": "Agenda attached",
+     "subject": "Agenda",
+     "sender": "Alex Example <alex@example.test>",
+     "toRecipients": [
+      "me@example.test"
+     ],
+     "ccRecipients": [
+      "team@example.test"
+     ],
+     "date": "2026-11-18T17:00:00Z",
+     "labelIds": [
+      "INBOX"
+     ]
+    }
+   ]
+  }
+ ],
+ "resultCountEstimate": "2"
+}

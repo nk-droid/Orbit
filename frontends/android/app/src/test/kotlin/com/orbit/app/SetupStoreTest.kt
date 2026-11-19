@@ -37,7 +37,7 @@ class SetupStoreTest {
         store.choose("next"); assertEquals("browser", store.stepId); store.choose("next"); assertEquals("screen", store.stepId)
         assertEquals(JsonPrimitive("requires_tap"), store.choose("prepare")["status"])
         assertEquals(JsonPrimitive(false), ready["screenReady"])
-        store.choose("skip"); assertEquals("done", store.stepId); store.choose("next"); assertFalse(store.progress.active)
+        store.choose("skip"); assertEquals("location", store.stepId); store.choose("skip"); assertEquals("done", store.stepId); store.choose("next"); assertFalse(store.progress.active)
         store.activate("alice"); assertFalse(store.progress.active); assertEquals(listOf("gmail", "docs"), store.progress.services)
         store.activate("bob"); assertTrue(store.progress.active); assertTrue(store.progress.services.isEmpty())
         store.activate("alice"); store.restart(); assertEquals("welcome", store.stepId); store.choose("next")

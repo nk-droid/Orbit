@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.*
 
-@Composable fun SetupCard(store: SetupStore, workspace: WorkspaceStore, onVoice: () -> Unit, onNotifications: () -> Unit, onScreen: () -> Unit, stopVoice: () -> Unit, onWake: (() -> Unit)? = null, notificationStatus: String = "", onBrowser: () -> Unit = {}) {
+@Composable fun SetupCard(store: SetupStore, workspace: WorkspaceStore, onVoice: () -> Unit, onNotifications: () -> Unit, onScreen: () -> Unit, stopVoice: () -> Unit, onWake: (() -> Unit)? = null, notificationStatus: String = "", onBrowser: () -> Unit = {}, onLocation: () -> Unit = {}) {
     if (!store.progress.active) return
     val context = LocalContext.current
     val state = store.progress; val step = store.step; val id = store.stepId
@@ -39,6 +39,7 @@ import kotlinx.serialization.json.*
             Button(onClick = onVoice) { Text("Use voice") }
             onWake?.let { TextButton(onClick = it) { Text("Enable Hey Orbit (optional)") } }
         }
+        if (id == "location") { Text("Asked only now, on your tap. Orbit rounds it to about 1 km before use and doesn’t save it.", color = glass.muted); Button(onClick = { store.choose("prepare"); onLocation() }) { Text(step.getValue("button").jsonPrimitive.content) } }
         if (id == "screen") { Text("Images and answers stay on this device. Opening setup does not approve capture.", color = glass.muted); Button(onClick = { store.choose("prepare"); onScreen() }) { Text("Open screen setup") } }
         if (id == "browser") { Text("Android uses the current Chrome profile. Named desktop profiles and Guest are available on desktop.", color = glass.muted); Button(onClick = onBrowser) { Text("Open Chrome") } }
         if (id == "done") Text("Connected Google accounts: ${workspace.connections.size}. You can add accounts or revisit integrations from your account menu whenever you like.")

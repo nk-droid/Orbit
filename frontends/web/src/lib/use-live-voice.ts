@@ -8,11 +8,14 @@ import type { TaskCardStore } from './task-cards'
 import type { SetupStore } from './setup'
 import type { BrowserSessionStore } from './browser-session'
 import type { WorkflowStore } from './workflows'
+import type { TaskStore } from './tasks'
+import type { MapsStore } from './maps'
+import type { ConversationLog } from './conversation'
 
-export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore) {
+export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog) {
   const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
-  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows)
+  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation)
   useEffect(() => {
     const stop = () => { void controller.current?.stop() }
     const visibility = () => { if (document.hidden) stop() }

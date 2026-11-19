@@ -16,7 +16,7 @@ data class OrbitTaskCard(
     val minimized: Boolean = false,
     val workspace: JSONObject? = null,
     val status: String? = null, val nextOffset: Int? = null, val includeHistory: Boolean = false,
-    val workflowRef: String? = null,
+    val workflowRef: String? = null, val taskRef: String? = null, val data: JsonObject? = null,
     val chromeSubmitted: Boolean = false,
 )
 
@@ -158,6 +158,16 @@ class TaskCardStore {
         val kind = when (type) { "list" -> "workflows"; "draft" -> "workflow_draft"; else -> "workflow_run" }
         upsert(OrbitTaskCard(id, kind, title.take(120), status = status, workflowRef = ref), explicit)
     }
+    /** Projected only from authenticated /api/tasks checkpoints; the assistant can't create this kind. */
+    fun recordTask(task: JsonObject, explicit: Boolean = false) {
+        val ref = TaskModel.text(task, "id") ?: return
+        val id = "task:$ref"
+        if (guard(id, explicit)) return
+        upsert(OrbitTaskCard(id, "task", (TaskModel.text(task, "title") ?: "Task").take(120), status = TaskModel.text(task, "status"), taskRef = ref), explicit)
+    }
+    private var googleCards = 0
+    /** Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the assistant can't create these kinds. */
+    fun recordGoogle(kind: String, title: String, data: JsonObject) { upsert(OrbitTaskCard("google:$kind:${++googleCards}", kind, title.take(120), data = data), true) }
     fun recordReminder(args: JSONObject, result: JSONObject, reminders: RemindersViewModel, explicit: Boolean = true) {
         if (args.optString("action") == "clock") return
         val status = result.optString("status")

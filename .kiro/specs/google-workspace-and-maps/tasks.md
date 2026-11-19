@@ -6,7 +6,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 ## Phase 0: Configuration and contracts
 
-- [ ] 1. Shared configuration
+- [x] 1. Shared configuration
   - `shared/config/maps.json`:
     - tool name `google_maps`, description and instruction (disclosure line, no invented directions, ask for an area when location is missing);
     - operations, limits, rate limits;
@@ -26,7 +26,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 ## Phase 1: Maps vertical (backend → web)
 
-- [ ] 3. Backend Maps client: `backend/src/orbit/maps/`
+- [x] 3. Backend Maps client: `backend/src/orbit/maps/`
   - `client.py`: a Streamable HTTP MCP session with `X-Goog-Api-Key`, a tool allowlist, and a schema-hash check against the fixture.
   - `shape.py`: Place, Route and Weather payloads that keep the summary, citations and attribution.
   - `limits.py`: per-account hourly and daily counters in SQLite, plus a process concurrency cap.
@@ -35,7 +35,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Return `not_configured` without a key.
   - _Requirements: 5.1–5.7, 7.2_
 
-- [ ] 4. Backend Maps tests
+- [x] 4. Backend Maps tests
   - A fake mapstools FastMCP server built from the recorded schema covers:
     - page-size and detail caps;
     - traffic only on request;
@@ -50,7 +50,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
     - the Maps URL validator (only allowed hosts and https).
   - _Requirements: 5.x, 6.5, 7.2_
 
-- [ ] 5. Web: Maps tool, location and cards
+- [x] 5. Web: Maps tool, location and cards
   - Add the `google_maps` declaration in `firebase.ts` and the dispatch in `live-voice.ts`.
   - `lib/location.ts` uses coarse geolocation with explicit prompting and rounding.
   - Add the `places` and `route` cards (sources right after the summary, Google Maps links, attribution, Open in Google Maps).
@@ -58,12 +58,12 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Add the location step in `setup.ts` and `setup-tool.json`.
   - _Requirements: 6.1, 6.3, 6.5, 7.1, 7.3, 7.4_
 
-- [ ] 6. Web Conversation panel
+- [x] 6. Web Conversation panel
   - An in-memory list of input and output transcription segments and card references per `LiveVoice` session, opened from the menu and from "Sources" on Maps cards.
   - It is cleared on `stop()` when a session ends, and on sign-out.
   - _Requirements: 6.4_
 
-- [ ] 7. Web Maps checks: `scripts/check-maps.mjs`
+- [x] 7. Web Maps checks: `scripts/check-maps.mjs`
   - Contract replay.
   - Sources come directly after the summary.
   - The disclosure flag is honoured once per session.
@@ -78,14 +78,14 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 ## Phase 2: Gmail vertical (needs OAuth, preview access and task 2)
 
-- [ ] 9. Prerequisites in the existing gateway
+- [x] 9. Prerequisites in the existing gateway
   - Add the catalog cache (§5). `get_tool` and `approve` use it, with re-listing on a hash mismatch.
   - Add the disclosure acceptance table and `POST /api/google/disclosure`. `/google/connect` refuses with `disclosure_required` until it is accepted.
   - The existing tests must pass unchanged.
   - Add tests for cache invalidation on reconnect and relabel, and for the disclosure gate (W13).
   - _Requirements: 1.1, 1.4, 8.1, 8.2_
 
-- [ ] 10. Intent layer: `backend/src/orbit/workspace/intents.py` and route `POST /api/workspace/tool` with `operation=intent`
+- [x] 10. Intent layer: `backend/src/orbit/workspace/intents.py` and route `POST /api/workspace/tool` with `operation=intent`
   - Template-based argument building, validated against the cached schema.
   - Result extractors that produce `MailThreadSummary` and `MailMessage`, with HTML converted to text using a safe stdlib parser.
   - Screening.
@@ -93,7 +93,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Intents: `mail.check`, `mail.search`, `mail.read`, `mail.resolve_recipient`, `mail.draft` (a review through the existing pending action).
   - _Requirements: 1.3, 2.1–2.5, 3.1_
 
-- [ ] 11. Gmail send: `backend/src/orbit/workspace/gmail_send.py`
+- [x] 11. Gmail send: `backend/src/orbit/workspace/gmail_send.py`
   - The MIME builder (§6.3), with the Orbit Message-ID and reply headers fetched by the backend.
   - The `gmail.send` action kind added to `workspace_actions`, with the new states `sending_scheduled` and `sending`.
   - The 10 s undo timer, which survives a client disconnect but not a backend restart. On restart, scheduled actions become `cancelled`: nothing was sent, and the user is told.
@@ -102,7 +102,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - The first-time recipient flag.
   - _Requirements: 3.2–3.10_
 
-- [ ] 12. Gmail backend tests
+- [x] 12. Gmail backend tests
   - A fake gmail MCP server built from the fixture, plus an `httpx.MockTransport` Gmail REST fake, covering:
     - recipient candidates come only from real messages (W1);
     - header injection is rejected (W2);
@@ -117,7 +117,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
     - a `RuleBasedStateMachine` for send: at most one `drafts.send`, never after undo or cancel, no automatic resend from `unknown`, and `succeeded` is never downgraded.
   - _Requirements: 3.x_
 
-- [ ] 13. Web mail cards and tool
+- [x] 13. Web mail cards and tool
   - Add `operation=intent` to the `google_workspace` declaration.
   - Cards: `mail_list`, `mail_thread`, and `email_review` (with first-time flags, Send/Cancel, the Undo countdown, then the result with Open in Gmail, and Check Gmail when `unknown`).
   - Add the disclosure acceptance UI on the Google accounts card.
@@ -130,7 +130,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 ## Phase 3: Chat vertical
 
-- [ ] 15. Chat intents
+- [x] 15. Chat intents
   - `chat.spaces`, `chat.read`, `chat.search`, and `chat.send` (a review through the existing pending action).
   - The conversation name is resolved by the backend.
   - The missing Chat app is detected and reported as a setup problem (W8).
@@ -138,14 +138,14 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Add backend tests with a fake chat MCP server.
   - _Requirements: 4.1–4.5_
 
-- [ ] 16. Web chat cards
+- [x] 16. Web chat cards (the live checkpoint below is still open)
   - Add the `chat_messages` and `chat_review` cards, with checks.
   - Checkpoint: post to a test space after review.
   - _Requirements: 4.x, 9.3_
 
 ## Phase 4: Native parity (Android, then macOS)
 
-- [ ] 17. Android
+- [x] 17. Android
   - Add the `google_maps` declaration and `intent` in `VoiceViewModel.kt`.
   - `LocationHelper.kt` uses `ACCESS_COARSE_LOCATION` in the manifest, with a runtime request on the first "near me".
   - Add the cards in `TaskCards.kt` and `WorkspaceCards.kt`.
@@ -155,7 +155,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Run `./gradlew testDebugUnitTest assembleDebug`.
   - _Requirements: 9.1, 9.2_
 
-- [ ] 18. macOS
+- [x] 18. macOS
   - Add the declarations in `VoiceSession.swift`.
   - `LocationHelper.swift` uses CoreLocation, with `NSLocationUsageDescription` in `Info.plist`.
   - Add the SwiftUI cards. "Open in Google Maps" uses `NSWorkspace.open` after host validation.
@@ -174,7 +174,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 ## Phase 6: Docs and acceptance
 
-- [ ] 20. Documentation
+- [x] 20. Documentation
   - Update `docs/google-workspace.md`: intents, Gmail send through REST, the undo window, reconciliation, Chat, and the disclosure.
   - Add `docs/google-maps.md`: setup, the key, limits, attribution, location, and the Conversation panel.
   - Update `docs/api.md`, `README.md` and `.kiro/steering/product.md`.
@@ -183,6 +183,22 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Edge cases W1–W14.
   - A cross-device check: prepare an email on the phone and send it from the Mac card (W5).
   - Regression of the generic `tools`/`call` path and existing review cards.
+
+## Implementation notes (19 Nov 2026)
+
+Built with decisions D1 to D6 as recommended. Open: tasks 2 (live recording), 8, 14, the 16 checkpoint and 21 need credentials or hands-on acceptance. Task 19 (Calendar) was not started because it needs separate approval.
+
+- **Fixtures are not recorded.** No Maps key, OAuth client or Workspace preview access exists on the build machine. `scripts/build-mcp-fixtures.py` writes `shared/fixtures/mcp-schemas/*` and `mcp-samples/*` from Google's published reference, marked `"recorded": false`. Hash checks only warn until a recording sets it to true. The live `inputSchema` is still validated at runtime.
+- **Field casing.** Orbit sends camelCase as published. `maps/client.py:conform()` renames to snake_case if the live schema declares it. Shapers read both.
+- **Place names.** The published place view has no name field, so names come from the summary's `[n]` citation text. This is an inference to confirm on the first live answer.
+- **Route link.** `compute_routes` returns no URL, so the backend builds the Open in Google Maps link with Google's documented directions URL scheme. Maps links are accepted only on the four Google Maps hosts over https.
+- **Gateway.** Catalog cache TTL is 10 minutes; approval lists tools fresh. The disclosure gate required one edit to the existing `tests/test_workspace.py` `setup` fixture (it inserts `google_disclosures` rows). No existing assertion changed.
+- **Gmail send.** New action tool `gmail.send` with statuses `sending_scheduled` and `sending`. `ORBIT_GMAIL_SEND=draft_only` selects the D1 alternative. A restart turns `sending_scheduled` into `cancelled` and `sending` into `unknown`.
+- **Check script name.** Task 7's web check is `scripts/check-google.mjs` (`npm run test:google`), covering Maps, mail and chat together.
+- **Setup `location` step** sits after `screen` and before `done`, is optional, and is not part of readiness. This changed `check-setup.mjs`, `check-setup.swift` and `SetupStoreTest.kt`.
+- **Android naming.** The transcript class is `SessionRecord` because `Conversation` clashes with the LiteRT-LM class.
+- **macOS.** `@State` cannot compile with the command-line toolchain here (no SwiftUI macro plugin), so the panel state lives in an `ObservableObject`.
+- **Not verified:** nothing has run against real Google, and Android and macOS UI were compiled and unit-checked but not run on a device.
 
 ## Test plan summary
 

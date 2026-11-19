@@ -27,6 +27,11 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     var workspace by mutableStateOf<WorkspaceStore?>(null); private set
     var browse by mutableStateOf<BrowserSessionStore?>(null); private set
     var workflows by mutableStateOf<WorkflowStore?>(null); private set
+    var tasks by mutableStateOf<TaskStore?>(null); private set
+    var maps by mutableStateOf<MapsStore?>(null); private set
+    val locationHelper = LocationHelper(application)
+    /** The current voice session's transcript. In memory only; cleared when the session ends or the account changes. */
+    var record by mutableStateOf(SessionRecord()); private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val preferences = application.getSharedPreferences("orbit-listening", 0)
     private val wakeResume = WakeResumeStore(application)
@@ -41,6 +46,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     private var owner: String? = null
     private var uiVisible = false
     private var workspaceWatching = false
+    private var taskWatching: Boolean? = null
     private var consentCheckAt = 0L
     private var service: BackgroundVoiceService? = null
     private var serviceRequested = false
@@ -68,9 +74,13 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         if (next != owner) {
             // Initial identity attachment has no old session to stop. A real account change does.
             if (owner != null) { screen.stop(); stopAll() }
-            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close()
+            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
+            // A different account must never see the previous account's tasks, outbox or device credential.
+            if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
+            tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
+            maps = next?.let { MapsStore(it, cards, locationHelper) }
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
         }
@@ -93,6 +103,10 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.chromeTool = { chrome.request(it, uiVisible) }
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
+        voice.mapsTool = { args -> maps?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use Google Maps.") }
+        voice.onInputText = { record = record.input(it) }; voice.onOutputText = { record = record.output(it) }; voice.onTurnEnd = { record = record.endTurn() }; voice.onCardShown = { record = record.card(it) }
+        voice.onSessionEnd = { record = record.clear(); maps?.endSession() }
+        voice.taskTool = { args -> tasks?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use tasks.") }
         voice.onToolResult = { name, args, result -> workflows?.report(name, args, result) }
         voice.onTurnInterrupted = { chrome.cancelQueued() }
         // Audio-focus loss ends all listening, including wake re-arming after a phone call.
@@ -130,6 +144,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     }
 
     private fun syncWorkspacePolling() {
+        val visibleTasks = uiVisible || voice.active
+        if (taskWatching != visibleTasks) { taskWatching = visibleTasks; tasks?.watch(visibleTasks) }
         val shouldWatch = workspace != null && (uiVisible || voice.active)
         if (shouldWatch == workspaceWatching) return
         workspaceWatching = shouldWatch
@@ -282,7 +298,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     }
     fun releaseScreenModel(local: LocalScreenModel) { scope.launch { local.close() } }
     /** Close the server browser session (best effort) before the Firebase sign-out invalidates the token. */
-    fun signOutBrowser(then: () -> Unit) { val store = browse; scope.launch { withTimeoutOrNull(3000) { store?.closeForSignOut() }; then() } }
+    fun signOutBrowser(then: () -> Unit) { val store = browse; val taskStore = tasks; scope.launch { withTimeoutOrNull(3000) { store?.closeForSignOut() }; taskStore?.signOut(); then() } }
     fun openChrome() { chrome.openFromMenu()?.let { listeningError = it } }
     private fun updateLifetime() {
         if (service != null && !ListeningPolicy.keepService(backgroundEnabled, wakeArmed, voice.active)) {

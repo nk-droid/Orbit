@@ -1,0 +1,147 @@
+{
+ "recorded": false,
+ "source": "Google published reference pages, checked 19 Nov 2026; not a live tools/list recording",
+ "endpoint": "https://chatmcp.googleapis.com/mcp/v1",
+ "tools": [
+  {
+   "name": "search_conversations",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "spaceNameQuery": {
+      "type": "string"
+     },
+     "pageSize": {
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     },
+     "participants": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "96c38475fa4f0de935323d26bf8e4274b75ca5ba0f8f92bba04caef242f953b9"
+  },
+  {
+   "name": "list_messages",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "conversationId": {
+      "type": "string"
+     },
+     "threadId": {
+      "type": "string"
+     },
+     "pageSize": {
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     },
+     "startTime": {
+      "type": "string"
+     },
+     "endTime": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "conversationId"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "fdf5817c744edd0f91fb5015e5b3f2fc57c07d2b1a3eb5d4aff47f62564ca96f"
+  },
+  {
+   "name": "search_messages",
+   "readOnly": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "searchParameters": {
+      "type": "object",
+      "properties": {
+       "keywords": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "conversationId": {
+        "type": "string"
+       },
+       "sender": {
+        "type": "string"
+       },
+       "isUnread": {
+        "type": "boolean"
+       },
+       "startTime": {
+        "type": "string"
+       },
+       "endTime": {
+        "type": "string"
+       },
+       "mentionsMe": {
+        "type": "boolean"
+       }
+      },
+      "required": [],
+      "additionalProperties": false
+     },
+     "pageSize": {
+      "type": "integer"
+     },
+     "pageToken": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "searchParameters"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "f3d6344c977bbcc76f2cc52a04ea065b4b0b47a7596f8eabca12a8b1b34867e4"
+  },
+  {
+   "name": "send_message",
+   "readOnly": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "conversationId": {
+      "type": "string"
+     },
+     "threadId": {
+      "type": "string"
+     },
+     "messageText": {
+      "type": "string"
+     },
+     "cards": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     }
+    },
+    "required": [
+     "conversationId",
+     "messageText"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "45abc7f27f82a7f228c3e1435499a7b5c488b2a3c6fc8bb402b13b4aa628f7f1"
+  }
+ ]
+}

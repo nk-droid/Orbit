@@ -17,6 +17,7 @@ from .config import SERVICES, WorkspaceError, ready, seal, unseal
 from .store import database, connection, connections, resolve_connection, action, public_action
 
 PROCESS_ID = str(uuid4())
+SEND_TOOL = "gmail.send"
 _jobs = set()
 _answers = {}
 
@@ -42,14 +43,24 @@ def is_read(service, tool):
     names = SERVICES[service]["readTools"]
     return (tool.name in names or tool.name in [f"{service}.{name}" for name in names]) and not (tool.annotations and tool.annotations.readOnlyHint is False)
 
-async def get_tool(uid, row, service, name):
-    for tool in await transport.catalog(uid,row["id"],service):
-        if tool.name == name: return tool
+from . import catalog_cache
+from .catalog_cache import invalidate
+async def cached_catalog(uid, connection_id, service, fresh=False):
+    hit = None if fresh else catalog_cache.get(uid, connection_id, service)
+    if hit is not None: return hit
+    tools = await transport.catalog(uid, connection_id, service)
+    catalog_cache.put(uid, connection_id, service, tools)
+    return tools
+async def get_tool(uid, row, service, name, fresh=False):
+    """Cached for up to 10 minutes. A tool missing from the cache is looked up again before we say it doesn't exist."""
+    for attempt in ((fresh,) if fresh else (False, True)):
+        for tool in await cached_catalog(uid, row["id"], service, fresh=attempt):
+            if tool.name == name: return tool
     raise WorkspaceError("tool_missing", "Google does not expose that tool. Discover the service’s available tools first.",404)
 
 async def tools(uid, service, identifier, name=None):
     row = resolve_connection(uid,service,identifier)
-    values = await transport.catalog(uid,row["id"],service)
+    values = await cached_catalog(uid,row["id"],service)
     selected = [value for value in values if value.name == name] if name else values
     if name and not selected: raise WorkspaceError("tool_missing", "Google does not expose that tool. Discover available tools first.",404)
     for tool in selected:
@@ -59,8 +70,12 @@ async def tools(uid, service, identifier, name=None):
         **({"inputSchema":tool.inputSchema} if name else {})
     } for tool in selected],"message":"Request tools with toolName to get the exact input schema.","untrustedData":True}
 
-def preview(service, arguments):
+def preview(service, arguments, account=None):
     result = {"arguments":arguments}
+    if service == "chat" and isinstance(arguments.get("messageText"),str):
+        result["chatPreview"]={"conversationId":arguments.get("conversationId"),"threadId":arguments.get("threadId"),"text":arguments["messageText"]}
+    if service == "gmail" and isinstance(arguments.get("subject"),str) and isinstance(arguments.get("body"),str) and "raw" not in arguments:
+        result["emailPreview"]={"from":account or "","to":", ".join(arguments.get("to") or []),"cc":", ".join(arguments.get("cc") or []),"bcc":"","subject":arguments["subject"],"body":arguments["body"],"attachments":[]}
     if service != "gmail": return result
     def visit(value):
         if isinstance(value,dict):
@@ -80,7 +95,7 @@ def preview(service, arguments):
     visit(arguments)
     return result
 
-async def invoke(uid, request):
+async def invoke(uid, request, extra_preview=None):
     row = resolve_connection(uid,request.service,request.connectionId)
     arguments = request.arguments
     fingerprint=digest({"connection":row["id"],"service":request.service,"tool":request.toolName,"arguments":arguments})
@@ -92,7 +107,8 @@ async def invoke(uid, request):
     validate_schema(tool.inputSchema,arguments)
     screen(arguments)
     read=is_read(request.service,tool)
-    payload=preview(request.service,arguments)
+    payload=preview(request.service,arguments,row["email"])
+    if extra_preview: payload.update(extra_preview)
     screen(payload)
     identifier=str(uuid4()); now=time.time(); schema_hash=digest(tool.inputSchema)
     binding=digest({"connection":row["id"],"revision":row["revision"],"service":request.service,"tool":tool.name,"arguments":arguments,"schema":schema_hash})
@@ -119,6 +135,8 @@ def reconcile(row):
     now=time.time(); status=row["status"]
     if status=="pending" and row["expires_at"]<now: status="expired"
     elif status in ("executing","confirmation_required") and row["process_id"]!=PROCESS_ID: status="unknown"
+    elif status=="sending_scheduled" and row["process_id"]!=PROCESS_ID: status="cancelled"  # the undo timer died with the server: nothing was sent
+    elif status=="sending" and row["process_id"]!=PROCESS_ID: status="unknown"
     if status!=row["status"]:
         with database() as db: db.execute("UPDATE workspace_actions SET status=?,updated_at=? WHERE uid=? AND id=? AND status=?",(status,now,row["uid"],row["id"],row["status"]))
         row=action(row["uid"],row["id"])
@@ -131,8 +149,12 @@ async def approve(uid, identifier, binding):
     if row["expires_at"]<time.time(): return {"status":"task","action":reconcile(row)}
     account=connection(uid,row["connection_id"])
     if account["revision"]!=row["connection_revision"]: raise WorkspaceError("connection_changed","The Google account connection changed. Prepare a new review.",409)
-    tool=await get_tool(uid,account,row["service"],row["tool"])
-    if digest(tool.inputSchema)!=row["schema_hash"]: raise WorkspaceError("tool_changed","Google changed this tool’s fields. Prepare a new review.",409)
+    if row["tool"]==SEND_TOOL:
+        from . import gmail_send
+        return await gmail_send.approve(uid,row)
+    # The approval-time schema check never trusts the cache.
+    tool=await get_tool(uid,account,row["service"],row["tool"],fresh=True)
+    if digest(tool.inputSchema)!=row["schema_hash"]: invalidate(uid,account["id"]); raise WorkspaceError("tool_changed","Google changed this tool’s fields. Prepare a new review.",409)
     with database() as db:
         changed=db.execute("UPDATE workspace_actions SET status='executing',process_id=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",(PROCESS_ID,time.time(),uid,identifier,time.time())).rowcount
     if changed: launch(uid,identifier)
@@ -143,6 +165,9 @@ def cancel(uid, identifier):
     if row["status"]=="confirmation_required":
         future=_answers.get((uid,identifier))
         if future and not future.done(): future.set_result(("decline",None)); return {"status":"task","action":public_action(row)}
+    if row["status"]=="sending_scheduled" and row["tool"]==SEND_TOOL:
+        from . import gmail_send
+        return gmail_send.undo(uid,identifier)
     if row["status"]!="pending": raise WorkspaceError("already_started","This task has already started. Its result must be checked before trying again.",409)
     with database() as db: db.execute("UPDATE workspace_actions SET status='cancelled',updated_at=? WHERE uid=? AND id=? AND status='pending'",(time.time(),uid,identifier))
     return {"status":"task","action":public_action(action(uid,identifier))}
@@ -191,6 +216,8 @@ async def run(uid, identifier):
         result=await asyncio.wait_for(transport.call(uid,row["connection_id"],row["service"],row["tool"],unseal(row["payload"])["arguments"],callback),timeout=300)
         value=transport.public_result(result)
         status="failed" if value["isError"] else "succeeded"
+        if status=="failed" and row["service"]=="chat" and re.search(r"chat app|app (?:is )?not (?:configured|found)|no app|configure.{0,20}app",json.dumps(value.get("content",[])),re.I):
+            value={**value,"code":"chat_app_missing","message":"Google Chat needs a Chat app configured for this project before Orbit can post. Nothing was posted. Add it in Google Cloud, then try again."}
     except asyncio.CancelledError:
         status="unknown"; value={"message":"The server stopped while this task was in flight. Check Google before retrying."}
     except Exception as error:

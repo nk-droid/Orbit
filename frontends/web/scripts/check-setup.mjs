@@ -46,7 +46,7 @@ try {
   assert.equal(store.choose('next').status, 'error')
   readiness.voiceEnabled = true; store.choose('next'); assert.equal(store.step.id, 'browser'); store.choose('next'); assert.equal(store.step.id, 'screen')
   assert.equal(store.choose('prepare').status, 'requires_tap'); assert.equal(readiness.screenReady, false)
-  store.choose('skip'); assert.equal(store.step.id, 'done'); store.choose('next')
+  store.choose('skip'); assert.equal(store.step.id, 'location'); store.choose('skip'); assert.equal(store.step.id, 'done'); store.choose('next')
   assert.equal(store.snapshot().active, false)
   const restored = new SetupStore('alice', () => readiness, storage)
   assert.equal(restored.snapshot().active, false); assert.deepEqual(restored.snapshot().services, ['gmail', 'docs'])

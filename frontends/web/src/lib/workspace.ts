@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import type { TaskCardStore } from './task-cards'
+import intents from '../../../../shared/config/workspace-intents.json'
 
 export interface GoogleConnection { id: string; email: string; label: string; services: string[]; revision: number }
 export interface WorkspaceAction {
@@ -10,8 +11,11 @@ export interface WorkspaceAction {
   result?: unknown; confirmation?: { challengeId: string; mode?: string; message: string; url?: string; requestedSchema?: any }
   expiresAt: number; updatedAt: number
 }
-export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[] }
-const active = new Set(['executing', 'confirmation_required'])
+export interface GoogleDisclosure { version: string; title: string; text: string; accept: string; accepted: boolean }
+export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[]; disclosure?: GoogleDisclosure }
+const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
+export const intentNames = Object.keys(intents.intents)
+export const safeMailURL = (raw: unknown) => { try { const url = new URL(String(raw)); return url.protocol === 'https:' && url.hostname === 'mail.google.com' && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null } }
 export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: 'Google Calendar', docs: 'Google Docs', sheets: 'Google Sheets' }
 export function safeGoogleURL(raw: string, authorization = false) {
   try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
@@ -67,12 +71,25 @@ export class WorkspaceStore {
   private receive(result: any, explicit = true) {
     if (result.action) { if (active.has(result.action.status)) this.watched.add(result.action.id); else this.watched.delete(result.action.id) }
     this.cards.recordWorkspace(result, explicit)
+    const card = result.card
+    if (card && explicit && typeof card.kind === 'string') {
+      if (card.kind === 'mail_list') this.cards.recordGoogle('mail_list', `Mail · ${result.account || 'Gmail'}`, card)
+      else if (card.kind === 'mail_thread') this.cards.recordGoogle('mail_thread', String(card.messages?.[0]?.subject || 'Email'), card)
+      else if (card.kind === 'chat_messages') this.cards.recordGoogle('chat_messages', 'Chat messages', card)
+    }
     return result
   }
   async tool(args: Record<string, unknown>): Promise<object> {
     try {
-      const allowed = ['operation', 'service', 'connectionId', 'toolName', 'argumentsJson', 'taskId']
-      if (Object.keys(args).some(key => !allowed.includes(key)) || !['status', 'connections', 'tools', 'call', 'task'].includes(String(args.operation))) throw Error('Unsupported Google operation. Approval is available only on a review card.')
+      const allowed = ['operation', 'service', 'connectionId', 'toolName', 'argumentsJson', 'taskId', 'intent', 'paramsJson']
+      if (Object.keys(args).some(key => !allowed.includes(key)) || !['status', 'connections', 'tools', 'call', 'task', 'intent'].includes(String(args.operation))) throw Error('Unsupported Google operation. Approval is available only on a review card.')
+      if (args.operation === 'intent' && !intentNames.includes(String(args.intent))) throw Error('Unknown intent. Use one of: ' + intentNames.join(', '))
+      let params: Record<string, unknown> = {}
+      if (args.paramsJson !== undefined) {
+        if (typeof args.paramsJson !== 'string' || args.paramsJson.length > 160000) throw Error('Use a JSON object for paramsJson.')
+        params = JSON.parse(args.paramsJson)
+        if (!params || Array.isArray(params) || typeof params !== 'object') throw Error('paramsJson must be a JSON object.')
+      }
       let argumentsValue = {}
       if (args.argumentsJson !== undefined) {
         if (typeof args.argumentsJson !== 'string' || args.argumentsJson.length > 64000) throw Error('Use a JSON object matching the discovered tool schema.')
@@ -81,7 +98,7 @@ export class WorkspaceStore {
       }
       // Selection is explicit UI state, never silently switch between accounts on failure.
       const connectionId = args.connectionId || this.state.selected || undefined
-      const value = await this.request('/workspace/tool', { operation: args.operation, service: args.service, connectionId, toolName: args.toolName, taskId: args.taskId, arguments: argumentsValue, operationId: crypto.randomUUID() })
+      const value = await this.request('/workspace/tool', { operation: args.operation, service: args.service, connectionId, toolName: args.toolName, taskId: args.taskId, arguments: argumentsValue, operationId: crypto.randomUUID(), ...(args.operation === 'intent' ? { intent: args.intent, params: { ...(connectionId ? { connectionId } : {}), ...params } } : {}) })
       if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
       return this.receive(value)
     } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google task failed. Check its status before retrying.' } }
@@ -104,6 +121,8 @@ export class WorkspaceStore {
     if (this.state.error || !this.state.authorizationUrl) return { status: 'error', error: this.state.error || 'Google did not return an authorization link.' }
     return { status: 'awaiting_google_consent', consentGranted: false, message: 'The Google connection is ready. Open Continue with Google, choose your account, and grant access. Then return here; Orbit checks the actual connection status.' }
   }
+  acceptDisclosure() { return this.perform(async () => { const status = await this.request('/google/disclosure', { version: this.state.status?.disclosure?.version }); this.emit({ status }) }) }
+  checkSend(row: WorkspaceAction) { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/check', {})) }) }
   disconnect(id: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/disconnect', {}); await this.refresh(true) }) }
   rename(id: string, label: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/label', { label }); await this.refresh(true) }) }
   action(row: WorkspaceAction, operation: 'approve' | 'cancel') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest } : {})) }) }

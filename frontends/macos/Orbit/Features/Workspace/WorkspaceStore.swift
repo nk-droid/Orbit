@@ -9,12 +9,14 @@ struct WorkspaceTool: Decodable {
         guard let url = Bundle.main.url(forResource: "WorkspaceTool", withExtension: "json") else { throw VoiceSession.SetupError.message("Google tools are missing. Rebuild Orbit.") }
         return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
     }
+    var intentNames: [String] { ((try? GoogleModel.bundled())?.intentNames) ?? [] }
     var declaration: FunctionDeclaration {
         FunctionDeclaration(name: name, description: description, parameters: [
-            "operation": .enumeration(values: ["status", "connections", "tools", "call", "task"]),
+            "operation": .enumeration(values: ["status", "connections", "tools", "call", "task", "intent"]),
             "service": .enumeration(values: ["gmail", "chat", "calendar", "docs", "sheets"]),
             "connectionId": .string(), "toolName": .string(), "argumentsJson": .string(), "taskId": .string(),
-        ], optionalParameters: ["service", "connectionId", "toolName", "argumentsJson", "taskId"])
+            "intent": .enumeration(values: intentNames), "paramsJson": .string(),
+        ], optionalParameters: ["service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson"])
     }
 }
 let googleServiceLabels = ["gmail": "Gmail", "chat": "Google Chat", "calendar": "Google Calendar", "docs": "Google Docs", "sheets": "Google Sheets"]
@@ -98,13 +100,22 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
-            if ["executing", "confirmation_required"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
+            if ["executing", "confirmation_required", "sending_scheduled", "sending"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
         }
         cards?.recordWorkspace(result, explicit: explicit)
+        if explicit, let card = result["card"] as? [String: Any], let kind = card["kind"] as? String {
+            switch kind {
+            case "mail_list": cards?.recordGoogle(kind: kind, title: "Mail · \(result["account"] as? String ?? "Gmail")", data: card)
+            case "mail_thread": cards?.recordGoogle(kind: kind, title: ((card["messages"] as? [[String: Any]])?.first?["subject"] as? String) ?? "Email", data: card)
+            case "chat_messages": cards?.recordGoogle(kind: kind, title: "Chat messages", data: card)
+            default: break
+            }
+        }
     }
     func tool(_ args: [String: Any]) async -> [String: Any] {
         do {
-            guard Set(args.keys).isSubset(of: ["operation", "service", "connectionId", "toolName", "argumentsJson", "taskId"]), let operation = args["operation"] as? String, ["status", "connections", "tools", "call", "task"].contains(operation) else { throw failure("Unsupported Google operation. Approval is available only on a review card.") }
+            try GoogleModel.bundled().checkWorkspaceArgs(args)
+            let operation = args["operation"] as? String ?? ""
             var arguments: [String: Any] = [:]
             if let raw = args["argumentsJson"] {
                 guard let text = raw as? String, text.utf8.count <= 64000, let data = text.data(using: .utf8), let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Use a JSON object matching the discovered Google tool schema.") }; arguments = value
@@ -112,6 +123,12 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             var body: [String: Any] = ["operation": operation, "arguments": arguments, "operationId": UUID().uuidString.lowercased()]
             for key in ["service", "connectionId", "toolName", "taskId"] { if let value = args[key] { body[key] = value } }
             if body["connectionId"] == nil, !selected.isEmpty { body["connectionId"] = selected }
+            if operation == "intent" {
+                body["intent"] = args["intent"]
+                var params = (args["paramsJson"] as? String).flatMap { $0.data(using: .utf8) }.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+                if let id = body["connectionId"], params["connectionId"] == nil { params["connectionId"] = id }
+                body["params"] = params
+            }
             var result = try await request("/workspace/tool", body)
             if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
             receive(result); return result
@@ -147,6 +164,8 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             return ["status": "error", "error": error.localizedDescription]
         }
     }
+    func acceptDisclosure() { guard let version = (status["disclosure"] as? [String: Any])?["version"] as? String else { return }; perform { self.status = try await self.request("/google/disclosure", ["version": version]) } }
+    func checkSend(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/workspace/actions/\(id)/check", [:])) } }
     func disconnect(_ id: String) { perform { _ = try await self.request("/google/connections/\(id)/disconnect", [:]); await self.refresh(show: true) } }
     func rename(_ id: String, label: String) { perform { _ = try await self.request("/google/connections/\(id)/label", ["label": label]); await self.refresh(show: true) } }
     func action(_ row: [String: Any], _ operation: String) {

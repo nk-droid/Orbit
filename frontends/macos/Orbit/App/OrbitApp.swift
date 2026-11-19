@@ -122,6 +122,10 @@ struct OrbitApp: App {
         .defaultSize(width: 1100, height: 760)
         .commands {
             // Single-card commands act on the maximized card, otherwise the newest visible card.
+            CommandMenu("Google") {
+                Button("Conversation") { NotificationCenter.default.post(name: .init("OrbitPanel"), object: "conversation") }
+                Button("About Google content") { NotificationCenter.default.post(name: .init("OrbitPanel"), object: "about") }
+            }
             CommandMenu("Cards") {
                 ForEach([("Minimize Card", "minimize"), ("Maximize Card", "maximize"), ("Restore Card Size", "restoreSize"), ("Close Card", "close")], id: \.1) { item in
                     Button(item.0) { NotificationCenter.default.post(name: .init("OrbitCardCommand"), object: item.1) }
@@ -154,6 +158,11 @@ struct OrbitApp: App {
     @Published var profileListRequested = UUID()
 }
 
+@MainActor private final class GooglePanels: ObservableObject {
+    @Published var record = SessionRecord()
+    @Published var panel: String?
+}
+
 @MainActor private final class WorkspaceModel: ObservableObject {
     let windowID = UUID()
     @Published var input = ""
@@ -172,7 +181,10 @@ struct OrbitApp: App {
     @StateObject private var workspace = WorkspaceStore()
     @StateObject private var browse = BrowserSessionStore()
     @StateObject private var workflows = WorkflowStore()
+    @StateObject private var tasks = TaskStore()
     @StateObject private var setup = SetupStore()
+    @StateObject private var maps = MapsStore()
+    @StateObject private var google = GooglePanels()
     @Environment(\.scenePhase) private var scenePhase
     private var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
     private var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") } }
@@ -183,8 +195,9 @@ struct OrbitApp: App {
         if !model.setupLoaded { ProgressView("Preparing Orbit…").frame(maxWidth: .infinity, maxHeight: .infinity) }
         else if setup.progress.active {
             OnboardingView(name: account.user?.name ?? "", store: setup, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, input: $model.input, notice: model.notice, onVoice: talkThroughSetup, onSend: sendTyped,
-                onSignOut: { if reminders.maySignOut() { screen.stop(); voice.reset(); account.perform { await browse.closeForSignOut(); try account.signOut() } } },
-                onLater: { screen.stop(); voice.stop(); setup.choose("dismiss") })
+                onSignOut: { if reminders.maySignOut(), tasks.maySignOut() { screen.stop(); voice.reset(); account.perform { await browse.closeForSignOut(); await tasks.signOut(); try account.signOut() } } },
+                onLater: { screen.stop(); voice.stop(); setup.choose("dismiss") },
+                onLocate: { Task { let result = await maps.locate(); if case .unavailable(let message) = result { model.notice = message } else { model.notice = "Approximate location is on for this session." } } })
         } else {
         GeometryReader { geometry in
             VStack(spacing: 0) {
@@ -208,6 +221,15 @@ struct OrbitApp: App {
             browse.activate(account, cards: cards)
             voice.browseTool = { [weak browse = browse] args in await browse?.tool(args) ?? ["status": "error", "error": "The Orbit browser is unavailable."] }
             workflows.activate(account, cards: cards)
+            tasks.activate(account, cards: cards, reminders: reminders)
+            maps.activate(account, cards: cards)
+            voice.mapsTool = { [weak maps = maps] args in await maps?.tool(args) ?? ["status": "error", "error": "Google Maps is unavailable."] }
+            voice.onInputText = { text in google.record.input(text) }
+            voice.onOutputText = { text in google.record.output(text) }
+            voice.onTurnEnd = { google.record.endTurn() }
+            voice.onCardShown = { title in google.record.card(title) }
+            voice.onSessionEnd = { google.record.clear(); maps.endSession() }
+            voice.taskTool = { [weak tasks = tasks] args in await tasks?.tool(args) ?? ["status": "error", "error": "Tasks are unavailable."] }
             voice.workflowTool = { [weak workflows = workflows] args in await workflows?.tool(args) ?? ["status": "error", "error": "Saved workflows are unavailable."] }
             voice.onToolResult = { [weak workflows = workflows] name, args, result in workflows?.report(name, args, result) }
             setup.activate(account.user?.id)
@@ -228,8 +250,12 @@ struct OrbitApp: App {
             model.setupLoaded = true
         }
         .onAppear { screen.attachWindow(model.windowID) }
-        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); browse.stop(); workflows.stop() }
+        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); browse.stop(); workflows.stop(); tasks.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
+        .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in google.panel = note.object as? String }
+        .sheet(isPresented: Binding(get: { google.panel != nil }, set: { if !$0 { google.panel = nil } })) {
+            if google.panel == "conversation" { ConversationPanelView(record: google.record) { google.panel = nil } } else { AboutGoogleView { google.panel = nil } }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitCardCommand"))) { note in
             // Cards menu: single-card commands act on the maximized card, otherwise the newest visible card.
             guard let command = note.object as? String else { return }
@@ -245,9 +271,9 @@ struct OrbitApp: App {
             default: break
             }
         }
-        .onChange(of: account.user?.id) { voice.reset(); cards.clear(); model.input = ""; model.notice = "" }
+        .onChange(of: account.user?.id) { voice.reset(); cards.clear(); model.input = ""; model.notice = "" ; google.record.clear(); maps.endSession() }
         .onChange(of: account.user?.emailVerified) { voice.reset() }
-        .onChange(of: scenePhase) { if scenePhase == .background { voice.stop() } }
+        .onChange(of: scenePhase) { tasks.setVisible(scenePhase == .active); if scenePhase == .background { voice.stop() } }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in voice.stop() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in voice.stop(); screen.sourceLost() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in voice.stop(); screen.sourceLost() }
@@ -268,7 +294,7 @@ struct OrbitApp: App {
                     Button(action: toggleVoice) { OrbitPresence(phase: displayPhase).frame(width: size, height: size) }
                         .buttonStyle(.plain).accessibilityLabel(running ? "Stop Orbit and turn off microphone" : "Talk to Orbit").help(running ? "Stop conversation" : "Talk to Orbit")
                         .position(x: CGFloat(orb.x), y: CGFloat(orb.y)).zIndex(0.5)
-                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, browse: browse, workflows: workflows, stage: true).zIndex(1)
+                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, browse: browse, workflows: workflows, tasks: tasks, onSources: { google.panel = "about" }, stage: true).zIndex(1)
                 }.frame(width: geometry.size.width)
             }
             .animation(.easeInOut(duration: 0.3), value: orb)
@@ -339,7 +365,7 @@ struct OrbitApp: App {
                 if cards.cards.contains(where: \.minimized) { Button("Restore all cards") { cards.restoreAll() } }
                 if !cards.cards.isEmpty { Button("Close all cards") { cards.closeAll() } }
                 Divider()
-                Button("Sign out") { if reminders.maySignOut() { screen.stop(); voice.reset(); account.perform { await browse.closeForSignOut(); try account.signOut() } } }
+                Button("Sign out") { if reminders.maySignOut(), tasks.maySignOut() { screen.stop(); voice.reset(); account.perform { await browse.closeForSignOut(); await tasks.signOut(); try account.signOut() } } }
             } label: {
                 Text(String((account.user?.email ?? "O").prefix(1)).uppercased()).font(OrbitTypography.mono(10)).frame(width: 28, height: 28).overlay(Circle().stroke(OrbitGlassDesign.color("accent").opacity(0.5), lineWidth: 1))
             }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("Account and controls")

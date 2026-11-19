@@ -79,15 +79,31 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun showAccounts() { scope.launch { refresh(true) } }
     fun refreshSetup() { scope.launch { refresh(false, true) } }
     private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
-        value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
-        cards.recordWorkspace(value, explicit); return value
+        value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required", "sending_scheduled", "sending")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
+        cards.recordWorkspace(value, explicit)
+        val card = value.optJSONObject("card")
+        if (card != null && explicit) {
+            val data = kotlinx.serialization.json.Json.parseToJsonElement(card.toString()).let { it as kotlinx.serialization.json.JsonObject }
+            when (card.optString("kind")) {
+                "mail_list" -> cards.recordGoogle("mail_list", "Mail · ${value.optString("account", "Gmail")}", data)
+                "mail_thread" -> cards.recordGoogle("mail_thread", GoogleModel.text((data["messages"] as? kotlinx.serialization.json.JsonArray)?.firstOrNull(), "subject") ?: "Email", data)
+                "chat_messages" -> cards.recordGoogle("chat_messages", "Chat messages", data)
+            }
+        }
+        return value
     }
     suspend fun tool(args: JSONObject): JSONObject = try {
-        check(args.keys().asSequence().all { it in listOf("operation", "service", "connectionId", "toolName", "argumentsJson", "taskId") } && args.optString("operation") in listOf("status", "connections", "tools", "call", "task")) { "Unsupported Google operation. Approval is available only on a review card." }
+        GoogleModel.checkWorkspaceArgs(kotlinx.serialization.json.Json.parseToJsonElement(args.toString()) as kotlinx.serialization.json.JsonObject)
         val arguments = if (args.has("argumentsJson")) { val raw = args.get("argumentsJson"); check(raw is String && raw.toByteArray().size <= 64000) { "Use a JSON object matching the discovered Google tool schema." }; JSONObject(raw) } else JSONObject()
         val body = JSONObject().put("operation", args.getString("operation")).put("arguments", arguments).put("operationId", UUID.randomUUID().toString())
         listOf("service", "connectionId", "toolName", "taskId").forEach { key -> if (args.has(key)) body.put(key, args.get(key)) }
         if (!body.has("connectionId") && selected.isNotEmpty()) body.put("connectionId", selected)
+        if (args.optString("operation") == "intent") {
+            body.put("intent", args.getString("intent"))
+            val params = if (args.has("paramsJson")) JSONObject(args.getString("paramsJson")) else JSONObject()
+            if (body.has("connectionId") && !params.has("connectionId")) params.put("connectionId", body.get("connectionId"))
+            body.put("params", params)
+        }
         val value = request("/workspace/tool", body)
         if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
         receive(value)
@@ -118,6 +134,8 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
             JSONObject().put("status", "error").put("error", message)
         } finally { if (stamp == generation) busy = false }
     }
+    fun acceptDisclosure() = perform { status = request("/google/disclosure", JSONObject().put("version", status.optJSONObject("disclosure")?.optString("version"))) }
+    fun checkSend(row: JSONObject) = perform { receive(request("/workspace/actions/${row.getString("id")}/check", JSONObject())) }
     fun disconnect(id: String) = perform { request("/google/connections/$id/disconnect", JSONObject()); refresh(true) }
     fun rename(id: String, label: String) = perform { request("/google/connections/$id/label", JSONObject().put("label", label)); refresh(true) }
     fun action(row: JSONObject, operation: String) = perform {

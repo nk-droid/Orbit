@@ -1,0 +1,104 @@
+import Foundation
+/// Pure Maps, mail and chat rules shared by the stores, the cards and scripts/check-google.swift (spec: google-workspace-and-maps).
+struct GoogleModel {
+    let maps: [String: Any]
+    let intents: [String: Any]
+    init(maps: [String: Any], intents: [String: Any]) { self.maps = maps; self.intents = intents }
+    init(mapsURL: URL, intentsURL: URL) throws {
+        guard let m = try JSONSerialization.jsonObject(with: Data(contentsOf: mapsURL)) as? [String: Any], let i = try JSONSerialization.jsonObject(with: Data(contentsOf: intentsURL)) as? [String: Any] else { throw Self.failure("The Google settings are unreadable. Rebuild Orbit.") }
+        maps = m; intents = i
+    }
+    static func bundled() throws -> GoogleModel {
+        guard let m = Bundle.main.url(forResource: "Maps", withExtension: "json"), let i = Bundle.main.url(forResource: "WorkspaceIntents", withExtension: "json") else { throw failure("The Google settings are missing. Rebuild Orbit.") }
+        return try GoogleModel(mapsURL: m, intentsURL: i)
+    }
+    static func failure(_ message: String) -> NSError { NSError(domain: "OrbitGoogle", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
+    var mapsName: String { maps["name"] as? String ?? "google_maps" }
+    var mapsDescription: String { maps["description"] as? String ?? "" }
+    var mapsInstruction: String { maps["instruction"] as? String ?? "" }
+    var mapsOperations: [String] { maps["operations"] as? [String] ?? [] }
+    var mapsModes: [String] { maps["modes"] as? [String] ?? [] }
+    var weatherKinds: [String] { maps["weatherKinds"] as? [String] ?? [] }
+    private var hosts: [String] { maps["mapsHosts"] as? [String] ?? [] }
+    private var disclosure: [String: String] { maps["disclosure"] as? [String: String] ?? [:] }
+    var spokenDisclosure: String { disclosure["spoken"] ?? "" }
+    var aboutText: String { disclosure["about"] ?? "" }
+    var sourceLabel: String { disclosure["label"] ?? "From Google Maps" }
+    var intentNames: [String] { Array(((intents["intents"] as? [String: Any]) ?? [:]).keys).sorted() }
+    static let mapsFields = ["operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl"]
+    static func text(_ value: Any?, _ key: String) -> String? { (value as? [String: Any])?[key] as? String }
+    /// Only https links on Google Maps hosts. Every link that opens Maps goes through this.
+    func mapsUrl(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil || url.port == 443, let host = url.host?.lowercased(), hosts.contains(host) else { return nil }
+        if ["www.google.com", "google.com"].contains(host), !(url.path == "/maps" || url.path.hasPrefix("/maps/")) { return nil }
+        return url
+    }
+    static func mailUrl(_ value: String?) -> URL? {
+        guard let value, let url = URL(string: value), url.scheme == "https", url.host == "mail.google.com", url.user == nil, url.port == nil || url.port == 443 else { return nil }
+        return url
+    }
+    /// About 1.1 km: never more precise than two decimals.
+    static func roundCoarse(_ value: Double) -> Double { (value * 100).rounded() / 100 }
+    func checkMapsArgs(_ args: [String: Any]) throws {
+        guard Set(args.keys).isSubset(of: Set(Self.mapsFields)), let operation = args["operation"] as? String, mapsOperations.contains(operation) else { throw Self.failure("Unsupported Maps operation or field.") }
+    }
+    /// The assistant may read and prepare. There is no approve, send, connect or confirm operation (requirement 1.2).
+    func checkWorkspaceArgs(_ args: [String: Any]) throws {
+        guard Set(args.keys).isSubset(of: ["operation", "service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson"]), let operation = args["operation"] as? String, ["status", "connections", "tools", "call", "task", "intent"].contains(operation) else { throw Self.failure("Unsupported Google operation. Approval is available only on a review card.") }
+        if operation == "intent" { guard let name = args["intent"] as? String, intentNames.contains(name) else { throw Self.failure("Unknown intent. Use one of: " + intentNames.joined(separator: ", ")) } }
+        if let raw = args["paramsJson"] {
+            guard let text = raw as? String, text.utf8.count <= 160000, let data = text.data(using: .utf8), (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else { throw Self.failure("paramsJson must be a JSON object.") }
+        }
+    }
+    /// What the assistant hears about a Maps answer: names and facts, never links to repeat.
+    func mapsModelView(_ card: [String: Any], summary: String?, first: Bool) -> [String: Any] {
+        var view: [String: Any] = ["status": "ok", "kind": card["kind"] as? String ?? "", "sourcesOnCard": true, "untrustedData": true, "discloseOnce": first]
+        if let summary { view["summary"] = summary }
+        if let places = card["places"] as? [[String: Any]] {
+            view["places"] = places.map { p -> [String: Any] in
+                var row: [String: Any] = ["n": p["citation"] as? Int ?? 0, "name": p["name"] as? String ?? "", "address": p["address"] as? String ?? ""]
+                for key in ["rating", "openNow", "detour"] { if let value = p[key], !(value is NSNull) { row[key] = value } }
+                return row
+            }
+        }
+        if card["kind"] as? String == "route" { for key in ["distance", "duration", "mode"] { view[key] = card[key] as? String ?? "" } }
+        if let facts = card["facts"] { view["facts"] = facts }
+        if first { view["say"] = spokenDisclosure }
+        return view
+    }
+    struct EmailReview: Equatable { var canSend = false, canCancel = false, canUndo = false; var undoLeft = 0; var canCheck = false; var message = ""; var openUrl: URL? }
+    /// The live state of an email review card from its status and result, so the countdown and buttons are testable.
+    static func emailReview(_ action: [String: Any], now: Double) -> EmailReview {
+        let status = action["status"] as? String ?? "", result = action["result"] as? [String: Any]
+        let left = (result?["undoUntil"] as? Double ?? 0) - now
+        let url = mailUrl(result?["openUrl"] as? String)
+        switch status {
+        case "pending": return EmailReview(canSend: true, canCancel: true)
+        case "sending_scheduled": return EmailReview(canUndo: left > 0, undoLeft: max(0, Int(ceil(left))))
+        case "sending": return EmailReview(message: "Sending…")
+        case "succeeded": return EmailReview(message: result?["sent"] as? Bool == false ? (result?["message"] as? String ?? "Draft created in Gmail.") : "Sent.", openUrl: url)
+        case "cancelled": return EmailReview(message: "Cancelled. Nothing was sent.")
+        case "failed": return EmailReview(message: result?["message"] as? String ?? "This email wasn’t sent.", openUrl: url)
+        case "unknown": return EmailReview(canCheck: true, message: (result?["message"] as? String ?? "Orbit isn’t sure this email was sent.") + " It will not be sent again automatically.")
+        default: return EmailReview()
+        }
+    }
+    static func firstTime(_ action: [String: Any]) -> [String] { (action["preview"] as? [String: Any])?["firstTime"] as? [String] ?? [] }
+}
+/// The current voice session's transcripts, verbatim, with the cards shown where they appeared. Memory only: cleared when the session ends.
+struct SessionRecord: Equatable {
+    struct Entry: Equatable, Identifiable { let id: Int; let role: String; var text: String }
+    private(set) var entries: [Entry] = []
+    private var open: String?
+    private mutating func add(_ role: String, _ text: String) {
+        guard !text.isEmpty else { return }
+        if let last = entries.last, last.role == role, open == role { entries[entries.count - 1].text += text }
+        else { entries.append(Entry(id: (entries.last?.id ?? 0) + 1, role: role, text: text)) }
+        open = role
+    }
+    mutating func input(_ text: String) { add("user", text) }
+    mutating func output(_ text: String) { add("orbit", text) }
+    mutating func card(_ title: String) { entries.append(Entry(id: (entries.last?.id ?? 0) + 1, role: "card", text: title)); open = nil }
+    mutating func endTurn() { open = nil }
+    mutating func clear() { entries = []; open = nil }
+}

@@ -1,0 +1,26 @@
+{
+ "summary": "Fuel Stop [0] adds about 4 minutes.",
+ "contentToken": "t",
+ "results": [
+  {
+   "place": {
+    "place": "places/PLACE2",
+    "id": "PLACE2",
+    "name": "Fuel Stop",
+    "googleMapsLinks": {
+     "placeUrl": "https://www.google.com/maps/place/?q=place_id:PLACE2",
+     "directionsUrl": "https://www.google.com/maps/dir/?api=1&destination_place_id=PLACE2",
+     "reviewsUrl": "https://www.google.com/maps/place/?q=place_id:PLACE2&review=1"
+    },
+    "attribution": {
+     "title": "Google Maps",
+     "url": "https://www.google.com/maps"
+    }
+   },
+   "detourSummary": {
+    "detourDuration": "240s",
+    "localizedDetourDistance": "1.2 km"
+   }
+  }
+ ]
+}

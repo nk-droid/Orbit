@@ -31,6 +31,8 @@ struct OrbitTaskCard: Identifiable {
     var workspace: [String: Any]?
     var status: String?; var nextOffset: Int?; var includeHistory = false
     var workflowRef: String?
+    var taskRef: String?
+    var data: [String: Any]?
 }
 /// What the deck UI needs besides the cards: the pending undo and the last notice.
 struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var text = "" }
@@ -159,6 +161,19 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
         let id = type == "list" ? "workflows" : "workflow-\(type):\(ref)"
         guard !guarded(id, explicit) else { return }
         upsert(OrbitTaskCard(id: id, kind: type == "list" ? "workflows" : type == "draft" ? "workflow_draft" : "workflow_run", title: String(title.prefix(120)), status: status, workflowRef: ref), explicit: explicit)
+    }
+    /// Projected only from authenticated /api/tasks checkpoints; the assistant can't create this kind.
+    func recordTask(_ task: [String: Any], explicit: Bool = false) {
+        guard let ref = task["id"] as? String else { return }
+        let id = "task:\(ref)"
+        guard !guarded(id, explicit) else { return }
+        upsert(OrbitTaskCard(id: id, kind: "task", title: String((task["title"] as? String ?? "Task").prefix(120)), status: task["status"] as? String, taskRef: ref), explicit: explicit)
+    }
+    private var googleCards = 0
+    /// Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the assistant can't create these kinds.
+    func recordGoogle(kind: String, title: String, data: [String: Any]) {
+        googleCards += 1
+        upsert(OrbitTaskCard(id: "google:\(kind):\(googleCards)", kind: kind, title: String(title.prefix(120)), data: data), explicit: true)
     }
     func recordReminder(_ args: [String: Any], _ result: [String: Any], _ reminders: ReminderStore, explicit: Bool = true) {
         if args["action"] as? String == "clock" { return }
