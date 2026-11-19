@@ -9,7 +9,7 @@ The user asks Orbit to do something on a website, for example "Find the opening 
 
 ## 2. Current behaviour (verified in code)
 
-Today `open_chrome` **launches** a browser. It cannot read or control pages on any platform. `docs/browser-actions.md` lists "Read pages/history, close/reorder tabs, click forms" as unavailable everywhere.
+Today `open_chrome` **launches** a browser. It cannot read or control pages on any platform. `docs/integrations/browser-actions.md` lists "Read pages/history, close/reorder tabs, click forms" as unavailable everywhere.
 
 | Platform | Mechanism | Code | Capabilities |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ flowchart LR
 - `TaskCardStore` on each client.
 - The existing `open_chrome` for hand-off to the user's own browser.
 
-No existing component is replaced. `docs/browser-actions.md` is updated, because it currently says FastAPI never drives browsers.
+No existing component is replaced. `docs/integrations/browser-actions.md` is updated, because it currently says FastAPI never drives browsers.
 
 ## 5. Playwright MCP process configuration
 

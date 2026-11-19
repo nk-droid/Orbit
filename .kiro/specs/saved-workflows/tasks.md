@@ -143,8 +143,8 @@ Ordering rule: every task depends only on earlier tasks. The adapter interface a
 ## Phase 4: Docs and acceptance
 
 - [x] 21. Documentation
-  - Add `docs/workflows.md`: concepts, saving, running, adapters, approvals, private values, the ledger, limits, how to add an adapter, and site terms.
-  - Add the workflow routes to `docs/api.md`.
+  - Add `docs/features/workflows.md`: concepts, saving, running, adapters, approvals, private values, the ledger, limits, how to add an adapter, and site terms.
+  - Add the workflow routes to `docs/architecture/api.md`.
   - Update `README.md` and `.kiro/steering/product.md`.
 - [ ] 22. Manual acceptance on all three platforms
   - The six examples from design §1 that slice 1 supports.

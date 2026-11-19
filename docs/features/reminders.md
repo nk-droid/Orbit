@@ -1,6 +1,8 @@
 # Reminders
 
-Times are resolved in the current device timezone, saved as UTC timestamps with millisecond precision, and converted to the viewing device's local time. See [device time and UTC storage](timekeeping.md) for examples, assistant input, migration, and daylight-saving handling.
+[Documentation index](../README.md)
+
+Times are resolved in the current device timezone, saved as UTC timestamps with millisecond precision, and converted to the viewing device's local time. See [device time and UTC storage](../architecture/timekeeping.md) for examples, assistant input, migration, and daylight-saving handling.
 
 Orbit now supports one-time reminders on web, native Kotlin Android, and native SwiftUI macOS. Use the same verified Orbit account on each client and run the shared FastAPI backend for sync. No Google Calendar connection or additional Firebase database setup is needed.
 
@@ -88,7 +90,7 @@ The backend verifies Firebase ID-token signatures, project, identity, time claim
 
 `shared/config/service.json` defines each client’s API base. Web `/api` proxies to localhost:8000 through Vite. Android and macOS default to `http://127.0.0.1:8000/api`; `run-android.sh` uses `adb reverse tcp:8000 tcp:8000` over USB. For independent phone use, deploy the same backend over HTTPS, update the URL, and rebuild. The phone’s `127.0.0.1` is otherwise the phone itself. Production web hosting must route `/api` to FastAPI. Live audio still goes directly to Firebase, independently of this backend.
 
-The public API and request examples are in [API](api.md). Tool instructions are shared in `shared/config/reminder-tool.json`; declarations use each Firebase SDK’s native schema API. Only reminder tools are connected. Calendar, Gmail, and other provider integrations remain separate work.
+The public API and request examples are in [API](../architecture/api.md). Tool instructions are shared in `shared/config/reminder-tool.json`; declarations use each Firebase SDK’s native schema API. Only reminder tools are connected. Calendar, Gmail, and other provider integrations remain separate work.
 
 ## Verification and remaining scope
 

@@ -1,5 +1,7 @@
 # Device time and UTC storage
 
+[Documentation index](../README.md)
+
 Orbit uses the current operating-system/browser timezone and clock. It does not infer a timezone from the server, Firebase account, locale, city, or an existing reminder. Web reads the browser's timezone; Android reads `ZoneId.systemDefault()`; macOS uses `TimeZone.autoupdatingCurrent`.
 
 Reminder `dueAt`, `createdAt`, and `updatedAt` are persisted and returned as **UTC RFC 3339 strings with exactly three millisecond digits**:

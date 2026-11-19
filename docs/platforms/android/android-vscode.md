@@ -1,5 +1,7 @@
 # Android from VS Code on the Mac
 
+[Documentation index](../../README.md)
+
 The current app includes account onboarding and Firebase Live voice. Firebase Auth 25 requires Kotlin 2.4 metadata, so the project now uses the Kotlin/Compose compiler 2.4.21 with AGP’s built-in Kotlin support. Gradle, the Android SDK, and the existing memory limits are preserved.
 
 Use VS Code to edit, the command-line Android SDK and Gradle to build, and the physical S23 FE to run the app. Android Studio and an emulator are optional. This avoids running their processes; compilation still uses temporary memory and disk caches. [Android command-line tools](https://developer.android.com/tools), [command-line builds](https://developer.android.com/build/building-cmdline).
@@ -27,7 +29,7 @@ flowchart TD
     Reverse --> Launch["Launch Orbit MainActivity"]
 ```
 
-Port forwarding allows native reminder/Google requests to reach FastAPI running on the Mac. It does not start FastAPI and does not relay Gemini Live audio. See [the system overview](flows.md#system-overview) and [backend routes](api.md#protected-request-flow).
+Port forwarding allows native reminder/Google requests to reach FastAPI running on the Mac. It does not start FastAPI and does not relay Gemini Live audio. See [the system overview](../../architecture/flows.md#system-overview) and [backend routes](../../architecture/api.md#protected-request-flow).
 
 ## 1. Install only the SDK tools
 
@@ -128,7 +130,7 @@ For later sessions, enable Wireless debugging and check `adb devices`. If automa
 
 Open the **`orbit` folder** in VS Code using **File → Open Folder**. That makes `orbit/.vscode/tasks.json` available; opening only the parent hackathon folder will not load these folder tasks.
 
-Firebase SDK configuration and a registered App Check development token are already present on this Mac. On another checkout, complete [Firebase setup](running.md#firebase-setup) first. FastAPI does not need to run for Live voice.
+Firebase SDK configuration and a registered App Check development token are already present on this Mac. On another checkout, complete [Firebase setup](../../getting-started/running.md#firebase-setup) first. FastAPI does not need to run for Live voice.
 
 Choose **Terminal → Run Task → Orbit: Android run on phone (USB or Wi-Fi)**. The task builds the debug APK, installs it on the connected phone, forwards port 8000 over adb, and opens Orbit. It opens Orbit’s account flow. Sign up or sign in and verify your email; the assistant opens directly. Then tap Orbit/the microphone, allow access, and speak to Gemini Live through Firebase AI Logic. Orbit plays a spoken response and shows the latest response transcript. Backgrounding stops voice by default. Enable **Account and controls → Background conversation** to continue while switching apps, or **Hey Orbit · local wake phrase** for on-device activation. See [background voice and wake setup](android-background-voice.md). Losing Live audio focus stops all listening.
 

@@ -1,5 +1,7 @@
 # Google Workspace in Orbit
 
+[Documentation index](../README.md)
+
 Orbit now has a shared Google MCP gateway for Gmail, Google Chat, Google Calendar, Google Docs, and Google Sheets. Web, Kotlin Android, and native macOS use the same authenticated backend. Both typed requests and Firebase AI Logic Live voice can discover tools, read data, and prepare writes. Credentials and Google project configuration are deliberately left for later; no Google account or project was configured by this change.
 
 ## What is available
@@ -170,7 +172,7 @@ OAuth publishing is still Google's publishing process. Orbit signup itself is op
 
 `google_workspace` is declared to Firebase Live on all three clients. Operations are `status`, `connections`, `tools`, `call`, and `task`. Services are `gmail`, `chat`, `calendar`, `docs`, and `sheets`. For discovery, request `tools` with `toolName` to obtain that tool's actual `inputSchema`; a catalog without `toolName` returns names/descriptions/classification. `call` passes a JSON object string in `argumentsJson`. `task` takes a returned `taskId` and only reads its status.
 
-There is **no model operation to approve, confirm, connect, or disconnect**. Those are locally registered UI actions. Google cards are projected from authenticated results; `show_task_card` accepts only presentation notes/checklists/charts and cannot forge trusted Google result cards or buttons. See [the API reference](api.md).
+There is **no model operation to approve, confirm, connect, or disconnect**. Those are locally registered UI actions. Google cards are projected from authenticated results; `show_task_card` accepts only presentation notes/checklists/charts and cannot forge trusted Google result cards or buttons. See [the API reference](../architecture/api.md).
 
 ## Validation and remaining acceptance
 

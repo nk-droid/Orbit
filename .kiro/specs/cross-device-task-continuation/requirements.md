@@ -154,7 +154,7 @@ Derived from `design.md` (design-first). The first vertical slice is the `remind
 
 8.3 Each client's test suite SHALL replay the shared contract fixture `shared/fixtures/task-contract.json` and the transition fixture `shared/fixtures/task-transitions.json`, and SHALL produce the same parsed status, indicators and outbox decisions.
 
-8.4 WHERE a platform cannot support a behaviour (for example, background polling on web), THE client SHALL say so in the UI, and the behaviour SHALL be listed in `docs/task-continuation.md`.
+8.4 WHERE a platform cannot support a behaviour (for example, background polling on web), THE client SHALL say so in the UI, and the behaviour SHALL be listed in `docs/features/task-continuation.md`.
 
 8.5 WHEN a created reminder step succeeds, THE existing reminder store on every client SHALL show the reminder after its next sync, without a separate task-specific reminder path.
 

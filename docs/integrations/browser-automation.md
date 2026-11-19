@@ -1,13 +1,17 @@
 # Browser automation (`browse_web`)
 
+[Documentation index](../README.md)
+
 Orbit can look things up and act on public websites for you, in a browser that runs on the Orbit server. On this Mac that is the same machine as the backend. The browser is driven by [Playwright MCP](https://github.com/microsoft/playwright-mcp), pinned to version 0.0.86. It's available from web, Android and macOS through the backend.
 
 It is **not** your Chrome:
+
 - It starts signed out, with an in-memory profile.
 - It can't see your tabs, cookies, passwords or history.
 - To open a page in your own browser, use **Open this page in my browser** on the card, which uses the existing `open_chrome` path.
 
 Try:
+
 - "Open example.org and tell me what it says."
 - "Search the Python docs for asyncio timeouts and open the first result."
 - "Click More information." This shows an approval card first.
@@ -26,7 +30,7 @@ sequenceDiagram
   B->>P: browser_navigate → browser_snapshot → screenshot
   P->>X: every request (redirects included)
   X-->>P: public addresses only
-  B-->>C: page text (untrusted) to the model; screenshot to the card
+  B-->>C: page text (untrusted) to the model, screenshot to the card
   C->>B: browse_web click (ref from snapshot)
   B-->>C: approval_required (bound to URL + element line)
   U->>C: Approve on the card
@@ -103,4 +107,4 @@ A pending approval can be approved from any of your signed-in devices. It runs o
 | Web | `npm run test:browser-session` |
 | Android | `./gradlew testDebugUnitTest` (`BrowserSessionContractTest`) |
 | macOS | `swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session && .cache/check-browser-session` |
-| Everything affected by your changes | `python3 scripts/regression.py` (see [running](running.md#regression-checks)) |
+| Everything affected by your changes | `python3 scripts/regression.py` (see [running](../getting-started/running.md#regression-checks)) |

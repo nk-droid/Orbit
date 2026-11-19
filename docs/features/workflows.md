@@ -1,5 +1,7 @@
 # Saved workflows
 
+[Documentation index](../README.md)
+
 Do a task once with Orbit, save it as a workflow, then run it again with one command ("run my weekly applications", "check the prices"). Workflows are generic: any mix of browser steps, reminders, cards, device steps and (when configured) Google calls.
 
 Spec: `.kiro/specs/saved-workflows/` (revision 2, decisions D1–D9 in design §15).

@@ -1,5 +1,7 @@
 # Task continuation across devices
 
+[Documentation index](../README.md)
+
 Start a plan on one Orbit device and finish it on another. A task is saved on the Orbit server, so approvals, results and progress are the same on web, Android and macOS. The first task kind is a **reminder plan**: a short list of checklist steps and reminders. Spec: `.kiro/specs/cross-device-task-continuation/`.
 
 ## How it works
@@ -62,7 +64,7 @@ Device names, online state and "this device" come from the latest server respons
 - Device-local actions (such as opening Chrome on a Mac from a phone) are not part of this feature.
 
 ## Endpoints
-See [API](api.md#devices-and-tasks). Tool definition and shared labels: `shared/config/task-tool.json`.
+See [API](../architecture/api.md#devices-and-tasks). Tool definition and shared labels: `shared/config/task-tool.json`.
 
 ## Testing
 | Layer | Command |

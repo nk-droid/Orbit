@@ -1,5 +1,7 @@
 # Orbit backend API
 
+[Documentation index](../README.md)
+
 FastAPI is the shared service for account-owned reminders and Google Workspace integrations. Live voice inference runs directly through the Firebase AI Logic SDK in each client; FastAPI does not relay audio. Voice itself works independently; reminder sync requires FastAPI.
 
 ## Protected request flow
@@ -72,11 +74,11 @@ Generate fresh UUIDs for the operation and new reminder. Retry a lost response w
 
 Updates use the existing reminder ID and its current revision. `edit` accepts title/dueAt/timezone; `snooze` requires dueAt and optionally timezone; `complete`, `cancel`, and `reopen` accept no editable fields. Every successful change increments revision. A changed due instant or reactivation increments dueVersion, which identifies notification occurrences independently of title edits. A stale revision returns 409 with `detail.message` and `detail.current`. A missing or differently owned reminder returns 404. Invalid UUIDs, naive dates, unsupported IANA zones, blank titles, unknown fields, and invalid action bodies return 422. Past due instants are accepted so delayed offline operations can reconcile; clients show them as overdue.
 
-Data is in `backend/.data/orbit.sqlite3` by default (`ORBIT_DB_PATH` overrides it). The private directory is ignored by version control. Use one shared backend with persistent local storage for this version; multiple independently deployed SQLite replicas would have separate data. No server-side notification worker or Firebase database is provisioned. See [reminders](reminders.md) for client scheduling and offline behavior.
+Data is in `backend/.data/orbit.sqlite3` by default (`ORBIT_DB_PATH` overrides it). The private directory is ignored by version control. Use one shared backend with persistent local storage for this version; multiple independently deployed SQLite replicas would have separate data. No server-side notification worker or Firebase database is provisioned. See [reminders](../features/reminders.md) for client scheduling and offline behavior.
 
 ## Google connections and remote MCP tools
 
-All endpoints below require the same verified Firebase bearer token. Responses contain only the current UID's records; a supplied UID cannot override that owner. Requests forbid extra fields. Google access/refresh tokens and OAuth secrets are never returned. See [Google Workspace](google-workspace.md) for configuration and limitations.
+All endpoints below require the same verified Firebase bearer token. Responses contain only the current UID's records; a supplied UID cannot override that owner. Requests forbid extra fields. Google access/refresh tokens and OAuth secrets are never returned. See [Google Workspace](../integrations/google-workspace.md) for configuration and limitations.
 
 | Endpoint | Request / result |
 | --- | --- |
@@ -91,7 +93,7 @@ All endpoints below require the same verified Firebase bearer token. Responses c
 | `POST /api/workspace/actions/{id}/approve` | `{digest}` from the exact displayed review; UI only |
 | `POST /api/workspace/actions/{id}/check` | `{}`; one Gmail check for a send whose outcome is `unknown`; returns the updated action |
 | `POST /api/google/disclosure` | `{version}`; records that this user accepted the current Google content notice. Status responses include `disclosure` |
-| `POST /api/maps/tool` | `{operation: places|route|along_route|weather, operationId, params, nearMe?: {lat, lng}}` → `{card, summary}`; needs `ORBIT_MAPS_API_KEY`; 60/hour, 300/day per account. See [Google Maps](google-maps.md) |
+| `POST /api/maps/tool` | `{operation: places|route|along_route|weather, operationId, params, nearMe?: {lat, lng}}` → `{card, summary}`; needs `ORBIT_MAPS_API_KEY`; 60/hour, 300/day per account. See [Google Maps](../integrations/google-maps.md) |
 | `POST /api/workspace/actions/{id}/cancel` | `{}`; cancels pending reviews, or declines a waiting provider confirmation |
 | `POST /api/workspace/actions/{id}/confirm` | `{challengeId, choice: accept/decline/cancel, content?: object}` from the current provider form; UI only |
 
@@ -120,7 +122,7 @@ Missing configuration returns explicit `configured:false` for status and HTTP 50
 
 ## Browser automation
 
-All of these routes require the same verified Firebase bearer token and return `Cache-Control: no-store`. They operate only on the caller's own session and actions; another account gets 404. See [browser automation](browser-automation.md) for behaviour and safety.
+All of these routes require the same verified Firebase bearer token and return `Cache-Control: no-store`. They operate only on the caller's own session and actions; another account gets 404. See [browser automation](../integrations/browser-automation.md) for behaviour and safety.
 
 | Endpoint | Request / result |
 | --- | --- |
@@ -149,7 +151,7 @@ Workflow review batches (created by workflow runs for form fields; card only):
 
 ## Saved workflows
 
-Same authentication, ownership (404 for other accounts) and `no-store` rules. See [saved workflows](workflows.md). Errors are `{detail: {code, message, …}}`.
+Same authentication, ownership (404 for other accounts) and `no-store` rules. See [saved workflows](../features/workflows.md). Errors are `{detail: {code, message, …}}`.
 
 | Endpoint | Request / result | Who |
 | --- | --- | --- |
@@ -182,7 +184,7 @@ Same authentication, ownership (404 for other accounts) and `no-store` rules. Se
 "Card" routes aren't exposed through the assistant's `workflows` tool on any client; the backend also enforces the assistant/card split where it matters (private values, approval marks, saving needs the reviewed digest).
 
 ## Devices and tasks
-Cross-device tasks need a Firebase bearer token **and** an `X-Orbit-Device: <deviceId>.<secret>` header from `POST /api/devices/register`. Responses use `Cache-Control: no-store`. See [task continuation](task-continuation.md) for behavior and [`shared/schemas`](../shared/schemas) (`device`, `task`, `task-event`, `task-command`) for the shapes; `shared/fixtures/task-contract.json` records real responses.
+Cross-device tasks need a Firebase bearer token **and** an `X-Orbit-Device: <deviceId>.<secret>` header from `POST /api/devices/register`. Responses use `Cache-Control: no-store`. See [task continuation](../features/task-continuation.md) for behavior and [`shared/schemas`](../../shared/schemas) (`device`, `task`, `task-event`, `task-command`) for the shapes; `shared/fixtures/task-contract.json` records real responses.
 
 `POST /api/tasks/commands` takes `{commandId, taskId, type, expectedRevision, payload, source}` and returns `{task, events, replayed}`. A repeated `commandId` with the same body returns the original response with `replayed: true`; with a different body it is `409 command_reused`. Errors are `{"detail": {"code", "message", "current"?}}`:
 

@@ -1,5 +1,7 @@
 # Run Orbit
 
+[Documentation index](../README.md)
+
 Orbit has React web and native SwiftUI macOS clients on the MacBook Air, and a Kotlin Android client for the S23 FE. All three use Firebase AI Logic Live for cloud voice. FastAPI stores and syncs account-owned reminders; it does not relay Live audio and does not need to run for voice. Start `./scripts/run-backend.sh` for reminder sync. All clients must reach this same backend; its local SQLite database is durable between restarts.
 
 ## Sign up and sign in
@@ -32,7 +34,7 @@ Run `./scripts/run-backend.sh` from `orbit/`. The default database is `backend/.
 
 Client endpoints are in `shared/config/service.json`. Web uses `/api` with the Vite development proxy to port 8000; production hosting must proxy `/api` to the deployed FastAPI server. Native apps default to `http://127.0.0.1:8000/api`. The Android runner forwards port 8000 over USB. Without USB, configure a reachable backend URL and rebuild; production must use HTTPS. Native builds bundle configuration, so rebuild after changing it. The local backend on the Mac must stay running for the phone to sync.
 
-Type or say a reminder request on the single assistant screen. The overflow menu enables notifications; Android offers optional precise timing access. Saved reminders do not require Calendar or Google account connections. Natural-language requests need internet. Pending operations remain cached offline, and conflicts appear inline. See [reminder behavior and limits](reminders.md).
+Type or say a reminder request on the single assistant screen. The overflow menu enables notifications; Android offers optional precise timing access. Saved reminders do not require Calendar or Google account connections. Natural-language requests need internet. Pending operations remain cached offline, and conflicts appear inline. See [reminder behavior and limits](../features/reminders.md).
 
 ## Web
 
@@ -74,7 +76,7 @@ The development build uses the registered App Check debug provider with fresh li
 
 ## Android from VS Code
 
-The command-line SDK, Java, Gradle wrapper, and VS Code tasks are configured on this Mac. Android Studio and an emulator are optional. Open `orbit` as the VS Code folder so its tasks are available; follow [the Android guide](android-vscode.md) for USB authorization, Wi-Fi pairing, and SDK details.
+The command-line SDK, Java, Gradle wrapper, and VS Code tasks are configured on this Mac. Android Studio and an emulator are optional. Open `orbit` as the VS Code folder so its tasks are available; follow [the Android guide](../platforms/android/android-vscode.md) for USB authorization, Wi-Fi pairing, and SDK details.
 
 ```sh
 cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
@@ -84,11 +86,11 @@ cd "/Users/nidhishkumar/Personal/hackathons/BuildHybridAI 2026/orbit"
 
 The first command builds without a phone. The second builds, installs, and opens Orbit on one connected authorized device over USB or Wi-Fi. `ANDROID_SERIAL=YOUR_SERIAL ./scripts/run-android.sh` selects a device using its identifier from `adb devices -l` when more than one is attached. The APK is written to `frontends/android/app/build/outputs/apk/debug/app-debug.apk`.
 
-Type directly with the microphone off, or tap Orbit/the microphone, allow capture, and speak. The Firebase Live SDK handles model transport. Orbit separately manages 16 kHz capture, 24 kHz output, interruption, and playback-driven states. The latest output transcript appears below the mark. Backgrounding ends voice by default. Enable **Account and controls → Background conversation** to keep the current session active through a microphone foreground service with a Stop notification. **Hey Orbit · local wake phrase** also provides offline wake detection. Losing Live audio focus ends all listening. See [Android background voice](android-background-voice.md) for usage, permissions, model size, and lifecycle behavior.
+Type directly with the microphone off, or tap Orbit/the microphone, allow capture, and speak. The Firebase Live SDK handles model transport. Orbit separately manages 16 kHz capture, 24 kHz output, interruption, and playback-driven states. The latest output transcript appears below the mark. Backgrounding ends voice by default. Enable **Account and controls → Background conversation** to keep the current session active through a microphone foreground service with a Stop notification. **Hey Orbit · local wake phrase** also provides offline wake detection. Losing Live audio focus ends all listening. See [Android background voice](../platforms/android/android-background-voice.md) for usage, permissions, model size, and lifecycle behavior.
 
 The default SDK root is `$HOME/Library/Android/sdk`; the runner detects it automatically. `source ~/.zshrc` also enables `adb` and `sdkmanager` in an existing terminal. adb reverse port forwarding remains available over USB or Wi-Fi for backend features; Live voice uses the phone's internet connection directly.
 
-The S23 FE previously rejected installation for insufficient internal storage. Free some storage on the phone before retrying; around 2 GB free is a practical headroom target. The launcher reports that error and stops before opening the app. See [installation troubleshooting](android-vscode.md#installation-fails-with-insufficient-storage). No phone data was removed during diagnosis. The debug build uses a registered local App Check debug token; a public Android release needs Play Integrity registration and release signing.
+The S23 FE previously rejected installation for insufficient internal storage. Free some storage on the phone before retrying; around 2 GB free is a practical headroom target. The launcher reports that error and stops before opening the app. See [installation troubleshooting](../platforms/android/android-vscode.md#installation-fails-with-insufficient-storage). No phone data was removed during diagnosis. The debug build uses a registered local App Check debug token; a public Android release needs Play Integrity registration and release signing.
 
 ## Shared backend
 
@@ -98,7 +100,7 @@ uv sync --extra dev
 uv run uvicorn orbit.main:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Health is at [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health); [API docs](http://127.0.0.1:8000/docs) show implemented endpoints. The echo route is removed. Account-owned reminder routes are implemented. Provider integrations, persistent conversation history, and workflows remain planned. The new `GET /api/me` identity endpoint verifies Firebase ID tokens and requires a verified email. Private integration and stored-data APIs must use that identity and enforce ownership. See [the backend API](api.md).
+Health is at [http://127.0.0.1:8000/api/health](http://127.0.0.1:8000/api/health); [API docs](http://127.0.0.1:8000/docs) show implemented endpoints. The echo route is removed. Account-owned reminder routes are implemented. Provider integrations, persistent conversation history, and workflows remain planned. The new `GET /api/me` identity endpoint verifies Firebase ID tokens and requires a verified email. Private integration and stored-data APIs must use that identity and enforce ownership. See [the backend API](../architecture/api.md).
 
 ## Troubleshooting
 
@@ -120,15 +122,15 @@ All three clients have compiled with Firebase Live. The cloud audio-to-audio pro
 
 Debug Mac builds log frame counts, signal peaks, and whether response/transcript parts arrived to the `com.orbit.macos` / `LiveVoice` logging category. These diagnostic messages do not contain audio, conversation text, or credentials.
 
-There is no persistent conversation history yet. Native transcripts are bounded in memory and reset when a new session starts; all clients show only the latest response caption. Google accounts are not preconnected. After backend configuration, users can connect several Google accounts and use Gmail, Chat, Calendar, Docs, and Sheets through the shared MCP gateway with explicit write review. Slack remains planned. The model also manages Orbit reminders through the authenticated reminder tool. See [Google Workspace](google-workspace.md). App code does not save audio; cloud processing follows the selected Firebase/Gemini service's terms and configuration.
+There is no persistent conversation history yet. Native transcripts are bounded in memory and reset when a new session starts; all clients show only the latest response caption. Google accounts are not preconnected. After backend configuration, users can connect several Google accounts and use Gmail, Chat, Calendar, Docs, and Sheets through the shared MCP gateway with explicit write review. Slack remains planned. The model also manages Orbit reminders through the authenticated reminder tool. See [Google Workspace](../integrations/google-workspace.md). App code does not save audio; cloud processing follows the selected Firebase/Gemini service's terms and configuration.
 
 Quit the Mac app with **Cmd+Q**. Stop Vite and FastAPI with **Ctrl+C**. No client owns the backend process.
 
-The single-screen interaction and runtime states are described in [assistant behavior](assistant.md). `--check-typed` verifies actual native typed input from idle, spoken PCM, transcript, and disabled microphone capture with diagnostic playback muted.
+The single-screen interaction and runtime states are described in [assistant behavior](../features/assistant.md). `--check-typed` verifies actual native typed input from idle, spoken PCM, transcript, and disabled microphone capture with diagnostic playback muted.
 
 ## Google MCP configuration
 
-The three clients compile without Google OAuth credentials. Run the backend for account/task cards; before configuration they show an explicit unavailable state. Add the backend-only environment and web OAuth client later using [Google Workspace setup](google-workspace.md#server-configuration-when-ready). Google's preview program, API enablement, AI-agent OAuth client setting, and Chat configuration are separate from the existing Firebase setup.
+The three clients compile without Google OAuth credentials. Run the backend for account/task cards; before configuration they show an explicit unavailable state. Add the backend-only environment and web OAuth client later using [Google Workspace setup](../integrations/google-workspace.md#server-configuration-when-ready). Google's preview program, API enablement, AI-agent OAuth client setting, and Chat configuration are separate from the existing Firebase setup.
 
 Use one backend process. A native app's browser callback must reach the same backend; Android USB development needs `adb reverse tcp:8000 tcp:8000`, while other devices need a reachable HTTPS callback and matching registered redirect. No Android Studio installation is needed. Do not copy the OAuth client secret or encryption key into any frontend.
 

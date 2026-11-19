@@ -1,5 +1,7 @@
 # Contextual task cards
 
+[Documentation index](../README.md)
+
 Orbit keeps one assistant screen. Task cards appear below its mark when a request benefits from structured content; the input bar stays available. The mark becomes smaller while cards are visible. Dismissing or clearing cards restores the quiet layout. There are no new feature tabs.
 
 Try typing or saying:
@@ -92,7 +94,7 @@ Web keeps covered cards mounted. Android and macOS render covered cards as strip
 
 The model cannot provide reminder/Google action IDs, action handlers, trusted status badges, raw HTML, executable links, or arbitrary buttons in a presentation request. All strings are rendered as text. Reminder cards are projected by client code from actual owned tool results, not from generated card payloads. Successful tool-call IDs are deduplicated by the Live controller, so replaying a call does not append duplicate cards. Updates to one reminder reuse its card.
 
-The client renderers are `TaskCards.tsx`, `TaskCardsView.swift`, and `TaskCards.kt`; each has a small card store and trusted internal card kinds. Add future service cards through an explicit trusted result adapter plus a native renderer and locally registered actions. Calendar, Gmail, Google Chat, Docs, and Sheets are implemented through the separate [Google Workspace gateway](google-workspace.md), which supplies trusted provider cards. Slack and Maps remain planned. Chrome uses its separate [local browser-action flow](browser-actions.md#browser-request-flow). Do not present a generated plan as evidence that one of those services was queried or changed.
+The client renderers are `TaskCards.tsx`, `TaskCardsView.swift`, and `TaskCards.kt`; each has a small card store and trusted internal card kinds. Add future service cards through an explicit trusted result adapter plus a native renderer and locally registered actions. Calendar, Gmail, Google Chat, Docs, and Sheets are implemented through the separate [Google Workspace gateway](../integrations/google-workspace.md), which supplies trusted provider cards. Slack and Maps remain planned. Chrome uses its separate [local browser-action flow](../integrations/browser-actions.md#browser-request-flow). Do not present a generated plan as evidence that one of those services was queried or changed.
 
 ## Validation
 

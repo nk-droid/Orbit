@@ -68,7 +68,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
   - _Requirements: 6.4_
 
 - [x] 10. Documentation
-  - Update `docs/task-cards.md` (layout, overlap, pop-open, orb position by class), `docs/interface.md` and `.kiro/steering/product.md`. Copy `shared/config/card-layout.json` in `scripts/run-macos.sh` if macOS reads it from the bundle, and note the new fixture command in `.kiro/steering/tech.md`.
+  - Update `docs/features/task-cards.md` (layout, overlap, pop-open, orb position by class), `docs/architecture/interface.md` and `.kiro/steering/product.md`. Copy `shared/config/card-layout.json` in `scripts/run-macos.sh` if macOS reads it from the bundle, and note the new fixture command in `.kiro/steering/tech.md`.
   - _Requirements: all_
 
 - [ ] 11. Manual acceptance on all three platforms

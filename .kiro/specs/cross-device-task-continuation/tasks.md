@@ -226,8 +226,8 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 ## Phase 5: Cross-platform verification and docs
 
 - [x] 24. Documentation
-  - Add `docs/task-continuation.md`: the flow (copy the diagrams from the design), device indicators, offline behaviour, and platform limits (no push; no web background polling).
-  - Add the new endpoints to `docs/api.md`.
+  - Add `docs/features/task-continuation.md`: the flow (copy the diagrams from the design), device indicators, offline behaviour, and platform limits (no push; no web background polling).
+  - Add the new endpoints to `docs/architecture/api.md`.
   - Update the README feature list and `.kiro/steering/product.md`.
   - _Requirements: 8.4_
 
@@ -243,7 +243,7 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 ## Implementation notes
 - Tasks 1–16 and 18–24 are done. `python3 scripts/regression.py --all --real` passes on all suites.
 - **Task 17 (two-device web demo):** the automated stand-in is `npm run live:tasks` (`frontends/web/scripts/check-tasks-live.mjs`). It runs the real web `TaskStore` as two devices against the real FastAPI app through `backend/tests/task_server.py`, which replaces Firebase sign-in with `Bearer test-<uid>` (test launcher only, never imported by product code). It covers create and submit on one device, an offline approval on the other that is delivered once after reconnecting, reminders created once, indicators and completion. The same run with two Chrome profiles and a real Firebase account still needs a person, so task 17 stays open for that.
-- **Task 25 (manual acceptance):** the checklist is in `docs/task-continuation.md`; nothing on it has been run on a phone or a Mac yet.
+- **Task 25 (manual acceptance):** the checklist is in `docs/features/task-continuation.md`; nothing on it has been run on a phone or a Mac yet.
 - Changes from the design, all small:
   - `DeviceRef` gained `removed: boolean`, so clients can show "(removed)" without another lookup.
   - Clients replace a task with the whole checkpoint from each poll and don't merge individual events, so there is no half-updated copy to repair (requirement 3.4). The events endpoint exists and is tested but clients don't need it yet.

@@ -1,5 +1,7 @@
 # Orbit interface across three clients
 
+[Documentation index](../README.md)
+
 The visual reference is the existing app in `Personal/orbit/frontend`: `components/Orb.tsx`, `home/Home.tsx`, `home/Dock.tsx`, `stage/CardFrame.tsx`, and `styles/orbit.css` / `stage.css`. The new implementation carries that design into React web, Kotlin/Compose Android, and SwiftUI macOS.
 
 ## Shared visual language
@@ -26,9 +28,9 @@ The previous green/pastel surface now uses the original Orbit's dark visual iden
 | Account controls | Header account menu; Google control opens a card | Native dropdown; Google control opens a card | Native menu; Google control opens a card |
 | Fonts | Locally served WOFF2 | Bundled native TTF resources | App-scoped Core Text font registration |
 
-Cards sit in slots around the orb, which stays centered on big screens (see [layout and pop-open](task-cards.md#layout-and-pop-open)). Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
+Cards sit in slots around the orb, which stays centered on big screens (see [layout and pop-open](../features/task-cards.md#layout-and-pop-open)). Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
 
-On Android the account menu also offers **Background conversation**, **Hey Orbit · local wake phrase**, and **Stop all listening**; see [background voice](android-background-voice.md). The voice menu offers **Allow voice interruptions**. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](google-workspace.md).
+On Android the account menu also offers **Background conversation**, **Hey Orbit · local wake phrase**, and **Stop all listening**; see [background voice](../platforms/android/android-background-voice.md). The voice menu offers **Allow voice interruptions**. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](../integrations/google-workspace.md).
 
 ## Build and run
 
@@ -40,7 +42,7 @@ From `orbit/`, use the existing scripts:
 ./scripts/run-android.sh
 ```
 
-Use `--build-only` on a native script to compile without installing/opening. Android continues to work with the command-line SDK and VS Code. The same backend is used by all clients; start `./scripts/run-backend.sh` for reminders and Google account/task state. See [running](running.md) and [Android in VS Code](android-vscode.md).
+Use `--build-only` on a native script to compile without installing/opening. Android continues to work with the command-line SDK and VS Code. The same backend is used by all clients; start `./scripts/run-backend.sh` for reminders and Google account/task state. See [running](../getting-started/running.md) and [Android in VS Code](../platforms/android/android-vscode.md).
 
 A debug-only native Mac design preview can be opened after building:
 
@@ -54,4 +56,4 @@ Validation includes all three platform builds, existing web assistant/reminder/w
 
 ## Account and onboarding conversation
 
-Before the main assistant, account creation and integrations share a split layout: Orbit on the left, a minimal current question and input on the right. The welcome asks name, then email, then a manual secure password; each question replaces the previous one. Optional name/email dictation stops before the password step. Email verification is preserved. Integration setup continues with one current question and a small progress indicator, with no catalogue or integration tabs. Narrow screens use the available width. See [onboarding](onboarding.md) for speech availability, privacy, consent, and step behavior.
+Before the main assistant, account creation and integrations share a split layout: Orbit on the left, a minimal current question and input on the right. The welcome asks name, then email, then a manual secure password; each question replaces the previous one. Optional name/email dictation stops before the password step. Email verification is preserved. Integration setup continues with one current question and a small progress indicator, with no catalogue or integration tabs. Narrow screens use the available width. See [onboarding](../getting-started/onboarding.md) for speech availability, privacy, consent, and step behavior.

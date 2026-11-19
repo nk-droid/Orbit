@@ -69,7 +69,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 ## Phase 5: Docs and acceptance
 
 - [x] 10. Documentation
-  - Update `docs/task-cards.md` (controls, attention rule, voice commands, undo, limits), `docs/assistant.md` (example commands) and `.kiro/steering/product.md`.
+  - Update `docs/features/task-cards.md` (controls, attention rule, voice commands, undo, limits), `docs/features/assistant.md` (example commands) and `.kiro/steering/product.md`.
   - _Requirements: all_
 
 - [ ] 11. Manual acceptance on all three platforms

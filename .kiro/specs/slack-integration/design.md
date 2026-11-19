@@ -12,7 +12,7 @@ By voice or text on web, Android or macOS, the user can:
 
 ## 2. Current state (verified)
 
-**No Slack code exists.** Slack is listed as planned in `README.md`, `docs/assistant.md`, `docs/onboarding.md`, `shared/config/setup-tool.json` and `.kiro/steering/product.md`.
+**No Slack code exists.** Slack is listed as planned in `README.md`, `docs/features/assistant.md`, `docs/getting-started/onboarding.md`, `shared/config/setup-tool.json` and `.kiro/steering/product.md`.
 - The setup instruction tells the model never to offer Slack.
 - `SetupStoreTest.kt` and `scripts/check-setup.swift` assert that navigating to `slack` is an error.
 - `shared/fixtures/setup.json` contains `slack` as an invalid service.

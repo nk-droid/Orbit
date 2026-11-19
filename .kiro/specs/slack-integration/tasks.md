@@ -142,8 +142,8 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
 
 - [ ] 17. Documentation
   - Add `docs/slack.md`: creating the internal Slack app, scopes, redirect and tunnel, admin approval, behaviour, limits and data handling.
-  - Add the Slack routes to `docs/api.md`.
-  - Remove "Slack remains planned" from `README.md`, `docs/assistant.md`, `docs/onboarding.md` and `docs/running.md`.
+  - Add the Slack routes to `docs/architecture/api.md`.
+  - Remove "Slack remains planned" from `README.md`, `docs/features/assistant.md`, `docs/getting-started/onboarding.md` and `docs/getting-started/running.md`.
   - Update `.kiro/steering/product.md`.
 
 - [ ] 18. Manual acceptance on all three platforms

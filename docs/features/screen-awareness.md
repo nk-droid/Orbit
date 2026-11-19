@@ -1,5 +1,7 @@
 # Local screen awareness
 
+[Documentation index](../README.md)
+
 Orbit asks for screen access **once per app/tab initialization and signed-in account**. Later screenshot and watch requests reuse that approval and the selected OS source. Use **See my screen** or **Watch my screen** from the account menu, type “Describe my screen,” or ask by voice.
 
 ## Screen access flow

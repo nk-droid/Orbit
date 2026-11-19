@@ -1,6 +1,8 @@
 # Opening Chrome from Android Orbit
 
-For the cross-platform profile, Guest, tab, and window behavior, see [Browser actions](browser-actions.md). Android supports normal new tabs; desktop profiles/Guest require Mac Chrome.
+[Documentation index](../../README.md)
+
+For the cross-platform profile, Guest, tab, and window behavior, see [Browser actions](../../integrations/browser-actions.md). Android supports normal new tabs; desktop profiles/Guest require Mac Chrome.
 
 Say or type:
 

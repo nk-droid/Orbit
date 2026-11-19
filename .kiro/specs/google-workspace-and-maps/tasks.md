@@ -175,9 +175,9 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 ## Phase 6: Docs and acceptance
 
 - [x] 20. Documentation
-  - Update `docs/google-workspace.md`: intents, Gmail send through REST, the undo window, reconciliation, Chat, and the disclosure.
-  - Add `docs/google-maps.md`: setup, the key, limits, attribution, location, and the Conversation panel.
-  - Update `docs/api.md`, `README.md` and `.kiro/steering/product.md`.
+  - Update `docs/integrations/google-workspace.md`: intents, Gmail send through REST, the undo window, reconciliation, Chat, and the disclosure.
+  - Add `docs/integrations/google-maps.md`: setup, the key, limits, attribution, location, and the Conversation panel.
+  - Update `docs/architecture/api.md`, `README.md` and `.kiro/steering/product.md`.
 
 - [ ] 21. Manual acceptance on all three platforms
   - Edge cases W1–W14.

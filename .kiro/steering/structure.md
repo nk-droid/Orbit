@@ -43,7 +43,7 @@ shared/fixtures/     Cross-platform test vectors
 shared/schemas/      task-card JSON schema
 shared/design/       glass.json theme, fonts, macOS icon
 scripts/             run-*.sh launchers, Swift check scripts, Firebase/model setup helpers
-docs/                Feature docs and Mermaid flows (docs/flows.md)
+docs/                Feature docs and Mermaid flows (docs/architecture/flows.md)
 ```
 
 ## Conventions

@@ -172,8 +172,8 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 ## Phase 4: Docs and acceptance
 
 - [x] 18. Documentation
-  - Update `docs/browser-actions.md`: add the automation section, and correct "FastAPI does not drive browsers".
-  - Add the browser endpoints to `docs/api.md`.
+  - Update `docs/integrations/browser-actions.md`: add the automation section, and correct "FastAPI does not drive browsers".
+  - Add the browser endpoints to `docs/architecture/api.md`.
   - Add a host setup section (Node 20+, pinned package, Chrome or `npx playwright install chromium` on Linux).
   - Update `README.md` and `.kiro/steering/product.md`.
   - _Requirements: 2.7_

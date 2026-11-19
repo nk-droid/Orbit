@@ -1,5 +1,7 @@
 # Android background voice and Hey Orbit
 
+[Documentation index](../../README.md)
+
 Open Orbit, sign in, then use **Account and controls → Background conversation**. Allow microphone and notification permissions. Tap Orbit to start speaking, then switch to Chrome or another app. The active Firebase Live session continues, including spoken replies. Background mode is off by default. After enabling Hey Orbit once, the local listener stays available without Orbit’s screen open. Android may recover an already-armed listener after ordinary process reclamation during the same boot. A cold manual app launch never silently enables the microphone.
 
 To use a wake phrase, enable **Account and controls → Hey Orbit · local wake phrase** while Orbit is visible. This also enables background conversations. Wait for **Say Hey Orbit**. Say **“Hey Orbit”** on its own, pause, and wait for the short ready tone before giving a request. The tone plays only after the Live microphone is ready; a connection failure displays an error instead. Android's microphone indicator remains visible while local standby is armed.
@@ -73,7 +75,7 @@ The first Android build downloads the pinned `vosk-model-small-en-us-0.15` archi
 
 The APK defaults to ARM64, matching the S23 FE, to avoid packaging unused native libraries for other processors. For an x86-64 emulator, set `ORG_GRADLE_PROJECT_orbitAbis=x86_64` when running the build script. A comma-separated override can package multiple supported ABIs.
 
-Vosk and this model use Apache 2.0; see [third-party notices](../frontends/android/THIRD_PARTY_NOTICES.md). The model is a bundled asset, not downloaded by the phone at runtime. The wake feature is Android-only; web and macOS behavior is unchanged. It does not require changing the phone’s default digital assistant.
+Vosk and this model use Apache 2.0; see [third-party notices](../../../frontends/android/THIRD_PARTY_NOTICES.md). The model is a bundled asset, not downloaded by the phone at runtime. The wake feature is Android-only; web and macOS behavior is unchanged. It does not require changing the phone’s default digital assistant.
 
 ## Checks
 

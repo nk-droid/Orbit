@@ -25,12 +25,12 @@ export ANDROID_HOME="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/s
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$ANDROID_PROJECT/.cache/gradle}"
 
 if ! command -v java >/dev/null || ! java -version >/dev/null 2>&1; then
-    printf 'A JDK is required. See %s/docs/android-vscode.md.\n' "$ORBIT_ROOT" >&2
+    printf 'A JDK is required. See %s/docs/platforms/android/android-vscode.md.\n' "$ORBIT_ROOT" >&2
     exit 1
 fi
 if [[ ! -f "$ANDROID_HOME/platforms/android-36/android.jar" || ! -d "$ANDROID_HOME/build-tools/36.0.0" ]]; then
     printf 'Install SDK Platform 36 and Build Tools 36.0.0 under %s.\n' "$ANDROID_HOME" >&2
-    printf 'Command-line setup: %s/docs/android-vscode.md\n' "$ORBIT_ROOT" >&2
+    printf 'Command-line setup: %s/docs/platforms/android/android-vscode.md\n' "$ORBIT_ROOT" >&2
     exit 1
 fi
 

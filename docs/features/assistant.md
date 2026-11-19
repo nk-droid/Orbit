@@ -1,12 +1,14 @@
 # One Orbit screen
 
-After onboarding is finished or deferred, all three apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](interface.md).
+[Documentation index](../README.md)
+
+After onboarding is finished or deferred, all three apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the original Orbit dark cyan orb and framed cards now share one design across all clients. See [the interface guide](../architecture/interface.md).
 
 ## Voice and text flow
 
 Orbit's shared system instruction in `shared/config/voice.json` gives normal voice/text replies a composed, dry sense of humor with occasional playful sarcasm. Wit stays brief and aimed at the situation. Setup questions, permission requests, errors, confirmations, and serious topics stay clear and warm. Successful tool results remain the basis for every claim about actions and access. All three clients load this same instruction when creating a new Live session; native clients need a rebuild to bundle changes.
 
-New verified users first see a separate [guided onboarding conversation](onboarding.md#guided-setup-flow). Orbit welcomes them, offers supported integrations, asks for missing details, and starts Google connection preparation on command. Selection, text, and voice share the same setup state. Start using Orbit or Set up later opens this main surface.
+New verified users first see a separate [guided onboarding conversation](../getting-started/onboarding.md#guided-setup-flow). Orbit welcomes them, offers supported integrations, asks for missing details, and starts Google connection preparation on command. Selection, text, and voice share the same setup state. Start using Orbit or Set up later opens this main surface.
 
 Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
 
@@ -49,7 +51,7 @@ A model turn ending does not mean playback has drained. Explicit Stop releases t
 
 Typing from idle connects directly to the same Firebase AI Logic Live model used for voice. It starts **speaker playback only**; it never asks for microphone permission or creates a capture graph. The response is spoken and its transcription appears below Orbit. Type another message to continue that conversation. Start the microphone to speak in the same connection, or type while voice is enabled. A typed message can interrupt a spoken response.
 
-The input box remains available if microphone permission is denied. A denied microphone request displays a short explanation. It does not force the user to grant access to keep typing. Microphone status is displayed beside the input area. Stop/end releases capture, queued playback, and the Live session. Android stops when backgrounded unless **Background conversation** is enabled. Optional **Hey Orbit** arms a local wake listener and starts Live only after activation; the ongoing notification can stop both modes. See [Android background voice](android-background-voice.md). Web and macOS keep their existing hide/lock lifecycle behavior. Resuming an app never silently restarts recording.
+The input box remains available if microphone permission is denied. A denied microphone request displays a short explanation. It does not force the user to grant access to keep typing. Microphone status is displayed beside the input area. Stop/end releases capture, queued playback, and the Live session. Android stops when backgrounded unless **Background conversation** is enabled. Optional **Hey Orbit** arms a local wake listener and starts Live only after activation; the ongoing notification can stop both modes. See [Android background voice](../platforms/android/android-background-voice.md). Web and macOS keep their existing hide/lock lifecycle behavior. Resuming an app never silently restarts recording.
 
 A speaker-only connection closes after 60 seconds without a pending response or playback. The last reply stays visible in standby; the next explicit input reconnects. The model context is in memory in the current Live connection, not persisted conversation history. Stopping, reconnecting after the idle timeout, or restarting an app starts a fresh model session. Saved reminders persist independently.
 
@@ -99,7 +101,7 @@ stateDiagram-v2
     end note
 ```
 
-Stopping with an existing caption can leave Standby instead of Idle. Android's armed local wake listener can also show Standby; [its service lifecycle](android-background-voice.md#wake-and-recovery-flow) is separate from the Live connection. A pending Google write review temporarily shows **Awaiting review** without authorizing execution.
+Stopping with an existing caption can leave Standby instead of Idle. Android's armed local wake listener can also show Standby; [its service lifecycle](../platforms/android/android-background-voice.md#wake-and-recovery-flow) is separate from the Live connection. A pending Google write review temporarily shows **Awaiting review** without authorizing execution.
 
 ## Reminder actions
 
@@ -116,11 +118,11 @@ Firebase reference: [Live input capabilities](https://firebase.google.com/docs/a
 
 ## Google tasks
 
-Typed and spoken requests can now use the same `google_workspace` tool for Gmail, Google Chat, Calendar, Docs, and Sheets. Credentials remain unconfigured until supplied. **··· → Google accounts and tasks** opens account and pending-task cards on this screen. Every Google write needs a visual review; a spoken yes cannot approve it. Reads and final outcomes are sourced to the selected account. Stopping voice leaves already approved backend work running. See [Google Workspace](google-workspace.md) for setup, account ownership, and cross-device behavior.
+Typed and spoken requests can now use the same `google_workspace` tool for Gmail, Google Chat, Calendar, Docs, and Sheets. Credentials remain unconfigured until supplied. **··· → Google accounts and tasks** opens account and pending-task cards on this screen. Every Google write needs a visual review; a spoken yes cannot approve it. Reads and final outcomes are sourced to the selected account. Stopping voice leaves already approved backend work running. See [Google Workspace](../integrations/google-workspace.md) for setup, account ownership, and cross-device behavior.
 
 ## Android app actions
 
-Android can also [open Chrome, a website, or a search](android-app-actions.md) from voice or typed input. Foreground requests open after the spoken acknowledgement; background requests provide an Open Chrome notification to tap.
+Android can also [open Chrome, a website, or a search](../platforms/android/android-app-actions.md) from voice or typed input. Foreground requests open after the spoken acknowledgement; background requests provide an Open Chrome notification to tap.
 
 ## Android Live receive scheduling
 
