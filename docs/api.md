@@ -110,3 +110,66 @@ A write returns `action.status=pending`, exact arguments/account/service/tool, a
 Action states are `pending`, `executing`, `confirmation_required`, `succeeded`, `failed`, `unknown`, `cancelled`, and `expired`. `succeeded` means the MCP call returned without `isError`; the result still determines what Google actually did. A provider URL/form challenge is separate from Orbit's review and must be answered by a human. `challengeId` rejects stale confirmation forms. Clients poll active tasks; voice does not need to remain connected. Pending reviews expire after ten minutes; in-flight sessions are limited to five minutes and cannot survive a backend restart.
 
 Missing configuration returns explicit `configured:false` for status and HTTP 503 for Google execution/connection. Known provider access/configuration errors include `reconnect_required`, `google_access_required`, and `scope_required`. A Google 401 must not be mistaken for permission to switch accounts or replay a write. Other errors cover schema mismatch, stale connection/review, content screening, and missing ownership. An uncertain write result remains `unknown` and requires checking Google before another attempt.
+
+## Browser automation
+
+All of these routes require the same verified Firebase bearer token and return `Cache-Control: no-store`. They operate only on the caller's own session and actions; another account gets 404. See [browser automation](browser-automation.md) for behaviour and safety.
+
+| Endpoint | Request / result |
+| --- | --- |
+| `GET /api/browser/status` | `{available, reason, package, notice}`: whether the host can launch Playwright MCP |
+| `POST /api/browser/tool` | `{operation, operationId?, url?, ref?, element?, text?, submit?, values?, key?, tabAction?, index?, seconds?}`, where `operation` is one of start, status, navigate, back, snapshot, find, wait, tabs, click, type, select, press, close. Reads return `{status: ok, url, title, snapshot, truncated, untrustedData}`. Interactions return `{status: approval_required, action}` (or run directly under a site grant). Other statuses: `url_blocked`, `content_blocked`, `sensitive_field`, `session_busy`, `no_session`, `unavailable`, `unknown_ref`, `invalid_arguments` |
+| `GET /api/browser/sessions/current` | `{status, session: {id, status, url, title, origin, grants, log, screenshot?}, actions, notice}` |
+| `POST /api/browser/sessions/{id}/grants` | `{origin}`; must equal the current page's origin; card only |
+| `POST /api/browser/sessions/{id}/close` | `{}`; closes the browser and expires pending reviews |
+| `GET /api/browser/actions/{id}` | `{status: task, action}` |
+| `POST /api/browser/actions/{id}/approve` | `{digest}` from the displayed card; runs once; card only |
+| `POST /api/browser/actions/{id}/reject` | `{}` |
+
+**Action states:** `pending_approval`, `executing`, `succeeded`, `failed`, `unknown`, `rejected`, `expired`, `stale`.
+
+**`operationId` rules:**
+- Repeating an `operationId` with the same body returns the original response.
+- Reusing it with a different body returns 409.
+
+Workflow review batches (created by workflow runs for form fields; card only):
+
+| Endpoint | Request / result |
+| --- | --- |
+| `GET /api/browser/batches/{id}` | `{id, digest, status, actions}` |
+| `POST /api/browser/batches/{id}/approve` | `{digest}`; approves the actions in order and stops at the first one that doesn't succeed |
+| `POST /api/browser/batches/{id}/reject` | `{}` |
+
+## Saved workflows
+
+Same authentication, ownership (404 for other accounts) and `no-store` rules. See [saved workflows](workflows.md). Errors are `{detail: {code, message, …}}`.
+
+| Endpoint | Request / result | Who |
+| --- | --- | --- |
+| `POST /api/workflows/drafts` | `{name, since?}` → draft without `digest` | assistant |
+| `GET /api/workflows/drafts/{id}` | full draft view with `digest`, `errors`, `effects`, `private` (names and whether set) | card |
+| `POST /api/workflows/drafts/{id}/changes` | `{expectedRevision, changes}` with assistant ops (`set_meta`, `rename_param`, `make_private`, `parameterize`, `add_parameter`, `insert`, `wrap_foreach`, `remove_step`, `mark_consequential`) | assistant |
+| `POST /api/workflows/drafts/{id}/edit` | same, plus card ops (`set_default`, `set_private_value`, `set_document`, `unmark_consequential`, `add_site`, `remove_site`, `set_policy`, `rename`) | card |
+| `POST /api/workflows/drafts/{id}/save` | `{digest}` of the reviewed view → `{status: saved, workflow, privateStored}` | card |
+| `POST /api/workflows/drafts/{id}/discard` | `{}` | card |
+| `GET /api/workflows` | `{workflows}` | both |
+| `GET /api/workflows/{name, slug or id}` | one workflow; `409 choose_workflow` with `candidates` when ambiguous | both |
+| `POST /api/workflows/{id}/edit` | new draft from the saved version | card |
+| `POST /api/workflows/{id}/rename`, `/delete` | `{name}`, `{}` | card |
+| `GET /api/workflows/{id}/ledger`, `POST …/ledger/clear` | handled loop items; `{key}` to forget one | card |
+| `POST /api/workflows/runs/start` | `{workflow, params?, timezone?, operationId?}` → `{status: started or already_running, run}` | both |
+| `GET /api/workflows/runs?active=true`, `GET /api/workflows/runs/{id}` | run views: `status`, `reason`, `steps`, `waiting`, `cards`, `private` (set flags only) | both |
+| `POST /api/workflows/runs/{id}/step-done` | `{path, output}` for a `collect` or `assist` step | assistant |
+| `POST /api/workflows/runs/{id}/answer` | `{param, value}`; public values only (`403 card_only` otherwise) | assistant |
+| `POST /api/workflows/runs/{id}/guide` | `{path, ref, field?}` for a step waiting with `needs_guidance` | both |
+| `POST /api/workflows/runs/{id}/values` | `{values}` including private values and files | card |
+| `POST /api/workflows/runs/{id}/choose` | `{path, indices}` | card |
+| `POST /api/workflows/runs/{id}/continue`, `/skip-item`, `/cancel` | `{}` | card (cancel: both) |
+| `GET /api/workflows/device-steps` | device steps waiting for this account | clients |
+| `POST /api/workflows/runs/{id}/device-result` | `{path, status, detail?}` | clients |
+| `POST /api/workflows/trace` | `{capability: cards or device, op, args}`: local successes to learn from | clients |
+| `GET /api/workflows/documents`, `POST /api/workflows/documents`, `POST …/documents/{id}/delete` | stored files: `{name, mime, data (base64)}` | card |
+
+**Run states:** `running`, `waiting_assistant`, `waiting_device`, `waiting_user`, `waiting_approval`, `paused`, `completed`, `failed`, `cancelled`. Step checkpoints add `done`, `skipped`, `rejected`, `unknown`.
+
+"Card" routes aren't exposed through the assistant's `workflows` tool on any client; the backend also enforces the assistant/card split where it matters (private values, approval marks, saving needs the reviewed digest).

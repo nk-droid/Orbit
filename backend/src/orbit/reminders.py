@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from orbit import activity
 from orbit.accounts import Account, current_account
 from orbit.timekeeping import utc_timestamp, canonical_reminder, migrate_reminder_timestamps
 
@@ -155,6 +156,9 @@ def apply_operation(operation: ReminderOperation, owner: Owner, response: Respon
             result = {"reminder": record(db.execute("SELECT * FROM reminders WHERE uid=? AND id=?", (owner.uid, reminder_id)).fetchone())}
             db.execute("INSERT INTO reminder_operations VALUES (?, ?, ?, ?)", (owner.uid, key, digest, json.dumps(result)))
             db.execute("COMMIT")
+            reminder = result["reminder"]
+            delay = round((datetime.fromisoformat(reminder["dueAt"].replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds() / 60)
+            activity.record(owner.uid, "reminders", operation.action, {"title": reminder["title"], "delayMinutes": delay, "timezone": reminder["timezone"]}, "write", "ok", reminder_id)
             return result
         except Exception:
             if db.in_transaction:

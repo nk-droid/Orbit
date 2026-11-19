@@ -27,7 +27,7 @@ FastAPI is independent of Live audio and is not required to try voice, but must 
 
 Start with the [visual flow guide](docs/flows.md) for Mermaid diagrams of request handling, permissions, local/cloud processing, and platform behavior.
 
-The same split welcome layout continues through integrations after email verification, before the main Orbit screen. Choose integrations, type a command, or use **Talk with Orbit**. Orbit asks for missing app choices and starts Google connection preparation on command; real Google consent and device permissions remain explicit. The guide presents Google apps, reminders, voice, Chrome, and private screen awareness one step at a time, with Android-only Hey Orbit. Name/email dictation uses system/browser speech before signin; passwords stay in secure manual fields and never enter AI prompts. Progress is saved per account/device. **Start using Orbit** or **Set up later** enters the main screen; **Set up Orbit** in the account menu reopens the guide. See [guided setup](docs/onboarding.md#guided-setup-flow).
+The same split welcome layout continues through integrations after email verification, before the main Orbit screen. Choose integrations, type a command, or use **Talk with Orbit**. Orbit asks for missing app choices and starts Google connection preparation on command; real Google consent and device permissions remain explicit. The guide presents Google apps, reminders, voice, Chrome, and private screen awareness one step at a time, with Android-only Hey Orbit. Before sign-in, Orbit speaks its fixed prompts in its own voice through Firebase AI Logic text-to-speech (falling back to the system voice); name/email dictation uses system/browser speech recognition; passwords stay in secure manual fields and never enter AI prompts. Progress is saved per account/device. **Start using Orbit** or **Set up later** enters the main screen; **Set up Orbit** in the account menu reopens the guide. See [guided setup](docs/onboarding.md#guided-setup-flow).
 
 ## Run locally
 
@@ -54,5 +54,11 @@ These are local development builds. Public distribution requires production App 
 See [the shared interface](docs/interface.md), [Google Workspace integrations](docs/google-workspace.md), [task cards](docs/task-cards.md), [the minimal assistant and states](docs/assistant.md), [new-user onboarding](docs/onboarding.md), [running and troubleshooting](docs/running.md), [Android in VS Code](docs/android-vscode.md), and [backend API](docs/api.md).
 
 Chrome profile/Guest/tab/window behavior and web handoff setup: [Browser actions](docs/browser-actions.md).
+
+Orbit can also browse public websites for you in a separate, signed-out browser on the Orbit server (Playwright MCP). Reads run immediately; clicks, typing and key presses need approval on the Orbit browser card. Available from web, Android and macOS: [browser automation](docs/browser-automation.md).
+
+Repeat tasks with **saved workflows**: do something once (browse, fill a form, set reminders, show cards, open Chrome), ask Orbit to save it, review the draft card, then say “run <name>” next time. Runs pause for choices, private values and approvals on cards, and resume from any device: [saved workflows](docs/workflows.md).
+
+Run `python3 scripts/regression.py` to test what your changes affect; see [regression checks](docs/running.md#regression-checks).
 
 Generated line, bar, area, pie, and donut graphs: [graph cards](docs/graphs.md).

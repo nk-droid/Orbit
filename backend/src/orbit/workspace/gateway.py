@@ -7,6 +7,7 @@ import json
 import re
 import time
 from uuid import uuid4
+from orbit import activity
 from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator, ValidationError, SchemaError
 from mcp.types import ElicitResult
@@ -102,6 +103,7 @@ async def invoke(uid, request):
             existing=db.execute("SELECT * FROM workspace_actions WHERE uid=? AND operation_id=?",(uid,str(request.operationId))).fetchone()
             if existing and existing["request_hash"]==fingerprint: return {"status":"task","action":reconcile(existing)}
             raise
+    activity.record(uid,"google","call",{"service":request.service,"connectionId":row["id"],"toolName":tool.name,"sealedArguments":seal(arguments)},"read" if read else "consequential","ok",identifier)
     if read:
         task=launch(uid,identifier)
         try: await asyncio.wait_for(asyncio.shield(task),timeout=18)

@@ -64,6 +64,7 @@ Developer checks are available:
 ```sh
 ./scripts/run-macos.sh --check-voice
 ./scripts/run-macos.sh --check-typed
+./scripts/run-macos.sh --check-prompt-voice   # Firebase TTS for the account greeting, no playback
 ./scripts/run-macos.sh --check-audio
 ```
 
@@ -130,3 +131,28 @@ The single-screen interaction and runtime states are described in [assistant beh
 The three clients compile without Google OAuth credentials. Run the backend for account/task cards; before configuration they show an explicit unavailable state. Add the backend-only environment and web OAuth client later using [Google Workspace setup](google-workspace.md#server-configuration-when-ready). Google's preview program, API enablement, AI-agent OAuth client setting, and Chat configuration are separate from the existing Firebase setup.
 
 Use one backend process. A native app's browser callback must reach the same backend; Android USB development needs `adb reverse tcp:8000 tcp:8000`, while other devices need a reachable HTTPS callback and matching registered redirect. No Android Studio installation is needed. Do not copy the OAuth client secret or encryption key into any frontend.
+
+## Regression checks
+
+`scripts/regression.py` runs the suites affected by your uncommitted changes:
+
+| Suite | What it runs |
+| --- | --- |
+| backend | pytest, plus the real Playwright test when browser automation files changed |
+| web | TypeScript, then every `test:*` script. `test:auth` runs only when `VITE_FIREBASE_AUTH_EMULATOR_URL` is set |
+| android | Gradle unit tests and Kotlin compile |
+| macos | `swift build` and the Swift check scripts |
+
+```sh
+python3 scripts/regression.py            # suites whose files changed since their last passing run
+python3 scripts/regression.py --all      # everything
+python3 scripts/regression.py --suite web
+python3 scripts/regression.py --real     # include the real Playwright MCP test
+```
+
+A suite that passed is skipped until its files change again. The state is kept in `.cache/regression-state.json`. Two Kiro hooks in `.kiro/hooks/` run the script automatically:
+
+| Hook | When it runs | What it runs |
+| --- | --- | --- |
+| `regression-on-save` | After saving a backend, web or shared contract file | A fast, targeted run: the backend suite, or TypeScript plus the matching web checks |
+| `regression-on-stop` | When an agent run finishes | Every affected suite, including the native builds |
