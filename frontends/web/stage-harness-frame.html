@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="UTF-8" /><title>Orbit card stage harness (sized frame)</title><style>body{margin:0;background:#222}iframe{border:0;display:block;background:#000}</style></head>
+  <body>
+    <script>
+      // Headless Chrome won't make a window narrower than about 500 px, so the stage runs in a frame of the exact size.
+      const q = new URLSearchParams(location.search), frame = document.createElement('iframe')
+      frame.width = q.get('w'); frame.height = q.get('h')
+      q.delete('w'); q.delete('h'); frame.src = '/stage-harness.html?' + q
+      document.body.append(frame)
+      const timer = setInterval(() => { const result = frame.contentDocument?.documentElement.dataset.result; if (result) { document.documentElement.dataset.result = result; clearInterval(timer) } }, 100)
+    </script>
+  </body>
+</html>
