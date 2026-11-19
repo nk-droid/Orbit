@@ -29,7 +29,8 @@ struct AccountGate<Content: View>: View {
         Group {
             if !account.restoring, account.user?.emailVerified == true { content() }
             else {
-                WelcomeLayout(phase: speech.listening ? "listening" : "idle", caption: form.step == "name" && account.user == nil ? prompts.greeting : nil, onOrbit: { speech.speak(account.user != nil ? prompts.verify : prompt) }) {
+                // Spoken prompts aren't repeated on screen; VoiceOver still reads them from the step labels.
+                WelcomeLayout(phase: speech.listening ? "listening" : speech.speaking ? "speaking" : "idle", onOrbit: { speech.speak(account.user != nil ? prompts.verify : prompt) }) {
                     if account.user == nil, !account.restoring, form.step != "password" {
                         Button(speech.listening ? "Finish dictation" : "Use voice", action: dictate).buttonStyle(.bordered).disabled(account.busy)
                         if !speech.status.isEmpty { Text(speech.status).font(.caption) }
@@ -39,15 +40,14 @@ struct AccountGate<Content: View>: View {
                         if account.restoring { ProgressView("Restoring your session…") }
                         else if let user = account.user {
                             Text("ONE MORE STEP").font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("accent"))
-                            Text("Check your inbox.").font(OrbitTypography.title(30))
-                            Text(prompts.verify).lineSpacing(4)
+                            Text("Check your inbox.").font(OrbitTypography.title(30)).accessibilityLabel("Check your inbox. " + prompts.verify).accessibilityAddTraits(.isHeader)
                             Text(user.email).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
                             primary("I’ve verified my email") { account.perform { try await account.refreshVerification() } }
                             Button("Resend verification email") { account.perform { try await account.sendVerification() } }.disabled(account.busy)
                             Button("Sign out / use another account") { speech.stop(); account.perform { try account.signOut() } }.disabled(account.busy)
                         } else {
                             Text(form.mode == "reset" ? "RESET PASSWORD" : "\(number) / \(form.mode == "signup" ? 3 : 2)").font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("accent"))
-                            Text(prompt).font(OrbitTypography.title(26)).lineSpacing(4).fixedSize(horizontal: false, vertical: true)
+                                .accessibilityLabel((form.mode == "reset" ? "Reset password. " : "Step \(number) of \(form.mode == "signup" ? 3 : 2). ") + (form.step == "name" ? prompts.greeting + " " : "") + prompt).accessibilityAddTraits(.isHeader)
                             if form.step == "name" {
                                 field("Your name") { TextField("Your name", text: $form.name).textContentType(.name).onSubmit(advance).disabled(account.busy) }
                             } else if form.step == "email" {

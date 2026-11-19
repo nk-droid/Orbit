@@ -17,7 +17,7 @@ struct OnboardingView: View {
     private var canTalk: Bool { !screen.privateMode && (!voice.busy || voice.micOn) }
     var body: some View {
         WelcomeLayout(phase: screen.privateMode ? "approval" : voice.phase, caption: store.step?.id == "welcome" && !name.isEmpty ? "Good to have you, \(name.split(separator: " ").first.map(String.init) ?? name)." : nil, actionLabel: voice.micOn ? "Stop listening" : "Talk with Orbit", orbitEnabled: canTalk, onOrbit: onVoice) {
-            if !screen.privateMode && !voice.reply.isEmpty { ScrollView { Text(voice.reply).textSelection(.enabled) }.frame(maxHeight: 130) }
+            // Orbit says its reply aloud, so the transcript isn't repeated here.
             Button(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).buttonStyle(.bordered).disabled(!canTalk)
             if let error = voice.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")) }
         } content: {

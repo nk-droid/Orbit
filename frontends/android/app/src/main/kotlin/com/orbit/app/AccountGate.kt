@@ -1,5 +1,9 @@
 package com.orbit.app
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,7 +41,7 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
     var pendingVoice by remember { mutableStateOf<String?>(null) }
     var previousUserId by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
-    val speech = remember { AccountVoice(context.applicationContext) }
+    val speech = remember { AccountVoice(context.applicationContext, CloudPromptVoice()) }
     val prompts = remember { JSONObject(BuildConfig.ACCOUNT_JOURNEY) }
     val palette = orbitGlassPalette()
     val colors = glassFieldColors(palette)
@@ -86,7 +90,8 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
     }
     fun back() { speech.stop(); pendingVoice = null; password = ""; fieldError = ""; step = if (step == "password") "email" else "name" }
     val number = if (mode == "signup") when (step) { "name" -> 1; "email" -> 2; else -> 3 } else if (step == "password") 2 else 1
-    WelcomeLayout(phase = if (speech.status.startsWith("Listening")) "listening" else "idle", caption = if (step == "name" && account.userId == null) prompts.getString("greeting") else null, orbitEnabled = !account.busy,
+    // Spoken prompts aren't repeated on screen; TalkBack still reads them from the step labels.
+    WelcomeLayout(phase = if (speech.status.startsWith("Listening")) "listening" else if (speech.speaking) "speaking" else "idle", orbitEnabled = !account.busy,
         onOrbit = { speech.speak(if (account.userId != null) prompts.getString("verify") else prompt) }, assistantActions = {
             if (!account.restoring && account.userId == null && step != "password") {
                 TextButton(onClick = { pendingVoice = step; permission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !account.busy) { Text("Use voice") }
@@ -97,14 +102,14 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
                 if (account.restoring) { Text("Restoring your session…"); LinearProgressIndicator(Modifier.fillMaxWidth()) }
                 else if (account.userId != null) {
                     Text("ONE MORE STEP", style = MaterialTheme.typography.labelSmall, color = palette.accent)
-                    Text("Check your inbox.", style = MaterialTheme.typography.headlineMedium, fontFamily = orbitDisplay)
-                    Text(prompts.getString("verify")); Text(account.email, style = MaterialTheme.typography.bodySmall, color = palette.muted)
+                    Text("Check your inbox.", style = MaterialTheme.typography.headlineMedium, fontFamily = orbitDisplay, modifier = Modifier.semantics { heading(); contentDescription = "Check your inbox. " + prompts.getString("verify") })
+                    Text(account.email, style = MaterialTheme.typography.bodySmall, color = palette.muted)
                     Button(onClick = account::refreshVerification, enabled = !account.busy, modifier = Modifier.fillMaxWidth()) { Text("I’ve verified my email") }
                     TextButton(onClick = account::resendVerification, enabled = !account.busy) { Text("Resend verification email") }
                     TextButton(onClick = account::signOut, enabled = !account.busy) { Text("Sign out / use another account") }
                 } else {
-                    Text(if (mode == "reset") "RECOVER YOUR ACCOUNT" else "$number / ${if (mode == "signup") 3 else 2}", style = MaterialTheme.typography.labelSmall, color = palette.accent)
-                    Text(prompt, style = MaterialTheme.typography.headlineSmall, fontFamily = orbitDisplay)
+                    Text(if (mode == "reset") "RECOVER YOUR ACCOUNT" else "$number / ${if (mode == "signup") 3 else 2}", style = MaterialTheme.typography.labelSmall, color = palette.accent,
+                        modifier = Modifier.semantics { heading(); contentDescription = (if (mode == "reset") "Recover your account. " else "Step $number of ${if (mode == "signup") 3 else 2}. ") + (if (step == "name") prompts.getString("greeting") + " " else "") + prompt })
                     when (step) {
                         "name" -> OutlinedTextField(name, { name = it.take(80) }, label = { Text("Your name") }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { advance() }), enabled = !account.busy, shape = shape, colors = colors, modifier = Modifier.fillMaxWidth())
                         "email" -> OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { advance() }), enabled = !account.busy, shape = shape, colors = colors, modifier = Modifier.fillMaxWidth())

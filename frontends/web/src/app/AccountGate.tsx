@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { onIdTokenChanged, reload, sendEmailVerification, type User } from 'firebase/auth'
 import { accountAuth, accountError, createAccount, resetPassword, signInAccount, signOutAccount } from '../lib/account'
 import { AccountVoice } from '../lib/account-voice'
+import { CloudPromptVoice } from '../lib/prompt-voice'
 import journey from '../../../../shared/config/account-journey.json'
 import WelcomePresence from './WelcomePresence'
 import { glassVariables } from '../styles/glass-theme'
@@ -13,7 +14,8 @@ export default function AccountGate({ children }: { children: (user: User) => Re
   const [email, setEmail] = useState(''), [password, setPassword] = useState(''), [name, setName] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState(''), [notice, setNotice] = useState('')
   const [voiceNotice, setVoiceNotice] = useState(''), [resendAt, setResendAt] = useState(0)
-  const speech = useMemo(() => new AccountVoice(setVoiceNotice), [])
+  const [speaking, setSpeaking] = useState(false)
+  const speech = useMemo(() => new AccountVoice(setVoiceNotice, new CloudPromptVoice(), setSpeaking), [])
   const previousUser = useRef<string | null>(null)
   const user = snapshot.user
   const prompt = step === 'name' ? journey.name : step === 'password' ? mode === 'signup' ? journey.password : journey.signinPassword : mode === 'reset' ? journey.reset : mode === 'signin' ? journey.signinEmail : journey.email
@@ -24,7 +26,8 @@ export default function AccountGate({ children }: { children: (user: User) => Re
   }), [speech])
   useEffect(() => {
     speech.stop(); setVoiceNotice('')
-    if (snapshot.ready && !user) speech.speak(step === 'name' ? `${journey.greeting} ${prompt}` : prompt)
+    // Spoken text isn't repeated on screen; it stays available to screen readers.
+    if (snapshot.ready && !user?.emailVerified) speech.speak(user ? journey.verify : step === 'name' ? `${journey.greeting} ${prompt}` : prompt)
     return () => speech.stop()
   }, [speech, snapshot.ready, user?.uid, prompt, step])
   useEffect(() => {
@@ -64,19 +67,19 @@ export default function AccountGate({ children }: { children: (user: User) => Re
   if (snapshot.ready && user?.emailVerified) return children(user)
   const number = mode === 'signup' ? step === 'name' ? 1 : step === 'email' ? 2 : 3 : step === 'password' ? 2 : 1
   return <main className="account-shell account-journey welcome-split glass-scene" style={glassVariables} aria-label="Orbit account onboarding">
-    <WelcomePresence phase={voiceNotice.startsWith('Listening') ? 'listening' : 'idle'} caption={step === 'name' && !user ? journey.greeting : undefined} onOrbit={() => speech.speak(user ? journey.verify : prompt)}>
+    <WelcomePresence phase={voiceNotice.startsWith('Listening') ? 'listening' : speaking ? 'speaking' : 'idle'} onOrbit={() => speech.speak(user ? journey.verify : prompt)}>
       {!user && snapshot.ready && step !== 'password' && <button disabled={busy} onClick={() => speech.listen(step, value => { if (step === 'name') setName(value); else setEmail(value) })}>Use voice</button>}
       {voiceNotice && step !== 'password' && <p role="status">{voiceNotice}</p>}
     </WelcomePresence>
     <section className="account-card" aria-labelledby="account-title">
       {!snapshot.ready ? <p role="status">Restoring your session…</p> : user ? <>
-        <p className="eyebrow">ONE MORE STEP</p><h1 id="account-title">Check your inbox.</h1><p>{journey.verify}</p><p className="account-detail">{user.email}</p>
+        <p className="eyebrow">ONE MORE STEP</p><h1 id="account-title">Check your inbox.</h1><p className="sr-only">{journey.verify}</p><p className="account-detail">{user.email}</p>
         <button className="account-primary" disabled={busy} onClick={() => void run(async () => { await reload(user); await user.getIdToken(true); setSnapshot({ready:true,user:accountAuth.currentUser}); if (!accountAuth.currentUser?.emailVerified) setNotice('Open the verification link in your inbox first, then try again.') })}>I’ve verified my email</button>
         <button className="account-link" disabled={busy} onClick={() => void run(async () => { if (Date.now() < resendAt) { setNotice('Please wait a minute before requesting another email.'); return }; await sendEmailVerification(user); setResendAt(Date.now()+60_000); setNotice('Verification email sent. Check your spam folder too.') })}>Resend verification email</button>
         <button className="account-link" disabled={busy} onClick={() => void run(signOutAccount)}>Sign out / use another account</button>
       </> : <>
         <p className="eyebrow">{mode === 'reset' ? 'RESET PASSWORD' : `${number} / ${mode === 'signup' ? 3 : 2}`}</p>
-        <h1 id="account-title" aria-live="polite">{prompt}</h1>
+        <h1 id="account-title" className="sr-only" aria-live="polite">{step === 'name' && mode === 'signup' ? `${journey.greeting} ${prompt}` : prompt}</h1>
         <form onSubmit={event => { void submit(event) }}>
           {step === 'name' ? <label>Your name<input key="name" autoFocus autoComplete="name" maxLength={80} value={name} onChange={event => setName(event.target.value)} disabled={busy} required /></label> : step === 'email' ? <label>Email<input key="email" autoFocus type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} disabled={busy} required /></label> : <>
             <p className="account-detail">{email.trim()} <button type="button" className="account-edit" disabled={busy} onClick={back}>Edit email</button></p>

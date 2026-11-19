@@ -14,7 +14,8 @@ export default function Onboarding({ name, store, voice, children, onSignOut, on
   const caption = localMode ? 'Local screen setup' : store.step.id === 'welcome' && name ? `Good to have you, ${name}.` : voice.phase === 'idle' ? undefined : voice.phase
   return <main className="onboarding-screen welcome-split glass-scene" style={glassVariables} aria-label="Orbit onboarding">
     <WelcomePresence phase={localMode ? 'approval' : voice.phase} caption={caption} onOrbit={canTalk ? () => { void voice.startOnboarding() } : undefined} label={voice.micOn ? 'Stop listening' : 'Talk with Orbit'}>
-      {!localMode && voice.reply && <p className="welcome-reply" aria-live="polite">{voice.reply}</p>}
+      {/* Orbit says its reply aloud; the transcript is for screen readers only. */}
+      {!localMode && voice.reply && <p className="sr-only" aria-live="polite">{voice.reply}</p>}
       <button disabled={!canTalk} aria-pressed={voice.micOn} onClick={() => { void voice.startOnboarding() }}>{voice.micOn ? 'Stop listening' : 'Talk with Orbit'}</button>
       {voice.error && <p className="orbit-error" role="alert">{voice.error}</p>}
     </WelcomePresence>

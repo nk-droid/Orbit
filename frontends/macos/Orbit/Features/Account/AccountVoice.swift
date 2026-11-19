@@ -6,11 +6,16 @@ import AppKit
 
 enum AccountVoiceField: Sendable { case name, email }
 
-/// Pre-account speech with no Firebase/model/password API; recognition requires local support.
+/// Pre-account speech. Prompts use Orbit's cloud voice (fixed texts only) with the system voice as fallback;
+/// dictation stays on on-device recognition. Never receives passwords.
 @MainActor final class AccountVoice: ObservableObject {
     @Published private(set) var status = ""
     @Published private(set) var listening = false
+    /// True while a prompt is being spoken (cloud or system voice), for the orb's speaking state.
+    @Published private(set) var speaking = false
+    private let systemDelegate = SystemSpeechDelegate()
     private let speaker = AVSpeechSynthesizer()
+    private let cloud = CloudPromptVoice()
     private var engine: AVAudioEngine?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
@@ -19,7 +24,7 @@ enum AccountVoiceField: Sendable { case name, email }
     private var tapped = false
     private var deadline: Task<Void, Never>?
     func stop() {
-        generation += 1; listening = false; deadline?.cancel(); deadline = nil; speaker.stopSpeaking(at: .immediate)
+        generation += 1; listening = false; deadline?.cancel(); deadline = nil; speaker.stopSpeaking(at: .immediate); cloud.stop(); speaking = false
         task?.cancel(); task = nil; request?.endAudio(); request = nil
         if tapped { engine?.inputNode.removeTap(onBus: 0); tapped = false }
         engine?.stop(); engine = nil; recognizer = nil
@@ -37,6 +42,16 @@ enum AccountVoiceField: Sendable { case name, email }
     }
     func speak(_ prompt: String) {
         stop(); status = ""
+        let current = generation
+        cloud.speak(prompt, ended: { [weak self] in if let self, current == self.generation { self.speaking = false } }) { [weak self] spoken in
+            guard let self, current == self.generation else { return }
+            if spoken { self.speaking = true } else { self.systemSpeak(prompt) }
+        }
+    }
+    private func systemSpeak(_ prompt: String) {
+        let current = generation
+        speaker.delegate = systemDelegate
+        systemDelegate.changed = { [weak self] active in if let self, current == self.generation { self.speaking = active } }
         let utterance = AVSpeechUtterance(string: prompt)
         utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier.replacingOccurrences(of: "_", with: "-"))
         speaker.speak(utterance)
@@ -83,4 +98,13 @@ enum AccountVoiceField: Sendable { case name, email }
             catch { stop(); status = "Voice entry is unavailable. You can type instead." }
         }
     }
+}
+
+/// Reports system speech start and end to AccountVoice on the main actor.
+private final class SystemSpeechDelegate: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    var changed: (@MainActor (Bool) -> Void)?
+    private func report(_ active: Bool) { let changed = changed; Task { @MainActor in changed?(active) } }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) { report(true) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) { report(false) }
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) { report(false) }
 }

@@ -141,3 +141,6 @@ The account menu offers **Allow voice interruptions** to restore talk-over behav
 ## Local screen awareness
 
 The account menu offers **See my screen** and **Watch my screen**. Orbit requests user approval and OS source selection once per app initialization/account. Later requests reuse that approval/source. **Done · keep screen access** pauses analysis and clears local text; **Stop screen access** revokes access. OS-revoked sources require a new system picker, with app approval still remembered until initialization ends or the user explicitly stops access. The separate local panel owns its question/answer and stops cloud voice before analysis; Android also disarms Hey Orbit. Images and local answers remain on-device, and local analysis has no tools. See [local models, setup, and platform limits](screen-awareness.md).
+
+## Managing cards by voice
+Orbit can arrange the cards on screen: "minimize the checklist", "make the chart bigger", "bring back the reminders", "close that card", "minimize everything", "clear all cards", "undo". It can't close a card that is waiting for you (a Google review, an approval, a workflow draft or a waiting run); it tells you to handle that on the card. See [task cards](task-cards.md#card-controls).

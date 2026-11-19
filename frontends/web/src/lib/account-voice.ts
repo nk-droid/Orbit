@@ -11,26 +11,46 @@ export function dictatedAccountValue(value: string, email: boolean) {
   return email ? text.toLowerCase().replace(/\s+at\s+/g, '@').replace(/\s+dot\s+/g, '.').replace(/\s+underscore\s+/g, '_').replace(/\s+(?:dash|hyphen)\s+/g, '-').replace(/\s+plus\s+/g, '+').replace(/\s+/g, '').replace(/[.,!?]+$/, '').slice(0,254) : text.slice(0,80)
 }
 
-/** Pre-account speech only. No Firebase, model, password, or storage API. */
+/** Speaks a fixed Orbit prompt in the cloud voice; resolves false when the caller should use the system voice. */
+export interface PromptSpeaker { speak(text: string, ended: () => void): Promise<boolean>; stop(): void }
+
+/**
+ * Pre-account speech. Prompts may use the injected cloud speaker (Orbit's fixed texts only).
+ * Dictation stays on browser speech recognition. No password, model prompt with user data, or storage API.
+ */
 export class AccountVoice {
   private recognition?: Recognition
   private generation = 0
   private deadline?: ReturnType<typeof setTimeout>
-  constructor(private status: (message: string) => void) {}
+  constructor(private status: (message: string) => void, private cloud?: PromptSpeaker, private speaking: (active: boolean) => void = () => {}) {}
   stop() {
     ++this.generation
     clearTimeout(this.deadline); this.deadline = undefined
     const old = this.recognition; this.recognition = undefined
     if (old) { old.onresult = old.onerror = old.onend = null; old.abort() }
     window.speechSynthesis?.cancel()
+    this.cloud?.stop()
+    this.speaking(false)
   }
   speak(prompt: string) {
     this.stop()
+    if (this.cloud) {
+      const current = this.generation
+      const ended = () => { if (current === this.generation) this.speaking(false) }
+      void this.cloud.speak(prompt, ended).then(spoken => { if (current !== this.generation) return; if (spoken) this.speaking(true); else this.systemSpeak(prompt) }, () => { if (current === this.generation) this.systemSpeak(prompt) })
+      return
+    }
+    this.systemSpeak(prompt)
+  }
+  private systemSpeak(prompt: string) {
     if (!window.speechSynthesis || typeof SpeechSynthesisUtterance === 'undefined') return
     const utterance = new SpeechSynthesisUtterance(prompt)
     utterance.lang = navigator.language || 'en-US'
     // Prefer an installed voice; never send credentials to an AI model.
     utterance.voice = window.speechSynthesis.getVoices().find(voice => voice.localService && voice.lang.split('-')[0] === utterance.lang.split('-')[0]) ?? null
+    const current = this.generation
+    utterance.onstart = () => { if (current === this.generation) this.speaking(true) }
+    utterance.onend = utterance.onerror = () => { if (current === this.generation) this.speaking(false) }
     window.speechSynthesis.speak(utterance)
   }
   listen(field: 'name' | 'email', receive: (value: string) => void) {

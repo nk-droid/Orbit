@@ -20,9 +20,14 @@ fun accountDictation(value: String, email: Boolean): String {
     return if (email) text.lowercase(Locale.ROOT).replace(Regex("\\s+at\\s+"), "@").replace(Regex("\\s+dot\\s+"), ".").replace(Regex("\\s+underscore\\s+"), "_").replace(Regex("\\s+(?:dash|hyphen)\\s+"), "-").replace(Regex("\\s+plus\\s+"), "+").replace(Regex("\\s+"), "").replace(Regex("[.,!?]+$"), "").take(254) else text.take(80)
 }
 
-/** Optional pre-account speech. This class cannot receive passwords or call Firebase. */
-class AccountVoice(private val context: Context) : TextToSpeech.OnInitListener {
+/**
+ * Optional pre-account speech. Prompts may use the injected cloud speaker (Orbit's fixed texts only);
+ * dictation stays on on-device recognition. This class never receives passwords.
+ */
+class AccountVoice(private val context: Context, private val cloud: PromptSpeaker? = null) : TextToSpeech.OnInitListener {
     var status by mutableStateOf(""); private set
+    /** True while a prompt is being spoken (cloud or system voice), for the orb's speaking state. */
+    var speaking by mutableStateOf(false); private set
     private var generation = 0
     private var recognizer: SpeechRecognizer? = null
     private var ready = false
@@ -32,12 +37,23 @@ class AccountVoice(private val context: Context) : TextToSpeech.OnInitListener {
     private val speech = TextToSpeech(context, this)
     override fun onInit(code: Int) {
         ready = code == TextToSpeech.SUCCESS
-        if (ready) { speech.language = Locale.getDefault(); queued?.let(::speak) }
+        if (ready) {
+            speech.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) { val current = id?.toIntOrNull(); handler.post { if (current == generation) speaking = true } }
+                override fun onDone(id: String?) { val current = id?.toIntOrNull(); handler.post { if (current == generation) speaking = false } }
+                @Deprecated("Required override") override fun onError(id: String?) { onDone(id) }
+                override fun onStop(id: String?, interrupted: Boolean) { onDone(id) }
+            })
+            speech.language = Locale.getDefault(); queued?.let { prompt -> queued = null; speech.speak(prompt, TextToSpeech.QUEUE_FLUSH, null, generation.toString()) } }
     }
-    fun stop() { generation++; deadline?.let(handler::removeCallbacks); deadline = null; queued = null; recognizer?.cancel(); recognizer?.destroy(); recognizer = null; speech.stop() }
+    fun stop() { generation++; deadline?.let(handler::removeCallbacks); deadline = null; queued = null; recognizer?.cancel(); recognizer?.destroy(); recognizer = null; speech.stop(); cloud?.stop(); speaking = false }
     fun speak(prompt: String) {
         stop(); status = ""
-        if (ready) speech.speak(prompt, TextToSpeech.QUEUE_FLUSH, null, "orbit-account") else queued = prompt
+        val current = generation
+        if (cloud != null) cloud.speak(prompt, ended = { if (current == generation) speaking = false }) { spoken -> if (current == generation) { if (spoken) speaking = true else systemSpeak(prompt) } } else systemSpeak(prompt)
+    }
+    private fun systemSpeak(prompt: String) {
+        if (ready) speech.speak(prompt, TextToSpeech.QUEUE_FLUSH, null, generation.toString()) else queued = prompt
     }
     fun listen(field: AccountVoiceField, receive: (String) -> Unit) {
         stop()
@@ -63,5 +79,5 @@ class AccountVoice(private val context: Context) : TextToSpeech.OnInitListener {
         }
             .onFailure { stop(); status = "Voice entry is unavailable. You can type instead." }
     }
-    fun close() { stop(); speech.shutdown() }
+    fun close() { stop(); speech.shutdown(); (cloud as? CloudPromptVoice)?.close() }
 }
