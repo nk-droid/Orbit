@@ -3,7 +3,7 @@ import { chartDomain, chartOrigins, type OrbitChart } from '../lib/chart-data'
 
 const colors = ['#63d9f5', '#b7a5ff', '#ffb86b', '#7de0b0', '#f59bc9', '#83aaff', '#e4dd80', '#c5ab93', '#64cec4', '#c89ff0', '#f39086', '#a7ccec']
 const number = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 6 }).format(value)
-export default function ChartCard({ chart }: { chart: OrbitChart }) {
+export default function ChartCard({ chart, expanded = false }: { chart: OrbitChart; expanded?: boolean }) {
   const pie = chart.type === 'pie' || chart.type === 'donut'
   const rows = chart.labels.map((label, index) => ({ label, ...Object.fromEntries(chart.series.map((series, i) => [`s${i}`, series.values[index]])) }))
   const tooltip = <Tooltip contentStyle={{ background: '#101a28', border: '1px solid #63d9f550', borderRadius: 6, color: '#e2eff9' }} labelStyle={{ color: '#e2eff9' }} formatter={value => typeof value === 'number' ? `${number(value)}${chart.unit ? ` ${chart.unit}` : ''}` : 'Missing'} />
@@ -19,6 +19,6 @@ export default function ChartCard({ chart }: { chart: OrbitChart }) {
     </ResponsiveContainer></div>
     {!pie && (chart.xLabel || chart.yLabel || chart.unit) && <p className="chart-axes">{[chart.xLabel && `X: ${chart.xLabel}`, (chart.yLabel || chart.unit) && `Y: ${chart.yLabel || 'Value'}${chart.unit ? ` (${chart.unit})` : ''}`].filter(Boolean).join(' · ')}</p>}
     <ul className="chart-legend">{(pie ? chart.labels : chart.series.map(series => series.name)).map((label, index) => <li key={label}><i style={{ background: colors[index % colors.length] }} />{label}</li>)}</ul>
-    <details className="chart-data"><summary>Show data{chart.unit ? ` · ${chart.unit}` : ''}</summary><div tabIndex={0} role="region" aria-label="Chart data table"><table><caption>{chartOrigins[chart.dataKind]}</caption><thead><tr><th>{chart.xLabel || 'Category'}</th>{chart.series.map(series => <th key={series.name}>{series.name}{chart.unit ? ` (${chart.unit})` : ''}</th>)}</tr></thead><tbody>{chart.labels.map((label, index) => <tr key={label}><th scope="row">{label}</th>{chart.series.map(series => <td key={series.name}>{series.values[index] === null ? '—' : number(series.values[index]!)}</td>)}</tr>)}</tbody></table></div></details>
+    <details className="chart-data" open={expanded || undefined}><summary>Show data{chart.unit ? ` · ${chart.unit}` : ''}</summary><div tabIndex={0} role="region" aria-label="Chart data table"><table><caption>{chartOrigins[chart.dataKind]}</caption><thead><tr><th>{chart.xLabel || 'Category'}</th>{chart.series.map(series => <th key={series.name}>{series.name}{chart.unit ? ` (${chart.unit})` : ''}</th>)}</tr></thead><tbody>{chart.labels.map((label, index) => <tr key={label}><th scope="row">{label}</th>{chart.series.map(series => <td key={series.name}>{series.values[index] === null ? '—' : number(series.values[index]!)}</td>)}</tr>)}</tbody></table></div></details>
   </figure>
 }

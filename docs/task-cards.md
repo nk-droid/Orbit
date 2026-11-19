@@ -30,10 +30,12 @@ flowchart TD
     Deck --> Visible["Visible cards"]
     Visible -->|"Minimize"| Shelf["In background shelf"]
     Shelf -->|"Restore"| Visible
-    Visible -->|"Dismiss or clear"| Remove["Remove presentation from this workspace"]
+    Visible -->|"Maximize"| Max["Maximized card"]
+    Max -->|"Restore size or Esc"| Visible
+    Visible -->|"Close"| Undo["Removed, Undo for 8 s"]
 ```
 
-Dismissing a card does not delete a reminder or cancel an already executing Google action. Presentation/checklist state is not saved conversation history or cross-device card sync. Reconnecting voice keeps the deck; signing out or recreating the workspace clears it.
+Closing a card does not delete a reminder or cancel an already executing Google action. Presentation/checklist state is not saved conversation history or cross-device card sync. Reconnecting voice keeps the deck; signing out or recreating the workspace clears it.
 
 ## Current card types
 
@@ -50,10 +52,40 @@ Dismissing a card does not delete a reminder or cancel an already executing Goog
 
 Reminder titles, due dates, timezones, status, and pending changes are rendered from the current reminder store. They update as the reminder syncs or changes on another device. An item with a pending local operation stays visibly pending; an offline copy is labeled as a device copy. Notification delivery remains subject to the device's settings and [reminder limits](reminders.md). Card buttons use the displayed reminder ID and revision and the same authenticated operation pipeline as voice/text tools. A stale revision cannot silently overwrite another device.
 
-Each card also offers **Minimize**, which puts it on an **In background** shelf. Restoring it returns it to the visible deck; checklist state and account/task bindings are retained. Backend refreshes keep minimized cards in the shelf. These controls do not modify the underlying task.
+## Card controls
+Every card header has **Maximize**, **Minimize** and **Close**. Spec: `.kiro/specs/card-controls/`.
 
-Cards are presentation in the current account's workspace, with at most eight retained and the newest shown first. The deck is not a saved conversation history or a synchronized task database. Notes, checklist checkmarks, card order, and dismissals are local and disappear when that workspace is recreated or the account signs out. Reconnecting or stopping voice does not itself clear the visible deck. The overflow menu offers **Clear task cards**. Dismissing a reminder card or evicting an old card never deletes/cancels its underlying reminder. Saved reminders persist in the shared backend and can be shown again by asking.
+| Control | Result |
+| --- | --- |
+| Minimize | Sends the card to the **In background** shelf. Checklist state and account/task bindings are kept |
+| Shelf chip | Restores the card to the top of the deck. Each chip also has Maximize and Close |
+| Maximize | The card fills the card area (full screen below the top bar on Android) while the orb and input bar stay available. Charts show their data table, and other cards show "+N more cards". **Restore size**, Esc (web, macOS) or the back gesture (Android) returns it. Only one card is maximized at a time |
+| Close | Removes the card and shows **Undo** for 8 seconds. Closing a card never deletes a reminder or cancels a Google, browser or workflow action. A closed trusted card isn't brought back by background refreshes, only by an explicit request |
+| Minimize all / Restore all / Close all | Account menu on every platform, plus the **Cards** menu on macOS. Close all keeps cards that need you and says how many remain; one Undo covers the whole operation |
 
+**Cards that need you.** A card needs attention when its task waits on you: a pending Google review, a browser approval, an unsaved workflow draft, a workflow run waiting for you or paused, a reminder conflict, or (web only) an unopened Chrome request. These cards are never evicted when the deck is full and are never closed by Close all or by the assistant. They show **Needs you** in the header and count on the shelf.
+
+**Deck size.** Eight cards are kept. A new card closes the oldest card that doesn't need you ("Older cards were closed"). At sixteen, new generated notes, checklists and charts are refused until some cards are closed; trusted cards still appear.
+
+**Voice and text.** The `manage_cards` tool (`shared/config/card-tool.json`) lets Orbit list, minimize, restore, maximize, unmaximize, close, minimize all, restore all, close all and undo. It sees only opaque card IDs, kinds, titles, views and the needs-attention flag, never card contents. It can minimize a card that needs you but can't close it (`needs_user`), and `undo` reverses only closes the assistant made. Say "close the checklist", "make the chart bigger", "minimize everything" or "clear all cards".
+
+Accessibility: every control has a text label that includes the card title; TalkBack custom actions and VoiceOver actions expose minimize, maximize and close; the undo message is a polite live region; no animation under reduced motion.
+
+The deck rules are one pure model per platform (`card-deck.ts`, `CardDeck.kt`, `CardDeck.swift`) that replays `shared/fixtures/card-deck.json`. That fixture is generated by `scripts/generate-card-deck-fixture.py`, the reference model: change a rule there, regenerate, then make every platform pass.
+
+Cards are presentation in the current account's workspace. The deck is not a saved conversation history or a synchronized task database. Notes, checklist checkmarks, card order, views and closes are local and disappear when that workspace is recreated or the account signs out. Reconnecting or stopping voice does not itself clear the visible deck. Saved reminders persist in the shared backend and can be shown again by asking.
+
+## Layout and pop-open
+Cards share one stage with the orb (spec: `.kiro/specs/card-layout/`). New cards pop out of the Orbit logo into a slot, and minimized or closed cards shrink back into it. Slots come from `shared/config/card-layout.json`; the reference model is `scripts/generate-card-layout-fixture.py`, replayed by `card-layout.ts`, `CardLayout.kt` and `CardLayout.swift`.
+| Class | Window | Orb | Slots (fill order) |
+| --- | --- | --- | --- |
+| XL3 | width 1280+ and height 760+ | Centered, never shrinks | right-middle, left-middle, right-upper, left-upper, right-lower, left-lower |
+| L2 | width 900+ | Centered; 180 in a window narrower than 960 | right-upper, left-upper, right-lower, left-lower |
+| L1 | height under 520 and room for two cards beside the orb | Centered | right, left |
+| M | width 600–899, including a portrait tablet | Horizontally centered near the top | Two columns below the orb |
+| S | width under 600 | Docked at the top, 76 size; reply on one line beside it | One full-width slot |
+Cards are never placed over the orb zone. When all slots are taken, a new card lands on the stack whose top card is oldest and does not need the user, and the cards under it show as header strips (up to 3, 4 on S). Selecting a strip raises that card. The newest card is always on top. While a card is maximized, the orb docks at the top center. Reduced motion replaces the pop with a short fade. The deck still holds at most 8 cards, so at most 8 are placed. Layout is session-only and cards cannot be dragged.
+Web keeps covered cards mounted. Android and macOS render covered cards as strips, so a covered card's local view state (such as a scroll position) resets when it is raised.
 ## Presentation contract and extension points
 
 `shared/config/card-tool.json` defines `show_task_card`. Its request contract is in `shared/schemas/task-card.schema.json`: `kind` (`note`, `checklist`, or `chart`), a plain-text `title` up to 120 Unicode code points, a `body` up to 1,200, and up to twelve checklist strings of at most 200 code points each. A checklist requires items; notes and graphs have no checklist items. A chart requires the bounded declarative `chart` object described in [graphs](graphs.md). Whitespace-only text, extra fields, and malformed types are rejected before a card is added. Successful tool results say `displayed`, `localOnly: true`, and `externalActionExecuted: false`.
@@ -64,8 +96,8 @@ The client renderers are `TaskCards.tsx`, `TaskCardsView.swift`, and `TaskCards.
 
 ## Validation
 
-Web: `npm run build`, `npm run test:cards`, `npm run test:assistant`, and `npm run test:reminders` from `frontends/web/`. Checks cover malformed/forged payload rejection, local checklist toggling, owned reminder projection, update/call deduplication, pagination, deck bounds, dismissal, and the existing voice/text lifecycle.
+Web: `npm run build`, `npm run test:cards` (includes the shared deck fixture, 300 random deck runs and `manage_cards` safety), `npm run test:card-controls` (the real cards, shelf and undo in a DOM), `npm run test:card-layout` (the shared layout fixture, random layouts and the stage DOM; `node scripts/check-card-layout-browser.mjs` runs it in real Chrome and saves screenshots to `.cache/layout/`), `npm run test:assistant`, and `npm run test:reminders` from `frontends/web/`. Checks cover malformed/forged payload rejection, local checklist toggling, owned reminder projection, update/call deduplication, pagination, deck bounds, dismissal, and the existing voice/text lifecycle.
 
-Native Mac: `./scripts/run-macos.sh --check-cards` builds and runs a real Firebase Live request through the native controller. It verifies a generated checklist, spoken PCM, and transcript with microphone capture off and diagnostic playback muted. It creates no real reminder and executes no provider action. Android builds with `./scripts/run-android.sh --build-only`; phone interaction and notification acceptance still require a connected device.
+Native Mac: `./scripts/run-macos.sh --check-cards` builds and runs a real Firebase Live request through the native controller. It verifies a generated checklist, spoken PCM, and transcript with microphone capture off and diagnostic playback muted. It creates no real reminder and executes no provider action. Android's `CardDeckTest.kt` and `scripts/check-card-deck.swift` replay the same deck fixture. Android builds with `./scripts/run-android.sh --build-only`; phone interaction and notification acceptance still require a connected device.
 
 The original presentation-only card feature adds no persisted conversation history. Google connection/action tables and OAuth are now introduced separately by the Workspace gateway; provider payloads follow its retention rules. The [Firebase function-calling guide](https://firebase.google.com/docs/ai-logic/function-calling) describes the model-to-client tool exchange; presentation remains distinct from action execution.

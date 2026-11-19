@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
@@ -32,6 +33,10 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var onAudioFocusLost: () -> Unit = { stop() }
     var screenTool: ((JSONObject) -> JSONObject)? = null
     var chromeTool: ((JSONObject) -> JSONObject)? = null
+    var browseTool: (suspend (JSONObject) -> JSONObject)? = null
+    var workflowTool: (suspend (JSONObject) -> JSONObject)? = null
+    /** Every tool result, so saved workflows can learn from local actions (metadata only). */
+    var onToolResult: (String, JSONObject, JSONObject) -> Unit = { _, _, _ -> }
     var setupTool: (suspend (JSONObject) -> JSONObject)? = null
     var setupContext: (() -> String)? = null
     var onTurnInterrupted: () -> Unit = {}
@@ -106,6 +111,17 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "kind" to Schema.enumeration(listOf("note", "checklist", "chart")), "title" to Schema.string(), "body" to Schema.string(), "items" to Schema.array(Schema.string()),
             "chart" to Schema.obj(properties = mapOf("type" to Schema.enumeration(listOf("line", "bar", "area", "pie", "donut")), "dataKind" to Schema.enumeration(listOf("illustrative", "provided", "calculated", "sourced")), "labels" to Schema.array(Schema.string()), "series" to Schema.array(Schema.obj(properties = mapOf("name" to Schema.string(), "values" to Schema.array(Schema.double(nullable = true))))), "xLabel" to Schema.string(), "yLabel" to Schema.string(), "unit" to Schema.string(), "source" to Schema.string()), optionalProperties = listOf("xLabel", "yLabel", "unit", "source"))
         ), optionalParameters = listOf("items", "chart")))
+        if (cards != null) declarations.add(FunctionDeclaration(CardTool.name, CardTool.description, parameters = mapOf("action" to Schema.enumeration(CardTool.actions), "cardId" to Schema.string()), optionalParameters = listOf("cardId")))
+        val browse = JSONObject(BuildConfig.BROWSER_AUTOMATION)
+        if (browseTool != null) declarations.add(FunctionDeclaration(browse.getString("name"), browse.getString("description"), parameters = mapOf(
+            "operation" to Schema.enumeration(BrowserSessionModel.operations.toList()), "url" to Schema.string(), "ref" to Schema.string(), "element" to Schema.string(),
+            "text" to Schema.string(), "submit" to Schema.boolean(), "values" to Schema.array(Schema.string()), "key" to Schema.string(),
+            "tabAction" to Schema.enumeration(listOf("list", "select", "close")), "index" to Schema.integer(), "seconds" to Schema.double()
+        ), optionalParameters = listOf("url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds")))
+        if (workflowTool != null) declarations.add(FunctionDeclaration(WorkflowModel.name, WorkflowModel.settings.getValue("description").jsonPrimitive.content, parameters = mapOf(
+            "operation" to Schema.enumeration(WorkflowModel.operations), "workflow" to Schema.string(), "name" to Schema.string(), "draftId" to Schema.string(), "changesJson" to Schema.string(),
+            "paramsJson" to Schema.string(), "runId" to Schema.string(), "path" to Schema.string(), "outputJson" to Schema.string(), "param" to Schema.string(), "value" to Schema.string(), "ref" to Schema.string()
+        ), optionalParameters = WorkflowModel.modelFields.drop(1)))
         if (workspace != null) declarations.add(FunctionDeclaration(google.getString("name"), google.getString("description"), parameters = mapOf(
             "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task")), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
             "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
@@ -117,7 +133,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
                 inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
         ).connect()
         if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
         val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
@@ -145,11 +161,15 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     "configure_orbit" -> setupTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Setup is unavailable.")
                                     "request_screen_awareness" -> screenTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Local screen awareness unavailable.")
                                     ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
+                                    browse.getString("name") -> browseTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "The Orbit browser is unavailable.")
+                                    WorkflowModel.name -> workflowTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Saved workflows are unavailable.")
                                     tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }
                                     google.getString("name") -> workspace?.tool(args) ?: JSONObject().put("status", "error").put("error", "Google tools unavailable.")
                                     presentation.getString("name") -> cards?.present(args) ?: JSONObject().put("status", "error").put("error", "Task cards unavailable.")
+                                    CardTool.name -> cards?.manage(args) ?: JSONObject().put("status", "error").put("error", "Task cards unavailable.")
                                     else -> JSONObject().put("status", "error").put("error", "Unknown tool.")
                                 }
+                                if (current == generation) onToolResult(call.name, args, result)
                                 val response = FunctionResponsePart(call.name, Json.parseToJsonElement(result.toString()).jsonObject, call.id)
                                 call.id?.let { handled[it] = response }; responses.add(response)
                             }

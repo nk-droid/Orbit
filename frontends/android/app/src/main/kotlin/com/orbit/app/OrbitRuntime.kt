@@ -25,6 +25,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     val reminders = provider[RemindersViewModel::class.java]
     val cards = TaskCardStore()
     var workspace by mutableStateOf<WorkspaceStore?>(null); private set
+    var browse by mutableStateOf<BrowserSessionStore?>(null); private set
+    var workflows by mutableStateOf<WorkflowStore?>(null); private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val preferences = application.getSharedPreferences("orbit-listening", 0)
     private val wakeResume = WakeResumeStore(application)
@@ -66,8 +68,9 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         if (next != owner) {
             // Initial identity attachment has no old session to stop. A real account change does.
             if (owner != null) { screen.stop(); stopAll() }
-            voice.reset(); cards.clear(); workspace?.close()
-            owner = next; workspace = next?.let { WorkspaceStore(it, cards) }
+            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close()
+            owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
+            workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
         }
@@ -88,6 +91,9 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.setupContext = setup::context
         voice.screenTool = { screen.request(it) }
         voice.chromeTool = { chrome.request(it, uiVisible) }
+        voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
+        voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
+        voice.onToolResult = { name, args, result -> workflows?.report(name, args, result) }
         voice.onTurnInterrupted = { chrome.cancelQueued() }
         // Audio-focus loss ends all listening, including wake re-arming after a phone call.
         voice.onAudioFocusLost = { stopAll(); listeningError = "Listening stopped because another app needs audio. Start it again when ready." }
@@ -127,7 +133,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         val shouldWatch = workspace != null && (uiVisible || voice.active)
         if (shouldWatch == workspaceWatching) return
         workspaceWatching = shouldWatch
-        if (shouldWatch) workspace?.start() else workspace?.pause()
+        if (shouldWatch) { workspace?.start(); browse?.start(); workflows?.start() } else { workspace?.pause(); browse?.pause(); workflows?.pause() }
     }
     fun enter() {
         // A cold manual launch never re-arms listening from a stale pre-force-stop ticket.
@@ -275,6 +281,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         syncWorkspacePolling()
     }
     fun releaseScreenModel(local: LocalScreenModel) { scope.launch { local.close() } }
+    /** Close the server browser session (best effort) before the Firebase sign-out invalidates the token. */
+    fun signOutBrowser(then: () -> Unit) { val store = browse; scope.launch { withTimeoutOrNull(3000) { store?.closeForSignOut() }; then() } }
     fun openChrome() { chrome.openFromMenu()?.let { listeningError = it } }
     private fun updateLifetime() {
         if (service != null && !ListeningPolicy.keepService(backgroundEnabled, wakeArmed, voice.active)) {

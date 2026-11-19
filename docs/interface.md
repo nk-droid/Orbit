@@ -19,14 +19,14 @@ The previous green/pastel surface now uses the original Orbit's dark visual iden
 | Area | Web | Kotlin Android / S23 FE | SwiftUI macOS |
 | --- | --- | --- | --- |
 | Empty stage | Centered orb and latest response | Centered orb within system insets | Centered orb in native window |
-| Cards | Adjacent column from 900px, stacked below in narrow windows | Stacked in portrait; adjacent in a wide/short landscape or large window | Adjacent from 900pt, stacked in a narrow window |
+| Cards | Pop out of the logo into slots around a centered orb; overlap as strips when full | Same; in portrait phones the orb docks at the top and one card shows at a time | Same as web |
 | Input | Bottom dock; typing can start from idle | Native input/IME Send, dock above keyboard | Native text field, Return sends |
-| Small screen | Compact orb while cards show; header drops extra readouts | Compact orb/card spacing; keyboard resizes available stage | Compact toolbar and orb while cards show |
+| Small screen | Orb docks at the top while cards show (class S); header drops extra readouts | Orb docks at the top; keyboard resizes available stage | Compact toolbar; orb docks at the top while cards show |
 | Background cards | Click a shelf item to restore | Tap shelf item to restore | Click native shelf item to restore |
 | Account controls | Header account menu; Google control opens a card | Native dropdown; Google control opens a card | Native menu; Google control opens a card |
 | Fonts | Locally served WOFF2 | Bundled native TTF resources | App-scoped Core Text font registration |
 
-The old free-position desktop windows are adapted to an ordered, scrollable column. Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
+Cards sit in slots around the orb, which stays centered on big screens (see [layout and pop-open](task-cards.md#layout-and-pop-open)). Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
 
 On Android the account menu also offers **Background conversation**, **Hey Orbit · local wake phrase**, and **Stop all listening**; see [background voice](android-background-voice.md). The voice menu offers **Allow voice interruptions**. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](google-workspace.md).
 

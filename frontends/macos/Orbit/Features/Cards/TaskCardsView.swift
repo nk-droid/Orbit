@@ -2,62 +2,123 @@ import Combine
 import SwiftUI
 
 @MainActor private final class CardViewState: ObservableObject { @Published var error: String? }
+/// Entry and exit: grows out of, and shrinks into, the Orbit logo.
+private struct PopFromLogo: ViewModifier {
+    var dx: Double, dy: Double, active: Bool
+    func body(content: Content) -> some View { content.scaleEffect(active ? 0.15 : 1).offset(x: active ? dx : 0, y: active ? dy : 0).opacity(active ? 0 : 1) }
+}
 struct TaskCardsView: View {
     @ObservedObject var store: TaskCardStore
     @ObservedObject var reminders: ReminderStore
     @ObservedObject var workspace: WorkspaceStore
     var stopVoice: () -> Void
+    var browse: BrowserSessionStore? = nil
+    var workflows: WorkflowStore? = nil
     @StateObject private var state = CardViewState()
+    var stage = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
+        if stage { stageBody } else { listBody }
+    }
+    private var listBody: some View {
         VStack(spacing: 14) {
             if let error = state.error { Text(error).font(OrbitTypography.body(12)).foregroundStyle(.red) }
-            ForEach(Array(store.visible.reversed())) { card in
-                let tone = cardTone(card)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: 11) {
-                        Image(systemName: card.kind == "chart" ? "chart.xyaxis.line" : card.kind == "checklist" ? "checkmark" : card.kind.hasPrefix("reminder") ? "bell" : card.kind == "google_accounts" ? "person.crop.circle" : card.kind == "workspace" ? "arrow.up.right" : "text.alignleft").font(.system(size: 12)).foregroundStyle(tone).frame(width: 28, height: 28).background(tone.opacity(0.06), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(tone.opacity(0.4), lineWidth: 1))
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text(card.kind == "workspace" || card.kind == "google_accounts" ? "GOOGLE WORKSPACE" : card.kind == "chart" ? "GRAPH · THIS SESSION" : card.kind == "checklist" ? "SUGGESTED CHECKLIST · THIS SESSION" : card.kind == "note" ? "NOTE · THIS SESSION" : card.kind == "result" ? "ACTION RESULT" : "REMINDERS").font(OrbitTypography.mono(8)).tracking(1).foregroundStyle(.secondary)
-                            Text(card.title).font(OrbitTypography.title(13))
-                        }
-                        Spacer()
-                        Button { store.minimize(card.id) } label: { Image(systemName: "minus").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Minimize \(card.title) card")
-                        Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Dismiss \(card.title) card")
-                    }.padding(.horizontal, 15).padding(.vertical, 12).overlay(alignment: .bottom) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
-                    VStack(alignment: .leading, spacing: 12) {
-                    if card.kind == "google_accounts" { GoogleAccountsCardView(store: workspace, stopVoice: stopVoice) }
-                    if card.kind == "workspace", let row = card.workspace { WorkspaceActionCardView(row: row, store: workspace, stopVoice: stopVoice).id((row["confirmation"] as? [String: Any])?["challengeId"] as? String ?? card.id) }
-                    if !card.body.isEmpty { Text(card.body).font(OrbitTypography.body(13)).textSelection(.enabled).foregroundStyle(card.status == "error" || card.status == "conflict" ? .red : .primary) }
-                    if card.kind == "chart", let graph = card.chart { ChartCardView(graph: graph) }
-                    if card.kind == "checklist" {
-                        ForEach(card.items.indices, id: \.self) { index in
-                            Toggle(isOn: Binding(get: { card.checked.contains(index) }, set: { _ in store.toggle(card.id, index) })) {
-                                Text(card.items[index]).font(OrbitTypography.body(13)).strikethrough(card.checked.contains(index)).foregroundStyle(card.checked.contains(index) ? .secondary : .primary)
-                            }.toggleStyle(.checkbox)
-                        }
-                        Text("\(card.checked.count) of \(card.items.count) checked · this session").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
-                    }
-                    if card.kind == "reminder" || card.kind == "reminder_list" {
-                        if card.kind == "reminder_list" { Text(card.status == "synced" && reminders.online && reminders.queue.isEmpty ? "Account snapshot" : "Device cache").font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
-                        let rows = card.reminderIds.compactMap { id in reminders.items.first { $0.id == id } }
-                        if rows.isEmpty && card.kind == "reminder" { Text("This reminder is no longer in this device’s current view.").font(OrbitTypography.body(12)).foregroundStyle(.secondary) }
-                        ScrollView {
-                            VStack(alignment: .leading, spacing: 14) { ForEach(rows) { item in reminderRow(item, compact: card.kind == "reminder_list") } }
-                        }.frame(maxHeight: card.kind == "reminder_list" ? 250 : 180)
-                        Text(reminders.alertStatus).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
-                        if let offset = card.nextOffset { Button("Next page") { Task {
-                            let args: [String: Any] = ["action": "list", "includeHistory": card.includeHistory, "offset": offset]
-                            let result = await reminders.tool(args); store.recordReminder(args, result, reminders)
-                        } }.disabled(reminders.syncing).controlSize(.small) }
-                    }
-                    }.padding(20)
-                }.frame(maxWidth: .infinity, alignment: .leading).modifier(OrbitGlassPanel()).overlay(OrbitCornerFrame().stroke(tone.opacity(0.7), lineWidth: 1).allowsHitTesting(false))
+            if let big = store.maximizedId, store.cards.count > 1 {
+                HStack { Text("+\(store.cards.count - 1) more card\(store.cards.count == 2 ? "" : "s") · press Esc or Restore size to see them").font(OrbitTypography.body(10)).foregroundStyle(.secondary); Spacer() }
+                Button("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true).id(big)
+            }
+            ForEach(store.maximizedId.flatMap { id in store.cards.first { $0.id == id }.map { [$0] } } ?? Array(store.visible.reversed())) { card in
+                cardView(card, box: nil)
             }
         }.frame(maxWidth: 520)
     }
+    /// Cards pop out of the logo and sit in their stage slots; covered cards show as header strips (spec: card-layout).
+    private var stageBody: some View {
+        let layout = store.layoutState, orb = layout.orb
+        return ZStack(alignment: .topLeading) {
+            if store.maximizedId != nil { Button("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
+            ForEach(layout.placements.filter { !$0.hidden && $0.rect != nil }) { place in
+                if let rect = place.rect, let card = store.cards.first(where: { $0.id == place.id }) {
+                    let dx = Double(orb.x) - Double(rect.x + rect.w / 2), dy = Double(orb.y) - Double(rect.y + rect.h / 2)
+                    Group {
+                        if place.covered { strip(card) } else { cardView(card, box: rect) }
+                    }
+                    .frame(width: CGFloat(rect.w), height: CGFloat(rect.h))
+                    .position(x: CGFloat(rect.x) + CGFloat(rect.w) / 2, y: CGFloat(rect.y) + CGFloat(rect.h) / 2)
+                    .zIndex(Double(place.z))
+                    .transition(reduceMotion ? .opacity : .modifier(active: PopFromLogo(dx: dx, dy: dy, active: true), identity: PopFromLogo(dx: dx, dy: dy, active: false)))
+                }
+            }
+            if let error = state.error { Text(error).font(OrbitTypography.body(12)).foregroundStyle(.red).padding(8).background(.regularMaterial).zIndex(1000) }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: layout)
+    }
+    private func strip(_ card: OrbitTaskCard) -> some View {
+        let attention = store.needsAttention(card)
+        return Button { store.raise(card.id) } label: {
+            HStack { Text((attention ? "● " : "") + card.title).font(OrbitTypography.body(11)).lineLimit(1); Spacer(); Image(systemName: "chevron.up").font(.system(size: 9)) }
+                .padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(OrbitGlassPanel())
+        }.buttonStyle(.plain).accessibilityLabel("Bring \(card.title) to front" + (attention ? ", needs you" : ""))
+    }
+    @ViewBuilder private func cardView(_ card: OrbitTaskCard, box: StageBox?) -> some View {
+        let tone = cardTone(card)
+        let big = card.id == store.maximizedId, fixed = box != nil
+        let attention = store.needsAttention(card)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 11) {
+                Image(systemName: card.kind == "chart" ? "chart.xyaxis.line" : card.kind == "checklist" ? "checkmark" : card.kind.hasPrefix("reminder") ? "bell" : card.kind == "google_accounts" ? "person.crop.circle" : card.kind == "workspace" ? "arrow.up.right" : card.kind == "browser_session" ? "globe" : card.kind.hasPrefix("workflow") ? "arrow.triangle.2.circlepath" : "text.alignleft").font(.system(size: 12)).foregroundStyle(tone).frame(width: 28, height: 28).background(tone.opacity(0.06), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(tone.opacity(0.4), lineWidth: 1))
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(card.kind == "workflow_draft" ? "WORKFLOW DRAFT · REVIEW BEFORE SAVING" : card.kind == "workflow_run" ? "WORKFLOW RUN" : card.kind == "workflows" ? "SAVED WORKFLOWS" : card.kind == "browser_session" ? "ORBIT BROWSER · SIGNED OUT, ON ORBIT’S SERVER" : card.kind == "workspace" || card.kind == "google_accounts" ? "GOOGLE WORKSPACE" : card.kind == "chart" ? "GRAPH · THIS SESSION" : card.kind == "checklist" ? "SUGGESTED CHECKLIST · THIS SESSION" : card.kind == "note" ? "NOTE · THIS SESSION" : card.kind == "result" ? "ACTION RESULT" : "REMINDERS").font(OrbitTypography.mono(8)).tracking(1).foregroundStyle(.secondary)
+                    Text(card.title).font(OrbitTypography.title(13))
+                }
+                Spacer()
+                if attention { Text("NEEDS YOU").font(OrbitTypography.mono(8)).foregroundStyle(OrbitGlassDesign.color("warm")) }
+                Button { big ? store.unmaximize() : store.maximize(card.id) } label: { Image(systemName: big ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right").font(OrbitTypography.body(11)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(big ? "Restore \(card.title) to normal size" : "Maximize \(card.title)").help(big ? "Restore size (Esc)" : "Maximize")
+                Button { store.minimize(card.id) } label: { Image(systemName: "minus").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Minimize \(card.title) card")
+                Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Close \(card.title) card").help("Close card")
+            }.padding(.horizontal, 15).padding(.vertical, 12).overlay(alignment: .bottom) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
+            let inner = VStack(alignment: .leading, spacing: 12) {
+            if card.kind == "browser_session", let browse { BrowserSessionCardView(store: browse) }
+            if card.kind == "workflow_draft", let workflows, let ref = card.workflowRef { WorkflowDraftCardView(store: workflows, draftId: ref) }
+            if card.kind == "workflow_run", let workflows, let ref = card.workflowRef { WorkflowRunCardView(store: workflows, runId: ref) }
+            if card.kind == "workflows", let workflows { WorkflowListCardView(store: workflows) }
+            if card.kind == "google_accounts" { GoogleAccountsCardView(store: workspace, stopVoice: stopVoice) }
+            if card.kind == "workspace", let row = card.workspace { WorkspaceActionCardView(row: row, store: workspace, stopVoice: stopVoice).id((row["confirmation"] as? [String: Any])?["challengeId"] as? String ?? card.id) }
+            if !card.body.isEmpty { Text(card.body).font(OrbitTypography.body(13)).textSelection(.enabled).foregroundStyle(card.status == "error" || card.status == "conflict" ? .red : .primary) }
+            if card.kind == "chart", let graph = card.chart { ChartCardView(graph: graph) }
+            if card.kind == "checklist" {
+                ForEach(card.items.indices, id: \.self) { index in
+                    Toggle(isOn: Binding(get: { card.checked.contains(index) }, set: { _ in store.toggle(card.id, index) })) {
+                        Text(card.items[index]).font(OrbitTypography.body(13)).strikethrough(card.checked.contains(index)).foregroundStyle(card.checked.contains(index) ? .secondary : .primary)
+                    }.toggleStyle(.checkbox)
+                }
+                Text("\(card.checked.count) of \(card.items.count) checked · this session").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            }
+            if card.kind == "reminder" || card.kind == "reminder_list" {
+                if card.kind == "reminder_list" { Text(card.status == "synced" && reminders.online && reminders.queue.isEmpty ? "Account snapshot" : "Device cache").font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+                let rows = card.reminderIds.compactMap { id in reminders.items.first { $0.id == id } }
+                if rows.isEmpty && card.kind == "reminder" { Text("This reminder is no longer in this device’s current view.").font(OrbitTypography.body(12)).foregroundStyle(.secondary) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) { ForEach(rows) { item in reminderRow(item, compact: card.kind == "reminder_list") } }
+                }.frame(maxHeight: card.kind == "reminder_list" ? 250 : 180)
+                Text(reminders.alertStatus).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                if let offset = card.nextOffset { Button("Next page") { Task {
+                    let args: [String: Any] = ["action": "list", "includeHistory": card.includeHistory, "offset": offset]
+                    let result = await reminders.tool(args); store.recordReminder(args, result, reminders)
+                } }.disabled(reminders.syncing).controlSize(.small) }
+            }
+            }.padding(20)
+            if fixed { ScrollView { inner } } else { inner }
+        }.frame(maxWidth: .infinity, minHeight: big && !fixed ? 420 : nil, alignment: .topLeading).modifier(OrbitGlassPanel()).overlay(OrbitCornerFrame().stroke(tone.opacity(0.7), lineWidth: 1).allowsHitTesting(false))
+        .accessibilityElement(children: .contain).accessibilityLabel(big ? "\(card.title), maximized" : card.title)
+        .accessibilityAction(named: big ? "Restore \(card.title) to normal size" : "Maximize \(card.title)") { big ? store.unmaximize() : store.maximize(card.id) }
+        .accessibilityAction(named: "Minimize \(card.title)") { store.minimize(card.id) }
+        .accessibilityAction(named: "Close \(card.title)") { store.dismiss(card.id) }
+
+    }
     private func cardTone(_ card: OrbitTaskCard) -> Color {
         let status = card.workspace?["status"] as? String ?? card.status ?? ""
-        return OrbitGlassDesign.color(card.kind == "workspace" && ["pending", "confirmation_required"].contains(status) ? "warm" : ["error", "conflict", "failed", "unknown"].contains(status) ? "alert" : ["succeeded", "synced"].contains(status) ? "ok" : "accent")
+        return OrbitGlassDesign.color((card.kind == "workspace" || card.kind == "browser_session") && ["pending", "confirmation_required"].contains(status) ? "warm" : card.kind.hasPrefix("workflow") && ["waiting_user", "waiting_approval", "needs_review", "paused"].contains(status) ? "warm" : ["error", "conflict", "failed", "unknown"].contains(status) ? "alert" : ["succeeded", "synced", "completed", "saved"].contains(status) ? "ok" : "accent")
     }
     private func reminderRow(_ item: OrbitReminder, compact: Bool) -> some View {
         let pending = reminders.queue.filter { $0.id == item.id }, conflict = pending.first { $0.error != nil }
@@ -84,15 +145,39 @@ struct TaskCardsView: View {
     } }
 }
 
+/// Undo for the last close, and deck notices.
+struct CardUndoView: View {
+    @ObservedObject var store: TaskCardStore
+    var body: some View {
+        let notice = store.notice
+        if notice.undoCount > 0 || !notice.text.isEmpty {
+            HStack {
+                Text(notice.undoCount > 1 ? "Closed \(notice.undoCount) cards" : notice.undoCount == 1 ? "Closed ‘\(notice.undoTitle ?? "card")’" : notice.text).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+                Spacer()
+                if notice.undoCount > 0 { Button("Undo") { store.undo() }.keyboardShortcut("z", modifiers: [.command, .shift]) } else { Button("Dismiss") { store.clearNotice() } }
+            }.controlSize(.small).padding(.horizontal, 24).padding(.vertical, 8).background(OrbitGlassDesign.color("surface")).accessibilityElement(children: .combine)
+        }
+    }
+}
+
 struct TaskCardShelfView: View {
     @ObservedObject var store: TaskCardStore
     var body: some View {
         let background = store.cards.filter(\.minimized)
+        let waiting = background.filter { store.needsAttention($0) }.count
         if !background.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    Text("IN BACKGROUND · \(background.count)").font(OrbitTypography.mono(9)).foregroundStyle(.secondary).padding(.trailing, 8)
-                    ForEach(background) { card in Button { store.restore(card.id) } label: { HStack(spacing: 12) { Text(card.title).lineLimit(1); Image(systemName: "arrow.up.right").font(.system(size: 9)) }.font(OrbitTypography.body(11)).padding(.horizontal, 12).padding(.vertical, 8).background(OrbitGlassDesign.color("surface"), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.25), lineWidth: 1)) }.buttonStyle(.plain).accessibilityLabel("Restore \(card.title) card") }
+                    Text("IN BACKGROUND · \(background.count)" + (waiting > 0 ? " · \(waiting) NEED\(waiting == 1 ? "S" : "") YOU" : "")).font(OrbitTypography.mono(9)).foregroundStyle(waiting > 0 ? OrbitGlassDesign.color("warm") : .secondary).padding(.trailing, 8)
+                    ForEach(background) { card in
+                        let attention = store.needsAttention(card)
+                        HStack(spacing: 2) {
+                            Button { store.restore(card.id) } label: { HStack(spacing: 12) { Text((attention ? "● " : "") + card.title).lineLimit(1); Image(systemName: "arrow.up.right").font(.system(size: 9)) }.font(OrbitTypography.body(11)).padding(.horizontal, 12).padding(.vertical, 8).background(OrbitGlassDesign.color("surface"), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.25), lineWidth: 1)) }.buttonStyle(.plain).accessibilityLabel("Restore \(card.title) card" + (attention ? ", needs you" : ""))
+                            Button { store.maximize(card.id) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10)).frame(width: 24, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Maximize \(card.title)").help("Maximize")
+                            Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: 24, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Close \(card.title) card").help("Close")
+                        }
+                    }
+                    if background.count > 1 { Button("Restore all") { store.restoreAll() }.controlSize(.small) }
                 }.padding(.horizontal, 24).padding(.vertical, 12)
             }.frame(maxHeight: 58)
         }

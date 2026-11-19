@@ -1,13 +1,86 @@
-import { lazy, Suspense, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 const ChartCard = lazy(() => import('./ChartCard'))
 import { GoogleAccountsCard, WorkspaceActionCard } from './WorkspaceCard'
+import BrowserSessionCard from './BrowserSessionCard'
+import { WorkflowDraftCard, WorkflowListCard, WorkflowRunCard } from './WorkflowCards'
+import type { WorkflowStore } from '../lib/workflows'
 import type { WorkspaceStore } from '../lib/workspace'
+import type { BrowserSessionStore } from '../lib/browser-session'
 import { useState } from 'react'
 import { deviceTimezone, reminderTime, type Reminder, type ReminderStore } from '../lib/reminders'
-import type { TaskCard, TaskCardStore } from '../lib/task-cards'
+import { cardNeedsAttention, type TaskCard, type TaskCardStore } from '../lib/task-cards'
+import type { Box, Orb } from '../lib/card-layout'
+import animation from '../../../../shared/config/card-layout.json'
 
-export default function TaskCards({ cards, store, reminders, workspace, stopVoice, children }: { cards: TaskCard[]; store: TaskCardStore; reminders: ReminderStore; workspace?: WorkspaceStore; stopVoice: () => void; children?: ReactNode }) {
+const motion = animation.animation
+const batch = { at: 0, count: 0 }
+
+/** A card's place on the stage. It pops out from behind the orb when it mounts, then glides between places. */
+function StageSlot({ rect, z, orb, covered, title, onRaise, children }: { rect: Box | null; z: number; orb: Orb; covered: boolean; title: string; onRaise: () => void; children: ReactNode }) {
+  const [entered, setEntered] = useState(false), [settled, setSettled] = useState(false)
+  const delay = useRef(0)
+  if (batch.at === 0 || Date.now() - batch.at > 80) batch.count = 0
+  if (!entered && delay.current === 0) { delay.current = Math.min(batch.count, motion.staggerMax - 1) * motion.staggerMs; batch.count++; batch.at = Date.now() }
+  useLayoutEffect(() => {
+    const frame = requestAnimationFrame(() => setEntered(true))
+    const timer = setTimeout(() => setSettled(true), motion.popMs + delay.current + 40)
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer) }
+  }, [])
+  if (!rect) return <div className="task-card-slot" hidden>{children}</div>
+  const scale = motion.startScale, start = !entered
+  const style: CSSProperties = { width: rect.w, height: rect.h, zIndex: z, opacity: start ? 0 : 1,
+    transform: start ? `translate(${orb.x - rect.w * scale / 2}px, ${orb.y - rect.h * scale / 2}px) scale(${scale})` : `translate(${rect.x}px, ${rect.y}px)`,
+    transitionDuration: settled ? `${motion.shiftMs}ms` : `${motion.popMs}ms`, transitionDelay: settled ? '0ms' : `${delay.current}ms` }
+  return <div className={`task-card-slot${covered ? ' is-covered' : ''}`} style={style}>
+    {children}
+    {covered && <button className="task-card-raise" aria-label={`Bring ${title} to front`} onClick={onRaise} />}
+  </div>
+}
+
+/** A card that just left the stage shrinks into the orb, then is removed. */
+function Ghost({ rect, orb, title }: { rect: Box; orb: Orb; title: string }) {
+  return <div className="task-card-ghost" aria-hidden="true" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, '--to-x': `${orb.x - rect.x - rect.w / 2}px`, '--to-y': `${orb.y - rect.y - rect.h / 2}px`, animationDuration: `${motion.closeMs}ms` } as CSSProperties}><span>{title}</span></div>
+}
+
+export default function TaskCards({ cards, store, reminders, workspace, browse, workflows, stopVoice, stage = false, children }: { cards: TaskCard[]; store: TaskCardStore; reminders: ReminderStore; workspace?: WorkspaceStore; browse?: BrowserSessionStore; workflows?: WorkflowStore; stopVoice: () => void; stage?: boolean; children?: ReactNode }) {
   const [error, setError] = useState('')
+  const view = useSyncExternalStore(store.subscribe, store.deckView)
+  const maximized = view.maximized ? cards.find(card => card.id === view.maximized) : undefined
+  const layout = useSyncExternalStore(store.subscribe, store.layoutState)
+  const placed = new Map(layout.placements.map(p => [p.id, p]))
+  // Stage mode keeps every visible card mounted; reading and Tab order follow recency, newest first.
+  const shown = stage ? [...cards].sort((a, b) => (placed.get(b.id)?.z ?? 0) - (placed.get(a.id)?.z ?? 0)) : maximized ? [maximized] : [...cards].reverse()
+  const known = useRef(new Map<string, { rect: Box; title: string }>())
+  const [ghosts, setGhosts] = useState<{ id: string; rect: Box; title: string }[]>([])
+  const [announcement, setAnnouncement] = useState('')
+  const announced = useRef(new Set<string>())
+  useEffect(() => {
+    if (!stage) return
+    const now = new Map<string, { rect: Box; title: string }>()
+    for (const card of cards) { const rect = placed.get(card.id)?.rect; if (rect) now.set(card.id, { rect, title: card.title }) }
+    const gone = [...known.current].filter(([id]) => !cards.some(card => card.id === id))
+    if (gone.length) {
+      setGhosts(current => [...current, ...gone.map(([id, value]) => ({ id: `${id}:${Date.now()}`, ...value }))])
+      const ids = gone.map(([id]) => `${id}:`)
+      setTimeout(() => setGhosts(current => current.filter(ghost => !ids.some(prefix => ghost.id.startsWith(prefix)))), motion.closeMs + 60)
+    }
+    known.current = now
+    const fresh = cards.filter(card => !announced.current.has(card.id))
+    if (fresh.length) { fresh.forEach(card => announced.current.add(card.id)); setAnnouncement(fresh.length === 1 ? `${fresh[0].title} card opened` : `${fresh.length} cards opened`) }
+  }, [stage, cards, layout])
+  useEffect(() => {
+    if (!maximized) return
+    const id = maximized.id
+    const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.preventDefault(); unmaximize(id) } }
+    window.addEventListener('keydown', key)
+    document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(id)}"] .task-card-body`)?.focus()
+    return () => window.removeEventListener('keydown', key)
+  }, [maximized?.id])
+  /** Leaving maximized returns focus to that card's Maximize control. */
+  function unmaximize(id: string) {
+    store.unmaximize()
+    setTimeout(() => document.querySelector<HTMLElement>(`[data-card-id="${CSS.escape(id)}"] .task-card-size`)?.focus(), 0)
+  }
   function change(action: 'complete' | 'snooze' | 'cancel' | 'reopen', item: Reminder) {
     try {
       reminders.enqueue(action, { id: item.id, revision: item.revision, ...(action === 'snooze' ? { dueAt: new Date(Date.now() + 600_000).toISOString(), timezone: deviceTimezone() } : {}) }); setError('')
@@ -27,16 +100,21 @@ export default function TaskCards({ cards, store, reminders, workspace, stopVoic
       </div>
     </div>
   }
-  return <section className="task-card-deck" aria-label="Task cards">
+  return <section className={stage ? 'task-card-stage' : 'task-card-deck'} aria-label="Task cards">
     {children}
+    {stage && <p className="sr-only" role="status" aria-live="polite">{announcement}</p>}
     {error && <p className="orbit-error" role="alert">{error}</p>}
-    {[...cards].reverse().map(card => {
+    {stage && ghosts.map(ghost => <Ghost key={ghost.id} rect={ghost.rect} orb={layout.orb} title={ghost.title} />)}
+    {maximized && cards.length > 1 && <p className="task-card-meta card-maximized-note">+{cards.length - 1} more card{cards.length === 2 ? '' : 's'} · press Esc or Restore size to see them</p>}
+    {shown.map(card => {
       const rows = card.reminderIds.map(id => reminders.snapshot().items.find(item => item.id === id)).filter((item): item is Reminder => !!item)
       const status = card.workspace?.status || card.status
-      const tone = ['pending', 'confirmation_required'].includes(status || '') && card.kind === 'workspace' ? 'warm' : ['error', 'conflict', 'failed', 'unknown'].includes(status || '') ? 'alert' : ['succeeded', 'synced'].includes(status || '') ? 'ok' : 'accent'
-      return <article className="task-card" data-tone={tone} key={card.id} aria-label={card.title}>
-        <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : '≡'}</span><div><p className="task-card-eyebrow">{card.kind === 'workspace' || card.kind === 'google_accounts' ? 'Google Workspace' : card.kind === 'chart' ? 'Graph · this session' : card.kind === 'checklist' ? 'Suggested checklist · this session' : card.kind === 'note' ? 'Note · this session' : card.kind === 'browser' ? 'Browser request · this device' : card.kind === 'result' ? 'Action result' : 'Reminders'}</p><h2>{card.title}</h2></div><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Dismiss ${card.title} card`} title="Dismiss card" onClick={() => store.dismiss(card.id)}>×</button></header>
-        <div className="task-card-body">
+      const tone = ['pending', 'confirmation_required'].includes(status || '') && (card.kind === 'workspace' || card.kind === 'browser_session') ? 'warm' : card.kind.startsWith('workflow') && ['waiting_user', 'waiting_approval', 'needs_review', 'paused'].includes(status || '') ? 'warm' : ['error', 'conflict', 'failed', 'unknown'].includes(status || '') ? 'alert' : ['succeeded', 'synced', 'completed', 'saved'].includes(status || '') ? 'ok' : 'accent'
+      const big = card.id === view.maximized
+      const place = placed.get(card.id), covered = place?.covered === true
+      const article = <article className={`task-card${big ? ' is-maximized' : ''}${covered ? ' is-covered' : ''}`} data-tone={tone} data-card-id={card.id} key={card.id} aria-label={big ? `${card.title}, maximized` : card.title} role={big ? 'region' : undefined}>
+        <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : card.kind === 'browser_session' ? '◎' : card.kind.startsWith('workflow') ? '↻' : '≡'}</span><div><p className="task-card-eyebrow">{card.kind === 'workflow_draft' ? 'Workflow draft · review before saving' : card.kind === 'workflow_run' ? 'Workflow run' : card.kind === 'workflows' ? 'Saved workflows' : card.kind === 'browser_session' ? 'Orbit browser · signed out, on Orbit’s server' : card.kind === 'workspace' || card.kind === 'google_accounts' ? 'Google Workspace' : card.kind === 'chart' ? 'Graph · this session' : card.kind === 'checklist' ? 'Suggested checklist · this session' : card.kind === 'note' ? 'Note · this session' : card.kind === 'browser' ? 'Browser request · this device' : card.kind === 'result' ? 'Action result' : 'Reminders'}</p><h2>{card.title}</h2></div>{cardNeedsAttention(card) && <span className="task-card-badge card-attention">Needs you</span>}<button className="task-card-dismiss task-card-size" aria-label={big ? `Restore ${card.title} to normal size` : `Maximize ${card.title}`} title={big ? 'Restore size (Esc)' : 'Maximize'} onClick={() => big ? unmaximize(card.id) : store.maximize(card.id)}>{big ? '⤡' : '⤢'}</button><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Close ${card.title} card`} title="Close card" onClick={() => store.dismiss(card.id)}>×</button></header>
+        <div className="task-card-body" tabIndex={big ? -1 : undefined}>
         {card.browser && <>
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{card.browser.body}</p>
           {card.browser.submitted ? <p role="status">Request handed off. Check Orbit or the new browser tab; page loading is not verified here.</p> : <div className="task-card-actions">
@@ -44,10 +122,14 @@ export default function TaskCards({ cards, store, reminders, workspace, stopVoic
             {card.browser.fallback && <a className="browser-handoff" href={card.browser.fallback} target="_blank" rel="noopener noreferrer" onClick={() => { store.submittedBrowser(); stopVoice() }}>Open in this browser</a>}
           </div>}
         </>}
+        {browse && card.kind === 'browser_session' && <BrowserSessionCard store={browse} />}
+        {workflows && card.kind === 'workflow_draft' && card.workflowRef && <WorkflowDraftCard store={workflows} draftId={card.workflowRef} />}
+        {workflows && card.kind === 'workflow_run' && card.workflowRef && <WorkflowRunCard store={workflows} runId={card.workflowRef} />}
+        {workflows && card.kind === 'workflows' && <WorkflowListCard store={workflows} />}
         {workspace && card.kind === 'google_accounts' && <GoogleAccountsCard store={workspace} stopVoice={stopVoice} />}
         {workspace && card.kind === 'workspace' && card.workspace && <WorkspaceActionCard key={card.workspace.confirmation?.challengeId || card.id} row={card.workspace} store={workspace} stopVoice={stopVoice} />}
         {card.body && <p className={card.status === 'error' || card.status === 'conflict' ? 'orbit-error' : ''}>{card.body}</p>}
-        {card.kind === 'chart' && card.chart && <Suspense fallback={<p role="status">Loading graph…</p>}><ChartCard chart={card.chart} /></Suspense>}
+        {card.kind === 'chart' && card.chart && <Suspense fallback={<p role="status">Loading graph…</p>}><ChartCard chart={card.chart} expanded={big} /></Suspense>}
         {card.kind === 'checklist' && <ul className="task-checklist">{card.items.map((text, index) => <li key={index}><label><input type="checkbox" checked={card.checked.includes(index)} onChange={() => store.toggle(card.id, index)} /><span className={card.checked.includes(index) ? 'checked' : ''}>{text}</span></label></li>)}</ul>}
         {card.kind === 'checklist' && <p className="task-card-meta">{card.checked.length} of {card.items.length} checked · this session</p>}
         {(card.kind === 'reminder' || card.kind === 'reminder_list') && <>
@@ -62,11 +144,28 @@ export default function TaskCards({ cards, store, reminders, workspace, stopVoic
         </>}
         </div>
       </article>
+      return stage ? <StageSlot key={card.id} rect={place?.hidden ? null : place?.rect ?? null} z={place?.z ?? 1} orb={layout.orb} covered={covered} title={card.title} onRaise={() => store.raise(card.id)}>{article}</StageSlot> : article
     })}
   </section>
 }
 
+/** Undo for the last close, and deck notices. Mounted even when no card is visible. */
+export function CardUndo({ store }: { store: TaskCardStore }) {
+  const view = useSyncExternalStore(store.subscribe, store.deckView)
+  return <div className="card-undo-region" role="status" aria-live="polite">{(view.undo || view.notice) && <div className="card-undo">
+      <span>{view.undo ? view.undo.count > 1 ? `Closed ${view.undo.count} cards` : `Closed ‘${view.undo.title}’` : view.notice}</span>
+      {view.undo ? <button onClick={() => store.undo()}>Undo</button> : <button aria-label="Dismiss notice" onClick={() => store.clearNotice()}>×</button>}
+    </div>}</div>
+}
+
 export function TaskCardShelf({ cards, store }: { cards: TaskCard[]; store: TaskCardStore }) {
   const background = cards.filter(card => card.minimized)
-  return background.length ? <aside className="task-card-shelf" aria-label="Background task cards"><span>In background · {background.length}</span>{background.map(card => <button key={card.id} onClick={() => store.restore(card.id)} aria-label={`Restore ${card.title} card`}>{card.title}<span aria-hidden="true">↗</span></button>)}</aside> : null
+  const waiting = background.filter(cardNeedsAttention).length
+  return background.length ? <aside className="task-card-shelf" aria-label="Background task cards"><span>In background · {background.length}{waiting ? ` · ${waiting} need${waiting === 1 ? 's' : ''} you` : ''}</span>
+    {background.map(card => <span className="task-card-chip" key={card.id}>
+      <button onClick={() => store.restore(card.id)} aria-label={`Restore ${card.title} card${cardNeedsAttention(card) ? ', needs you' : ''}`}>{cardNeedsAttention(card) && <i className="card-attention-dot" aria-hidden="true" />}{card.title}<span aria-hidden="true">↗</span></button>
+      <button className="task-card-chip-action" onClick={() => store.maximize(card.id)} aria-label={`Maximize ${card.title}`} title="Maximize">⤢</button>
+      <button className="task-card-chip-action" onClick={() => store.dismiss(card.id)} aria-label={`Close ${card.title} card`} title="Close">×</button>
+    </span>)}
+    {background.length > 1 && <button onClick={() => store.restoreAll()}>Restore all</button>}</aside> : null
 }

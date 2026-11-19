@@ -3,33 +3,109 @@ import definition from '../../../../shared/config/card-tool.json'
 import type { WorkspaceAction } from './workspace'
 import type { ReminderStore } from './reminders'
 import type { BrowserRequest } from './browser-actions'
+import { CardDeck, needsAttention, type CloseBy } from './card-deck'
+import { CardLayout, type LayoutState } from './card-layout'
 
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows'
+  workflowRef?: string
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
   minimized?: boolean; workspace?: WorkspaceAction; status?: string; nextOffset?: number; includeHistory?: boolean
   chart?: OrbitChart
   browser?: BrowserCard
 }
+/** What the deck UI needs besides the cards: the maximized card, the pending undo and the last eviction note. */
+export interface DeckView { maximized: string | null; undo: { title: string; count: number } | null; notice: string }
+
+const GENERATED = new Set(['note', 'checklist', 'chart'])
+const tool = definition.manageCards
+export const cardNeedsAttention = (card: TaskCard) => needsAttention(card.kind, card.workspace?.status ?? card.status, card.browser?.submitted === true)
+const reasons = tool.reasons as Record<string, string>
+
 export class TaskCardStore {
+  private deck = new CardDeck<TaskCard>({
+    id: card => card.id, attention: cardNeedsAttention, trusted: card => !GENERATED.has(card.kind),
+    minimized: card => card.minimized === true, withMinimized: (card, minimized) => ({ ...card, minimized }),
+  })
   private cards: TaskCard[] = []
-  private dismissed = new Set<string>()
+  private layout = new CardLayout()
+  private layoutSnap: LayoutState = this.layout.state()
+  private view: DeckView = { maximized: null, undo: null, notice: '' }
   private listeners = new Set<() => void>()
+  private undoTimer?: ReturnType<typeof setTimeout>
+  /** Opaque per-workspace IDs for the assistant, so it never sees or guesses internal card IDs. */
+  private handles = new Map<string, string>()
   snapshot = () => this.cards
+  /** Where each visible card sits on the stage (spec: card-layout). Changes only when the deck or the stage size changes. */
+  layoutState = () => this.layoutSnap
+  deckView = () => this.view
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
-  private publish(cards: TaskCard[]) { this.cards = cards.slice(-definition.maxCards); this.listeners.forEach(listener => listener()) }
-  private upsert(card: TaskCard) { const old = this.cards.find(row => row.id === card.id); this.publish([...this.cards.filter(row => row.id !== card.id), { ...card, minimized: card.minimized ?? old?.minimized ?? false }]) }
-  minimize(id: string) { this.publish(this.cards.map(card => card.id === id ? { ...card, minimized: true } : card)) }
-  restore(id: string) { const card = this.cards.find(row => row.id === id); if (card) this.upsert({ ...card, minimized: false }) }
-  dismiss(id: string) { this.dismissed.add(id); this.publish(this.cards.filter(card => card.id !== id)) }
-  clear() { this.cards.forEach(card => this.dismissed.add(card.id)); this.publish([]) }
-  recordBrowser(browser: BrowserCard) { this.upsert({ id: 'browser-request', kind: 'browser', title: 'Chrome', body: '', items: [], checked: [], reminderIds: [], minimized: false, browser }) }
-  submittedBrowser() { this.publish(this.cards.map(card => card.browser ? { ...card, browser: { ...card.browser, submitted: true } } : card)) }
-  cancelBrowser() { this.publish(this.cards.filter(card => card.kind !== 'browser' || card.browser?.submitted)) }
+  /** Keeps the layout model in step with the deck: minimized and closed cards leave the stage, restored cards come back as the newest. */
+  private syncLayout() {
+    const visible = this.deck.items.filter(card => !card.minimized)
+    const ids = new Set(visible.map(card => card.id))
+    for (const id of this.layout.ids()) if (!ids.has(id)) this.layout.remove(id)
+    for (const card of visible) { if (this.layout.has(card.id)) this.layout.setAttention(card.id, cardNeedsAttention(card)); else this.layout.add(card.id, cardNeedsAttention(card)) }
+    this.layout.maximize(this.deck.maximized)
+    this.layoutSnap = this.layout.state()
+  }
+  /** Called by the stage when its size changes. */
+  setStage(width: number, height: number) {
+    if (width === this.layout.w && height === this.layout.h) return
+    this.layout.resize(width, height); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener())
+  }
+  /** Selecting a covered card's strip brings it to the front of its stack. */
+  raise(id: string) { this.layout.raise(id); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener()) }
+  private publish(notice = this.view.notice) {
+    this.cards = [...this.deck.items]
+    this.syncLayout()
+    const undo = this.deck.undoEntry
+    this.view = { maximized: this.deck.maximized, notice, undo: undo ? { title: undo.entries[0]?.card.title ?? '', count: undo.entries.length } : null }
+    this.listeners.forEach(listener => listener())
+  }
+  private upsert(card: TaskCard, explicit = false) {
+    const known = this.deck.items.some(item => item.id === card.id)
+    const result = this.deck.add(card, explicit)
+    if (known && explicit && this.layout.has(card.id)) this.layout.raise(card.id) // an explicit show brings a visible card forward
+    this.publish(result.evicted?.length ? 'Older cards were closed to make room.' : this.view.notice)
+    return result
+  }
+  private armUndo() {
+    clearTimeout(this.undoTimer)
+    if (this.deck.undoEntry) this.undoTimer = setTimeout(() => { this.deck.expireUndo(); this.publish() }, tool.undoSeconds * 1000)
+  }
+  private explicitGuard(id: string, explicit: boolean) { return !explicit && (this.deck.suppressed.has(id) || !this.cards.some(card => card.id === id)) }
+
+  // ----- user controls (card buttons and menus) -----
+  minimize(id: string) { this.deck.minimize(id); this.publish() }
+  restore(id: string) { this.deck.restore(id); this.publish() }
+  maximize(id: string) { this.deck.maximize(id); this.publish() }
+  unmaximize() { this.deck.unmaximize(); this.publish() }
+  dismiss(id: string, by: CloseBy = 'user') { const result = this.deck.close(id, by); this.armUndo(); this.publish(''); return result }
+  closeAll(by: CloseBy = 'user') { const result = this.deck.closeAll(by); this.armUndo(); this.publish(result.remaining ? `${result.remaining} card${result.remaining === 1 ? '' : 's'} still need${result.remaining === 1 ? 's' : ''} you.` : ''); return result }
+  minimizeAll() { this.deck.minimizeAll(); this.publish() }
+  restoreAll() { this.deck.restoreAll(); this.publish() }
+  undo(by: CloseBy = 'user') { const result = this.deck.undo(by); clearTimeout(this.undoTimer); this.publish(''); return result }
+  clearNotice() { this.publish('') }
+  /** Account change or sign-out: forget everything. Trusted cards stay suppressed so late background updates can't resurrect them. */
+  clear() {
+    clearTimeout(this.undoTimer)
+    const trusted = this.cards.filter(card => !GENERATED.has(card.kind)).map(card => card.id)
+    this.deck.reset(); trusted.forEach(id => this.deck.suppressed.add(id)) // stale background updates must not bring them back
+    this.handles.clear(); this.publish('')
+  }
+
+  recordBrowser(browser: BrowserCard) { this.upsert({ id: 'browser-request', kind: 'browser', title: 'Chrome', body: '', items: [], checked: [], reminderIds: [], browser }, true) }
+  submittedBrowser() { for (const card of this.cards) if (card.browser) this.upsert({ ...card, browser: { ...card.browser, submitted: true } }) }
+  cancelBrowser() { for (const card of this.cards) if (card.kind === 'browser' && !card.browser?.submitted) { this.deck.close(card.id, 'user'); this.deck.expireUndo() }
+    this.publish()
+  }
   toggle(id: string, index: number) {
-    this.publish(this.cards.map(card => card.id !== id || card.kind !== 'checklist' || !Number.isInteger(index) || index < 0 || index >= card.items.length ? card : { ...card, checked: card.checked.includes(index) ? card.checked.filter(row => row !== index) : [...card.checked, index] }))
+    const card = this.cards.find(row => row.id === id)
+    if (!card || card.kind !== 'checklist' || !Number.isInteger(index) || index < 0 || index >= card.items.length) return
+    this.upsert({ ...card, checked: card.checked.includes(index) ? card.checked.filter(row => row !== index) : [...card.checked, index] })
   }
   present(args: Record<string, unknown>): object {
     try {
@@ -43,33 +119,42 @@ export class TaskCardStore {
       if (args.kind !== 'chart' && args.chart !== undefined) throw Error('Only chart cards can include chart data.')
       const chart = args.kind === 'chart' ? chartData(args.chart) : undefined
       const id = crypto.randomUUID()
-      this.upsert({ id, kind: args.kind as TaskCard['kind'], title, body, items, checked: [], reminderIds: [], chart })
+      if (this.upsert({ id, kind: args.kind as TaskCard['kind'], title, body, items, checked: [], reminderIds: [], chart }).result === 'full') throw Error('The screen has too many cards. Close some cards first (manage_cards close_all).')
       return { status: 'displayed', cardId: id, localOnly: true, externalActionExecuted: false }
     } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Invalid card.' } }
   }
   recordWorkspace(result: any, explicit = true) {
     if (result?.connections) {
       const id = 'google-accounts'
-      if (!explicit && (this.dismissed.has(id) || !this.cards.some(card => card.id === id))) return
-      this.dismissed.delete(id)
-      if (explicit) this.restore(id)
-      this.upsert({ id, kind: 'google_accounts', title: 'Google accounts', body: '', items: [], checked: [], reminderIds: [] }); return
+      if (this.explicitGuard(id, explicit)) return
+      this.upsert({ id, kind: 'google_accounts', title: 'Google accounts', body: '', items: [], checked: [], reminderIds: [] }, explicit); return
     }
     const row: WorkspaceAction | undefined = result?.action
     if (!row || typeof row.id !== 'string' || typeof row.digest !== 'string') return
     const id = `workspace:${row.id}`
-    if (!explicit && this.dismissed.has(id)) return
-    this.dismissed.delete(id)
-    if (explicit) this.restore(id)
-    this.upsert({ id, kind: 'workspace', title: row.readOnly ? 'Google result' : 'Google task', body: '', items: [], checked: [], reminderIds: [], workspace: row })
+    if (!explicit && this.deck.suppressed.has(id)) return
+    this.upsert({ id, kind: 'workspace', title: row.readOnly ? 'Google result' : 'Google task', body: '', items: [], checked: [], reminderIds: [], workspace: row }, explicit)
+  }
+  /** Projected only from authenticated /api/browser state; the model can't create this kind. */
+  recordBrowserSession(state: { session: { status: string; title: string } | null; actions: { status: string }[] }, explicit = false) {
+    const id = 'browser-session'
+    if (this.explicitGuard(id, explicit)) return
+    const status = state.actions.some(row => row.status === 'pending_approval') ? 'pending' : state.session?.status || 'closed'
+    this.upsert({ id, kind: 'browser_session', title: state.session?.title || 'Orbit browser', body: '', items: [], checked: [], reminderIds: [], status }, explicit)
+  }
+  /** Projected only from authenticated /api/workflows state; the model can't create these kinds. */
+  recordWorkflow(type: 'draft' | 'run' | 'list', ref: string, title: string, status: string, explicit = true) {
+    const id = type === 'list' ? 'workflows' : `workflow-${type}:${ref}`
+    if (this.explicitGuard(id, explicit)) return
+    const kind = type === 'list' ? 'workflows' : type === 'draft' ? 'workflow_draft' : 'workflow_run'
+    this.upsert({ id, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], status, workflowRef: ref }, explicit)
   }
   recordReminder(args: Record<string, unknown>, result: any, reminders: ReminderStore, explicit = true) {
     if (args.action === 'clock') return
     if (!result || typeof result !== "object") return
-    if (explicit) this.restore(result.status === 'error' || result.status === 'conflict' ? 'reminder-error' : args.action === 'list' ? 'reminder-list' : `reminder:${result.reminder?.id}`)
     const base = { items: [], checked: [], reminderIds: [] }
     if (result.status === 'error' || result.status === 'conflict') {
-      this.upsert({ ...base, id: 'reminder-error', kind: 'result', title: 'Reminder needs attention', body: String(result.error || 'Review the saved reminder before retrying.'), status: result.status }); return
+      this.upsert({ ...base, id: 'reminder-error', kind: 'result', title: 'Reminder needs attention', body: String(result.error || 'Review the saved reminder before retrying.'), status: result.status }, explicit); return
     }
     const owned = new Set(reminders.snapshot().items.map(item => item.id))
     if (args.action === 'list' && Array.isArray(result.items)) {
@@ -77,10 +162,45 @@ export class TaskCardStore {
       this.upsert({ ...base, id: 'reminder-list', kind: 'reminder_list', title: args.includeHistory === true ? 'Your reminders' : 'Upcoming reminders',
         body: reminderIds.length ? `${reminderIds.length} reminder(s) on this page` : result.complete ? 'No reminders on this page.' : 'No reminders in this cached page.',
         reminderIds, status: result.complete ? 'synced' : 'cache', includeHistory: args.includeHistory === true,
-        nextOffset: Number.isSafeInteger(result.nextOffset) && result.nextOffset >= 0 ? result.nextOffset : undefined })
+        nextOffset: Number.isSafeInteger(result.nextOffset) && result.nextOffset >= 0 ? result.nextOffset : undefined }, explicit)
     } else if (typeof result.reminder?.id === 'string' && owned.has(result.reminder.id)) {
-      this.dismiss('reminder-error')
-      this.upsert({ ...base, id: `reminder:${result.reminder.id}`, kind: 'reminder', title: 'Reminder', body: '', reminderIds: [result.reminder.id], status: result.status })
+      if (this.cards.some(card => card.id === 'reminder-error')) { this.deck.close('reminder-error', 'user'); this.deck.expireUndo() }
+      this.upsert({ ...base, id: `reminder:${result.reminder.id}`, kind: 'reminder', title: 'Reminder', body: '', reminderIds: [result.reminder.id], status: result.status }, explicit)
     }
+  }
+
+  // ----- the assistant's manage_cards tool -----
+  private handle(id: string) {
+    let value = this.handles.get(id)
+    if (!value) { value = 'c' + crypto.randomUUID().replace(/-/g, '').slice(0, 10); this.handles.set(id, value) }
+    return value
+  }
+  private list() {
+    return { cards: [...this.cards].reverse().map(card => ({ cardId: this.handle(card.id), kind: card.kind, title: card.title, view: this.view.maximized === card.id ? 'maximized' : card.minimized ? 'minimized' : 'normal', needsAttention: cardNeedsAttention(card) })),
+      maximized: this.view.maximized ? this.handle(this.view.maximized) : null, shelfCount: this.cards.filter(card => card.minimized).length }
+  }
+  manage(args: Record<string, unknown>): object {
+    const done = (value: object) => ({ ...value, localOnly: true, externalActionExecuted: false })
+    if (Object.keys(args).some(key => !['action', 'cardId'].includes(key)) || !tool.actions.includes(String(args.action))) return done({ status: 'error', error: 'Unsupported card action or field.' })
+    const action = String(args.action)
+    if (action === 'list') return done({ status: 'ok', ...this.list() })
+    if (action === 'unmaximize') { this.unmaximize(); return done({ status: 'ok' }) }
+    if (action === 'minimize_all') { this.minimizeAll(); return done({ status: 'ok', ...this.list() }) }
+    if (action === 'restore_all') { this.restoreAll(); return done({ status: 'ok', ...this.list() }) }
+    if (action === 'close_all') { const result = this.closeAll('model'); return done({ status: 'ok', closed: result.closed, remaining: result.remaining, note: result.remaining ? 'Cards that need the user stay until they handle them.' : undefined }) }
+    if (action === 'undo') return done({ status: this.undo('model').result === 'restored' ? 'ok' : 'nothing' })
+    const id = [...this.handles].find(([, handle]) => handle === args.cardId)?.[0]
+    const card = id ? this.cards.find(row => row.id === id) : undefined
+    if (!card) return done({ status: 'not_found', error: 'That card isn’t on screen. Use the current list.', ...this.list() })
+    if (action === 'close') {
+      const result = this.dismiss(card.id, 'model')
+      if (result.result === 'needs_user') return done({ status: 'needs_user', error: `This card is waiting for the user (${reasons[card.kind] ?? 'an action'}). Ask them to handle it on the card; closing it wouldn't cancel or complete anything.` })
+      return done({ status: 'ok', closed: card.title })
+    }
+    if (action === 'minimize') this.minimize(card.id)
+    else if (action === 'restore') this.restore(card.id)
+    else this.maximize(card.id)
+    return done({ status: 'ok', cardId: args.cardId, view: action === 'maximize' ? 'maximized' : action === 'minimize' ? 'minimized' : 'normal', needsAttention: cardNeedsAttention(card),
+      ...(action === 'minimize' && cardNeedsAttention(card) ? { note: 'It is still waiting for the user on the In background shelf.' } : {}) })
   }
 }

@@ -165,24 +165,21 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
-        confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); account.signOut() }) { Text("Discard and sign out") } },
+        confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
         dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Keep working") } })
     if (setup.progress.active) {
         OnboardingScreen(account.name, setup, voice, input, { input = it }, ::send, ::talkThroughSetup,
             onLater = { screen.stop(); runtime.endConversation(); setup.choose("dismiss") },
-            onSignOut = { if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); account.signOut() } },
+            onSignOut = { if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
-            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll) }
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows) }
         }
         return
     }
     Box(Modifier.fillMaxSize()) {
         OrbitGlassBackdrop()
         BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-            val compact = maxHeight < 520.dp
-            val hasCards = cards.visible.isNotEmpty()
-            val beside = hasCards && (maxWidth >= 840.dp || maxWidth >= 600.dp && maxHeight < 500.dp)
             val wide = maxWidth >= 700.dp
             val showDate = maxWidth > 360.dp
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -205,6 +202,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             DropdownMenuItem(text = { Text("Watch my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "stream")) })
                             if (screen.sessionApproved) DropdownMenuItem(text = { Text("Stop screen access") }, onClick = { menu = false; screen.stop() })
                             DropdownMenuItem(text = { Text("Open Chrome") }, onClick = { menu = false; runtime.openChrome() })
+                            DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
+                            DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
                             DropdownMenuItem(text = { Text("Allow voice interruptions") }, trailingIcon = { Checkbox(voice.allowVoiceInterruptions, null) }, onClick = { menu = false; voice.setVoiceInterruptions(!voice.allowVoiceInterruptions); notice = if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before listening again." })
                             DropdownMenuItem(text = { Text("Background conversation") }, trailingIcon = { Checkbox(runtime.backgroundEnabled, null) }, onClick = { menu = false; if (runtime.backgroundEnabled) runtime.configureBackground(false) else requestBackground("background") })
                             DropdownMenuItem(text = { Text("Hey Orbit · local wake phrase") }, trailingIcon = { Checkbox(runtime.wakeArmed, null) }, onClick = { menu = false; if (runtime.wakeArmed) runtime.disableWake() else requestBackground("wake") })
@@ -216,35 +215,20 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             DropdownMenuItem(text = { Text("Notification settings") }, onClick = { menu = false; context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) })
                             if (!ReminderNotifications.precise(context)) DropdownMenuItem(text = { Text("Allow precise alert timing") }, onClick = { menu = false; ReminderNotifications.requestPrecise(context) })
                             DropdownMenuItem(text = { Text("Sync saved changes") }, onClick = { menu = false; reminders.syncNow(); notice = "Sync requested." })
-                            if (cards.cards.isNotEmpty()) DropdownMenuItem(text = { Text("Clear task cards") }, onClick = { menu = false; cards.clear() })
+                            if (cards.visible.isNotEmpty()) DropdownMenuItem(text = { Text("Minimize all cards") }, onClick = { menu = false; cards.minimizeAll() })
+                            if (cards.cards.any { it.minimized }) DropdownMenuItem(text = { Text("Restore all cards") }, onClick = { menu = false; cards.restoreAll() })
+                            if (cards.cards.isNotEmpty()) DropdownMenuItem(text = { Text("Close all cards") }, onClick = { menu = false; cards.closeAll() })
                             if (voice.active) DropdownMenuItem(text = { Text("End conversation") }, onClick = { menu = false; runtime.endConversation() })
-                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); account.signOut() } })
+                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty()) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
                         }
                     }
                 }
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
-                val content: @Composable (Boolean) -> Unit = { tight ->
-                    OrbitPresencePanel(phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error, notice.ifBlank { reminders.message }, tight, running, ::toggleVoice)
-                    val conflict = reminders.queue.firstOrNull { it.has("error") }
-                    if (conflict != null) {
-                        Text(conflict.optString("error"), style = MaterialTheme.typography.bodySmall, color = glass.alert)
-                        TextButton(onClick = { reminders.perform { reminders.discard(conflict.getString("id")) } }) { Text("Use latest saved version") }
-                    }
-                }
+                androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
-                else if (beside) {
-                    Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { content(compact) }
-                        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) { TaskCards(cards, reminders, workspace, runtime::stopAll) }
-                    }
-                } else {
-                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = if (!hasCards) Alignment.Center else Alignment.TopCenter) {
-                        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            content(hasCards || compact)
-                            if (cards.visible.isNotEmpty()) { Spacer(Modifier.height(24.dp)); TaskCards(cards, reminders, workspace, runtime::stopAll) }
-                        }
-                    }
-                }
+                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
+                    notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f))
+                CardUndo(cards)
                 TaskCardShelf(cards)
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
                 Column(Modifier.fillMaxWidth().background(glass.surface.copy(alpha = 0.35f)).padding(horizontal = 14.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -269,20 +253,6 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
 }
 
-@Composable private fun OrbitPresencePanel(phase: String, label: String, reply: String, error: String?, notice: String, compact: Boolean, running: Boolean, toggle: () -> Unit) {
-    val glass = orbitGlassPalette()
-    Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = if (compact) 4.dp else 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (!compact) { Text("PERSONAL ASSISTANT", fontFamily = orbitMono, fontSize = 9.sp, letterSpacing = 2.5.sp, color = glass.muted); Spacer(Modifier.height(36.dp)) }
-        FilledTonalIconButton(onClick = toggle, modifier = Modifier.size(if (compact) 112.dp else 256.dp).semantics { contentDescription = if (running) "End Orbit conversation" else "Talk to Orbit" }, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.Transparent)) { OrbitPresence(phase) }
-        Spacer(Modifier.height(if (compact) 18.dp else 35.dp))
-        Text(label.uppercase(), fontFamily = orbitDisplay, fontSize = if (compact) 11.sp else 13.sp, letterSpacing = 3.sp, color = if (phase == "approval") glass.warm else if (phase == "error") glass.alert else glass.accent)
-        Spacer(Modifier.height(if (compact) 12.dp else 20.dp))
-        Box(Modifier.heightIn(max = if (compact) 80.dp else 150.dp).verticalScroll(rememberScrollState()).then(if (reply.isNotEmpty() && error == null) Modifier.borderStart(glass.accent.copy(alpha = 0.55f)).padding(start = 14.dp) else Modifier)) {
-            Text(error ?: reply.ifBlank { "Type a thought. Or tap Orbit to talk." }, fontFamily = if (reply.isNotEmpty() && error == null) orbitDisplay else orbitBody, fontSize = if (compact || reply.isEmpty()) 14.sp else 17.sp, textAlign = if (reply.isEmpty()) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Start, color = if (error != null) glass.alert else if (reply.isEmpty()) glass.muted else glass.ink)
-        }
-        if (notice.isNotBlank()) Text(notice, Modifier.padding(top = 14.dp), style = MaterialTheme.typography.bodySmall, color = glass.muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-    }
-}
 @Composable private fun OrbitSettingsGlyph(color: Color) {
     Canvas(Modifier.size(18.dp)) {
         val unit = size.width / 24f

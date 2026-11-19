@@ -20,7 +20,11 @@
     "test:browser": "node scripts/check-browser.mjs",
     "test:screen": "node scripts/check-screen.mjs",
     "test:charts": "node scripts/check-chart-render.mjs",
-    "test:nano": "node scripts/check-nano.mjs"
+    "test:nano": "node scripts/check-nano.mjs",
+    "test:browser-session": "node scripts/check-browser-session.mjs",
+    "test:workflows": "node scripts/check-workflows.mjs",
+    "test:card-controls": "node scripts/check-card-controls.mjs",
+    "test:card-layout": "node scripts/check-card-layout.mjs"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",

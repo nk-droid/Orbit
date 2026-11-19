@@ -7,7 +7,7 @@ import Combine
 import Foundation
 import os
 
-struct VoiceConfiguration: Decodable { let model: String; let voice: String; let systemInstruction: String; let maxOutputTokens: Int; let playbackBufferMs: Int; let protectSpeakerReplies: Bool; let replyEchoGuardMs: Int }
+struct VoiceConfiguration: Decodable { let model: String; let voice: String; let promptModel: String?; let promptStyle: String?; let systemInstruction: String; let maxOutputTokens: Int; let playbackBufferMs: Int; let protectSpeakerReplies: Bool; let replyEchoGuardMs: Int }
 
 @MainActor final class VoiceSession: ObservableObject {
     @Published private(set) var phase = "idle"
@@ -38,6 +38,10 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     private var mutePlayback = false
     var setupTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var setupContext: (() -> String)?
+    var browseTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    var workflowTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    /// Every tool result, so saved workflows can learn from local actions (metadata only).
+    var onToolResult: (@MainActor (String, [String: Any], [String: Any]) -> Void)?
 
     private func refresh() {
         guard session != nil, phase != "connecting", phase != "error" else { return }
@@ -55,7 +59,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         if session != nil { return }
         try await authorize?()
         try Task.checkCancellation()
-        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, setupContext: setupContext?()).connect()
+        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, browse: browseTool != nil, workflows: workflowTool != nil, setupContext: setupContext?()).connect()
         guard current == generation, !Task.isCancelled else { await live.close(); throw CancellationError() }
         let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds())
         io.muted = mutePlayback; io.protectReplies = !allowVoiceInterruptions
@@ -92,8 +96,12 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                                 output = await reminders?.tool(args) ?? ["status": "error", "error": "Reminder tools unavailable."]
                                 if current == self.generation, let reminders { cards?.recordReminder(args, output, reminders) }
                             } else if call.name == "google_workspace", let workspace { output = await workspace.tool(args) }
+                            else if call.name == "browse_web", let browseTool = self.browseTool { output = await browseTool(args) }
+                            else if call.name == "workflows", let workflowTool = self.workflowTool { output = await workflowTool(args) }
                             else if call.name == "show_task_card", let cards { output = cards.present(args) }
+                            else if call.name == "manage_cards", let cards { output = cards.manage(args) }
                             else { output = ["status": "error", "error": "Unknown tool."] }
+                            if current == self.generation { self.onToolResult?(call.name, args, output) }
                             let json = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: output))
                             let result = FunctionResponsePart(name: call.name, response: json, functionId: call.functionId)
                             responses.append(result); if let id = call.functionId { handled[id] = result }
@@ -202,7 +210,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         return config.playbackBufferMs
     }
     // Each call creates a fresh model, transferred exclusively to connect().
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, browse: Bool = false, workflows: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
@@ -214,12 +222,16 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let browser = try BrowserTool.load()
         let screen = try ScreenTool.load()
         let setup = setupContext != nil ? try SetupDefinition.load() : nil
+        let automation = browse ? try BrowseTool.load() : nil
+        let saved = workflows ? try WorkflowTool.load() : nil
         var declarations: [FunctionDeclaration] = [browser.declaration, screen.declaration]
+        if let automation { declarations.append(automation.declaration) }
+        if let saved { declarations.append(saved.declaration) }
         if let google { declarations.append(google.declaration) }
         if let tool { declarations.append(tool.declaration) }
-        if let presentation { declarations.append(presentation.declaration) }
+        if let presentation { declarations.append(presentation.declaration); declarations.append(presentation.manageDeclaration) }
         if let setup { declarations.append(setup.declaration) }
-        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
         return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
             modelName: config.model,
             generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],
@@ -230,7 +242,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         )
     }
 
-    private static func configureFirebase() throws {
+    /// Firebase AI Logic needs App Check only, so account prompts can use it before sign-in.
+    static func configureFirebase() throws {
         guard FirebaseApp.app() == nil else { return }
         guard let path = Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist"),
               let options = FirebaseOptions(contentsOfFile: path) else {

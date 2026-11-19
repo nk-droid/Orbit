@@ -1,11 +1,13 @@
 package com.orbit.app
 
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 import org.json.JSONObject
-import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.*
 
 data class OrbitTaskCard(
     val id: String, val kind: String, val title: String, val body: String = "",
@@ -14,18 +16,102 @@ data class OrbitTaskCard(
     val minimized: Boolean = false,
     val workspace: JSONObject? = null,
     val status: String? = null, val nextOffset: Int? = null, val includeHistory: Boolean = false,
+    val workflowRef: String? = null,
+    val chromeSubmitted: Boolean = false,
 )
+
+/** Settings for card management, read from shared/config/card-tool.json. */
+object CardTool {
+    private val manage: JsonObject = Json.parseToJsonElement(BuildConfig.CARD_TOOL).jsonObject.getValue("manageCards").jsonObject
+    val name: String = manage.getValue("name").jsonPrimitive.content
+    val description: String = manage.getValue("description").jsonPrimitive.content
+    val instruction: String = manage.getValue("instruction").jsonPrimitive.content
+    val actions: List<String> = manage.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
+    val reasons: Map<String, String> = manage.getValue("reasons").jsonObject.mapValues { it.value.jsonPrimitive.content }
+    val attentionRules: Map<String, Any> = manage.getValue("attention").jsonObject.mapValues { (_, rule) -> if (rule is JsonArray) rule.map { it.jsonPrimitive.content } else rule.jsonPrimitive.content }
+}
+
+/** What the deck UI needs besides the cards: the maximized card, the pending undo and the last notice. */
+data class DeckNotice(val undoTitle: String? = null, val undoCount: Int = 0, val text: String = "")
+
 class TaskCardStore {
     var cards by mutableStateOf<List<OrbitTaskCard>>(emptyList()); private set
-    private val dismissed = mutableSetOf<String>()
-    private fun upsert(card: OrbitTaskCard) { cards = (cards.filter { it.id != card.id } + card.copy(minimized = cards.find { it.id == card.id }?.minimized ?: card.minimized)).takeLast(8) }
+    var maximizedId by mutableStateOf<String?>(null); private set
+    var notice by mutableStateOf(DeckNotice()); private set
+    private val deck = CardDeck()
+    private val layout = CardLayout()
+    /** Where each visible card sits on the stage (spec: card-layout). */
+    var layoutState by mutableStateOf(layout.state()); private set
+    private val payloads = mutableMapOf<String, OrbitTaskCard>()
+    /** Opaque per-workspace IDs for the assistant, so it never sees or guesses internal card IDs. */
+    private val handles = mutableMapOf<String, String>()
+    private val handler = Handler(Looper.getMainLooper())
+    private var undoExpiry: Runnable? = null
     val visible get() = cards.filter { !it.minimized }
-    fun minimize(id: String) { cards = cards.map { if (it.id == id) it.copy(minimized = true) else it } }
-    fun restore(id: String) { val card = cards.find { it.id == id } ?: return; cards = cards.filter { it.id != id } + card.copy(minimized = false) }
-    fun dismiss(id: String) { dismissed.add(id); cards = cards.filter { it.id != id } }
-    fun clear() { dismissed.addAll(cards.map { it.id }); cards = emptyList() }
+    fun needsAttention(card: OrbitTaskCard) = CardRules.needsAttention(CardTool.attentionRules, card.kind, card.workspace?.optString("status")?.takeIf { it.isNotEmpty() } ?: card.status, card.chromeSubmitted)
+    private fun entry(card: OrbitTaskCard) = DeckCard(card.id, needsAttention(card), card.kind !in listOf("note", "checklist", "chart"))
+
+    /** Keeps the layout in step with the deck: minimized and closed cards leave the stage, restored cards come back as the newest. */
+    private fun syncLayout() {
+        val visible = cards.filter { !it.minimized }
+        val ids = visible.map { it.id }.toSet()
+        layout.ids().filter { it !in ids }.forEach(layout::remove)
+        for (card in visible) if (layout.has(card.id)) layout.setAttention(card.id, needsAttention(card)) else layout.add(card.id, needsAttention(card))
+        layout.maximize(deck.maximized)
+        layoutState = layout.state()
+    }
+    /** Called by the stage when its size changes (dp). */
+    fun setStage(width: Int, height: Int) { if (width == layout.w && height == layout.h) return; layout.resize(width, height); layoutState = layout.state() }
+    /** Selecting a covered card's strip brings it to the front of its stack. */
+    fun raise(id: String) { layout.raise(id); layoutState = layout.state() }
+    private fun publish(text: String = notice.text) {
+        cards = deck.items.mapNotNull { item -> payloads[item.id]?.copy(minimized = item.minimized) }
+        syncLayout()
+        maximizedId = deck.maximized
+        val undo = deck.undoEntry
+        notice = DeckNotice(undo?.entries?.firstOrNull()?.first?.id?.let { payloads[it]?.title }, undo?.entries?.size ?: 0, text)
+    }
+    private fun upsert(card: OrbitTaskCard, explicit: Boolean = false): DeckResult {
+        payloads[card.id] = card
+        val known = deck.items.any { it.id == card.id }
+        val result = deck.add(entry(card), explicit)
+        if (known && explicit && layout.has(card.id)) layout.raise(card.id) // an explicit show brings a visible card forward
+        result.evicted.forEach { payloads.remove(it) }
+        if (result.result == "full" || result.result == "suppressed") payloads.remove(card.id)
+        publish(if (result.evicted.isNotEmpty()) "Older cards were closed to make room." else notice.text)
+        return result
+    }
+    private fun armUndo() {
+        undoExpiry?.let(handler::removeCallbacks); undoExpiry = null
+        if (deck.undoEntry != null) undoExpiry = Runnable { deck.expireUndo(); publish() }.also { handler.postDelayed(it, CardRules.UNDO_SECONDS * 1000) }
+    }
+    private fun guard(id: String, explicit: Boolean) = !explicit && (id in deck.suppressed || cards.none { it.id == id })
+
+    // ----- user controls -----
+    fun minimize(id: String) { deck.minimize(id); publish() }
+    fun restore(id: String) { deck.restore(id); publish() }
+    fun maximize(id: String) { deck.maximize(id); publish() }
+    fun unmaximize() { deck.unmaximize(); publish() }
+    fun dismiss(id: String, by: CloseBy = CloseBy.User): DeckResult { val result = deck.close(id, by); armUndo(); publish(""); return result }
+    fun closeAll(by: CloseBy = CloseBy.User): DeckResult {
+        val result = deck.closeAll(by); armUndo()
+        publish(if (result.remaining > 0) "${result.remaining} card${if (result.remaining == 1) "" else "s"} still need${if (result.remaining == 1) "s" else ""} you." else "")
+        return result
+    }
+    fun minimizeAll() { deck.minimizeAll(); publish() }
+    fun restoreAll() { deck.restoreAll(); publish() }
+    fun undo(by: CloseBy = CloseBy.User): DeckResult { val result = deck.undo(by); undoExpiry?.let(handler::removeCallbacks); publish(""); return result }
+    fun clearNotice() = publish("")
+    /** Account change or sign-out: forget everything. Trusted cards stay suppressed so late background updates can't resurrect them. */
+    fun clear() {
+        undoExpiry?.let(handler::removeCallbacks)
+        val trusted = cards.filter { it.kind !in listOf("note", "checklist", "chart") }.map { it.id }
+        deck.reset(); deck.suppressed.addAll(trusted) // stale background updates must not bring them back
+        payloads.clear(); handles.clear(); publish("")
+    }
     fun toggle(id: String, index: Int) {
-        cards = cards.map { if (it.id != id || it.kind != "checklist" || index !in it.items.indices) it else it.copy(checked = if (index in it.checked) it.checked - index else it.checked + index) }
+        val card = cards.find { it.id == id }?.takeIf { it.kind == "checklist" && index in it.items.indices } ?: return
+        upsert(card.copy(checked = if (index in card.checked) card.checked - index else card.checked + index))
     }
     fun present(args: JSONObject): JSONObject = try {
         check(args.keys().asSequence().all { it in listOf("kind", "title", "body", "items", "chart") }) { "Unsupported card field." }
@@ -44,27 +130,39 @@ class TaskCardStore {
         check(kind == "chart" || !args.has("chart")) { "Only chart cards can include chart data." }
         val chart = if (kind == "chart") OrbitChart.parse(Json.parseToJsonElement(args.getJSONObject("chart").toString())) else null
         val id = UUID.randomUUID().toString()
-        upsert(OrbitTaskCard(id, kind!!, title, body, items, chart = chart))
+        check(upsert(OrbitTaskCard(id, kind!!, title, body, items, chart = chart)).result != "full") { "The screen has too many cards. Close some cards first (manage_cards close_all)." }
         JSONObject().put("status", "displayed").put("cardId", id).put("localOnly", true).put("externalActionExecuted", false)
     } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Invalid card.") }
     fun recordWorkspace(result: JSONObject, explicit: Boolean = true) {
         if (result.has("connections")) {
             val id = "google-accounts"
-            if (!explicit && (id in dismissed || cards.none { it.id == id })) return
-            dismissed.remove(id); if (explicit) restore(id); upsert(OrbitTaskCard(id, "google_accounts", "Google accounts")); return
+            if (guard(id, explicit)) return
+            upsert(OrbitTaskCard(id, "google_accounts", "Google accounts"), explicit); return
         }
         val row = result.optJSONObject("action") ?: return
         if (!row.has("id") || !row.has("digest")) return
         val id = "workspace:" + row.getString("id")
-        if (!explicit && id in dismissed) return
-        dismissed.remove(id); if (explicit) restore(id); upsert(OrbitTaskCard(id, "workspace", if (row.optBoolean("readOnly")) "Google result" else "Google task", workspace = row))
+        if (!explicit && id in deck.suppressed) return
+        upsert(OrbitTaskCard(id, "workspace", if (row.optBoolean("readOnly")) "Google result" else "Google task", workspace = row), explicit)
+    }
+    /** Projected only from authenticated /api/browser state; show_task_card can't create this kind. */
+    fun recordBrowserSession(title: String, status: String, explicit: Boolean = false) {
+        val id = "browser-session"
+        if (guard(id, explicit)) return
+        upsert(OrbitTaskCard(id, "browser_session", title.ifBlank { "Orbit browser" }, status = status), explicit)
+    }
+    /** Projected only from authenticated /api/workflows state; show_task_card can't create these kinds. */
+    fun recordWorkflow(type: String, ref: String, title: String, status: String, explicit: Boolean = true) {
+        val id = if (type == "list") "workflows" else "workflow-$type:$ref"
+        if (guard(id, explicit)) return
+        val kind = when (type) { "list" -> "workflows"; "draft" -> "workflow_draft"; else -> "workflow_run" }
+        upsert(OrbitTaskCard(id, kind, title.take(120), status = status, workflowRef = ref), explicit)
     }
     fun recordReminder(args: JSONObject, result: JSONObject, reminders: RemindersViewModel, explicit: Boolean = true) {
         if (args.optString("action") == "clock") return
         val status = result.optString("status")
-        if (explicit) restore(if (status in listOf("error", "conflict")) "reminder-error" else if (args.optString("action") == "list") "reminder-list" else "reminder:" + (result.optJSONObject("reminder")?.optString("id") ?: ""))
         if (status == "error" || status == "conflict") {
-            upsert(OrbitTaskCard("reminder-error", "result", "Reminder needs attention", result.optString("error", "Review the saved reminder before retrying."), status = status)); return
+            upsert(OrbitTaskCard("reminder-error", "result", "Reminder needs attention", result.optString("error", "Review the saved reminder before retrying."), status = status), explicit); return
         }
         val owned = reminders.items.map { it.id }.toSet()
         val values = result.optJSONArray("items")
@@ -75,10 +173,48 @@ class TaskCardStore {
             val offset = result.opt("nextOffset") as? Int
             upsert(OrbitTaskCard("reminder-list", "reminder_list", if (history) "Your reminders" else "Upcoming reminders",
                 if (ids.isNotEmpty()) "${ids.size} reminder(s) on this page" else if (complete) "No reminders on this page." else "No reminders in this cached page.",
-                reminderIds = ids, status = if (complete) "synced" else "cache", nextOffset = offset?.takeIf { it >= 0 }, includeHistory = history))
+                reminderIds = ids, status = if (complete) "synced" else "cache", nextOffset = offset?.takeIf { it >= 0 }, includeHistory = history), explicit)
         } else {
             val id = result.optJSONObject("reminder")?.optString("id")
-            if (id != null && id in owned) { dismiss("reminder-error"); upsert(OrbitTaskCard("reminder:$id", "reminder", "Reminder", reminderIds = listOf(id), status = status)) }
+            if (id != null && id in owned) {
+                if (cards.any { it.id == "reminder-error" }) { deck.close("reminder-error", CloseBy.User); deck.expireUndo() }
+                upsert(OrbitTaskCard("reminder:$id", "reminder", "Reminder", reminderIds = listOf(id), status = status), explicit)
+            }
         }
+    }
+
+    // ----- the assistant's manage_cards tool -----
+    private fun handle(id: String) = handles.getOrPut(id) { "c" + UUID.randomUUID().toString().replace("-", "").take(10) }
+    private fun listing(): JSONObject {
+        val rows = org.json.JSONArray()
+        cards.asReversed().forEach { card ->
+            rows.put(JSONObject().put("cardId", handle(card.id)).put("kind", card.kind).put("title", card.title)
+                .put("view", if (maximizedId == card.id) "maximized" else if (card.minimized) "minimized" else "normal").put("needsAttention", needsAttention(card)))
+        }
+        return JSONObject().put("cards", rows).put("maximized", maximizedId?.let(::handle) ?: JSONObject.NULL).put("shelfCount", cards.count { it.minimized })
+    }
+    fun manage(args: JSONObject): JSONObject {
+        fun done(value: JSONObject) = value.put("localOnly", true).put("externalActionExecuted", false)
+        fun merged(value: JSONObject, extra: JSONObject): JSONObject { extra.keys().forEach { value.put(it, extra.get(it)) }; return value }
+        val action = args.optString("action")
+        if (args.keys().asSequence().any { it !in listOf("action", "cardId") } || action !in CardTool.actions) return done(JSONObject().put("status", "error").put("error", "Unsupported card action or field."))
+        when (action) {
+            "list" -> return done(merged(JSONObject().put("status", "ok"), listing()))
+            "unmaximize" -> { unmaximize(); return done(JSONObject().put("status", "ok")) }
+            "minimize_all" -> { minimizeAll(); return done(merged(JSONObject().put("status", "ok"), listing())) }
+            "restore_all" -> { restoreAll(); return done(merged(JSONObject().put("status", "ok"), listing())) }
+            "close_all" -> { val result = closeAll(CloseBy.Model); return done(JSONObject().put("status", "ok").put("closed", result.closed).put("remaining", result.remaining).also { if (result.remaining > 0) it.put("note", "Cards that need the user stay until they handle them.") }) }
+            "undo" -> return done(JSONObject().put("status", if (undo(CloseBy.Model).result == "restored") "ok" else "nothing"))
+        }
+        val id = handles.entries.firstOrNull { it.value == args.optString("cardId") }?.key
+        val card = cards.firstOrNull { it.id == id } ?: return done(merged(JSONObject().put("status", "not_found").put("error", "That card isn’t on screen. Use the current list."), listing()))
+        val attention = needsAttention(card)
+        if (action == "close") {
+            if (dismiss(card.id, CloseBy.Model).result == "needs_user") return done(JSONObject().put("status", "needs_user").put("error", "This card is waiting for the user (${CardTool.reasons[card.kind] ?: "an action"}). Ask them to handle it on the card; closing it wouldn't cancel or complete anything."))
+            return done(JSONObject().put("status", "ok").put("closed", card.title))
+        }
+        when (action) { "minimize" -> minimize(card.id); "restore" -> restore(card.id); else -> maximize(card.id) }
+        return done(JSONObject().put("status", "ok").put("cardId", args.optString("cardId")).put("view", when (action) { "maximize" -> "maximized"; "minimize" -> "minimized"; else -> "normal" }).put("needsAttention", attention)
+            .also { if (action == "minimize" && attention) it.put("note", "It is still waiting for the user on the In background shelf.") })
     }
 }

@@ -52,5 +52,61 @@ try {
  for(let i=0;i<20;i++) cards.present({kind:'note',title:`Note ${i}`,body:'Session only.'})
  assert.equal(cards.snapshot().length,8,'The deck is bounded')
  cards.clear(); assert.equal(cards.snapshot().length,0); assert.equal(reminder.status,'pending')
- console.log('ORBIT_CARDS_CHECK success: validation, local checklists, trusted reminder projection, update deduplication, pagination, bounded deck, and dismissal passed.')
+ // Shared deck rules (spec: .kiro/specs/card-controls) replayed from the reference fixture.
+ const { CardDeck, needsAttention } = await server.ssrLoadModule('/src/lib/card-deck.ts')
+ const deckFixture = JSON.parse(await readFile('../../shared/fixtures/card-deck.json'))
+ const adapter = { id:c=>c.id, attention:c=>c.attention, trusted:c=>c.trusted, minimized:c=>c.minimized===true, withMinimized:(c,minimized)=>({...c,minimized}) }
+ const apply = (deck, step) => step.op==='add' ? deck.add(step.card, step.explicit) : ['minimize','restore','maximize'].includes(step.op) ? deck[step.op](step.id)
+  : step.op==='close' ? deck.close(step.id, step.by) : step.op==='closeAll' ? deck.closeAll(step.by) : step.op==='undo' ? deck.undo(step.by) : deck[step.op]()
+ for (const sequence of deckFixture.sequences) {
+  const deck = new CardDeck(adapter)
+  sequence.steps.forEach((step, index) => {
+   assert.deepEqual(apply(deck, step), step.expect, `${sequence.name} · step ${index + 1} result`)
+   assert.deepEqual(deck.state(), step.state, `${sequence.name} · step ${index + 1} state`)
+  })
+ }
+ for (const vector of deckFixture.attention) assert.equal(needsAttention(vector.kind, vector.status, vector.submitted === true), vector.expect, JSON.stringify(vector))
+ // Seeded random property: one maximized card at most, attention cards never evicted or model-closed, undo exact, bounded deck.
+ let seed = 20261119; const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
+ for (let run = 0; run < 300; run++) {
+  const deck = new CardDeck(adapter)
+  for (let step = 0; step < 40; step++) {
+   const ids = deck.items.map(c=>c.id), pick = () => ids.length ? ids[random(ids.length)] : 'none', by = random(2) ? 'user' : 'model'
+   const before = JSON.stringify(deck.state()), attention = new Set(deck.items.filter(c=>c.attention).map(c=>c.id))
+   const op = random(10), target = pick()
+   let result
+   if (op < 4) result = deck.add({ id:`k${random(30)}`, kind:'note', title:'x', attention: random(4) === 0, trusted: random(2) === 0 }, random(3) === 0)
+   else if (op === 4) result = deck.minimize(target); else if (op === 5) result = deck.maximize(target)
+   else if (op === 6) { result = deck.close(target, by); if (result.result === 'closed') { assert.notEqual(by === 'model' && attention.has(target), true); const undone = deck.undo('user'); assert.equal(undone.result, 'restored'); assert.equal(JSON.stringify({...deck.state(), undo:null}), JSON.stringify({...JSON.parse(before), undo:null}), 'undo restores the exact deck'); deck.close(target, by) } }
+   else if (op === 7) result = deck.closeAll(by); else if (op === 8) result = deck.undo(by); else result = random(2) ? deck.minimizeAll() : deck.restoreAll()
+   for (const id of result?.evicted ?? []) assert.equal(attention.has(id), false, 'attention cards are never evicted')
+   if (op === 7) for (const id of attention) assert.ok(deck.items.some(c=>c.id===id), 'close all keeps cards that need the user')
+   assert.ok(deck.maximized === null || deck.items.some(c=>c.id===deck.maximized))
+   assert.ok(deck.items.length <= 16 || deck.items.every(c=>c.attention || c.trusted), 'the deck stays bounded')
+  }
+ }
+ // The assistant's manage_cards: opaque IDs, no card bodies, can't close what needs the user.
+ const managed = new TaskCardStore()
+ managed.present({kind:'note',title:'Groceries',body:'Private body text'})
+ managed.recordWorkspace({action:{id:'w1',digest:'d'.repeat(64),status:'pending',readOnly:false}})
+ managed.recordWorkflow('run','r1','Price check','waiting_approval')
+ const listed = managed.manage({action:'list'})
+ assert.equal(listed.externalActionExecuted,false); assert.equal(JSON.stringify(listed).includes('Private body text'),false,'Lists never include card bodies')
+ assert.ok(listed.cards.every(c=>/^c[0-9a-f]{10}$/.test(c.cardId)),'Card IDs are opaque')
+ assert.equal(JSON.stringify(listed).includes('workspace:w1'),false)
+ const google = listed.cards.find(c=>c.kind==='workspace'), note = listed.cards.find(c=>c.kind==='note')
+ assert.equal(google.needsAttention,true)
+ assert.equal(managed.manage({action:'close',cardId:google.cardId}).status,'needs_user')
+ assert.equal(managed.manage({action:'minimize',cardId:google.cardId}).status,'ok')
+ assert.equal(managed.snapshot().find(c=>c.id==='workspace:w1').minimized,true)
+ assert.equal(managed.manage({action:'maximize',cardId:note.cardId}).status,'ok'); assert.equal(managed.deckView().maximized,managed.snapshot().find(c=>c.kind==='note').id)
+ assert.equal(managed.manage({action:'close_all'}).remaining,2,'close_all keeps the Google review and the waiting run')
+ assert.equal(managed.manage({action:'undo'}).status,'ok'); assert.ok(managed.snapshot().some(c=>c.kind==='note'))
+ managed.dismiss(managed.snapshot().find(c=>c.kind==='note').id)
+ assert.equal(managed.manage({action:'undo'}).status,'nothing','The model can only undo its own close'); assert.equal(managed.undo().result,'restored')
+ for (const bad of [{action:'close',cardId:'workspace:w1'},{action:'close',cardId:'cdeadbeef00'}]) assert.equal(managed.manage(bad).status,'not_found')
+ for (const bad of [{action:'approve'},{action:'list',digest:'x'},{action:'close',cardId:note.cardId,force:true}]) assert.equal(managed.manage(bad).status,'error')
+ for (let i=0;i<20;i++) managed.present({kind:'note',title:`N${i}`,body:'x'})
+ assert.ok(managed.snapshot().some(c=>c.id==='workspace:w1') && managed.snapshot().some(c=>c.id==='workflow-run:r1'),'Cards that need the user are never evicted')
+ console.log('ORBIT_CARDS_CHECK success: validation, local checklists, trusted reminder projection, update deduplication, pagination, bounded deck, dismissal, shared deck fixture, 300 random deck runs and manage_cards safety passed.')
 } finally { await server.close() }

@@ -21,6 +21,9 @@ cp "$ORBIT_ROOT/shared/config/reminder-tool.json" "$APP_DIR/Contents/Resources/R
 cp "$ORBIT_ROOT/shared/config/workspace-tool.json" "$APP_DIR/Contents/Resources/WorkspaceTool.json"
 cp "$ORBIT_ROOT/shared/config/card-tool.json" "$APP_DIR/Contents/Resources/CardTool.json"
 cp "$ORBIT_ROOT/shared/config/browser-tool.json" "$APP_DIR/Contents/Resources/BrowserTool.json"
+cp "$ORBIT_ROOT/shared/config/browser-automation.json" "$APP_DIR/Contents/Resources/BrowserAutomation.json"
+cp "$ORBIT_ROOT/shared/config/workflows.json" "$APP_DIR/Contents/Resources/Workflows.json"
+cp "$ORBIT_ROOT/shared/config/card-layout.json" "$APP_DIR/Contents/Resources/CardLayout.json"
 cp "$ORBIT_ROOT/shared/config/screen-awareness.json" "$APP_DIR/Contents/Resources/ScreenAwareness.json"
 cp "$ORBIT_ROOT/shared/config/setup-tool.json" "$APP_DIR/Contents/Resources/SetupTool.json"
 cp "$ORBIT_ROOT/shared/config/account-journey.json" "$APP_DIR/Contents/Resources/AccountJourney.json"
@@ -43,6 +46,8 @@ elif [[ "${1:-}" == "--check-typed" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --typed
 elif [[ "${1:-}" == "--check-voice" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py"
+elif [[ "${1:-}" == "--check-prompt-voice" ]]; then
+    "$APP_DIR/Contents/MacOS/Orbit" --check-prompt-voice
 elif [[ "${1:-}" == "--check-auth" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --auth
 elif [[ "${1:-}" == "--check-audio" ]]; then
