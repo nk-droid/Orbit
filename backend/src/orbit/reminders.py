@@ -117,50 +117,57 @@ def list_reminders(owner: Owner, response: Response, after: str = "", limit: Ann
     return {"items": [record(row) for row in rows[:limit]], "nextCursor": rows[limit - 1]["id"] if len(rows) > limit else None}
 
 
-@router.post("/operations")
-def apply_operation(operation: ReminderOperation, owner: Owner, response: Response):
-    response.headers["Cache-Control"] = "no-store"
+def _apply(db, uid: str, operation: ReminderOperation) -> tuple[dict, bool]:
+    """Applies one operation inside the caller's open transaction. Returns (result, applied_now). Raises HTTPException; a raise leaves no writes."""
     payload = operation.model_dump(mode="json")
     digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     key, reminder_id = str(operation.operationId), str(operation.id)
+    previous = db.execute("SELECT * FROM reminder_operations WHERE uid=? AND operation_id=?", (uid, key)).fetchone()
+    if previous:
+        if previous["request_hash"] != digest:
+            raise HTTPException(409, "This operation ID was already used for a different change.")
+        result = json.loads(previous["response"])
+        result["reminder"] = canonical_reminder(result["reminder"])
+        return result, False
+    old = db.execute("SELECT * FROM reminders WHERE uid=? AND id=?", (uid, reminder_id)).fetchone()
+    now = utc_timestamp(datetime.now(timezone.utc))
+    if operation.action == "create":
+        if old:
+            raise HTTPException(409, {"message": "This reminder already exists.", "current": record(old)})
+        db.execute("INSERT INTO reminders VALUES (?, ?, ?, ?, ?, 'pending', 1, 1, ?, ?)",
+            (uid, reminder_id, operation.title, utc_timestamp(operation.dueAt), operation.timezone, now, now))
+    else:
+        if old is None:
+            raise HTTPException(404, "Reminder not found.")
+        if old["revision"] != operation.expectedRevision:
+            raise HTTPException(409, {"message": "Changed on another device. Review the latest reminder before trying again.", "current": record(old)})
+        if operation.action in ("edit", "snooze", "complete") and old["status"] != "pending":
+            raise HTTPException(409, {"message": "This reminder is no longer active.", "current": record(old)})
+        status = {"complete": "completed", "cancel": "cancelled", "reopen": "pending"}.get(operation.action, old["status"])
+        due = utc_timestamp(operation.dueAt) if operation.dueAt else utc_timestamp(old["due_at"])
+        due_version = old["due_version"] + int(due != utc_timestamp(old["due_at"]) or (status == "pending" and old["status"] != "pending"))
+        db.execute("UPDATE reminders SET title=?, due_at=?, timezone=?, status=?, revision=revision+1, due_version=?, updated_at=? WHERE uid=? AND id=?",
+            (operation.title if operation.title is not None else old["title"], due, operation.timezone or old["timezone"], status, due_version, now, uid, reminder_id))
+    result = {"reminder": record(db.execute("SELECT * FROM reminders WHERE uid=? AND id=?", (uid, reminder_id)).fetchone())}
+    db.execute("INSERT INTO reminder_operations VALUES (?, ?, ?, ?)", (uid, key, digest, json.dumps(result)))
+    return result, True
+def apply_reminder_operation(db, uid: str, operation: ReminderOperation) -> dict:
+    """Runs inside the caller's transaction and never commits or rolls back. Raises the same HTTPExceptions as the route."""
+    return _apply(db, uid, operation)[0]
+@router.post("/operations")
+def apply_operation(operation: ReminderOperation, owner: Owner, response: Response):
+    response.headers["Cache-Control"] = "no-store"
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         try:
-            previous = db.execute("SELECT * FROM reminder_operations WHERE uid=? AND operation_id=?", (owner.uid, key)).fetchone()
-            if previous:
-                if previous["request_hash"] != digest:
-                    raise HTTPException(409, "This operation ID was already used for a different change.")
-                db.execute("COMMIT")
-                result = json.loads(previous["response"])
-                result["reminder"] = canonical_reminder(result["reminder"])
-                return result
-            old = db.execute("SELECT * FROM reminders WHERE uid=? AND id=?", (owner.uid, reminder_id)).fetchone()
-            now = utc_timestamp(datetime.now(timezone.utc))
-            if operation.action == "create":
-                if old:
-                    raise HTTPException(409, {"message": "This reminder already exists.", "current": record(old)})
-                db.execute("INSERT INTO reminders VALUES (?, ?, ?, ?, ?, 'pending', 1, 1, ?, ?)",
-                    (owner.uid, reminder_id, operation.title, utc_timestamp(operation.dueAt), operation.timezone, now, now))
-            else:
-                if old is None:
-                    raise HTTPException(404, "Reminder not found.")
-                if old["revision"] != operation.expectedRevision:
-                    raise HTTPException(409, {"message": "Changed on another device. Review the latest reminder before trying again.", "current": record(old)})
-                if operation.action in ("edit", "snooze", "complete") and old["status"] != "pending":
-                    raise HTTPException(409, {"message": "This reminder is no longer active.", "current": record(old)})
-                status = {"complete": "completed", "cancel": "cancelled", "reopen": "pending"}.get(operation.action, old["status"])
-                due = utc_timestamp(operation.dueAt) if operation.dueAt else utc_timestamp(old["due_at"])
-                due_version = old["due_version"] + int(due != utc_timestamp(old["due_at"]) or (status == "pending" and old["status"] != "pending"))
-                db.execute("UPDATE reminders SET title=?, due_at=?, timezone=?, status=?, revision=revision+1, due_version=?, updated_at=? WHERE uid=? AND id=?",
-                    (operation.title if operation.title is not None else old["title"], due, operation.timezone or old["timezone"], status, due_version, now, owner.uid, reminder_id))
-            result = {"reminder": record(db.execute("SELECT * FROM reminders WHERE uid=? AND id=?", (owner.uid, reminder_id)).fetchone())}
-            db.execute("INSERT INTO reminder_operations VALUES (?, ?, ?, ?)", (owner.uid, key, digest, json.dumps(result)))
+            result, applied = _apply(db, owner.uid, operation)
             db.execute("COMMIT")
-            reminder = result["reminder"]
-            delay = round((datetime.fromisoformat(reminder["dueAt"].replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds() / 60)
-            activity.record(owner.uid, "reminders", operation.action, {"title": reminder["title"], "delayMinutes": delay, "timezone": reminder["timezone"]}, "write", "ok", reminder_id)
-            return result
         except Exception:
             if db.in_transaction:
                 db.execute("ROLLBACK")
             raise
+    if applied:
+        reminder = result["reminder"]
+        delay = round((datetime.fromisoformat(reminder["dueAt"].replace("Z", "+00:00")) - datetime.now(timezone.utc)).total_seconds() / 60)
+        activity.record(owner.uid, "reminders", operation.action, {"title": reminder["title"], "delayMinutes": delay, "timezone": reminder["timezone"]}, "write", "ok", str(operation.id))
+    return result

@@ -39,7 +39,11 @@
       "result": [
         "conflict"
       ],
-      "browser": "unsubmitted"
+      "browser": "unsubmitted",
+      "task": [
+        "awaiting_approval",
+        "needs_attention"
+      ]
     },
     "reasons": {
       "workspace": "a Google review",
@@ -47,7 +51,8 @@
       "workflow_draft": "an unsaved workflow draft",
       "workflow_run": "a workflow run waiting for you",
       "result": "a reminder conflict",
-      "browser": "a Chrome request you haven't opened"
+      "browser": "a Chrome request you haven't opened",
+      "task": "a task waiting for your approval or attention"
     }
   }
 }

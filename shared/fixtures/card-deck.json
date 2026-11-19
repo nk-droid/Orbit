@@ -109,6 +109,26 @@
    "kind": "workflows",
    "status": "ready",
    "expect": false
+  },
+  {
+   "kind": "task",
+   "status": "awaiting_approval",
+   "expect": true
+  },
+  {
+   "kind": "task",
+   "status": "needs_attention",
+   "expect": true
+  },
+  {
+   "kind": "task",
+   "status": "in_progress",
+   "expect": false
+  },
+  {
+   "kind": "task",
+   "status": "completed",
+   "expect": false
   }
  ],
  "sequences": [

@@ -218,6 +218,8 @@ ATTENTION_VECTORS = [
     {"kind": "result", "status": "error", "expect": False}, {"kind": "browser", "submitted": False, "expect": True},
     {"kind": "browser", "submitted": True, "expect": False}, {"kind": "note", "expect": False}, {"kind": "checklist", "expect": False},
     {"kind": "chart", "expect": False}, {"kind": "reminder", "status": "pending", "expect": False}, {"kind": "workflows", "status": "ready", "expect": False},
+    {"kind": "task", "status": "awaiting_approval", "expect": True}, {"kind": "task", "status": "needs_attention", "expect": True},
+    {"kind": "task", "status": "in_progress", "expect": False}, {"kind": "task", "status": "completed", "expect": False},
 ]
 
 

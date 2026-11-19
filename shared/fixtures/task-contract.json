@@ -1,0 +1,3914 @@
+{
+ "description": "Recorded by backend/tests/test_task_contract.py. Requests carry the device name in `device`; clients map that to their own registered credential.",
+ "labels": {
+  "draft": "Draft",
+  "awaiting_approval": "Needs your approval",
+  "executing": "Applying",
+  "in_progress": "In progress",
+  "completed": "Done",
+  "needs_attention": "Needs attention",
+  "cancelled": "Cancelled",
+  "expired": "Expired"
+ },
+ "steps": [
+  {
+   "name": "register web",
+   "device": null,
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/register",
+    "body": {
+     "installationId": "00000000-0000-0000-0000-000000000001",
+     "platform": "web",
+     "displayName": "Chrome on Mac"
+    }
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000002",
+     "platform": "web",
+     "displayName": "Chrome on Mac",
+     "status": "active",
+     "lastSeenAt": "2026-11-20T09:00:00.000Z",
+     "online": true,
+     "current": true
+    },
+    "credential": "<deviceId>.<secret>"
+   }
+  },
+  {
+   "name": "register phone",
+   "device": null,
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/register",
+    "body": {
+     "installationId": "00000000-0000-0000-0000-000000000003",
+     "platform": "android",
+     "displayName": "Android phone"
+    }
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000004",
+     "platform": "android",
+     "displayName": "Android phone",
+     "status": "active",
+     "lastSeenAt": "2026-11-20T09:00:00.000Z",
+     "online": true,
+     "current": true
+    },
+    "credential": "<deviceId>.<secret>"
+   }
+  },
+  {
+   "name": "register mac",
+   "device": null,
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/register",
+    "body": {
+     "installationId": "00000000-0000-0000-0000-000000000005",
+     "platform": "macos",
+     "displayName": "Mac (Orbit)"
+    }
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000006",
+     "platform": "macos",
+     "displayName": "Mac (Orbit)",
+     "status": "active",
+     "lastSeenAt": "2026-11-20T09:00:00.000Z",
+     "online": true,
+     "current": true
+    },
+    "credential": "<deviceId>.<secret>"
+   }
+  },
+  {
+   "name": "register bob",
+   "device": null,
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/register",
+    "body": {
+     "installationId": "00000000-0000-0000-0000-000000000007",
+     "platform": "web",
+     "displayName": "Bob browser"
+    }
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000008",
+     "platform": "web",
+     "displayName": "Bob browser",
+     "status": "active",
+     "lastSeenAt": "2026-11-20T09:00:00.000Z",
+     "online": true,
+     "current": true
+    },
+    "credential": "<deviceId>.<secret>"
+   }
+  },
+  {
+   "name": "list devices",
+   "device": "web",
+   "request": {
+    "method": "GET",
+    "path": "/api/devices"
+   },
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "status": "active",
+      "lastSeenAt": "2026-11-20T09:00:00.000Z",
+      "online": true,
+      "current": true
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "platform": "android",
+      "displayName": "Android phone",
+      "status": "active",
+      "lastSeenAt": "2026-11-20T09:00:00.000Z",
+      "online": true,
+      "current": false
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "status": "active",
+      "lastSeenAt": "2026-11-20T09:00:00.000Z",
+      "online": true,
+      "current": false
+     }
+    ]
+   }
+  },
+  {
+   "name": "create",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000000a",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "create",
+     "expectedRevision": 0,
+     "payload": {
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "steps": [
+       {
+        "kind": "checklist",
+        "title": "Pack charger"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "dueAt": "2026-11-22T09:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "dueAt": "2026-11-23T09:00:00+00:00",
+        "timezone": "America/New_York"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "draft",
+     "revision": 1,
+     "lastEventSeq": 1,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "planned"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": null
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 1,
+      "type": "task.created",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 1,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "steps": 3
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Draft",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "planned",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "create again",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000010",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "create",
+     "expectedRevision": 0,
+     "payload": {
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "steps": [
+       {
+        "kind": "checklist",
+        "title": "Pack charger"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "dueAt": "2026-11-22T09:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "dueAt": "2026-11-23T09:00:00+00:00",
+        "timezone": "America/New_York"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "revision_conflict",
+     "message": "This task already exists.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "kind": "reminder_plan",
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "status": "draft",
+      "revision": 1,
+      "lastEventSeq": 1,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000000b",
+        "position": 0,
+        "kind": "checklist",
+        "title": "Pack charger",
+        "consequential": false,
+        "status": "planned"
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000c",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "consequential": true,
+        "status": "planned",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000000d"
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000e",
+        "position": 2,
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "consequential": true,
+        "status": "planned",
+        "detail": {
+         "dueAt": "2026-11-23T09:00:00.000Z",
+         "timezone": "America/New_York",
+         "reminderId": "00000000-0000-0000-0000-00000000000f"
+        }
+       }
+      ],
+      "approval": null
+     }
+    }
+   }
+  },
+  {
+   "name": "submit",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000011",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "submit",
+     "expectedRevision": 1,
+     "payload": {},
+     "source": "assistant"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 2,
+     "lastEventSeq": 2,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "planned"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "678497737de2185d50f45ea09eff700145d9c3c4f22faab40b8cd0a8c510c7df",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 2,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 2,
+      "actor": "assistant",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reminders": 2
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "submit replayed",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000011",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "submit",
+     "expectedRevision": 1,
+     "payload": {},
+     "source": "assistant"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 2,
+     "lastEventSeq": 2,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "planned"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "678497737de2185d50f45ea09eff700145d9c3c4f22faab40b8cd0a8c510c7df",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 2,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 2,
+      "actor": "assistant",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reminders": 2
+      }
+     }
+    ],
+    "replayed": true
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "command id reused",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000011",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "cancel",
+     "expectedRevision": 2,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "command_reused",
+     "message": "This command ID was already used for a different change."
+    }
+   }
+  },
+  {
+   "name": "get from phone",
+   "device": "phone",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000009"
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 2,
+     "lastEventSeq": 2,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "planned"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "678497737de2185d50f45ea09eff700145d9c3c4f22faab40b8cd0a8c510c7df",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      }
+     }
+    }
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "assistant cannot approve",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000012",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "approve",
+     "expectedRevision": 2,
+     "payload": {
+      "digest": "678497737de2185d50f45ea09eff700145d9c3c4f22faab40b8cd0a8c510c7df"
+     },
+     "source": "assistant"
+    }
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "user_action_required",
+     "message": "This needs you. Use the buttons on the task card."
+    }
+   }
+  },
+  {
+   "name": "phone ticks a step",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000013",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "set_step",
+     "expectedRevision": 2,
+     "payload": {
+      "stepId": "00000000-0000-0000-0000-00000000000b",
+      "done": true
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 3,
+     "lastEventSeq": 3,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "platform": "android",
+      "displayName": "Android phone",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "fc04f939e047da98c216bedea59e6f9dc57d23027a8b50616466a1a74ebdbd3e",
+      "requestedRevision": 3,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 3,
+      "type": "step.done",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 3,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000b"
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "stale approval",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000014",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "approve",
+     "expectedRevision": 2,
+     "payload": {
+      "digest": "678497737de2185d50f45ea09eff700145d9c3c4f22faab40b8cd0a8c510c7df"
+     },
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "approval_stale",
+     "message": "The plan changed. Review the latest version before approving.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "kind": "reminder_plan",
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "status": "awaiting_approval",
+      "revision": 3,
+      "lastEventSeq": 3,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000000b",
+        "position": 0,
+        "kind": "checklist",
+        "title": "Pack charger",
+        "consequential": false,
+        "status": "done"
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000c",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "consequential": true,
+        "status": "awaiting_approval",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000000d"
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000e",
+        "position": 2,
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "consequential": true,
+        "status": "awaiting_approval",
+        "detail": {
+         "dueAt": "2026-11-23T09:00:00.000Z",
+         "timezone": "America/New_York",
+         "reminderId": "00000000-0000-0000-0000-00000000000f"
+        }
+       }
+      ],
+      "approval": {
+       "digest": "fc04f939e047da98c216bedea59e6f9dc57d23027a8b50616466a1a74ebdbd3e",
+       "requestedRevision": 3,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "pending",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": true,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "revision conflict",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000015",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "cancel",
+     "expectedRevision": 2,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "revision_conflict",
+     "message": "Changed on another device. Review the latest version.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "kind": "reminder_plan",
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "status": "awaiting_approval",
+      "revision": 3,
+      "lastEventSeq": 3,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000000b",
+        "position": 0,
+        "kind": "checklist",
+        "title": "Pack charger",
+        "consequential": false,
+        "status": "done"
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000c",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "consequential": true,
+        "status": "awaiting_approval",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000000d"
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000e",
+        "position": 2,
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "consequential": true,
+        "status": "awaiting_approval",
+        "detail": {
+         "dueAt": "2026-11-23T09:00:00.000Z",
+         "timezone": "America/New_York",
+         "reminderId": "00000000-0000-0000-0000-00000000000f"
+        }
+       }
+      ],
+      "approval": {
+       "digest": "fc04f939e047da98c216bedea59e6f9dc57d23027a8b50616466a1a74ebdbd3e",
+       "requestedRevision": 3,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "pending",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": true,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "mac takes focus",
+   "device": "mac",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000016",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "focus",
+     "expectedRevision": 3,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 4,
+     "lastEventSeq": 4,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "3a7ae7f6ea3be034d0959b2dddd025ad4d18d82acb56bad8c7e8fda28728e88f",
+      "requestedRevision": 4,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 4,
+      "type": "task.focus_changed",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 4,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "platform": "macos",
+       "displayName": "Mac (Orbit)",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {}
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac",
+    "focus": "Continuing on Mac (Orbit) · online",
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "reject",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000017",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "reject",
+     "expectedRevision": 4,
+     "payload": {
+      "reason": "Wrong time"
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "draft",
+     "revision": 5,
+     "lastEventSeq": 5,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "platform": "android",
+      "displayName": "Android phone",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "3a7ae7f6ea3be034d0959b2dddd025ad4d18d82acb56bad8c7e8fda28728e88f",
+      "requestedRevision": 4,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "rejected",
+      "decidedAt": "2026-11-20T09:00:00.000Z",
+      "reason": "Wrong time",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "decidedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 5,
+      "type": "approval.rejected",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 5,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reason": "Wrong time"
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Draft",
+    "origin": "Started on Chrome on Mac",
+    "focus": "Continuing on Mac (Orbit) · online",
+    "approval": "Rejected on Android phone",
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "planned",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "submit again",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000018",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "submit",
+     "expectedRevision": 5,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "awaiting_approval",
+     "revision": 6,
+     "lastEventSeq": 6,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c",
+      "requestedRevision": 6,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 6,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 6,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reminders": 2
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": "Continuing on Mac (Orbit) · online",
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "approve",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000019",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "approve",
+     "expectedRevision": 6,
+     "payload": {
+      "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c"
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "completed",
+     "revision": 9,
+     "lastEventSeq": 12,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "platform": "android",
+      "displayName": "Android phone",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-00000000000d",
+        "reminderRevision": 1
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-00000000000f",
+        "reminderRevision": 1
+       }
+      }
+     ],
+     "approval": {
+      "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c",
+      "requestedRevision": 6,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "granted",
+      "decidedAt": "2026-11-20T09:00:00.000Z",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "decidedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 7,
+      "type": "approval.granted",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 7,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {}
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 8,
+      "type": "step.applying",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 7,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000c"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 9,
+      "type": "step.applying",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 7,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000e"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 10,
+      "type": "step.succeeded",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 8,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000c",
+       "reminderId": "00000000-0000-0000-0000-00000000000d"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 11,
+      "type": "step.succeeded",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 9,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000e",
+       "reminderId": "00000000-0000-0000-0000-00000000000f"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 12,
+      "type": "task.completed",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 9,
+      "actor": "system",
+      "device": null,
+      "data": {}
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Done",
+    "origin": "Started on Chrome on Mac",
+    "focus": "Continuing on Mac (Orbit) · online",
+    "approval": "Approved on Android phone",
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-00000000000d"
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-00000000000f"
+     }
+    ]
+   }
+  },
+  {
+   "name": "list active",
+   "device": "mac",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks"
+   },
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "kind": "reminder_plan",
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "status": "completed",
+      "revision": 9,
+      "lastEventSeq": 12,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "platform": "macos",
+       "displayName": "Mac (Orbit)",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000000b",
+        "position": 0,
+        "kind": "checklist",
+        "title": "Pack charger",
+        "consequential": false,
+        "status": "done"
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000c",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000000d"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-00000000000d",
+         "reminderRevision": 1
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000e",
+        "position": 2,
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-23T09:00:00.000Z",
+         "timezone": "America/New_York",
+         "reminderId": "00000000-0000-0000-0000-00000000000f"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-00000000000f",
+         "reminderRevision": 1
+        }
+       }
+      ],
+      "approval": {
+       "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c",
+       "requestedRevision": 6,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "granted",
+       "decidedAt": "2026-11-20T09:00:00.000Z",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": false,
+        "removed": false
+       },
+       "decidedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "platform": "android",
+        "displayName": "Android phone",
+        "online": true,
+        "current": false,
+        "removed": false
+       }
+      }
+     }
+    ],
+    "serverTime": "2026-11-20T09:00:00.000Z"
+   }
+  },
+  {
+   "name": "terminal task rejects commands",
+   "device": "mac",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000001a",
+     "taskId": "00000000-0000-0000-0000-000000000009",
+     "type": "focus",
+     "expectedRevision": 9,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "invalid_transition",
+     "message": "A completed task can't take that action.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000009",
+      "kind": "reminder_plan",
+      "title": "Friday trip",
+      "summary": "Pack and remind",
+      "status": "completed",
+      "revision": 9,
+      "lastEventSeq": 12,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "platform": "macos",
+       "displayName": "Mac (Orbit)",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000000b",
+        "position": 0,
+        "kind": "checklist",
+        "title": "Pack charger",
+        "consequential": false,
+        "status": "done"
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000c",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "Thursday 8 pm",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000000d"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-00000000000d",
+         "reminderRevision": 1
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000000e",
+        "position": 2,
+        "kind": "reminder.create",
+        "title": "Friday 7 am",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-23T09:00:00.000Z",
+         "timezone": "America/New_York",
+         "reminderId": "00000000-0000-0000-0000-00000000000f"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-00000000000f",
+         "reminderRevision": 1
+        }
+       }
+      ],
+      "approval": {
+       "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c",
+       "requestedRevision": 6,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "granted",
+       "decidedAt": "2026-11-20T09:00:00.000Z",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": false,
+        "removed": false
+       },
+       "decidedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000004",
+        "platform": "android",
+        "displayName": "Android phone",
+        "online": true,
+        "current": false,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "events",
+   "device": "mac",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000009/events?after=0&limit=5"
+   },
+   "status": 200,
+   "response": {
+    "items": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 1,
+      "type": "task.created",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 1,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "data": {
+       "steps": 3
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 2,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 2,
+      "actor": "assistant",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "data": {
+       "reminders": 2
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 3,
+      "type": "step.done",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 3,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "data": {
+       "stepId": "00000000-0000-0000-0000-00000000000b"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 4,
+      "type": "task.focus_changed",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 4,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000006",
+       "platform": "macos",
+       "displayName": "Mac (Orbit)",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {}
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000009",
+      "seq": 5,
+      "type": "approval.rejected",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 5,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "data": {
+       "reason": "Wrong time"
+      }
+     }
+    ],
+    "hasMore": true
+   }
+  },
+  {
+   "name": "create busy",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000001c",
+     "taskId": "00000000-0000-0000-0000-00000000001b",
+     "type": "create",
+     "expectedRevision": 0,
+     "payload": {
+      "title": "Two reminders",
+      "steps": [
+       {
+        "kind": "reminder.create",
+        "title": "a",
+        "dueAt": "2026-11-21T09:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "b",
+        "dueAt": "2026-11-21T11:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-00000000001b",
+     "kind": "reminder_plan",
+     "title": "Two reminders",
+     "summary": "",
+     "status": "draft",
+     "revision": 1,
+     "lastEventSeq": 1,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000001d",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "a",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000001e"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000001f",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "b",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-21T11:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000020"
+       }
+      }
+     ],
+     "approval": null
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-00000000001b",
+      "seq": 1,
+      "type": "task.created",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 1,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "steps": 2
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Draft",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000001d",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000001f",
+      "status": "planned",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "command while applying",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000023",
+     "taskId": "00000000-0000-0000-0000-00000000001b",
+     "type": "cancel",
+     "expectedRevision": 3,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "task_busy",
+     "message": "Orbit is applying this task. Try again in a moment.",
+     "current": {
+      "id": "00000000-0000-0000-0000-00000000001b",
+      "kind": "reminder_plan",
+      "title": "Two reminders",
+      "summary": "",
+      "status": "executing",
+      "revision": 4,
+      "lastEventSeq": 6,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-00000000001d",
+        "position": 0,
+        "kind": "reminder.create",
+        "title": "a",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-21T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-00000000001e"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-00000000001e",
+         "reminderRevision": 1
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-00000000001f",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "b",
+        "consequential": true,
+        "status": "applying",
+        "detail": {
+         "dueAt": "2026-11-21T11:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-000000000020"
+        }
+       }
+      ],
+      "approval": {
+       "digest": "88f1dd918bde7bf0f5a387bdd81bb105473d203cec8a115eaae910729335a571",
+       "requestedRevision": 2,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "granted",
+       "decidedAt": "2026-11-20T09:00:00.000Z",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": false,
+        "removed": false
+       },
+       "decidedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": false,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "read resumes execution",
+   "device": "phone",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-00000000001b"
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-00000000001b",
+     "kind": "reminder_plan",
+     "title": "Two reminders",
+     "summary": "",
+     "status": "completed",
+     "revision": 5,
+     "lastEventSeq": 8,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000001d",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "a",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000001e"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-00000000001e",
+        "reminderRevision": 1
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000001f",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "b",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-21T11:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000020"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-000000000020",
+        "reminderRevision": 1
+       }
+      }
+     ],
+     "approval": {
+      "digest": "88f1dd918bde7bf0f5a387bdd81bb105473d203cec8a115eaae910729335a571",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "granted",
+      "decidedAt": "2026-11-20T09:00:00.000Z",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      },
+      "decidedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": false,
+       "removed": false
+      }
+     }
+    }
+   },
+   "expect": {
+    "label": "Done",
+    "origin": "Started on Chrome on Mac",
+    "focus": null,
+    "approval": "Approved on Chrome on Mac",
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000001d",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-00000000001e"
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000001f",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-000000000020"
+     }
+    ]
+   }
+  },
+  {
+   "name": "create two reminders",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000025",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "create",
+     "expectedRevision": 0,
+     "payload": {
+      "title": "Conflict",
+      "steps": [
+       {
+        "kind": "reminder.create",
+        "title": "first",
+        "dueAt": "2026-11-21T09:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       },
+       {
+        "kind": "reminder.create",
+        "title": "second",
+        "dueAt": "2026-11-21T11:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000024",
+     "kind": "reminder_plan",
+     "title": "Conflict",
+     "summary": "",
+     "status": "draft",
+     "revision": 1,
+     "lastEventSeq": 1,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000026",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "first",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000027"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-000000000028",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "second",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-21T11:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000029"
+       }
+      }
+     ],
+     "approval": null
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 1,
+      "type": "task.created",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 1,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "steps": 2
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Draft",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000026",
+      "status": "planned",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000028",
+      "status": "planned",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "submit conflict",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000002b",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "submit",
+     "expectedRevision": 1,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000024",
+     "kind": "reminder_plan",
+     "title": "Conflict",
+     "summary": "",
+     "status": "awaiting_approval",
+     "revision": 2,
+     "lastEventSeq": 2,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000026",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "first",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000027"
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-000000000028",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "second",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-21T11:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000029"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "29730d9712304e37da7f6a283cf13e6a54eed11b265531a61259f25517add722",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 2,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 2,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reminders": 2
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000026",
+      "status": "awaiting_approval",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000028",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "approve conflict",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000002c",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "approve",
+     "expectedRevision": 2,
+     "payload": {
+      "digest": "29730d9712304e37da7f6a283cf13e6a54eed11b265531a61259f25517add722"
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000024",
+     "kind": "reminder_plan",
+     "title": "Conflict",
+     "summary": "",
+     "status": "needs_attention",
+     "revision": 5,
+     "lastEventSeq": 8,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000026",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "first",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000027"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-000000000027",
+        "reminderRevision": 1
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-000000000028",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "second",
+       "consequential": true,
+       "status": "failed",
+       "detail": {
+        "dueAt": "2026-11-21T11:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000029"
+       },
+       "result": {
+        "error": "This reminder already exists.",
+        "code": "reminder_conflict"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "29730d9712304e37da7f6a283cf13e6a54eed11b265531a61259f25517add722",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "granted",
+      "decidedAt": "2026-11-20T09:00:00.000Z",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "decidedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 3,
+      "type": "approval.granted",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 3,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {}
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 4,
+      "type": "step.applying",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 3,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-000000000026"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 5,
+      "type": "step.applying",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 3,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-000000000028"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 6,
+      "type": "step.succeeded",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 4,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-000000000026",
+       "reminderId": "00000000-0000-0000-0000-000000000027"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 7,
+      "type": "step.failed",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 5,
+      "actor": "system",
+      "device": null,
+      "data": {
+       "stepId": "00000000-0000-0000-0000-000000000028",
+       "code": "reminder_conflict"
+      }
+     },
+     {
+      "taskId": "00000000-0000-0000-0000-000000000024",
+      "seq": 8,
+      "type": "task.needs_attention",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 5,
+      "actor": "system",
+      "device": null,
+      "data": {}
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs attention",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": "Approved on Chrome on Mac",
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000026",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-000000000027"
+     },
+     {
+      "id": "00000000-0000-0000-0000-000000000028",
+      "status": "failed",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "changing a succeeded step",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000002d",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "revise",
+     "expectedRevision": 5,
+     "payload": {
+      "title": "Conflict",
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-000000000026",
+        "kind": "reminder.create",
+        "title": "renamed",
+        "dueAt": "2026-11-21T09:00:00.000Z",
+        "timezone": "UTC"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "step_locked",
+     "message": "A step that is already done or applied can't be changed.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000024",
+      "kind": "reminder_plan",
+      "title": "Conflict",
+      "summary": "",
+      "status": "needs_attention",
+      "revision": 5,
+      "lastEventSeq": 8,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-000000000026",
+        "position": 0,
+        "kind": "reminder.create",
+        "title": "first",
+        "consequential": true,
+        "status": "succeeded",
+        "detail": {
+         "dueAt": "2026-11-21T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-000000000027"
+        },
+        "result": {
+         "reminderId": "00000000-0000-0000-0000-000000000027",
+         "reminderRevision": 1
+        }
+       },
+       {
+        "id": "00000000-0000-0000-0000-000000000028",
+        "position": 1,
+        "kind": "reminder.create",
+        "title": "second",
+        "consequential": true,
+        "status": "failed",
+        "detail": {
+         "dueAt": "2026-11-21T11:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-000000000029"
+        },
+        "result": {
+         "error": "This reminder already exists.",
+         "code": "reminder_conflict"
+        }
+       }
+      ],
+      "approval": {
+       "digest": "29730d9712304e37da7f6a283cf13e6a54eed11b265531a61259f25517add722",
+       "requestedRevision": 2,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "granted",
+       "decidedAt": "2026-11-20T09:00:00.000Z",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": true,
+        "removed": false
+       },
+       "decidedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": true,
+        "current": true,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "invalid plan",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000002e",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "revise",
+     "expectedRevision": 5,
+     "payload": {
+      "title": "x",
+      "steps": []
+     },
+     "source": "user"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_command",
+     "message": "List should have at least 1 item after validation, not 0"
+    }
+   }
+  },
+  {
+   "name": "body that fails schema validation",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-00000000002f",
+     "taskId": "00000000-0000-0000-0000-000000000024",
+     "type": "create",
+     "expectedRevision": 4,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": [
+     {
+      "type": "value_error",
+      "loc": [
+       "body"
+      ],
+      "msg": "Value error, A new task uses revision 0; every other command uses the current revision.",
+      "input": {
+       "commandId": "00000000-0000-0000-0000-00000000002f",
+       "taskId": "00000000-0000-0000-0000-000000000024",
+       "type": "create",
+       "expectedRevision": 4,
+       "payload": {},
+       "source": "user"
+      },
+      "ctx": {
+       "error": {}
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "create expiring",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000031",
+     "taskId": "00000000-0000-0000-0000-000000000030",
+     "type": "create",
+     "expectedRevision": 0,
+     "payload": {
+      "title": "Soon",
+      "steps": [
+       {
+        "kind": "reminder.create",
+        "title": "x",
+        "dueAt": "2026-11-22T09:00:00+00:00",
+        "timezone": "Asia/Kolkata"
+       }
+      ]
+     },
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000030",
+     "kind": "reminder_plan",
+     "title": "Soon",
+     "summary": "",
+     "status": "draft",
+     "revision": 1,
+     "lastEventSeq": 1,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000032",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "x",
+       "consequential": true,
+       "status": "planned",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000033"
+       }
+      }
+     ],
+     "approval": null
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000030",
+      "seq": 1,
+      "type": "task.created",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 1,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "steps": 1
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Draft",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000032",
+      "status": "planned",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "submit expiring",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000034",
+     "taskId": "00000000-0000-0000-0000-000000000030",
+     "type": "submit",
+     "expectedRevision": 1,
+     "payload": {},
+     "source": "user"
+    }
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000030",
+     "kind": "reminder_plan",
+     "title": "Soon",
+     "summary": "",
+     "status": "awaiting_approval",
+     "revision": 2,
+     "lastEventSeq": 2,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": "2026-11-21T09:00:00.000Z",
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000032",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "x",
+       "consequential": true,
+       "status": "awaiting_approval",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000033"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "1c372fe0b1a354c1bb8cedd66ba9c7b5cec0bc40b902fdf48fdd4653c915550b",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "pending",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      }
+     }
+    },
+    "events": [
+     {
+      "taskId": "00000000-0000-0000-0000-000000000030",
+      "seq": 2,
+      "type": "approval.requested",
+      "at": "2026-11-20T09:00:00.000Z",
+      "revision": 2,
+      "actor": "user",
+      "device": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "data": {
+       "reminders": 1
+      }
+     }
+    ],
+    "replayed": false
+   },
+   "expect": {
+    "label": "Needs your approval",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000032",
+      "status": "awaiting_approval",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "approve after expiry",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/tasks/commands",
+    "body": {
+     "commandId": "00000000-0000-0000-0000-000000000035",
+     "taskId": "00000000-0000-0000-0000-000000000030",
+     "type": "approve",
+     "expectedRevision": 2,
+     "payload": {
+      "digest": "1c372fe0b1a354c1bb8cedd66ba9c7b5cec0bc40b902fdf48fdd4653c915550b"
+     },
+     "source": "user"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "approval_stale",
+     "message": "The plan changed. Review the latest version before approving.",
+     "current": {
+      "id": "00000000-0000-0000-0000-000000000030",
+      "kind": "reminder_plan",
+      "title": "Soon",
+      "summary": "",
+      "status": "expired",
+      "revision": 3,
+      "lastEventSeq": 4,
+      "createdAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-21T10:00:00.000Z",
+      "expiresAt": null,
+      "originDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": false,
+       "current": false,
+       "removed": false
+      },
+      "lastActorDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": false,
+       "current": false,
+       "removed": false
+      },
+      "focusDevice": null,
+      "steps": [
+       {
+        "id": "00000000-0000-0000-0000-000000000032",
+        "position": 0,
+        "kind": "reminder.create",
+        "title": "x",
+        "consequential": true,
+        "status": "cancelled",
+        "detail": {
+         "dueAt": "2026-11-22T09:00:00.000Z",
+         "timezone": "Asia/Kolkata",
+         "reminderId": "00000000-0000-0000-0000-000000000033"
+        }
+       }
+      ],
+      "approval": {
+       "digest": "1c372fe0b1a354c1bb8cedd66ba9c7b5cec0bc40b902fdf48fdd4653c915550b",
+       "requestedRevision": 2,
+       "requestedAt": "2026-11-20T09:00:00.000Z",
+       "expiresAt": "2026-11-21T09:00:00.000Z",
+       "decision": "expired",
+       "requestedByDevice": {
+        "id": "00000000-0000-0000-0000-000000000002",
+        "platform": "web",
+        "displayName": "Chrome on Mac",
+        "online": false,
+        "current": false,
+        "removed": false
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "name": "expired task",
+   "device": "phone",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000030"
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000030",
+     "kind": "reminder_plan",
+     "title": "Soon",
+     "summary": "",
+     "status": "expired",
+     "revision": 3,
+     "lastEventSeq": 4,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-21T10:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": false,
+      "current": false,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": false,
+      "current": false,
+      "removed": false
+     },
+     "focusDevice": null,
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-000000000032",
+       "position": 0,
+       "kind": "reminder.create",
+       "title": "x",
+       "consequential": true,
+       "status": "cancelled",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-000000000033"
+       }
+      }
+     ],
+     "approval": {
+      "digest": "1c372fe0b1a354c1bb8cedd66ba9c7b5cec0bc40b902fdf48fdd4653c915550b",
+      "requestedRevision": 2,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "expired",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": false,
+       "current": false,
+       "removed": false
+      }
+     }
+    }
+   },
+   "expect": {
+    "label": "Expired",
+    "origin": "Started on Chrome on Mac",
+    "focus": null,
+    "approval": null,
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-000000000032",
+      "status": "cancelled",
+      "reminderId": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "another account",
+   "device": "bob",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000009"
+   },
+   "status": 404,
+   "response": {
+    "detail": {
+     "code": "not_found",
+     "message": "That task was not found."
+    }
+   }
+  },
+  {
+   "name": "missing task",
+   "device": "web",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000036"
+   },
+   "status": 404,
+   "response": {
+    "detail": {
+     "code": "not_found",
+     "message": "That task was not found."
+    }
+   }
+  },
+  {
+   "name": "unregistered device",
+   "device": "web",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks"
+   },
+   "status": 401,
+   "response": {
+    "detail": {
+     "code": "device_unregistered",
+     "message": "Register this device first."
+    }
+   }
+  },
+  {
+   "name": "revoke the mac",
+   "device": "web",
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/00000000-0000-0000-0000-000000000006/revoke"
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000006",
+     "platform": "macos",
+     "displayName": "Mac (Orbit)",
+     "status": "revoked",
+     "lastSeenAt": "2026-11-20T09:00:00.000Z",
+     "online": false,
+     "current": false
+    }
+   }
+  },
+  {
+   "name": "revoked device",
+   "device": "mac",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks"
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "device_revoked",
+     "message": "This device was removed from your account."
+    }
+   }
+  },
+  {
+   "name": "removed device in a task",
+   "device": "web",
+   "request": {
+    "method": "GET",
+    "path": "/api/tasks/00000000-0000-0000-0000-000000000009"
+   },
+   "status": 200,
+   "response": {
+    "task": {
+     "id": "00000000-0000-0000-0000-000000000009",
+     "kind": "reminder_plan",
+     "title": "Friday trip",
+     "summary": "Pack and remind",
+     "status": "completed",
+     "revision": 9,
+     "lastEventSeq": 12,
+     "createdAt": "2026-11-20T09:00:00.000Z",
+     "updatedAt": "2026-11-20T09:00:00.000Z",
+     "expiresAt": null,
+     "originDevice": {
+      "id": "00000000-0000-0000-0000-000000000002",
+      "platform": "web",
+      "displayName": "Chrome on Mac",
+      "online": true,
+      "current": true,
+      "removed": false
+     },
+     "lastActorDevice": {
+      "id": "00000000-0000-0000-0000-000000000004",
+      "platform": "android",
+      "displayName": "Android phone",
+      "online": true,
+      "current": false,
+      "removed": false
+     },
+     "focusDevice": {
+      "id": "00000000-0000-0000-0000-000000000006",
+      "platform": "macos",
+      "displayName": "Mac (Orbit)",
+      "online": false,
+      "current": false,
+      "removed": true
+     },
+     "steps": [
+      {
+       "id": "00000000-0000-0000-0000-00000000000b",
+       "position": 0,
+       "kind": "checklist",
+       "title": "Pack charger",
+       "consequential": false,
+       "status": "done"
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000c",
+       "position": 1,
+       "kind": "reminder.create",
+       "title": "Thursday 8 pm",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-22T09:00:00.000Z",
+        "timezone": "Asia/Kolkata",
+        "reminderId": "00000000-0000-0000-0000-00000000000d"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-00000000000d",
+        "reminderRevision": 1
+       }
+      },
+      {
+       "id": "00000000-0000-0000-0000-00000000000e",
+       "position": 2,
+       "kind": "reminder.create",
+       "title": "Friday 7 am",
+       "consequential": true,
+       "status": "succeeded",
+       "detail": {
+        "dueAt": "2026-11-23T09:00:00.000Z",
+        "timezone": "America/New_York",
+        "reminderId": "00000000-0000-0000-0000-00000000000f"
+       },
+       "result": {
+        "reminderId": "00000000-0000-0000-0000-00000000000f",
+        "reminderRevision": 1
+       }
+      }
+     ],
+     "approval": {
+      "digest": "1c0bd524848ae716d3100a280861f18bf1f3cfff1926c8aea46313d579b93b3c",
+      "requestedRevision": 6,
+      "requestedAt": "2026-11-20T09:00:00.000Z",
+      "expiresAt": "2026-11-21T09:00:00.000Z",
+      "decision": "granted",
+      "decidedAt": "2026-11-20T09:00:00.000Z",
+      "requestedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000002",
+       "platform": "web",
+       "displayName": "Chrome on Mac",
+       "online": true,
+       "current": true,
+       "removed": false
+      },
+      "decidedByDevice": {
+       "id": "00000000-0000-0000-0000-000000000004",
+       "platform": "android",
+       "displayName": "Android phone",
+       "online": true,
+       "current": false,
+       "removed": false
+      }
+     }
+    }
+   },
+   "expect": {
+    "label": "Done",
+    "origin": "Started on Chrome on Mac (this device)",
+    "focus": "Continuing on Mac (Orbit) (removed)",
+    "approval": "Approved on Android phone",
+    "steps": [
+     {
+      "id": "00000000-0000-0000-0000-00000000000b",
+      "status": "done",
+      "reminderId": null
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000c",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-00000000000d"
+     },
+     {
+      "id": "00000000-0000-0000-0000-00000000000e",
+      "status": "succeeded",
+      "reminderId": "00000000-0000-0000-0000-00000000000f"
+     }
+    ]
+   }
+  },
+  {
+   "name": "revoke this device",
+   "device": "phone",
+   "request": {
+    "method": "POST",
+    "path": "/api/devices/current/revoke"
+   },
+   "status": 200,
+   "response": {
+    "device": {
+     "id": "00000000-0000-0000-0000-000000000004",
+     "platform": "android",
+     "displayName": "Android phone",
+     "status": "revoked",
+     "lastSeenAt": "2026-11-21T10:00:00.000Z",
+     "online": false,
+     "current": false
+    }
+   }
+  }
+ ]
+}

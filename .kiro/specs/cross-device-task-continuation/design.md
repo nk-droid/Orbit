@@ -1,6 +1,6 @@
 # Design: cross-device task continuation
 
-Status: draft for review. No code has been written.
+Status: implemented on the backend, web, Android and macOS. Manual device acceptance is still open; see tasks.md.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal and scope

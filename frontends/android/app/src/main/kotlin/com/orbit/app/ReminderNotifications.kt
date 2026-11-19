@@ -62,6 +62,17 @@ object ReminderNotifications {
         }
         if (prefs.getString("owner", null) == uid) prefs.edit().putStringSet("scheduled:$uid", activeIds).commit()
     }
+    /** A task on another device is waiting for approval. Private on the lock screen; opens Orbit. */
+    fun notifyApproval(context: Context, uid: String, taskId: String, title: String) {
+        if (!enabled(context)) return
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
+        val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).setData(Uri.Builder().scheme("orbit").authority("tasks").appendPath(uid).appendPath(taskId).build()).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val public = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Orbit").setContentText("Open Orbit to review a task.").build()
+        val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Approval needed").setContentText(title)
+            .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public).build()
+        manager.notify("orbit:task:$uid:$taskId", 0, notification)
+    }
     @Synchronized fun clear(context: Context, uid: String) {
         val prefs = preferences(context)
         if (prefs.getString("owner", null) == uid) prefs.edit().remove("owner").commit()

@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Orbit task event",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "taskId",
+    "seq",
+    "type",
+    "at",
+    "revision",
+    "actor",
+    "device",
+    "data"
+  ],
+  "properties": {
+    "taskId": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "type": {
+      "enum": [
+        "task.created",
+        "task.revised",
+        "task.focus_changed",
+        "task.completed",
+        "task.needs_attention",
+        "task.cancelled",
+        "task.expired",
+        "step.done",
+        "step.reopened",
+        "step.applying",
+        "step.succeeded",
+        "step.failed",
+        "approval.requested",
+        "approval.granted",
+        "approval.rejected",
+        "approval.expired"
+      ]
+    },
+    "at": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "actor": {
+      "enum": [
+        "user",
+        "assistant",
+        "system"
+      ]
+    },
+    "device": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "platform",
+            "displayName",
+            "online",
+            "current",
+            "removed"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+            },
+            "platform": {
+              "enum": [
+                "web",
+                "android",
+                "macos"
+              ]
+            },
+            "displayName": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            },
+            "online": {
+              "type": "boolean"
+            },
+            "current": {
+              "type": "boolean"
+            },
+            "removed": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}
