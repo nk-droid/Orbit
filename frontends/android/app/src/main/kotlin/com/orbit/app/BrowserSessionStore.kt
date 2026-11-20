@@ -94,6 +94,8 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
         }
     }
     fun approve(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/approve", buildJsonObject { put("digest", BrowserSessionModel.text(action, "digest")) }) }
+    /** Card only: let the assistant see screenshots of this browser session, or stop. */
+    fun allowScreenshots(allow: Boolean) = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/screenshots", buildJsonObject { put("allow", allow) }) } }
     fun reject(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/reject", JsonObject(emptyMap())) }
     fun grant(origin: String) = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/grants", buildJsonObject { put("origin", origin) }) } }
     fun stop() = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/close", JsonObject(emptyMap())) } }

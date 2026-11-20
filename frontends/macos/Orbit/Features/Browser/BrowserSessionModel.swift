@@ -3,7 +3,7 @@ import Foundation
 /// Pure browse_web rules shared by the store, card and scripts/check-browser-session.swift.
 struct BrowserSessionModel {
     let settings: [String: Any]
-    static let modelFields = ["operation", "url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds"]
+    static let modelFields = ["operation", "url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds", "direction", "accept"]
     static let activeStatuses: Set<String> = ["starting", "ready", "busy"]
 
     init(settings: [String: Any]) { self.settings = settings }
@@ -23,6 +23,7 @@ struct BrowserSessionModel {
     var notice: String { settings["cloudNotice"] as? String ?? "" }
     var operations: [String] { ((settings["operations"] as? [String: Any]) ?? [:]).keys.sorted() }
     var labels: [String: String] { settings["labels"] as? [String: String] ?? [:] }
+    var scrollDirections: [String] { settings["scrollDirections"] as? [String] ?? ["down", "up", "top", "bottom"] }
 
     /// Builds the backend body for a model call. Approval, grants and closing are card controls only.
     func requestBody(_ args: [String: Any], operationID: String) throws -> [String: Any] {
@@ -45,6 +46,9 @@ struct BrowserSessionModel {
         case "select": return "Select \((action["values"] as? [String] ?? []).map { "“\($0)”" }.joined(separator: ", ")) in \(target)"
         case "press": return "Press \(action["key"] as? String ?? "")"
         case "attach": return "Attach your file “\(action["fileName"] as? String ?? action["text"] as? String ?? "")” with \(target)"
+        case "dialog":
+            let message = (action["element"] as? String ?? "").replacingOccurrences(of: #"^\w+ dialog: "#, with: "", options: .regularExpression)
+            return "The page asks: " + message + ((action["text"] as? String).map { " · answer “\($0)”" } ?? "")
         default: return "Click \(target)"
         }
     }

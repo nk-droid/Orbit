@@ -11,7 +11,8 @@ struct BrowseTool {
             "operation": .enumeration(values: model.operations), "url": .string(), "ref": .string(), "element": .string(),
             "text": .string(), "submit": .boolean(), "values": .array(items: .string()), "key": .string(),
             "tabAction": .enumeration(values: ["list", "select", "close"]), "index": .integer(), "seconds": .double(),
-        ], optionalParameters: ["url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds"])
+            "direction": .enumeration(values: model.scrollDirections), "accept": .boolean(),
+        ], optionalParameters: ["url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds", "direction", "accept"])
     }
 }
 
@@ -100,6 +101,8 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
     }
     func reject(_ action: [String: Any]) { guard let id = action["id"] as? String else { return }; perform { _ = try await self.request("/actions/\(id)/reject", [:]) } }
     func grant(_ origin: String) { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/grants", ["origin": origin]) } }
+    /// Card-only consent for showing this session's screenshots to the model.
+    func allowScreenshots(_ allow: Bool) { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/screenshots", ["allow": allow]) } }
     func close() { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/close", [:]) } }
     /// Best effort before sign-out; the server's idle timeout covers failures.
     func closeForSignOut() async { if let id = session?["id"] as? String { _ = try? await request("/sessions/\(id)/close", [:]) } }

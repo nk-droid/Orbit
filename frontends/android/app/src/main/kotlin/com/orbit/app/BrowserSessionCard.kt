@@ -43,17 +43,25 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
         Text(BrowserSessionModel.text(store.state, "notice") ?: BrowserSessionModel.notice, style = MaterialTheme.typography.labelSmall, color = glass.muted)
         BrowserSessionModel.pending(store.state).forEach { action ->
             key(BrowserSessionModel.text(action, "id")) {
-                Column(Modifier.fillMaxWidth().semantics { contentDescription = "Browser action awaiting approval" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val isDialog = BrowserSessionModel.text(action, "tool") == "dialog"
+                Column(Modifier.fillMaxWidth().semantics { contentDescription = if (isDialog) "The page is asking you to confirm" else "Browser action awaiting approval" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HorizontalDivider(color = glass.warm.copy(alpha = 0.4f))
                     Text(BrowserSessionModel.describe(action), style = MaterialTheme.typography.titleSmall)
                     Text("On ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")} · expires in ${remaining((action["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     Row {
-                        Button(enabled = !store.busy, onClick = { store.approve(action) }) { Text("Approve") }
+                        Button(enabled = !store.busy, onClick = { store.approve(action) }) { Text(if (isDialog) "Accept" else "Approve") }
                         Spacer(Modifier.width(8.dp))
-                        TextButton(enabled = !store.busy, onClick = { store.reject(action) }) { Text("Reject") }
+                        TextButton(enabled = !store.busy, onClick = { store.reject(action) }) { Text(if (isDialog) "Dismiss" else "Reject") }
                     }
                 }
             }
+        }
+        val sharing = (session["modelScreenshots"] as? JsonPrimitive)?.booleanOrNull == true
+        if ((session["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull == true && !sharing) Column(Modifier.fillMaxWidth().semantics { contentDescription = "Orbit wants to see this page" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HorizontalDivider(color = glass.warm.copy(alpha = 0.4f))
+            Text("Orbit wants to see this page", style = MaterialTheme.typography.titleSmall)
+            Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            Row { Button(enabled = !store.busy, onClick = { store.allowScreenshots(true) }) { Text("Let Orbit see this browser") }; Spacer(Modifier.width(8.dp)); TextButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }) { Text("Not now") } }
         }
         BrowserSessionModel.actions(store.state).filter { BrowserSessionModel.text(it, "status") != "pending_approval" }.take(4).forEach { action ->
             Text(BrowserSessionModel.describe(action) + " · " + BrowserSessionModel.label(BrowserSessionModel.text(action, "status")) + (BrowserSessionModel.text(action, "message")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
@@ -67,6 +75,8 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
             if (grant != null) Text("Clicks allowed on $origin for ${remaining((grant["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
             else TextButton(enabled = !store.busy, onClick = { store.grant(origin) }) { Text("Allow clicks on this site for 10 min") }
         }
+        if (sharing) TextButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }) { Text("Stop sharing screenshots") }
+        else if ((session["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull != true) TextButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }) { Text("Let Orbit see this browser") }
         BrowserSessionModel.safeWebUrl(text("url"))?.let { url ->
             TextButton(onClick = { runCatching { ChromeActions(context).openImmediately(JSONObject().put("action", "open").put("url", url)) } }) { Text("Open this page in Chrome ↗") }
         }

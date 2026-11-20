@@ -9,7 +9,8 @@ object BrowserSessionModel {
     val operations: Set<String> = settings.getValue("operations").jsonObject.keys
     val labels: Map<String, String> = settings.getValue("labels").jsonObject.mapValues { it.value.jsonPrimitive.content }
     val notice: String = settings.getValue("cloudNotice").jsonPrimitive.content
-    val modelFields = listOf("operation", "url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds")
+    val modelFields = listOf("operation", "url", "ref", "element", "text", "submit", "values", "key", "tabAction", "index", "seconds", "direction", "accept")
+    val scrollDirections: List<String> = settings.getValue("scrollDirections").jsonArray.map { it.jsonPrimitive.content }
     val activeStatuses = setOf("starting", "ready", "busy")
 
     /** Builds the backend request for a model call. The model can't approve, grant or close sessions through extra fields. */
@@ -32,6 +33,7 @@ object BrowserSessionModel {
             "select" -> "Select ${(action["values"] as? JsonArray)?.joinToString(", ") { "“${it.jsonPrimitive.content}”" } ?: ""} in $target"
             "press" -> "Press ${text(action, "key")}"
             "attach" -> "Attach your file “${text(action, "fileName") ?: text(action, "text") ?: ""}” with $target"
+            "dialog" -> "The page asks: " + (text(action, "element") ?: "").replace(Regex("^\\w+ dialog: "), "") + (text(action, "text")?.let { " · answer “$it”" } ?: "")
             else -> "Click $target"
         }
     }

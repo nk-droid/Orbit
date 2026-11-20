@@ -5,17 +5,21 @@ import settings from '../../../../shared/config/browser-automation.json'
 import type { TaskCardStore } from './task-cards'
 
 export interface BrowserAction {
-  id: string; sessionId: string; tool: 'click' | 'type' | 'select' | 'press' | 'attach'; ref: string | null; element: string | null; requestedElement: string; fileName?: string | null
+  id: string; sessionId: string; tool: 'click' | 'type' | 'select' | 'press' | 'attach' | 'dialog'; ref: string | null; element: string | null; requestedElement: string; fileName?: string | null
   text: string | null; submit: boolean; values: string[]; key: string | null; url: string; origin: string | null; digest: string; status: string
   decidedBy: string | null; message: string | null; requestedByDevice: string | null; decidedByDevice: string | null; createdAt: number; updatedAt: number; expiresAt: number
 }
 export interface BrowserSession {
   id: string; status: string; url: string; title: string; origin: string | null; startedAt: number; expiresAt: number; idleExpiresAt: number
   grants: { origin: string; expiresAt: number }[]; log: { at: number; operation: string; summary: string; status: string }[]; error: string | null; screenshot?: string
+  /** An open confirm/prompt/leave-page dialog waiting for the user. */
+  dialog?: { kind: string; message: string } | null
+  /** The user let the assistant see screenshots of this session (card only). */
+  modelScreenshots?: boolean; screenshotRequested?: boolean
 }
 export interface BrowserState { session: BrowserSession | null; actions: BrowserAction[]; notice: string; busy: boolean; error: string }
 
-const MODEL_FIELDS = ['operation', 'url', 'ref', 'element', 'text', 'submit', 'values', 'key', 'tabAction', 'index', 'seconds'] as const
+const MODEL_FIELDS = ['operation', 'url', 'ref', 'element', 'text', 'submit', 'values', 'key', 'tabAction', 'index', 'seconds', 'direction', 'accept'] as const
 export const browserOperations = Object.keys(settings.operations)
 export const browserLabels = settings.labels as Record<string, string>
 const ACTIVE = new Set(['starting', 'ready', 'busy'])
@@ -31,6 +35,7 @@ export function describeAction(action: BrowserAction) {
   if (action.tool === 'select') return `Select ${action.values.map(value => `“${value}”`).join(', ')} in ${target}`
   if (action.tool === 'press') return `Press ${action.key}`
   if (action.tool === 'attach') return `Attach your file “${action.fileName ?? action.text ?? ''}” with ${target}`
+  if (action.tool === 'dialog') return `The page asks: ${(action.element ?? '').replace(/^\w+ dialog: /, '')}${action.text ? ` · answer “${action.text}”` : ''}`
   return `Click ${target}`
 }
 
@@ -104,5 +109,7 @@ export class BrowserSessionStore {
   approve(action: BrowserAction) { return this.perform(() => this.request(`/actions/${action.id}/approve`, { digest: action.digest })) }
   reject(action: BrowserAction) { return this.perform(() => this.request(`/actions/${action.id}/reject`, {})) }
   grant(origin: string) { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/grants`, { origin })) : Promise.resolve() }
+  /** Card only: let the assistant see screenshots of this browser session, or stop. */
+  allowScreenshots(allow: boolean) { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/screenshots`, { allow })) : Promise.resolve() }
   close() { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/close`, {})) : Promise.resolve() }
 }

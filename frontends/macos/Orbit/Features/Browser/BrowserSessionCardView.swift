@@ -30,14 +30,28 @@ struct BrowserSessionCardView: View {
         Text(store.state["notice"] as? String ?? store.model?.notice ?? "").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
         ForEach(BrowserSessionModel.pending(store.state).indices, id: \.self) { index in
             let action = BrowserSessionModel.pending(store.state)[index]
+            let isDialog = action["tool"] as? String == "dialog"
             VStack(alignment: .leading, spacing: 6) {
                 Text(BrowserSessionModel.describe(action)).font(OrbitTypography.title(13)).textSelection(.enabled)
                 Text("On \(action["origin"] as? String ?? action["url"] as? String ?? "") · expires in \(remaining(action["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
                 HStack {
-                    Button("Approve") { store.approve(action) }.buttonStyle(.borderedProminent).tint(OrbitGlassDesign.color("warm"))
-                    Button("Reject") { store.reject(action) }.buttonStyle(.bordered)
+                    Button(isDialog ? "Accept" : "Approve") { store.approve(action) }.buttonStyle(.borderedProminent).tint(OrbitGlassDesign.color("warm"))
+                    Button(isDialog ? "Dismiss" : "Reject") { store.reject(action) }.buttonStyle(.bordered)
                 }.disabled(store.busy).controlSize(.small)
-            }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel("Browser action awaiting approval")
+            }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain)
+                .accessibilityLabel(isDialog ? "The page is asking you to confirm" : "Browser action awaiting approval")
+        }
+        let sharing = session["modelScreenshots"] as? Bool == true
+        let requested = session["screenshotRequested"] as? Bool == true
+        if requested && !sharing {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Orbit wants to see this page").font(OrbitTypography.title(13))
+                Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                HStack {
+                    Button("Let Orbit see this browser") { store.allowScreenshots(true) }.buttonStyle(.borderedProminent).tint(OrbitGlassDesign.color("warm"))
+                    Button("Not now") { store.allowScreenshots(false) }.buttonStyle(.bordered)
+                }.disabled(store.busy).controlSize(.small)
+            }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel("Orbit wants to see this page")
         }
         ForEach(Array(BrowserSessionModel.actions(store.state).filter { $0["status"] as? String != "pending_approval" }.prefix(4).enumerated()), id: \.offset) { _, action in
             Text(BrowserSessionModel.describe(action) + " · " + label(action["status"] as? String) + ((action["message"] as? String).map { " · " + $0 } ?? "")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
@@ -51,6 +65,8 @@ struct BrowserSessionCardView: View {
                     Text("Clicks allowed on \(origin) for \(remaining(grant["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
                 } else { Button("Allow clicks on this site for 10 min") { store.grant(origin) }.disabled(store.busy) }
             }
+            if sharing { Button("Stop sharing screenshots") { store.allowScreenshots(false) }.disabled(store.busy) }
+            else if !requested { Button("Let Orbit see this browser") { store.allowScreenshots(true) }.disabled(store.busy) }
             if let url = BrowserSessionModel.safeWebURL(session["url"] as? String) {
                 Button("Open this page in Chrome") { try? ChromeActions.shared.launch(ChromeRequest(["action": "open", "url": url.absoluteString])) }
             }

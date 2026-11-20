@@ -73,6 +73,47 @@ try {
   assert.equal(container.querySelectorAll('section.browser-session-review').length, 0)
   await act(async () => { root.render(null) })
 
+  // A confirmation dialog: the card shows what the page asks, with Accept and Dismiss. Dismiss posts the review's reject.
+  respond = url => url.endsWith('/reject') ? { code: 200, body: step('dialog_dismissed') } : { code: 200, body: step('current_with_dialog') }
+  await store.refresh(true)
+  await act(async () => { root.render(createElement(BrowserSessionCard, { store })) })
+  const dialogReview = step('current_with_dialog').actions.find(a => a.tool === 'dialog' && a.status === 'pending_approval')
+  assert.ok(container.textContent.includes('The page asks: "Delete this list?'), 'the dialog text is on the card')
+  const labels = [...container.querySelectorAll('section.browser-session-review button')].map(b => b.textContent)
+  assert.deepEqual(labels, ['Accept', 'Dismiss'])
+  const dismiss = [...container.querySelectorAll('button')].find(b => b.textContent === 'Dismiss')
+  await act(async () => { dismiss.click(); await new Promise(resolve => setTimeout(resolve, 10)) })
+  assert.ok(requests.some(r => r.url === `/api/browser/actions/${dialogReview.id}/reject`))
+  assert.equal(step('dialog_open').status, 'dialog_open'); assert.equal(step('dialog_open').dialog.kind, 'confirm')
+  await act(async () => { root.render(null) })
+
+  // Scroll and hover pass straight through as reads; the new fields reach the backend.
+  respond = url => url.endsWith('/tool') ? { code: 200, body: step('scroll') } : { code: 200, body: step('current_after') }
+  assert.equal((await store.tool({ operation: 'scroll', direction: 'bottom' })).scroll.atEnd, true)
+  assert.equal(requests.findLast(r => r.url === '/api/browser/tool').body.direction, 'bottom')
+  respond = url => url.endsWith('/tool') ? { code: 200, body: step('hover') } : { code: 200, body: step('current_after') }
+  assert.match((await store.tool({ operation: 'hover', ref: 'e3', element: 'Products' })).snapshot, /Laptops/)
+  respond = url => url.endsWith('/tool') ? { code: 200, body: step('dialog_open') } : { code: 200, body: step('current_after') }
+  await store.tool({ operation: 'dialog', accept: false })
+  assert.equal(requests.findLast(r => r.url === '/api/browser/tool').body.accept, false)
+
+  // Screenshots: the card asks, the user allows, and only then does a result carry an image for the model.
+  respond = url => url.endsWith('/tool') ? { code: 200, body: step('screenshot_permission_required') } : { code: 200, body: step('current_screenshot_requested') }
+  const asked = await store.tool({ operation: 'screenshot' })
+  assert.equal(asked.status, 'permission_required'); assert.equal(asked.modelImage, undefined)
+  await act(async () => { root.render(createElement(BrowserSessionCard, { store })) })
+  assert.ok(container.textContent.includes('Orbit wants to see this page') && container.textContent.includes('sent to Gemini'))
+  respond = url => url.endsWith('/screenshots') ? { code: 200, body: step('screenshots_allowed') } : { code: 200, body: step('screenshots_allowed') }
+  const allow = [...container.querySelectorAll('button')].find(b => b.textContent === 'Let Orbit see this browser')
+  await act(async () => { allow.click(); await new Promise(resolve => setTimeout(resolve, 10)) })
+  const permission = requests.findLast(r => r.url.endsWith('/screenshots'))
+  assert.deepEqual(permission.body, { allow: true }); assert.match(permission.url, /^\/api\/browser\/sessions\/[^/]+\/screenshots$/)
+  assert.ok(container.textContent.includes('Stop sharing screenshots'))
+  respond = url => url.endsWith('/tool') ? { code: 200, body: step('screenshot') } : { code: 200, body: step('screenshots_allowed') }
+  let shot; await act(async () => { shot = await store.tool({ operation: 'screenshot' }) })
+  assert.equal(shot.modelImage.mimeType, 'image/jpeg'); assert.ok(shot.modelImage.data.length > 10)
+  await act(async () => { root.render(null) })
+
   // Model-visible results are passed through unchanged, including blocked outcomes.
   respond = url => url.endsWith('/tool') ? { code: 200, body: step('sensitive_field') } : { code: 200, body: step('current_after') }
   assert.equal((await store.tool({ operation: 'type', ref: 'e4', element: 'Password', text: 'x' })).status, 'sensitive_field')
@@ -86,5 +127,5 @@ try {
   assert.equal((await store.tool({ operation: 'snapshot' })).status, 'error')
   auth.currentUser = { uid: 'alice' }
   store.stop()
-  console.log('ORBIT_BROWSER_SESSION_CHECK success: contract replay, model cannot approve or forge cards, card shows backend element and notice, digest-bound approval, safe links, blocked outcomes and account isolation passed.')
+  console.log('ORBIT_BROWSER_SESSION_CHECK success: contract replay, model cannot approve or forge cards, card shows backend element and notice, digest-bound approval, safe links, blocked outcomes, dialogs answered only on the card with Accept and Dismiss, scroll and hover fields, screenshots only after permission on the card, and account isolation passed.')
 } finally { await act(async () => root.unmount()); globalThis.fetch = originalFetch; await server.close(); dom.window.close() }

@@ -23,6 +23,20 @@ import Foundation
         precondition(BrowserSessionModel.session(step("current_closed"))?["id"] == nil)
         for name in ["approval_required", "sensitive_field", "url_blocked"] { precondition(step(name)["status"] as? String == name) }
 
+        // Dialogs, scroll, hover and model screenshots.
+        precondition(step("dialog_open")["status"] as? String == "dialog_open")
+        let dialog = BrowserSessionModel.pending(step("current_with_dialog"))
+        precondition(dialog.count == 1 && dialog[0]["tool"] as? String == "dialog")
+        precondition(BrowserSessionModel.describe(dialog[0]) == "The page asks: \"Delete this list? This can't be undone.\"", BrowserSessionModel.describe(dialog[0]))
+        precondition((step("dialog_dismissed")["action"] as? [String: Any])?["status"] as? String == "rejected")
+        precondition((step("scroll")["scroll"] as? [String: Any])?["direction"] as? String == "bottom")
+        precondition(step("hover")["status"] as? String == "ok")
+        precondition(step("screenshot_permission_required")["status"] as? String == "permission_required")
+        precondition(BrowserSessionModel.session(step("current_screenshot_requested"))?["screenshotRequested"] as? Bool == true)
+        precondition(BrowserSessionModel.session(step("screenshots_allowed"))?["modelScreenshots"] as? Bool == true)
+        precondition((step("screenshot")["modelImage"] as? [String: Any])?["mimeType"] as? String == "image/jpeg")
+        precondition(Set(["down", "up", "top", "bottom"]).isSubset(of: Set(model.scrollDirections)))
+
         for bad: [String: Any] in [["operation": "approve", "actionId": "x"], ["operation": "click", "digest": String(repeating: "f", count: 64)], ["operation": "evaluate"], ["operation": "grant", "origin": "https://a.example"]] {
             precondition((try? model.requestBody(bad, operationID: "id")) == nil, "model call rejected: \(bad)")
         }

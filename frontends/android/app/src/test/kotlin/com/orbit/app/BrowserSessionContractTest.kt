@@ -27,6 +27,22 @@ class BrowserSessionContractTest {
         assertEquals("url_blocked", BrowserSessionModel.text(step("url_blocked"), "status"))
     }
 
+    @Test fun replaysDialogScrollHoverAndScreenshotStates() {
+        val open = step("dialog_open")
+        assertEquals("dialog_open", BrowserSessionModel.text(open, "status"))
+        val dialog = BrowserSessionModel.pending(step("current_with_dialog")).single()
+        assertEquals("dialog", BrowserSessionModel.text(dialog, "tool"))
+        assertEquals("The page asks: \"Delete this list? This can't be undone.\"", BrowserSessionModel.describe(dialog))
+        assertEquals("rejected", BrowserSessionModel.text(step("dialog_dismissed").getValue("action").jsonObject, "status"))
+        assertEquals("bottom", BrowserSessionModel.text(step("scroll").getValue("scroll").jsonObject, "direction"))
+        assertEquals("ok", BrowserSessionModel.text(step("hover"), "status"))
+        assertEquals("permission_required", BrowserSessionModel.text(step("screenshot_permission_required"), "status"))
+        assertEquals(true, BrowserSessionModel.session(step("current_screenshot_requested"))!!["screenshotRequested"]?.jsonPrimitive?.booleanOrNull)
+        assertEquals(true, BrowserSessionModel.session(step("screenshots_allowed"))!!["modelScreenshots"]?.jsonPrimitive?.booleanOrNull)
+        assertEquals("image/jpeg", BrowserSessionModel.text(step("screenshot").getValue("modelImage").jsonObject, "mimeType"))
+        assertTrue(BrowserSessionModel.scrollDirections.containsAll(listOf("down", "up", "top", "bottom")))
+    }
+
     @Test fun modelCannotReachApprovalOrUnknownOperations() {
         for (bad in listOf("""{"operation":"approve","actionId":"x"}""", """{"operation":"click","digest":"${"f".repeat(64)}"}""", """{"operation":"evaluate"}""", """{"operation":"grant","origin":"https://a.example"}"""))
             assertThrows(IllegalArgumentException::class.java) { BrowserSessionModel.requestBody(Json.parseToJsonElement(bad).jsonObject, "id") }

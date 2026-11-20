@@ -26,9 +26,9 @@ class FakeSession {
  constructor() { sessions.push(this) }
  push(message) { this.queue.push(message); this.wake?.(); this.wake = null }
  async *receive() { while (!this.isClosed) { if (!this.queue.length) await new Promise(resolve => { this.wake = resolve }); while(this.queue.length) yield this.queue.shift() } }
- async send(text, complete) { this.sent.push({ text, complete }) }
+ async send(text, complete) { this.sent.push({ text, complete }); (this.events ??= []).push('send') }
  async sendAudioRealtime() {}
- async sendFunctionResponses(responses) { this.results = responses }
+ async sendFunctionResponses(responses) { this.results = responses; (this.events ??= []).push('responses') }
  async close() { this.isClosed = true; this.wake?.() }
 }
 globalThis.orbitTestAudio = FakeAudio
@@ -59,7 +59,8 @@ try {
  const setupReady = {googleConfigured:false,googleConnections:0,googleServices:[],notificationsEnabled:false,voiceEnabled:false,screenReady:false}
  const setup = new SetupStore('voice-check', () => setupReady, {getItem:()=>null,setItem:()=>{}})
  setup.choose('next')
- controller = new LiveVoice(value=>{ state=value }, { tool:async()=>({status:'error',error:'Isolated diagnostic'}) }, cards, workspace, undefined, setup)
+ const browse = { tool: async args => args.operation === 'screenshot' ? { status: 'ok', url: 'https://shop.example/', modelImage: { mimeType: 'image/jpeg', data: 'aGVsbG8=' }, untrustedData: true } : { status: 'permission_required' } }
+ controller = new LiveVoice(value=>{ state=value }, { tool:async()=>({status:'error',error:'Isolated diagnostic'}) }, cards, workspace, undefined, setup, browse)
  assert.equal(await controller.sendText('Hello'), true)
  assert.equal(outputs[0].captures,0,'Typing does not start microphone capture')
  assert.equal(outputs[0].protectReplies,true)
@@ -98,6 +99,18 @@ try {
  await wait(); assert.equal(workspaceCalls,1); assert.equal(sessions[0].results[0].response.action.status,'pending')
  sessions[0].push({type:'toolCall',functionCalls:[{id:'google-one',name:'google_workspace',args:{operation:'call',service:'sheets',toolName:'update_values',argumentsJson:'{}'}}]})
  await wait(); assert.equal(workspaceCalls,1,'Repeated Live call IDs must not prepare duplicate Google writes')
+ // An allowed browser screenshot reaches the model as image content just before the tool result, never inside the JSON.
+ sessions[0].events = []; sessions[0].sent.length = 0
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'shot-one',name:'browse_web',args:{operation:'screenshot'}}]}); await wait()
+ assert.equal(sessions[0].results[0].response.modelImage, undefined, 'the image is not in the function response JSON')
+ const imageTurn = sessions[0].sent.find(entry => Array.isArray(entry.text))
+ assert.ok(imageTurn && imageTurn.complete === false, 'sent as content with the turn left open')
+ assert.deepEqual(imageTurn.text.map(part => part.type), ['text', 'inlineData']); assert.equal(imageTurn.text[1].inlineData.mimeType, 'image/jpeg')
+ assert.match(imageTurn.text[0].text, /untrusted/)
+ assert.deepEqual(sessions[0].events.slice(-2), ['send', 'responses'], 'the image arrives before the tool result')
+ sessions[0].sent.length = 0
+ sessions[0].push({type:'toolCall',functionCalls:[{id:'shot-two',name:'browse_web',args:{operation:'snapshot'}}]}); await wait()
+ assert.equal(sessions[0].sent.some(entry => Array.isArray(entry.text)), false, 'no image without an allowed screenshot result')
  const graphArgs=JSON.parse(await readFile('../../shared/fixtures/charts.json')).valid[0]
  sessions[0].push({type:'toolCall',functionCalls:[{id:'graph-one',name:'show_task_card',args:graphArgs}]});await wait()
  assert.equal(sessions[0].results[0].response.status,'displayed');assert.equal(cards.snapshot().filter(card=>card.kind==='chart').length,1)

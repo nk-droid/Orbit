@@ -19,7 +19,8 @@ const browseDeclaration = { name: browseTool.name, description: browseTool.descr
   operation: Schema.enumString({ enum: Object.keys(browseTool.operations) }), url: Schema.string(), ref: Schema.string(), element: Schema.string(),
   text: Schema.string(), submit: Schema.boolean(), values: Schema.array({ items: Schema.string() }), key: Schema.string(),
   tabAction: Schema.enumString({ enum: ['list', 'select', 'close'] }), index: Schema.integer(), seconds: Schema.number(),
-}, optionalProperties: ['url', 'ref', 'element', 'text', 'submit', 'values', 'key', 'tabAction', 'index', 'seconds'] }) }
+  direction: Schema.enumString({ enum: browseTool.scrollDirections }), accept: Schema.boolean(),
+}, optionalProperties: ['url', 'ref', 'element', 'text', 'submit', 'values', 'key', 'tabAction', 'index', 'seconds', 'direction', 'accept'] }) }
 import { deviceTimeInstruction } from './device-time'
 
 const workflowDeclaration = { name: workflowTool.name, description: workflowTool.description, parameters: Schema.object({ properties: {
