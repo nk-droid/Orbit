@@ -1,4 +1,5 @@
 package com.orbit.app
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -129,12 +130,21 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
-@Composable fun ConversationDialog(record: SessionRecord, onClose: () -> Unit) {
+@Composable fun ConversationDialog(record: SessionRecord, memory: MemoryStore? = null, onClose: () -> Unit) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     AlertDialog(onDismissRequest = onClose, title = { Text("Conversation") }, confirmButton = { TextButton(onClick = onClose) { Text("Close") } }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("This session only, kept in memory. It is cleared when the conversation ends or you sign out.", style = MaterialTheme.typography.labelSmall)
+            Text(if (memory?.on == true) "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." else "This session only, kept in memory. It is cleared when the conversation ends or you sign out.", style = MaterialTheme.typography.labelSmall)
+            if (memory?.notice?.isNotEmpty() == true) Text(memory.notice, style = MaterialTheme.typography.labelSmall)
+            if (memory?.on == true) Row {
+                TextButton(onClick = { scope.launch { runCatching { memory.forgetConversation() } } }, enabled = memory.recording) { Text("Don’t remember this") }
+                TextButton(onClick = { scope.launch { runCatching { memory.startFresh() } } }) { Text("Start fresh") }
+            }
             if (record.entries.isEmpty()) Text("Nothing said yet.")
-            record.entries.forEach { SelectionContainer { Text(if (it.role == "card") "Card shown: ${it.text}" else (if (it.role == "user") "You: " else "Orbit: ") + it.text) } }
+            record.entries.forEach {
+                if (it.role == "divider") { HorizontalDivider(); Text(it.text, style = MaterialTheme.typography.labelSmall) }
+                else SelectionContainer { Text((if (it.role == "card") "Card shown: ${it.text}" else (if (it.role == "user") "You" else "Orbit") + (it.device?.let { device -> " · $device" } ?: "") + ": " + it.text), style = if (it.replayed) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium) }
+            }
         }
     })
 }

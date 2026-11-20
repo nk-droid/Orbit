@@ -187,6 +187,7 @@ struct OrbitApp: App {
     @StateObject private var setup = SetupStore()
     @StateObject private var maps = MapsStore()
     @StateObject private var devices = DeviceCommandStore()
+    @StateObject private var memory = MemoryStore()
     @StateObject private var google = GooglePanels()
     @Environment(\.scenePhase) private var scenePhase
     private var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
@@ -227,13 +228,22 @@ struct OrbitApp: App {
             tasks.activate(account, cards: cards, reminders: reminders)
             maps.activate(account, cards: cards)
             devices.activate(tasks: tasks, cards: cards)
+            memory.activate(tasks: tasks, cards: cards)
+            voice.memoryOn = { [weak memory = memory] in memory?.on == true }
+            voice.memoryPrepare = { [weak memory = memory] in await memory?.prepare() ?? MemoryPlan() }
+            voice.memoryTool = { [weak memory = memory] args in await memory?.tool(args) ?? ["status": "error", "error": "Sign in to use memory."] }
+            voice.onResumptionHandle = { [weak memory = memory] handle in memory?.rememberHandle(handle) }
+            voice.onDropHandle = { [weak memory = memory] in memory?.dropHandle() }
+            voice.onTypedText = { text in google.record.typed(text) }
+            voice.onReplay = { plan in google.record.replay(plan.turns.map { (role: $0["role"] as? String ?? "user", text: $0["text"] as? String ?? "", device: ($0["device"] as? [String: Any])?["displayName"] as? String) }, line: plan.from ?? "Continued on this device") }
             voice.deviceTool = { [weak devices = devices] args in await devices?.tool(args) ?? ["status": "error", "error": "Your other devices are unavailable."] }
             voice.mapsTool = { [weak maps = maps] args in await maps?.tool(args) ?? ["status": "error", "error": "Google Maps is unavailable."] }
             voice.onInputText = { text in google.record.input(text) }
             voice.onOutputText = { text in google.record.output(text) }
-            voice.onTurnEnd = { google.record.endTurn() }
+            voice.onTurnEnd = { [weak memory = memory] in google.record.endTurn(); memory?.record(google.record.entries) }
             voice.onCardShown = { title in google.record.card(title) }
-            voice.onSessionEnd = { google.record.clear(); maps.endSession() }
+            // Memory: upload what's left and pause before the transcript is cleared, so another device can continue.
+            voice.onSessionEnd = { [weak memory = memory] in memory?.end(google.record.entries); google.record.clear(); maps.endSession() }
             voice.taskTool = { [weak tasks = tasks] args in await tasks?.tool(args) ?? ["status": "error", "error": "Tasks are unavailable."] }
             voice.workflowTool = { [weak workflows = workflows] args in await workflows?.tool(args) ?? ["status": "error", "error": "Saved workflows are unavailable."] }
             voice.onToolResult = { [weak workflows = workflows] name, args, result in workflows?.report(name, args, result) }
@@ -257,12 +267,12 @@ struct OrbitApp: App {
         .onAppear { screen.attachWindow(model.windowID) }
         .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); browse.stop(); workflows.stop(); tasks.stop(); devices.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
-        .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in google.panel = note.object as? String }
+        .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in if note.object as? String == "settings" { memory.filter = "" }; google.panel = note.object as? String }
         .sheet(isPresented: Binding(get: { google.panel != nil }, set: { if !$0 { google.panel = nil } })) {
-            if google.panel == "conversation" { ConversationPanelView(record: google.record) { google.panel = nil } }
+            if google.panel == "conversation" { ConversationPanelView(record: google.record, memory: memory) { google.panel = nil } }
             else if google.panel == "settings" {
                 OrbitSettingsView(email: account.user?.email ?? "", voice: voice, reminders: reminders, screen: screen, browser: browser,
-                    setUp: { google.panel = nil; setup.restart() }, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil })
+                    setUp: { google.panel = nil; setup.restart() }, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
             } else { AboutGoogleView { google.panel = nil } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitCardCommand"))) { note in
@@ -303,7 +313,7 @@ struct OrbitApp: App {
                     Button(action: toggleVoice) { OrbitPresence(phase: displayPhase).frame(width: size, height: size) }
                         .buttonStyle(.plain).accessibilityLabel(running ? "Stop Orbit and turn off microphone" : "Talk to Orbit").help(running ? "Stop conversation" : "Talk to Orbit")
                         .position(x: CGFloat(orb.x), y: CGFloat(orb.y)).zIndex(0.5)
-                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, browse: browse, workflows: workflows, tasks: tasks, onSources: { google.panel = "about" }, devices: devices, stage: true).zIndex(1)
+                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, browse: browse, workflows: workflows, tasks: tasks, onSources: { google.panel = "about" }, devices: devices, memory: memory, onMemoryContinue: { yes in Task { voice.applyReplay(await memory.choose(yes)) } }, onMemoryReview: { memory.filter = "learned"; google.panel = "settings"; Task { try? await memory.refresh() } }, stage: true).zIndex(1)
                 }.frame(width: geometry.size.width)
             }
             .animation(.easeInOut(duration: 0.3), value: orb)
@@ -355,7 +365,7 @@ struct OrbitApp: App {
             Button { Task { await workspace.refresh(show: true) } } label: { Image(systemName: "slider.horizontal.3").frame(width: 26, height: 30) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Google accounts and tasks")
             Menu {
                 Text(account.user?.email ?? "Orbit account")
-                Button("Settings…") { google.panel = "settings" }.keyboardShortcut(",", modifiers: .command)
+                Button("Settings…") { memory.filter = ""; google.panel = "settings" }.keyboardShortcut(",", modifiers: .command)
                 Section("Open") {
                     Button("Google accounts and tasks") { Task { await workspace.refresh(show: true) } }
                     Button("Saved workflows") { workflows.show() }

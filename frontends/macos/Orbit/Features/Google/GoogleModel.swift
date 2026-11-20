@@ -87,18 +87,30 @@ struct GoogleModel {
 }
 /// The current voice session's transcripts, verbatim, with the cards shown where they appeared. Memory only: cleared when the session ends.
 struct SessionRecord: Equatable {
-    struct Entry: Equatable, Identifiable { let id: Int; let role: String; var text: String }
+    /// `device` and `replayed` mark turns replayed from another device; role `divider` separates them from this session.
+    struct Entry: Equatable, Identifiable { let id: Int; let role: String; var text: String; var device: String? = nil; var replayed = false }
     private(set) var entries: [Entry] = []
     private var open: String?
+    /// Ids only grow (also across clear()), so a memory upload tracked by id is never confused by replayed entries.
+    private var counter = 0
+    private mutating func next() -> Int { counter += 1; return counter }
     private mutating func add(_ role: String, _ text: String) {
         guard !text.isEmpty else { return }
-        if let last = entries.last, last.role == role, open == role { entries[entries.count - 1].text += text }
-        else { entries.append(Entry(id: (entries.last?.id ?? 0) + 1, role: role, text: text)) }
+        if let last = entries.last, last.role == role, open == role, !last.replayed { entries[entries.count - 1].text += text }
+        else { entries.append(Entry(id: next(), role: role, text: text)) }
         open = role
     }
     mutating func input(_ text: String) { add("user", text) }
     mutating func output(_ text: String) { add("orbit", text) }
-    mutating func card(_ title: String) { entries.append(Entry(id: (entries.last?.id ?? 0) + 1, role: "card", text: title)); open = nil }
+    /// A typed message (voice input arrives as transcription instead).
+    mutating func typed(_ text: String) { open = nil; add("user", text); open = nil }
+    mutating func card(_ title: String) { entries.append(Entry(id: next(), role: "card", text: title)); open = nil }
     mutating func endTurn() { open = nil }
+    /// Earlier turns, shown above a divider and never uploaded again.
+    mutating func replay(_ turns: [(role: String, text: String, device: String?)], line: String) {
+        var earlier = turns.map { Entry(id: next(), role: $0.role, text: $0.text, device: $0.device, replayed: true) }
+        earlier.append(Entry(id: next(), role: "divider", text: line, replayed: true))
+        entries = earlier + entries; open = nil
+    }
     mutating func clear() { entries = []; open = nil }
 }

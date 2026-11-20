@@ -1,3 +1,5 @@
+import { MemoryStore } from '../lib/memory'
+import { extractFacts } from '../lib/memory-extract'
 import { DeviceCommandStore } from '../lib/device-commands'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 import { useLiveVoice } from '../lib/use-live-voice'
@@ -53,8 +55,12 @@ function OrbitWorkspace({ user }: { user: User }) {
   const devices = useMemo(() => new DeviceCommandStore(tasks.request, cards), [tasks, cards])
   useEffect(() => { devices.start(); return () => devices.stop() }, [devices])
   const conversation = useMemo(() => new ConversationLog(), [user.uid])
+  const memory = useMemo(() => new MemoryStore(tasks.request, cards, { extract: extractFacts }), [tasks, cards])
+  const memoryState = useSyncExternalStore(memory.subscribe, memory.snapshot)
+  useEffect(() => { void memory.load() }, [memory])
   const maps = useMemo(() => new MapsStore(user, cards), [user.uid])
   const [panel, setPanel] = useState<'conversation' | 'about' | 'settings' | null>(null)
+  const [memoryFilter, setMemoryFilter] = useState<'' | 'learned' | 'suggested'>('')
   useEffect(() => () => { conversation.clear(); forgetLocation() }, [conversation])
   const cloudStop = useRef<() => Promise<void>>(async () => {})
   const screen = useMemo(() => new ScreenAwareness(user.uid, () => cloudStop.current()), [user.uid])
@@ -69,7 +75,8 @@ function OrbitWorkspace({ user }: { user: User }) {
     screenReady: screen.snapshot().ready && screen.snapshot().approved })), [user.uid, workspace, screen])
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
-  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices)
+  const memoryActions = { onContinue: (yes: boolean) => { void memory.choose(yes).then(plan => voice.applyReplay(plan)).catch(error => setNotice(error.message)) }, onReview: () => { setMemoryFilter('learned'); setPanel('settings') } }
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
@@ -119,7 +126,7 @@ function OrbitWorkspace({ user }: { user: User }) {
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
         onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
         onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
-      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
       <CardUndo store={cards} />
     </>}
@@ -131,7 +138,7 @@ function OrbitWorkspace({ user }: { user: User }) {
       <button className="orbit-utility" aria-label="Google accounts and tasks" title="Google accounts and tasks" onClick={() => { void workspace.refresh(true) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2" /><circle cx="14.5" cy="6" r="2.5" /><circle cx="8.5" cy="12" r="2.5" /><circle cx="16.5" cy="18" r="2.5" /></svg></button>
       <details className="orbit-menu"><summary aria-label="Account and controls"><span className="orbit-account-initial">{(user.displayName || user.email || 'O').slice(0, 1).toUpperCase()}</span></summary><div>
         <p>{user.email}</p>
-        <button onClick={() => setPanel('settings')}>Settings</button>
+        <button onClick={() => { setMemoryFilter(''); setPanel('settings') }}>Settings</button>
         <h3 className="orbit-menu-group">Open</h3>
         <button onClick={() => { void workspace.refresh(true) }}>Google accounts and tasks</button>
         <button onClick={() => { void workflows.refresh() }}>Saved workflows</button>
@@ -170,18 +177,18 @@ function OrbitWorkspace({ user }: { user: User }) {
           </div>
         </section>
         {localMode && <div className="orbit-local-panel"><ScreenAwarenessPanel store={screen} state={screenState} /></div>}
-        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       </div>
       </div>
       <CardUndo store={cards} />
       <TaskCardShelf cards={shownCards} store={cards} />
-      {panel === 'conversation' && <ConversationPanel log={conversation} onClose={() => setPanel(null)} />}
+      {panel === 'conversation' && <ConversationPanel log={conversation} onClose={() => setPanel(null)} memory={{ on: memoryState.available && memoryState.enabled, recording: memoryState.recording, notice: memoryState.notice, forget: () => { void memory.forgetConversation().catch(error => setNotice(error.message)) }, fresh: () => { void memory.startFresh().catch(error => setNotice(error.message)) } }} />}
       {panel === 'about' && <AboutGoogle onClose={() => setPanel(null)} />}
       {panel === 'settings' && <SettingsPanel email={user.email ?? ''} onClose={() => setPanel(null)} onSetUp={() => { setPanel(null); setup.restart() }}
         interruptions={voice.allowVoiceInterruptions} onInterruptions={allowed => voice.setVoiceInterruptions(allowed)}
         onEnableAlerts={() => reminders.enableAlerts().catch(error => setNotice(error.message))}
         pending={saved.queue.length} onSync={() => { void reminders.sync(); setNotice('Sync requested.') }}
-        screenOn={screenState.approved} onStopScreen={() => screen.stop()} />}
+        screenOn={screenState.approved} onStopScreen={() => screen.stop()} memory={memory} memoryFilter={memoryFilter} />}
     </div>
     <footer className="orbit-dock">
       <OrbitOrb phase={displayPhase} small />

@@ -175,6 +175,16 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
     func recordDevice(id: String, title: String, data: [String: Any]) {
         upsert(OrbitTaskCard(id: "device:\(id)", kind: "device_request", title: String(title.prefix(120)), data: data), explicit: true)
     }
+    /// Memory cards (offer, continue, saved, suggestion, learned, forgotten). Projected only from authenticated memory responses.
+    func recordMemory(key: String, title: String, data: [String: Any]) {
+        upsert(OrbitTaskCard(id: "memory:\(key)", kind: "memory", title: String(title.prefix(120)), data: data.merging(["key": key]) { $1 }), explicit: true)
+    }
+    /// A memory card's buttons were used: show the outcome on the card instead of closing it.
+    func resolveMemory(key: String, outcome: String) {
+        guard var card = cards.first(where: { $0.id == "memory:\(key)" }) else { return }
+        card.data = (card.data ?? [:]).merging(["resolved": outcome]) { $1 }
+        upsert(card)
+    }
     func recordGoogle(kind: String, title: String, data: [String: Any]) {
         googleCards += 1
         upsert(OrbitTaskCard(id: "google:\(kind):\(googleCards)", kind: kind, title: String(title.prefix(120)), data: data), explicit: true)

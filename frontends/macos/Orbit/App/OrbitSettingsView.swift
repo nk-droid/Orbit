@@ -11,6 +11,7 @@ struct OrbitSettingsView: View {
     var setUp: () -> Void
     var allowChromeProfiles: () -> Void
     var close: () -> Void
+    var memory: MemoryStore? = nil
     private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -21,6 +22,7 @@ struct OrbitSettingsView: View {
                     Button("Set up Orbit again…", action: setUp)
                     caption("Walks through apps, notifications, voice, Chrome, screen and location again.")
                 }
+                if let memory { Section("Memory") { MemorySettingsView(store: memory) } }
                 Section("Voice") {
                     Toggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
                     caption(voice.allowVoiceInterruptions ? "You can speak over Orbit. Headphones help prevent echo." : "Orbit finishes speaking before it listens again.")

@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = colors.copy(error = glass.alert), typography = orbitTypography()) {
                 CompositionLocalProvider(LocalContentColor provides glass.ink) {
-                    AccountGate(account) { key(account.userId) { OrbitWorkspace(runtime, account, openReminders, notificationId) { openReminders = false } } }
+                    AccountGate(account) { key(account.userId) { CompositionLocalProvider(LocalMemory provides runtime.memory?.let { store -> MemoryUi(store, runtime::continueConversation) { runtime.settingsRequest = "learned" } }) { OrbitWorkspace(runtime, account, openReminders, notificationId) { openReminders = false } } } }
                 }
             }
         }
@@ -112,6 +112,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     var menu by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
     var panel by remember { mutableStateOf<String?>(null) }
+    var memoryFilter by remember { mutableStateOf("") }
+    LaunchedEffect(runtime.settingsRequest) { runtime.settingsRequest?.let { memoryFilter = it; panel = "settings"; runtime.settingsRequest = null } }
     val scope = rememberCoroutineScope()
     // "Near me" asks for approximate location the first time, never at launch.
     var locationAnswer by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
@@ -170,7 +172,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             if (item != null || notificationId == null || reminders.online) opened()
         }
     }
-    if (panel == "conversation") ConversationDialog(runtime.record) { panel = null }
+    if (panel == "conversation") ConversationDialog(runtime.record, runtime.memory) { panel = null }
     if (panel == "about") AboutGoogleDialog { panel = null }
     if (panel == "settings") androidx.compose.ui.window.Dialog(onDismissRequest = { panel = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
@@ -179,6 +181,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 SettingsGroup("Account")
                 Text("Signed in as ${account.email}", style = MaterialTheme.typography.bodyMedium)
                 TextButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") }
+                runtime.memory?.let { store -> SettingsGroup("Memory"); MemorySettingsSection(store, memoryFilter) }
                 SettingsGroup("Voice")
                 SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
                 SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
@@ -229,7 +232,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                         }
                         DropdownMenu(menu, { menu = false }) {
                             Text(account.email, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelSmall)
-                            DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; panel = "settings" })
+                            DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; memoryFilter = ""; panel = "settings" })
                             MenuGroup("Open")
                             DropdownMenuItem(text = { Text("Google accounts and tasks") }, onClick = { menu = false; workspace.showAccounts() })
                             DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })

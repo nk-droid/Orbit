@@ -26,6 +26,7 @@ cp "$ORBIT_ROOT/shared/config/workflows.json" "$APP_DIR/Contents/Resources/Workf
 cp "$ORBIT_ROOT/shared/config/card-layout.json" "$APP_DIR/Contents/Resources/CardLayout.json"
 cp "$ORBIT_ROOT/shared/config/task-tool.json" "$APP_DIR/Contents/Resources/TaskTool.json"
 cp "$ORBIT_ROOT/shared/config/device-tool.json" "$APP_DIR/Contents/Resources/DeviceTool.json"
+cp "$ORBIT_ROOT/shared/config/memory-tool.json" "$APP_DIR/Contents/Resources/MemoryTool.json"
 cp "$ORBIT_ROOT/shared/config/screen-awareness.json" "$APP_DIR/Contents/Resources/ScreenAwareness.json"
 cp "$ORBIT_ROOT/shared/config/setup-tool.json" "$APP_DIR/Contents/Resources/SetupTool.json"
 cp "$ORBIT_ROOT/shared/config/maps.json" "$APP_DIR/Contents/Resources/Maps.json"

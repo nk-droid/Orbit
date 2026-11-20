@@ -69,16 +69,26 @@ object GoogleModel {
 }
 /** The current voice session's transcripts, verbatim, with the cards shown where they appeared. Memory only: cleared when the session ends. */
 data class SessionRecord(val entries: List<Entry> = emptyList(), private val open: String? = null) {
-    data class Entry(val id: Int, val role: String, val text: String)
+    /** `device` and `replayed` mark turns replayed from another device; role `divider` separates them from this session. */
+    data class Entry(val id: Int, val role: String, val text: String, val device: String? = null, val replayed: Boolean = false)
+    private fun next() = (entries.maxOfOrNull { it.id } ?: 0) + 1
     private fun add(role: String, text: String): SessionRecord {
         if (text.isEmpty()) return this
         val last = entries.lastOrNull()
-        return if (last != null && last.role == role && open == role) copy(entries = entries.dropLast(1) + last.copy(text = last.text + text), open = role)
-        else copy(entries = entries + Entry((last?.id ?: 0) + 1, role, text), open = role)
+        return if (last != null && last.role == role && open == role && !last.replayed) copy(entries = entries.dropLast(1) + last.copy(text = last.text + text), open = role)
+        else copy(entries = entries + Entry(next(), role, text), open = role)
     }
     fun input(text: String) = add("user", text)
     fun output(text: String) = add("orbit", text)
-    fun card(title: String) = copy(entries = entries + Entry((entries.lastOrNull()?.id ?: 0) + 1, "card", title), open = null)
+    /** A typed message (voice input arrives as transcription instead). */
+    fun typed(text: String) = copy(open = null).add("user", text).copy(open = null)
+    fun card(title: String) = copy(entries = entries + Entry(next(), "card", title), open = null)
     fun endTurn() = copy(open = null)
+    /** Earlier turns, shown above a divider and never uploaded again. Ids keep growing so uploads tracked by id are unaffected. */
+    fun replay(turns: List<Triple<String, String, String?>>, line: String): SessionRecord {
+        var id = next()
+        val earlier = turns.map { (role, text, device) -> Entry(id++, role, text, device, true) }
+        return copy(entries = earlier + Entry(id, "divider", line, null, true) + entries, open = null)
+    }
     fun clear() = SessionRecord()
 }

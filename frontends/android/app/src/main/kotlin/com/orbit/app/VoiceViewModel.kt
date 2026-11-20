@@ -38,6 +38,15 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var taskTool: (suspend (JSONObject) -> JSONObject)? = null
     var mapsTool: (suspend (JSONObject) -> JSONObject)? = null
     var deviceTool: (suspend (JSONObject) -> JSONObject)? = null
+    /** Memory: plan the connection (digest, replay, handle), the memory tool, and events the runtime records. */
+    var memoryPrepare: (suspend () -> MemoryPlan)? = null
+    var memoryOn: () -> Boolean = { false }
+    var memoryTool: (suspend (JSONObject) -> JSONObject)? = null
+    var onResumptionHandle: (String) -> Unit = {}
+    var onDropHandle: () -> Unit = {}
+    var onReplay: (MemoryPlan) -> Unit = {}
+    var onTypedText: (String) -> Unit = {}
+    private var lastStart: Triple<RemindersViewModel, TaskCardStore?, WorkspaceStore?>? = null
     /** Transcripts for the Conversation panel: input text, output text, turn end, card shown, and session end. */
     var onInputText: (String) -> Unit = {}; var onOutputText: (String) -> Unit = {}; var onTurnEnd: () -> Unit = {}; var onCardShown: (String) -> Unit = {}; var onSessionEnd: () -> Unit = {}
     /** Every tool result, so saved workflows can learn from local actions (metadata only). */
@@ -97,6 +106,10 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         val app = FirebaseApp.getInstance()
         connectionStage = "App Check"; Log.d("OrbitVoice", "Connecting: App Check")
         FirebaseAppCheck.getInstance(app).getAppCheckToken(false).await()
+        lastStart = Triple(reminders, cards, workspace)
+        var plan = runCatching { memoryPrepare?.invoke() }.getOrNull()
+        if (current != generation) throw CancellationException()
+        val remember = memoryOn() && memoryTool != null
         val tool = JSONObject(BuildConfig.REMINDER_TOOL)
         val google = JSONObject(BuildConfig.WORKSPACE_TOOL)
         val presentation = JSONObject(BuildConfig.CARD_TOOL)
@@ -138,6 +151,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "chart" to Schema.obj(properties = mapOf("type" to Schema.enumeration(listOf("line", "bar", "area", "pie", "donut")), "dataKind" to Schema.enumeration(listOf("illustrative", "provided", "calculated", "sourced")), "labels" to Schema.array(Schema.string()), "series" to Schema.array(Schema.obj(properties = mapOf("name" to Schema.string(), "values" to Schema.array(Schema.double(nullable = true))))), "xLabel" to Schema.string(), "yLabel" to Schema.string(), "unit" to Schema.string(), "source" to Schema.string()), optionalProperties = listOf("xLabel", "yLabel", "unit", "source")),
             "url" to Schema.string(), "commandId" to Schema.string()
         ), optionalParameters = listOf("device", "action", "kind", "title", "body", "items", "chart", "url", "commandId")))
+        if (remember) declarations.add(FunctionDeclaration(MemoryModel.name, MemoryModel.description, parameters = mapOf(
+            "operation" to Schema.enumeration(MemoryModel.operations), "text" to Schema.string(), "kind" to Schema.enumeration(MemoryModel.kinds), "query" to Schema.string()
+        ), optionalParameters = listOf("text", "kind", "query")))
         if (taskTool != null) declarations.add(FunctionDeclaration(TaskModel.name, TaskModel.description, parameters = mapOf(
             "operation" to Schema.enumeration(TaskModel.operations), "taskId" to Schema.string(), "title" to Schema.string(), "summary" to Schema.string(),
             "steps" to Schema.array(Schema.obj(properties = mapOf("id" to Schema.string(), "kind" to Schema.enumeration(TaskModel.stepKinds), "title" to Schema.string(), "dueLocal" to Schema.string(), "delayMinutes" to Schema.double(), "utcOffset" to Schema.string()), optionalProperties = listOf("id", "dueLocal", "delayMinutes", "utcOffset")))
@@ -147,18 +163,29 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
         ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson")))
         connectionStage = "Live handshake"; Log.d("OrbitVoice", "Connecting: Live handshake")
-        val live = FirebaseAI.getInstance(app, GenerativeBackend.googleAI(), true).liveModel(
+        val model = { FirebaseAI.getInstance(app, GenerativeBackend.googleAI(), true).liveModel(
             modelName = BuildConfig.LIVE_MODEL,
             generationConfig = liveGenerationConfig {
                 responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
                 inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
+                // Lets one conversation run past the ~15 minute audio limit; the server slides the window (design §5.7).
+                contextWindowCompression = ContextWindowCompressionConfig(null, SlidingWindow())
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (deviceTool != null) "\n" + DeviceCommandModel.instruction else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
-        ).connect()
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (deviceTool != null) "\n" + DeviceCommandModel.instruction else "") + (if (remember) "\n" + MemoryModel.instruction + (plan?.digest?.takeIf { it.isNotBlank() }?.let { "\n" + it } ?: "") else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+        ) }
+        val live = if (!memoryOn()) model().connect() else try { model().connect(plan?.handle?.let { SessionResumptionConfig(it) } ?: SessionResumptionConfig()) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (cause: Exception) {
+                if (plan?.handle == null) throw cause
+                // The handle expired or was rejected: start fresh and replay the conversation instead (requirement 3.3).
+                onDropHandle(); plan = runCatching { memoryPrepare?.invoke() }.getOrNull()
+                model().connect(SessionResumptionConfig())
+            }
         if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
         val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
         io.protectReplies = !allowVoiceInterruptions
         session = live; audio = io; idleAt = SystemClock.elapsedRealtime(); lastProgressAt = idleAt; lastInteractionAt = idleAt
+        plan?.takeIf { it.replay.isNotBlank() }?.let { replayed -> withTimeout(10_000) { live.send(replayed.replay, false) }; onReplay(replayed) }
         Log.d("OrbitVoice", "Live connected")
         receiver = viewModelScope.launch {
             val handled = mutableMapOf<String, FunctionResponsePart>()
@@ -183,6 +210,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
                                     browse.getString("name") -> browseTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "The Orbit browser is unavailable.")
                                     GoogleModel.mapsName -> mapsTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Google Maps is unavailable.")
+                                    MemoryModel.name -> memoryTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Memory is unavailable.")
                                     DeviceCommandModel.name -> deviceTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Other devices are unavailable.")
                                     TaskModel.name -> taskTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Tasks are unavailable.")
                                     WorkflowModel.name -> workflowTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Saved workflows are unavailable.")
@@ -209,7 +237,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                             if (event.turnComplete) { audio?.finishTurn(); waiting = false; onTurnEnd() }
                             refresh()
                         }
-                        is LiveServerGoAway -> fail("The session ended. Type or tap Orbit to continue.", current)
+                        is LiveSessionResumptionUpdate -> { val next = event.newHandle; if (event.resumable == true && next != null) onResumptionHandle(next) }
+                        // With memory on, reconnect with the resumption handle so the conversation carries on (design §5.7).
+                        is LiveServerGoAway -> if (memoryOn()) reconnect(current) else fail("The session ended. Type or tap Orbit to continue.", current)
                     }
                 }
                 fail("The connection ended. Type or tap Orbit to reconnect.", current)
@@ -247,6 +277,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 withTimeout(30_000) { connect(reminders, cards, workspace, current) }
                 if (current != generation || !isActive) return@launch
                 audio?.interrupt(); waiting = true; lastProgressAt = SystemClock.elapsedRealtime(); newReply = true; reply = ""; phase = "working"
+                onTypedText(text)
                 withTimeout(10_000) { session?.send(text, true) }; Log.d("OrbitVoice", "Typed turn sent"); accepted()
             } catch (timeout: TimeoutCancellationException) { fail("Orbit’s connection timed out during $connectionStage. Type or tap Orbit to reconnect.", current) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -254,8 +285,21 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
     private fun fail(message: String, expected: Int) { if (expected == generation) { stop(); phase = "error"; error = message } }
-    fun stop() {
-        onSessionEnd()
+    /** The user chose Continue on the card: give the open session the earlier turns as context. */
+    fun applyReplay(plan: MemoryPlan?) {
+        val live = session ?: return
+        if (plan == null || plan.replay.isBlank()) return
+        onReplay(plan)
+        viewModelScope.launch { runCatching { withTimeout(10_000) { live.send(plan.replay, false) } } }
+    }
+    private fun reconnect(expected: Int) {
+        if (expected != generation) return
+        val mic = micOn; val args = lastStart
+        stop(reconnecting = true)
+        if (mic && args != null) start(args.first, args.second, args.third)
+    }
+    fun stop(reconnecting: Boolean = false) {
+        if (!reconnecting) onSessionEnd()
         ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
         audio?.close(); audio = null
         val previous = session; session = null; micOn = false; waiting = false

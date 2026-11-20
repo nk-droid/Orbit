@@ -43,6 +43,12 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     var taskTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var mapsTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var deviceTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    /// Memory: plan the connection (digest, replay, handle), the memory tool, and events the app records.
+    var memoryPrepare: (@MainActor () async -> MemoryPlan)?
+    var memoryOn: (@MainActor () -> Bool)?
+    var memoryTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    var onResumptionHandle: (@MainActor (String) -> Void)?; var onDropHandle: (@MainActor () -> Void)?; var onReplay: (@MainActor (MemoryPlan) -> Void)?; var onTypedText: (@MainActor (String) -> Void)?
+    private var lastStart: (ReminderStore?, TaskCardStore?, WorkspaceStore?, (@MainActor () async throws -> Void)?)?
     /// Transcripts for the Conversation panel: input text, output text, turn end, a card shown, and the session ending.
     var onInputText: (@MainActor (String) -> Void)?; var onOutputText: (@MainActor (String) -> Void)?; var onTurnEnd: (@MainActor () -> Void)?; var onCardShown: (@MainActor (String) -> Void)?; var onSessionEnd: (@MainActor () -> Void)?
     /// Every tool result, so saved workflows can learn from local actions (metadata only).
@@ -64,12 +70,28 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         if session != nil { return }
         try await authorize?()
         try Task.checkCancellation()
-        let live = try await Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, browse: browseTool != nil, workflows: workflowTool != nil, tasks: taskTool != nil, maps: mapsTool != nil, devices: deviceTool != nil, setupContext: setupContext?()).connect()
+        lastStart = (reminders, cards, workspace, authorize)
+        var plan = await memoryPrepare?()
+        try Task.checkCancellation()
+        let remember = memoryOn?() == true && memoryTool != nil
+        let build = { [self] in try Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, browse: browseTool != nil, workflows: workflowTool != nil, tasks: taskTool != nil, maps: mapsTool != nil, devices: deviceTool != nil, memory: remember, memoryDigest: plan?.digest, setupContext: setupContext?()) }
+        let live: LiveSession
+        if !remember { live = try await build().connect() }
+        else {
+            do { live = try await build().connect(sessionResumption: plan?.handle.map { SessionResumptionConfig(handle: $0) } ?? SessionResumptionConfig()) }
+            catch {
+                guard plan?.handle != nil else { throw error }
+                // The handle expired or was rejected: start fresh and replay the conversation instead (requirement 3.3).
+                onDropHandle?(); plan = await memoryPrepare?()
+                live = try await build().connect(sessionResumption: SessionResumptionConfig())
+            }
+        }
         guard current == generation, !Task.isCancelled else { await live.close(); throw CancellationError() }
         let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds())
         io.muted = mutePlayback; io.protectReplies = !allowVoiceInterruptions
         do { try io.startPlayback() } catch { await live.close(); throw error }
         session = live; audio = io; idleAt = Date()
+        if let replayed = plan, !replayed.replay.isEmpty { await live.sendContent(replayed.replay, turnComplete: false); onReplay?(replayed) }
         receiver = Task { [weak self] in
             var handled: [String: FunctionResponsePart] = [:]
             var cancelled = Set<String>()
@@ -106,6 +128,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                             else if call.name == "manage_tasks", let taskTool = self.taskTool { output = await taskTool(args) }
                             else if call.name == "google_maps", let mapsTool = self.mapsTool { output = await mapsTool(args) }
                             else if call.name == "use_device", let deviceTool = self.deviceTool { output = await deviceTool(args) }
+                            else if call.name == "memory", let memoryTool = self.memoryTool { output = await memoryTool(args) }
                             else if call.name == "show_task_card", let cards { output = cards.present(args) }
                             else if call.name == "manage_cards", let cards { output = cards.manage(args) }
                             else { output = ["status": "error", "error": "Unknown tool."] }
@@ -130,8 +153,11 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                         }
                         if content.isTurnComplete { self.waiting = false; self.onTurnEnd?() }
                         self.refresh()
+                    case .sessionResumptionUpdate(let update):
+                        if update.resumable, let next = update.newHandle { self.onResumptionHandle?(next) }
                     case .goingAwayNotice:
-                        self.fail("The session ended. Type or tap Orbit to continue.", expected: current)
+                        // With memory on, reconnect with the resumption handle so the conversation carries on (design §5.7).
+                        if self.memoryOn?() == true { self.reconnect(current) } else { self.fail("The session ended. Type or tap Orbit to continue.", expected: current) }
                     default: break
                     }
                 }
@@ -191,13 +217,27 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
                 guard current == generation, !Task.isCancelled, let live = session else { return }
                 ChromeActions.shared.cancelQueued(); audio?.interruptPlayback(); waiting = true; newReply = true; reply = ""; phase = "working"
+                onTypedText?(text)
                 await live.sendContent(text, turnComplete: true)
                 if current == generation { accepted?() }
             } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current) }
         }
     }
-    func stop() {
-        onSessionEnd?()
+    /// The user chose Continue on the card: give the open session the earlier turns as context.
+    func applyReplay(_ plan: MemoryPlan?) {
+        guard let plan, !plan.replay.isEmpty, let live = session else { return }
+        onReplay?(plan)
+        Task { await live.sendContent(plan.replay, turnComplete: false) }
+    }
+    private func reconnect(_ expected: Int) {
+        guard expected == generation else { return }
+        let mic = micOn, args = lastStart
+        stop(reconnecting: true)
+        if mic, let args { start(reminders: args.0, cards: args.1, workspace: args.2, authorize: args.3) }
+    }
+    func stop() { stop(reconnecting: false) }
+    func stop(reconnecting: Bool) {
+        if !reconnecting { onSessionEnd?() }
         ChromeActions.shared.cancelQueued()
         generation += 1
         sender?.cancel(); sender = nil; receiver?.cancel(); receiver = nil; monitor?.cancel(); monitor = nil; startTask?.cancel(); startTask = nil
@@ -220,7 +260,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         return config.playbackBufferMs
     }
     // Each call creates a fresh model, transferred exclusively to connect().
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, browse: Bool = false, workflows: Bool = false, tasks: Bool = false, maps: Bool = false, devices: Bool = false, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, browse: Bool = false, workflows: Bool = false, tasks: Bool = false, maps: Bool = false, devices: Bool = false, memory: Bool = false, memoryDigest: String? = nil, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
@@ -237,22 +277,26 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let planner = tasks ? try TaskTool.load() : nil
         let atlas = maps ? try MapsTool.load() : nil
         let remote = devices ? try DeviceTool.load() : nil
+        let recall = memory ? try MemoryTool.load() : nil
         var declarations: [FunctionDeclaration] = [browser.declaration, screen.declaration]
         if let automation { declarations.append(automation.declaration) }
         if let saved { declarations.append(saved.declaration) }
         if let planner { declarations.append(planner.declaration) }
         if let atlas { declarations.append(atlas.declaration) }
         if let remote { declarations.append(remote.declaration) }
+        if let recall { declarations.append(recall.declaration) }
         if let google { declarations.append(google.declaration) }
         if let tool { declarations.append(tool.declaration) }
         if let presentation { declarations.append(presentation.declaration); declarations.append(presentation.manageDeclaration) }
         if let setup { declarations.append(setup.declaration) }
-        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (planner.map { "\n\($0.model.instruction)" } ?? "") + (remote.map { "\n\($0.model.instruction)" } ?? "") + (atlas.map { "\n\($0.model.mapsInstruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (planner.map { "\n\($0.model.instruction)" } ?? "") + (remote.map { "\n\($0.model.instruction)" } ?? "") + (recall.map { "\n\($0.model.instruction)" + (memoryDigest.flatMap { $0.isEmpty ? nil : "\n" + $0 } ?? "") } ?? "") + (atlas.map { "\n\($0.model.mapsInstruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
         return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
             modelName: config.model,
             generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],
                 speech: SpeechConfig(voiceName: config.voice),
-                inputAudioTranscription: AudioTranscriptionConfig(), outputAudioTranscription: AudioTranscriptionConfig()),
+                inputAudioTranscription: AudioTranscriptionConfig(), outputAudioTranscription: AudioTranscriptionConfig(),
+                // Lets one conversation run past the ~15 minute audio limit; the server slides the window (design §5.7).
+                contextWindowCompression: ContextWindowCompressionConfig(slidingWindow: SlidingWindow())),
             tools: declarations.isEmpty ? nil : [.functionDeclarations(declarations)],
             systemInstruction: ModelContent(role: "system", parts: [TextPart(instruction)])
         )

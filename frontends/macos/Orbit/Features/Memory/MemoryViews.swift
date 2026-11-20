@@ -1,0 +1,110 @@
+import Combine
+import SwiftUI
+
+/// Local form state (the command-line toolchain here can't expand @State, so views keep it in an ObservableObject).
+@MainActor final class MemoryFormState: ObservableObject {
+    @Published var busy = false
+    @Published var error = ""
+    @Published var undone: Set<String> = []
+    @Published var query = ""
+    @Published var adding = ""
+    @Published var editing: (id: String, text: String)?
+    @Published var confirm = ""
+    func run(_ work: @escaping @MainActor () async throws -> Void) {
+        busy = true; error = ""
+        Task { @MainActor in
+            do { try await work() } catch { self.error = error.localizedDescription }
+            self.busy = false
+        }
+    }
+}
+private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+
+/// The body of a memory card: offer, continue, saved, suggestion, learned or forgotten. Buttons call the store; the model has no path to them.
+struct MemoryCardView: View {
+    let data: [String: Any]
+    @ObservedObject var store: MemoryStore
+    var onContinue: (Bool) -> Void
+    var onReview: () -> Void
+    @StateObject private var form = MemoryFormState()
+    var body: some View {
+        let key = data["key"] as? String ?? "", memory = data["memory"] as? [String: Any]
+        VStack(alignment: .leading, spacing: 8) {
+            if let resolved = data["resolved"] as? String { Text(resolved).font(OrbitTypography.body(12)) }
+            else if key == "offer" {
+                Text("Orbit can remember your conversations for 24 hours so you can carry on from another device, keep facts you ask it to, and learn lasting facts about you from what you say.").font(OrbitTypography.body(12))
+                caption("Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. See, edit and delete everything in Settings → Memory.")
+                HStack { Button("Turn on memory") { form.run { try await store.configure(enabled: true, offered: true) } }; Button("Not now") { form.run { try await store.configure(offered: true) } } }.controlSize(.small).disabled(form.busy)
+            } else if key == "continue" {
+                let conversation = data["conversation"] as? [String: Any]
+                Text(conversation.map { MemoryModel.continuedLine($0).replacingOccurrences(of: "Continued from", with: "Carry on the conversation from") + "?" } ?? "Carry on your last conversation?").font(OrbitTypography.body(12))
+                HStack { Button("Continue") { onContinue(true) }; Button("Start fresh") { onContinue(false) } }.controlSize(.small)
+            } else if key.hasPrefix("suggestion:"), let memory, let id = memory["id"] as? String {
+                Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save.")
+                HStack { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
+            } else if key.hasPrefix("saved:") || key.hasPrefix("forgot:"), let memory, let id = memory["id"] as? String {
+                Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption(key.hasPrefix("saved:") ? "Saved to memory on all your devices." : "Removed from memory on all your devices.")
+                Button("Undo") { form.run { try await store.undo(id, card: key) } }.controlSize(.small).disabled(form.busy)
+            } else if key == "learned" {
+                ForEach(Array((data["items"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, item in
+                    let id = item["id"] as? String ?? ""
+                    HStack {
+                        Text(item["text"] as? String ?? "").font(OrbitTypography.body(12)).strikethrough(form.undone.contains(id))
+                        Spacer()
+                        if !form.undone.contains(id) { Button("Undo") { form.run { try await store.undo(id); form.undone.insert(id) } }.controlSize(.small).disabled(form.busy) }
+                    }
+                }
+                caption("Learned from what you said. Health, money, beliefs, credentials and exact addresses are never learned.")
+                Button("Review", action: onReview).controlSize(.small)
+            }
+            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(.red) }
+        }
+    }
+}
+
+/// Settings → Memory: the two switches, everything remembered, and deletion.
+struct MemorySettingsView: View {
+    @ObservedObject var store: MemoryStore
+    @StateObject private var form = MemoryFormState()
+    var body: some View {
+        if !store.loaded { Text("Loading memory settings…") }
+        else if !store.available { caption("Memory isn’t set up on this Orbit server yet. It needs an encryption key (ORBIT_DATA_KEY).") }
+        else {
+            Toggle("Remember conversations and facts across my devices", isOn: Binding(get: { store.enabled }, set: { on in form.run { try await store.configure(enabled: on, offered: true); if on { try await store.refresh() } } }))
+            if store.enabled { Toggle("Learn from conversations", isOn: Binding(get: { store.learn }, set: { on in form.run { try await store.configure(learn: on) } })) }
+            caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is sent to Gemini once more afterwards to find lasting facts. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
+            if !store.enabled { caption("Memory is off. Anything already saved stays until you delete it.") }
+            if store.enabled {
+                HStack {
+                    TextField("Search memories", text: $form.query).onSubmit { form.run { try await store.refresh(query: form.query) } }
+                    Picker("Show", selection: Binding(get: { store.filter }, set: { value in store.filter = value; form.run { try await store.refresh(query: form.query) } })) { Text("All").tag(""); Text("Learned").tag("learned"); Text("Suggestions").tag("suggested") }.labelsHidden().frame(width: 130)
+                }
+                if store.items.isEmpty { caption("Nothing remembered yet.") }
+                ForEach(Array(store.items.enumerated()), id: \.offset) { _, item in row(item) }
+                HStack { TextField("Add something to remember", text: $form.adding); Button("Add") { let text = form.adding.trimmingCharacters(in: .whitespaces); guard !text.isEmpty else { return }; form.run { try await store.add(String(text.prefix(300))); form.adding = "" } } }
+            }
+            HStack {
+                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }; Button("Keep them") { form.confirm = "" } } else { Button("Delete all memories…") { form.confirm = "memories" } }
+                if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }; Button("Keep it") { form.confirm = "" } } else { Button("Delete conversation history…") { form.confirm = "conversations" } }
+            }.controlSize(.small)
+            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(.red) }
+        }
+    }
+    @ViewBuilder private func row(_ item: [String: Any]) -> some View {
+        let id = item["id"] as? String ?? "", suggested = item["status"] as? String == "suggested", pinned = item["pinned"] as? Bool == true
+        let source = item["source"] as? [String: Any]
+        VStack(alignment: .leading, spacing: 3) {
+            if form.editing?.id == id {
+                HStack {
+                    TextField("Memory", text: Binding(get: { form.editing?.text ?? "" }, set: { form.editing = (id, String($0.prefix(300))) }))
+                    Button("Save") { let text = form.editing?.text ?? ""; form.run { try await store.edit(id, text: text); form.editing = nil } }; Button("Cancel") { form.editing = nil }
+                }
+            } else { Text((pinned ? "📌 " : "") + (item["text"] as? String ?? "")).font(OrbitTypography.body(12)) }
+            caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
+            HStack {
+                if suggested { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }
+                else { Button("Edit") { form.editing = (id, item["text"] as? String ?? "") }; Button(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; Button("Delete") { form.run { try await store.remove(id) } } }
+            }.controlSize(.small)
+        }
+    }
+}

@@ -207,16 +207,23 @@ struct ChatReviewView: View {
 /// The current voice session's transcript, verbatim, with cards where they appeared. Memory only.
 struct ConversationPanelView: View {
     let record: SessionRecord
+    var memory: MemoryStore? = nil
     var close: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack { Text("Conversation").font(OrbitTypography.title(15)); Spacer(); Button("Close", action: close).keyboardShortcut(.cancelAction) }
-            note("This session only, kept in memory. It is cleared when the conversation ends or you sign out.")
+            note(memory?.on == true ? "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." : "This session only, kept in memory. It is cleared when the conversation ends or you sign out.")
+            if let memory, !memory.notice.isEmpty { note(memory.notice) }
+            if let memory, memory.on {
+                HStack { Button("Don’t remember this conversation") { Task { try? await memory.forgetConversation() } }.disabled(!memory.recording); Button("Start fresh") { Task { await memory.startFresh() } } }.controlSize(.small)
+            }
             if record.entries.isEmpty { Text("Nothing said yet.").font(OrbitTypography.body(12)) }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(record.entries) { entry in
-                        if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(.secondary) }
+                        if entry.role == "divider" { Divider(); note(entry.text) }
+                        else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { " · \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(.secondary) }
+                        else if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(.secondary) }
                         else { (Text(entry.role == "user" ? "You  " : "Orbit  ").fontWeight(.semibold) + Text(entry.text)).font(OrbitTypography.body(12)) }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)

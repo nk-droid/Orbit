@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseOptions } from 'firebase/app'
 import { CustomProvider, initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
-import { getAI, getLiveGenerativeModel, GoogleAIBackend, ResponseModality, Schema } from 'firebase/ai'
+import { getAI, getGenerativeModel, getLiveGenerativeModel, GoogleAIBackend, ResponseModality, Schema } from 'firebase/ai'
 import reminderTool from '../../../../shared/config/reminder-tool.json'
 import workspaceTool from '../../../../shared/config/workspace-tool.json'
 import cardTool from '../../../../shared/config/card-tool.json'
@@ -12,6 +12,7 @@ import workflowTool from '../../../../shared/config/workflows.json'
 import taskTool from '../../../../shared/config/task-tool.json'
 import mapsTool from '../../../../shared/config/maps.json'
 import deviceTool from '../../../../shared/config/device-tool.json'
+import memoryTool from '../../../../shared/config/memory-tool.json'
 import intentConfig from '../../../../shared/config/workspace-intents.json'
 
 const browseDeclaration = { name: browseTool.name, description: browseTool.description, parameters: Schema.object({ properties: {
@@ -49,8 +50,24 @@ const deviceDeclaration = { name: deviceTool.name, description: deviceTool.descr
   kind: Schema.enumString({ enum: ['note', 'checklist', 'chart'] }), title: Schema.string(), body: Schema.string(), items: Schema.array({ items: Schema.string() }), chart: chartSchema,
   url: Schema.string(), commandId: Schema.string(),
 }, optionalProperties: ['device', 'action', 'kind', 'title', 'body', 'items', 'chart', 'url', 'commandId'] }) }
+const memoryDeclaration = { name: memoryTool.name, description: memoryTool.description, parameters: Schema.object({ properties: {
+  operation: Schema.enumString({ enum: memoryTool.operations }), text: Schema.string(), kind: Schema.enumString({ enum: memoryTool.kinds }), query: Schema.string(),
+}, optionalProperties: ['text', 'kind', 'query'] }) }
+/** The text model for automatic learning (design §6.6): JSON output with at most a few operations. */
+export function createExtractionModel(config: FirebaseOptions, options: { debugToken?: string; siteKey?: string }, model: string, instruction: string) {
+  const app = ensureAppCheck(config, options)
+  return getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), {
+    model, systemInstruction: instruction,
+    generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 1024, responseSchema: Schema.object({ properties: {
+      operations: Schema.array({ items: Schema.object({ properties: {
+        op: Schema.enumString({ enum: ['add', 'update'] }), text: Schema.string(), kind: Schema.enumString({ enum: memoryTool.kinds }),
+        category: Schema.enumString({ enum: [...memoryTool.allowedCategories, ...memoryTool.blockedCategories] }), evidence: Schema.string(), id: Schema.string(),
+      }, optionalProperties: ['kind', 'id'] }) }),
+    } }) },
+  })
+}
 export function createVoiceModel(config: FirebaseOptions, options: {
-  model: string; voice: string; systemInstruction: string; debugToken?: string; siteKey?: string; reminders?: boolean; cards?: boolean; workspace?: boolean; browser?: boolean; screen?: boolean; browse?: boolean; workflows?: boolean; tasks?: boolean; maps?: boolean; devices?: boolean; maxOutputTokens?: number; setupContext?: string
+  model: string; voice: string; systemInstruction: string; debugToken?: string; siteKey?: string; reminders?: boolean; cards?: boolean; workspace?: boolean; browser?: boolean; screen?: boolean; browse?: boolean; workflows?: boolean; tasks?: boolean; maps?: boolean; devices?: boolean; memory?: boolean; memoryDigest?: string; maxOutputTokens?: number; setupContext?: string
 }) {
   const app = ensureAppCheck(config, options)
   return getLiveGenerativeModel(getAI(app, {
@@ -88,9 +105,11 @@ function voiceModelParams(options: Parameters<typeof createVoiceModel>[1]) {
       speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: options.voice } } },
       maxOutputTokens: options.maxOutputTokens ?? 4096,
       inputAudioTranscription: {}, outputAudioTranscription: {},
+      // Lets one conversation run past the ~15 minute audio limit; the server slides the window (design §5.7).
+      contextWindowCompression: { slidingWindow: {} },
     },
-    systemInstruction: options.systemInstruction + (options.setupContext ? `\n${options.setupContext}` : '') + (options.screen ? `\n${screenTool.instruction}` : '') + (options.browser ? `\n${browserTool.instruction}` : '') + (options.browse ? `\n${browseTool.instruction}` : '') + (options.workflows ? `\n${workflowTool.instruction}` : '') + (options.tasks ? `\n${taskTool.instruction}` : '') + (options.devices ? `\n${deviceTool.instruction}` : '') + (options.maps ? `\n${mapsTool.instruction}` : '') + (options.workspace ? `\n${workspaceTool.instruction}` : '') + (options.cards ? `\n${cardTool.instruction}\n${cardTool.manageCards.instruction}` : '') + (options.reminders ? `\n${reminderTool.instruction}\n${deviceTimeInstruction()}` : ''),
-    ...((options.reminders || options.tasks || options.devices || options.maps || options.cards || options.workspace || options.browser || options.browse || options.workflows || options.screen || options.setupContext) ? { tools: [{ functionDeclarations: [...(options.maps ? [mapsDeclaration] : []), ...(options.tasks ? [taskDeclaration] : []), ...(options.devices ? [deviceDeclaration] : []), ...(options.browse ? [browseDeclaration] : []), ...(options.workflows ? [workflowDeclaration] : []), ...(options.screen ? [{ name: screenTool.name, description: screenTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['snapshot', 'stream', 'status', 'stop'] }), question: Schema.string() }, optionalProperties: ['question'] }) }] : []), ...(options.browser ? [{ name: browserTool.name, description: browserTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['capabilities', 'profiles', 'open', 'search', 'new_tab', 'new_window'] }), mode: Schema.enumString({ enum: ['current', 'default', 'profile', 'guest'] }), profile: Schema.string(), url: Schema.string(), query: Schema.string() }, optionalProperties: ['mode', 'profile', 'url', 'query'] }) }] : []), ...(options.reminders ? [{ name: reminderTool.name, description: reminderTool.description,
+    systemInstruction: options.systemInstruction + (options.setupContext ? `\n${options.setupContext}` : '') + (options.screen ? `\n${screenTool.instruction}` : '') + (options.browser ? `\n${browserTool.instruction}` : '') + (options.browse ? `\n${browseTool.instruction}` : '') + (options.workflows ? `\n${workflowTool.instruction}` : '') + (options.tasks ? `\n${taskTool.instruction}` : '') + (options.devices ? `\n${deviceTool.instruction}` : '') + (options.memory ? `\n${memoryTool.instruction}` + (options.memoryDigest ? `\n${options.memoryDigest}` : '') : '') + (options.maps ? `\n${mapsTool.instruction}` : '') + (options.workspace ? `\n${workspaceTool.instruction}` : '') + (options.cards ? `\n${cardTool.instruction}\n${cardTool.manageCards.instruction}` : '') + (options.reminders ? `\n${reminderTool.instruction}\n${deviceTimeInstruction()}` : ''),
+    ...((options.reminders || options.tasks || options.devices || options.memory || options.maps || options.cards || options.workspace || options.browser || options.browse || options.workflows || options.screen || options.setupContext) ? { tools: [{ functionDeclarations: [...(options.maps ? [mapsDeclaration] : []), ...(options.tasks ? [taskDeclaration] : []), ...(options.devices ? [deviceDeclaration] : []), ...(options.memory ? [memoryDeclaration] : []), ...(options.browse ? [browseDeclaration] : []), ...(options.workflows ? [workflowDeclaration] : []), ...(options.screen ? [{ name: screenTool.name, description: screenTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['snapshot', 'stream', 'status', 'stop'] }), question: Schema.string() }, optionalProperties: ['question'] }) }] : []), ...(options.browser ? [{ name: browserTool.name, description: browserTool.description, parameters: Schema.object({ properties: { action: Schema.enumString({ enum: ['capabilities', 'profiles', 'open', 'search', 'new_tab', 'new_window'] }), mode: Schema.enumString({ enum: ['current', 'default', 'profile', 'guest'] }), profile: Schema.string(), url: Schema.string(), query: Schema.string() }, optionalProperties: ['mode', 'profile', 'url', 'query'] }) }] : []), ...(options.reminders ? [{ name: reminderTool.name, description: reminderTool.description,
       parameters: Schema.object({ properties: {
         action: Schema.enumString({ enum: ['clock', 'create', 'list', 'edit', 'complete', 'cancel', 'snooze', 'reopen'] }),
         id: Schema.string(), revision: Schema.integer(), title: Schema.string(), dueLocal: Schema.string(), utcOffset: Schema.string(), delayMinutes: Schema.number(),

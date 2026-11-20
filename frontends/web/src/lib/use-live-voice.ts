@@ -1,4 +1,5 @@
 import type { DeviceCommandStore } from './device-commands'
+import type { MemoryStore } from './memory'
 import voiceConfig from '../../../../shared/config/voice.json'
 import { useEffect, useRef, useState } from 'react'
 import { LiveVoice, type VoiceState } from './live-voice'
@@ -13,10 +14,10 @@ import type { TaskStore } from './tasks'
 import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
 
-export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog, devices?: DeviceCommandStore) {
+export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog, devices?: DeviceCommandStore, memory?: MemoryStore) {
   const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
-  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices)
+  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory)
   useEffect(() => {
     const stop = () => { void controller.current?.stop() }
     const visibility = () => { if (document.hidden) stop() }
@@ -30,5 +31,5 @@ export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, wo
       stop()
     }
   }, [])
-  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), startOnboarding: () => controller.current!.startOnboarding(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text) }
+  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), startOnboarding: () => controller.current!.startOnboarding(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text), applyReplay: (plan: Parameters<LiveVoice['applyReplay']>[0]) => controller.current!.applyReplay(plan) }
 }

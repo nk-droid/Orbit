@@ -30,7 +30,9 @@
     "live:tasks": "node scripts/check-tasks-live.mjs",
     "test:google": "node scripts/check-google.mjs",
     "test:device-commands": "node scripts/check-device-commands.mjs",
-    "live:device-commands": "node scripts/check-device-commands-live.mjs"
+    "live:device-commands": "node scripts/check-device-commands-live.mjs",
+    "test:memory": "node scripts/check-memory.mjs",
+    "live:memory": "node scripts/check-memory-live.mjs"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",

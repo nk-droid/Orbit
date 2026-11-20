@@ -1,3 +1,5 @@
+import { MemorySettings } from './MemorySettings'
+import type { MemoryStore } from '../lib/memory'
 import { useState } from 'react'
 import maps from '../../../../shared/config/maps.json'
 /** Settings you change once. Actions and places stay in the account menu. */
@@ -6,6 +8,7 @@ export function SettingsPanel(props: {
   interruptions: boolean; onInterruptions: (allowed: boolean) => void
   onEnableAlerts: () => Promise<unknown>; pending: number; onSync: () => void
   screenOn: boolean; onStopScreen: () => void
+  memory?: MemoryStore; memoryFilter?: '' | 'learned' | 'suggested'
 }) {
   const permission = () => typeof Notification === 'undefined' ? 'in-app only' : Notification.permission
   const [alerts, setAlerts] = useState(permission)
@@ -14,6 +17,7 @@ export function SettingsPanel(props: {
     <section><h3>Account</h3><p>Signed in as {props.email}</p>
       <button onClick={props.onSetUp}>Set up Orbit again</button>
       <p className="task-card-meta">Walks through apps, notifications, voice, Chrome, screen and location again.</p></section>
+    {props.memory && <section><h3>Memory</h3><MemorySettings store={props.memory} initialFilter={props.memoryFilter} /></section>}
     <section><h3>Voice</h3>
       <label><input type="checkbox" checked={props.interruptions} onChange={event => props.onInterruptions(event.target.checked)} /> Allow voice interruptions</label>
       <p className="task-card-meta">{props.interruptions ? 'You can speak over Orbit. Headphones help prevent echo.' : 'Orbit finishes speaking before it listens again.'}</p></section>

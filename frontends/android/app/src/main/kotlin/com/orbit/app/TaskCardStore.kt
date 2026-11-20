@@ -167,6 +167,15 @@ class TaskCardStore {
     }
     private var googleCards = 0
     /** Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the assistant can't create these kinds. */
+    /** Memory cards (offer, continue, saved, suggestion, learned, forgotten). Projected only from authenticated memory responses. */
+    fun recordMemory(key: String, title: String, data: JsonObject = JsonObject(emptyMap())) {
+        upsert(OrbitTaskCard("memory:$key", "memory", title.take(120), data = JsonObject(data + ("key" to JsonPrimitive(key)))), true)
+    }
+    /** A memory card's buttons were used: show the outcome on the card instead of closing it. */
+    fun resolveMemory(key: String, outcome: String) {
+        val card = cards.firstOrNull { it.id == "memory:$key" } ?: return
+        upsert(card.copy(data = JsonObject((card.data ?: JsonObject(emptyMap())) + ("resolved" to JsonPrimitive(outcome)))))
+    }
     fun recordGoogle(kind: String, title: String, data: JsonObject) { upsert(OrbitTaskCard("google:$kind:${++googleCards}", kind, title.take(120), data = data), true) }
     fun recordReminder(args: JSONObject, result: JSONObject, reminders: RemindersViewModel, explicit: Boolean = true) {
         if (args.optString("action") == "clock") return

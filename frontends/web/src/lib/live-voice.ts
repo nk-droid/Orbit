@@ -16,6 +16,7 @@ import type { TaskStore } from './tasks'
 import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
 import type { DeviceCommandStore } from './device-commands'
+import type { ConnectPlan, MemoryStore } from './memory'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
@@ -31,7 +32,7 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore) { this.browser = cards ? new BrowserActions(cards) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore) { this.browser = cards ? new BrowserActions(cards) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     this.state = { ...this.state, ...patch }; this.update(this.state)
@@ -59,10 +60,26 @@ export class LiveVoice {
         if (!user?.emailVerified) throw Error('Sign in with a verified Orbit account first.')
         await user.getIdToken()
         if (generation !== this.generation) return
-        const live = await createVoiceModel(config, { ...voice,
+        // Memory: continue a recent conversation (resumption handle on this device, or a replay from another) and give the model the digest.
+        let plan: ConnectPlan | null = this.memory ? await this.memory.prepare().catch(() => null) : null
+        if (generation !== this.generation) return
+        const model = () => createVoiceModel(config, { ...voice,
           debugToken: import.meta.env.DEV ? import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN : undefined,
-          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, devices: !!this.devices, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
+          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, devices: !!this.devices, memory: !!this.memory?.on, memoryDigest: plan?.digest, screen: !!this.screen, setupContext: this.setup?.context() })
+        let live: LiveSession
+        const resumption = this.memory?.on ? (plan?.handle ? { handle: plan.handle } : {}) : undefined
+        try { live = await model().connect(resumption) }
+        catch (error) {
+          if (!plan?.handle || generation !== this.generation) throw error
+          // The handle expired or was rejected: start a new session and replay the conversation instead (requirement 3.3).
+          this.memory?.dropHandle(); plan = await this.memory!.prepare().catch(() => null)
+          live = await model().connect({})
+        }
         if (generation !== this.generation) { await live.close(); return }
+        if (plan?.replay) {
+          await live.send(plan.replay, false)
+          this.conversation?.replay(plan.turns, plan.from ?? 'Continued on this device')
+        }
         this.session = live; this.idleAt = Date.now(); this.publish({ phase: 'standby' })
         this.monitor = setInterval(() => {
           if (generation !== this.generation) return
@@ -84,6 +101,7 @@ export class LiveVoice {
     try {
       for await (const message of live.receive()) {
         if (generation !== this.generation) break
+        if (message.type === 'sessionResumptionUpdate') { if (message.resumable && message.newHandle) this.memory?.rememberHandle(message.newHandle); continue }
         if (message.type === 'toolCallCancellation') { message.functionIds.forEach(id => cancelled.add(id)); if (browserCallID && message.functionIds.includes(browserCallID)) this.cards?.cancelBrowser(); continue }
         if (message.type === 'toolCall') {
           this.waiting = true; this.refresh()
@@ -98,6 +116,7 @@ export class LiveVoice {
               : call.name === 'open_chrome' && this.browser ? this.browser.tool(call.args as Record<string, unknown>)
               : call.name === 'browse_web' && this.browse ? await this.browse.tool(call.args as Record<string, unknown>)
               : call.name === 'workflows' && this.workflows ? await this.workflows.tool(call.args as Record<string, unknown>)
+              : call.name === 'memory' && this.memory ? await this.memory.tool(call.args as Record<string, unknown>)
               : call.name === 'use_device' && this.devices ? await this.devices.tool(call.args as Record<string, unknown>)
               : call.name === 'google_maps' && this.maps ? await this.maps.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_tasks' && this.tasks ? await this.tasks.tool(call.args as Record<string, unknown>)
@@ -123,9 +142,11 @@ export class LiveVoice {
             this.publish({ reply: ((this.newReply ? '' : this.state.reply) + message.outputTranscription.text).slice(-6000) }); this.newReply = false
           }
           for (const part of message.modelTurn?.parts ?? []) if (part.type === 'inlineData' && part.inlineData.mimeType.startsWith('audio/pcm')) audio.play(part.inlineData.data)
-          if (message.turnComplete) { this.waiting = false; this.conversation?.endTurn() }
+          if (message.turnComplete) { this.waiting = false; this.conversation?.endTurn(); if (this.conversation) this.memory?.record(this.conversation.snapshot()) }
           this.refresh()
         } else if (message.type === 'goingAwayNotice') {
+          // With memory on, reconnect with the resumption handle so the conversation carries on (design §5.7).
+          if (this.memory?.on) { void this.reconnect(generation); return }
           await this.fail('The session ended. Type or tap Orbit to continue.', generation); return
         }
       }
@@ -163,12 +184,31 @@ export class LiveVoice {
       if (generation !== this.generation || !this.session) return false
       this.cards?.cancelBrowser(); this.audio?.interrupt(); this.waiting = true; this.newReply = true
       this.publish({ phase: 'working', reply: '', error: null })
+      this.conversation?.typed(text)
       await this.session.send(text, true); return true
     } catch (error) { if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'Could not send your message.', generation); return false }
   }
-  async stop() {
+  /** The user chose Continue on the card: give the open session the earlier turns as context (design §5.5). */
+  async applyReplay(plan: { replay: string; turns: { role: 'user' | 'orbit' | 'card'; text: string; device?: { displayName?: string } | null }[]; from: string } | null) {
+    if (!plan?.replay) return
+    this.conversation?.replay(plan.turns, plan.from)
+    if (this.session) await this.session.send(plan.replay, false).catch(() => {})
+  }
+  /** The server is closing the connection: reopen it (with the handle when memory is on) and restore the microphone. */
+  private async reconnect(generation: number) {
+    if (generation !== this.generation) return
+    const mic = this.state.micOn
+    if (this.conversation) this.memory?.record(this.conversation.snapshot())
+    await this.stop(true)
+    try { await this.connect(); if (mic) await this.start() } catch { /* connect() already reported the failure */ }
+  }
+  async stop(reconnecting = false) {
     this.cards?.cancelBrowser()
-    this.conversation?.clear(); this.maps?.endSession()
+    if (!reconnecting) {
+      // Memory: upload what's left and pause, so another device can continue and learning can run.
+      if (this.conversation) this.memory?.end(this.conversation.snapshot())
+      this.conversation?.clear(); this.maps?.endSession()
+    }
     ++this.generation
     if (this.monitor) clearInterval(this.monitor)
     this.monitor = null; this.connecting = null; this.waiting = false

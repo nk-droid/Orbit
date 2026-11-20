@@ -99,13 +99,15 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
   </div>
 }
-export function ConversationPanel({ log, onClose }: { log: ConversationLog; onClose: () => void }) {
+export function ConversationPanel({ log, onClose, memory }: { log: ConversationLog; onClose: () => void; memory?: { on: boolean; recording: boolean; notice: string; forget: () => void; fresh: () => void } }) {
   const entries = useSyncExternalStore(log.subscribe, log.snapshot)
   return <aside className="conversation-panel" role="dialog" aria-label="Conversation">
     <header><h2>Conversation</h2><button aria-label="Close conversation" onClick={onClose}>×</button></header>
-    <p className="task-card-meta">This session only, kept in memory. It is cleared when the conversation ends or you sign out.</p>
+    <p className="task-card-meta">{memory?.on ? 'Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory.' : 'This session only, kept in memory. It is cleared when the conversation ends or you sign out.'}</p>
+    {memory?.notice && <p className="task-card-meta" role="status">{memory.notice}</p>}
+    {memory?.on && <div className="task-card-actions"><button onClick={memory.forget} disabled={!memory.recording}>Don’t remember this conversation</button><button onClick={memory.fresh}>Start fresh</button></div>}
     {!entries.length && <p>Nothing said yet.</p>}
-    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role}>{entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b> {entry.text}</>}</li>)}</ol>
+    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta"> · {entry.device}</span>} {entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
   </aside>
 }
 export function AboutGoogle({ onClose }: { onClose: () => void }) {

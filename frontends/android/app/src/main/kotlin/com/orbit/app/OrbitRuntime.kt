@@ -29,6 +29,11 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     var workflows by mutableStateOf<WorkflowStore?>(null); private set
     var tasks by mutableStateOf<TaskStore?>(null); private set
     private var devices: DeviceCommandStore? = null
+    var memory by mutableStateOf<MemoryStore?>(null); private set
+    /** Set by a memory card's Review button; MainActivity opens Settings → Memory with this filter. */
+    var settingsRequest by mutableStateOf<String?>(null)
+    /** The Continue / Start fresh buttons on the continue card. */
+    fun continueConversation(yes: Boolean) { val store = memory ?: return; scope.launch { runCatching { voice.applyReplay(store.choose(yes)) } } }
     private var deviceWatching: Boolean? = null
     var maps by mutableStateOf<MapsStore?>(null); private set
     val locationHelper = LocationHelper(application)
@@ -76,13 +81,14 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         if (next != owner) {
             // Initial identity attachment has no old session to stop. A real account change does.
             if (owner != null) { screen.stop(); stopAll() }
-            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); devices?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
+            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); devices?.close(); memory?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
             // A different account must never see the previous account's tasks, outbox or device credential.
             if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
             devices = tasks?.let { DeviceCommandStore(it, cards) }; deviceWatching = null
+            memory = tasks?.let { MemoryStore(it, cards) }; memory?.let { store -> scope.launch { store.load() } }
             maps = next?.let { MapsStore(it, cards, locationHelper) }
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
@@ -107,8 +113,16 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
         voice.mapsTool = { args -> maps?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use Google Maps.") }
-        voice.onInputText = { record = record.input(it) }; voice.onOutputText = { record = record.output(it) }; voice.onTurnEnd = { record = record.endTurn() }; voice.onCardShown = { record = record.card(it) }
-        voice.onSessionEnd = { record = record.clear(); maps?.endSession() }
+        voice.onInputText = { record = record.input(it) }; voice.onOutputText = { record = record.output(it) }; voice.onTurnEnd = { record = record.endTurn(); memory?.record(record.entries) }; voice.onCardShown = { record = record.card(it) }
+        // Memory: upload what's left and pause before the transcript is cleared, so another device can continue.
+        voice.onSessionEnd = { memory?.end(record.entries); record = record.clear(); maps?.endSession() }
+        voice.memoryOn = { memory?.on == true }
+        voice.memoryPrepare = { memory?.prepare() ?: MemoryPlan() }
+        voice.memoryTool = { args -> memory?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use memory.") }
+        voice.onResumptionHandle = { memory?.rememberHandle(it) }
+        voice.onDropHandle = { memory?.dropHandle() }
+        voice.onTypedText = { record = record.typed(it) }
+        voice.onReplay = { plan -> record = record.replay(plan.turns.map { turn -> Triple(turn["role"]?.jsonPrimitive?.content ?: "user", turn["text"]?.jsonPrimitive?.content ?: "", (turn["device"] as? kotlinx.serialization.json.JsonObject)?.get("displayName")?.jsonPrimitive?.content) }, plan.from ?: "Continued on this device") }
         voice.deviceTool = { args -> devices?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use your other devices.") }
         voice.taskTool = { args -> tasks?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use tasks.") }
         voice.onToolResult = { name, args, result -> workflows?.report(name, args, result) }

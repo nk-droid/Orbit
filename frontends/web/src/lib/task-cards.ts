@@ -10,7 +10,7 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory'
   workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
   minimized?: boolean; workspace?: WorkspaceAction; status?: string; nextOffset?: number; includeHistory?: boolean
@@ -161,6 +161,15 @@ export class TaskCardStore {
     this.upsert({ id: `google:${kind}:${++this.googleCards}`, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data }, true)
   }
   private googleCards = 0
+  /** Memory cards (saved, suggestion, learned, forgotten, continue, offer). Projected only from authenticated memory responses. */
+  recordMemory(key: string, title: string, data: Record<string, unknown>) {
+    this.upsert({ id: `memory:${key}`, kind: 'memory', title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { key, ...data } }, true)
+  }
+  /** A memory card's buttons were used: show the outcome on the card instead of closing it. */
+  dropMemory(key: string, outcome = 'Done.') {
+    const card = this.cards.find(row => row.id === `memory:${key}`)
+    if (card) this.upsert({ ...card, data: { ...card.data, resolved: outcome } })
+  }
   recordReminder(args: Record<string, unknown>, result: any, reminders: ReminderStore, explicit = true) {
     if (args.action === 'clock') return
     if (!result || typeof result !== "object") return

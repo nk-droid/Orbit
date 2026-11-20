@@ -37,7 +37,7 @@ WEB_CHECKS = {
     "workspace": ["workspace", "google"], "google": ["google", "workspace", "cards"], "maps": ["google"], "conversation": ["google"], "location": ["google"], "workspace-intents": ["google", "workspace"], "google-contract": ["google"], "WorkspaceCard": ["workspace", "google"], "live-voice": ["assistant"], "live-audio": ["audio"], "firebase": ["assistant", "nano"],
     "setup": ["setup", "onboarding"], "Onboarding": ["onboarding"], "AccountGate": ["account-journey"], "account": ["account-journey"],
     "device-time": ["time"], "chart": ["charts", "cards"], "screen": ["screen"], "nano": ["nano"], "App.tsx": ["onboarding", "account-journey", "workflows", "card-layout", "card-controls"],
-    "workflow": ["workflows"], "Workflow": ["workflows"], "card-deck": ["cards", "card-controls"], "card-layout": ["card-layout", "card-controls"], "tasks": ["tasks", "tasks-properties", "cards", "card-controls"], "device": ["tasks", "device-commands"], "device-commands": ["device-commands"], "device-tool": ["device-commands"], "task-tool": ["tasks", "cards"], "task-contract": ["tasks"], "task-transitions": ["tasks"], "stage-harness": ["card-layout"], "ChartCard": ["charts", "card-controls"],
+    "workflow": ["workflows"], "Workflow": ["workflows"], "card-deck": ["cards", "card-controls"], "card-layout": ["card-layout", "card-controls"], "tasks": ["tasks", "tasks-properties", "cards", "card-controls"], "device": ["tasks", "device-commands"], "device-commands": ["device-commands"], "memory": ["memory"], "memory-tool": ["memory"], "memory-contract": ["memory"], "conversation": ["google", "memory"], "MemoryCards": ["memory"], "MemorySettings": ["memory"], "device-tool": ["device-commands"], "task-tool": ["tasks", "cards"], "task-contract": ["tasks"], "task-transitions": ["tasks"], "stage-harness": ["card-layout"], "ChartCard": ["charts", "card-controls"],
 }
 SWIFT_CHECKS = [
     ("setup", ["frontends/macos/Orbit/Features/Account/SetupStore.swift", "scripts/check-setup.swift"]),
@@ -53,6 +53,7 @@ SWIFT_CHECKS = [
     ("workflows", ["frontends/macos/Orbit/Features/Workflows/WorkflowModel.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-workflows.swift"]),
     ("google", ["frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),
     ("device-commands", ["frontends/macos/Orbit/Features/Devices/DeviceCommandModel.swift", "scripts/check-device-commands.swift"]),
+    ("memory", ["frontends/macos/Orbit/Features/Memory/MemoryModel.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-memory.swift"]),
 ]
 
 
@@ -135,6 +136,7 @@ def web_suite(checks=None, real=False):
         ok = run("web · card layout in real Chrome", ["node", "scripts/check-card-layout-browser.mjs"], web, timeout=300) and ok
         ok = run("web · tasks on two devices against the real backend", ["node", "scripts/check-tasks-live.mjs"], web, timeout=300) and ok
         ok = run("web · device commands across devices against the real backend", ["node", "scripts/check-device-commands-live.mjs"], web, timeout=300) and ok
+        ok = run("web · memory across devices against the real backend", ["node", "scripts/check-memory-live.mjs"], web, timeout=300) and ok
     return ok
 
 
