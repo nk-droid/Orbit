@@ -61,6 +61,25 @@ def scenario(monkeypatch):
             steps.append({"name": "approved", "request": {"method": "POST", "path": f"/api/browser/actions/{action['id']}/approve", "body": {"digest": "<digest>"}},
                           "response": client.post(f"/api/browser/actions/{action['id']}/approve", json={"digest": action["digest"]}).json()})
             get("current_after", "/api/browser/sessions/current")
+            # A confirmation dialog the user answers on the card, then scroll, hover and the screenshot permission.
+            dialogs = tool("navigate_dialogs", operation="navigate", url="https://dialogs.example/")
+            delete = next(l.split("[ref=")[1].split("]")[0] for l in dialogs["snapshot"].splitlines() if "Delete list" in l)
+            click = tool("dialog_click", operation="click", ref=delete, element="Delete list")["action"]
+            client.post(f"/api/browser/actions/{click['id']}/approve", json={"digest": click["digest"]})
+            tool("dialog_open", operation="snapshot")
+            review = next(a for a in get("current_with_dialog", "/api/browser/sessions/current")["actions"] if a["tool"] == "dialog" and a["status"] == "pending_approval")
+            steps.append({"name": "dialog_dismissed", "request": {"method": "POST", "path": f"/api/browser/actions/{review['id']}/reject"},
+                          "response": client.post(f"/api/browser/actions/{review['id']}/reject").json()})
+            tool("navigate_feed", operation="navigate", url="https://feed.example/")
+            tool("scroll", operation="scroll", direction="bottom")
+            menu = tool("navigate_menu", operation="navigate", url="https://menu.example/")
+            products = next(l.split("[ref=")[1].split("]")[0] for l in menu["snapshot"].splitlines() if "Products" in l)
+            tool("hover", operation="hover", ref=products, element="Products")
+            tool("screenshot_permission_required", operation="screenshot")
+            session = get("current_screenshot_requested", "/api/browser/sessions/current")["session"]
+            steps.append({"name": "screenshots_allowed", "request": {"method": "POST", "path": f"/api/browser/sessions/{session['id']}/screenshots", "body": {"allow": True}},
+                          "response": client.post(f"/api/browser/sessions/{session['id']}/screenshots", json={"allow": True}).json()})
+            tool("screenshot", operation="screenshot")
             tool("close", operation="close")
             get("current_closed", "/api/browser/sessions/current")
     finally:

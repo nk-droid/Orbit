@@ -85,6 +85,9 @@ class BrowserSession:
         self.refs = {}
         self.screenshot = None
         self.grants = {}
+        self.dialog = None  # an open confirm/prompt/beforeunload dialog: {kind, message}
+        self.model_screenshots = False  # the user allowed the assistant to see screenshots (card button, this session only)
+        self.screenshot_requested = False
         self.log = []
         self.error = None
         self.closing_reason = None
@@ -176,6 +179,7 @@ class BrowserSession:
 
     def _cleanup(self):
         self.snapshot, self.refs, self.screenshot, self.grants = "", {}, None, {}
+        self.dialog, self.model_screenshots, self.screenshot_requested = None, False, False
         if self.proxy:
             asyncio.ensure_future(self.proxy.stop()); self.proxy = None
         shutil.rmtree(self.folder, ignore_errors=True)

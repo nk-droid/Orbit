@@ -10,7 +10,7 @@ from .sessions import MANAGER
 
 router = APIRouter(prefix="/api/browser", tags=["Browser automation"])
 Owner = Annotated[Account, Depends(current_account)]
-Operation = Literal["start", "status", "navigate", "back", "snapshot", "find", "wait", "tabs", "click", "type", "select", "press", "close"]
+Operation = Literal["start", "status", "navigate", "back", "snapshot", "find", "wait", "tabs", "scroll", "hover", "screenshot", "click", "type", "select", "press", "dialog", "close"]
 
 
 class Model(BaseModel):
@@ -30,10 +30,16 @@ class ToolRequest(Model):
     tabAction: Literal["list", "select", "close"] | None = None
     index: int | None = Field(default=None, ge=0, le=19)
     seconds: float | None = Field(default=None, gt=0, le=10)
+    direction: Literal["down", "up", "top", "bottom"] | None = None
+    accept: bool | None = None
 
 
 class Approval(Model):
     digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]+$")
+
+
+class ScreenshotPermission(Model):
+    allow: bool
 
 
 class Grant(Model):
@@ -77,6 +83,13 @@ def grant(identifier: UUID, body: Grant, owner: Owner, response: Response):
     return gateway.grant(owner.uid, str(identifier), body.origin)
 
 
+@router.post("/sessions/{identifier}/screenshots")
+def screenshots(identifier: UUID, body: ScreenshotPermission, owner: Owner, response: Response):
+    """Card only: let the assistant see screenshots of this browser session."""
+    _no_store(response)
+    return gateway.allow_screenshots(owner.uid, str(identifier), body.allow)
+
+
 @router.post("/sessions/{identifier}/close")
 async def close(identifier: UUID, owner: Owner, response: Response):
     _no_store(response)
@@ -117,6 +130,6 @@ def reject_batch(identifier: UUID, owner: Owner, response: Response):
 
 
 @router.post("/actions/{identifier}/reject")
-def reject(identifier: UUID, owner: Owner, response: Response):
+async def reject(identifier: UUID, owner: Owner, response: Response):
     _no_store(response)
-    return gateway.reject(owner.uid, str(identifier))
+    return await gateway.reject_action(owner.uid, str(identifier))

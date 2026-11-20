@@ -187,12 +187,137 @@ def test_site_grant_covers_click_on_that_origin_only(client, fake):
     assert call(client, operation="click", ref=ref(other, "Go"), element="Go")["status"] == "approval_required"
 
 
-def test_dialogs_are_dismissed_and_reported(client, fake):
+def test_alerts_are_closed_and_reported(client, fake):
     page = opened(client)
     action = call(client, operation="click", ref=ref(page["snapshot"], "Show alert"), element="Show alert")["action"]
     done = approve(client, action).json()["action"]
     assert done["status"] == "succeeded" and "Are you sure?" in done["message"]
-    assert ("browser_handle_dialog", {"accept": False}) in fake.calls
+    assert ("browser_handle_dialog", {"accept": True}) in fake.calls  # an alert only has OK
+
+
+def dialog_page(client, fake, button):
+    page = opened(client, "https://dialogs.example/")
+    action = call(client, operation="click", ref=ref(page["snapshot"], button), element=button)["action"]
+    return approve(client, action).json()["action"]
+
+
+def test_a_confirmation_waits_for_the_user_and_blocks_everything_else(client, fake):
+    clicked = dialog_page(client, fake, "Delete list")
+    assert clicked["status"] == "succeeded" and "answer it on the card" in clicked["message"]
+    assert not any(name == "browser_handle_dialog" for name, _ in fake.calls), "a confirmation is never answered automatically"
+    state = client.get("/api/browser/sessions/current").json()
+    assert state["session"]["dialog"] == {"kind": "confirm", "message": "Delete this list? This can't be undone."}
+    review = [a for a in state["actions"] if a["tool"] == "dialog" and a["status"] == "pending_approval"]
+    assert len(review) == 1 and review[0]["element"] == 'confirm dialog: "Delete this list? This can\'t be undone."' and review[0]["submit"] is True
+    for operation in ({"operation": "snapshot"}, {"operation": "scroll"}, {"operation": "navigate", "url": "https://other.example/"}):
+        blocked = call(client, **operation)
+        assert blocked["status"] == "dialog_open" and blocked["dialog"]["kind"] == "confirm" and blocked["action"]["id"] == review[0]["id"]
+    assert not any(name == "browser_navigate" and args["url"] == "https://other.example/" for name, args in fake.calls)
+    # The user accepts on the card: the dialog is accepted once and the page continues.
+    done = approve(client, review[0]).json()["action"]
+    assert done["status"] == "succeeded" and fake.accepted == [("confirm", None)]
+    after = call(client, operation="snapshot")
+    assert after["status"] == "ok" and "List deleted" in after["snapshot"]
+    assert client.get("/api/browser/sessions/current").json()["session"]["dialog"] is None
+
+
+def test_rejecting_a_dialog_review_dismisses_it(client, fake):
+    dialog_page(client, fake, "Delete list")
+    review = [a for a in client.get("/api/browser/sessions/current").json()["actions"] if a["tool"] == "dialog" and a["status"] == "pending_approval"][0]
+    reply = client.post(f"/api/browser/actions/{review['id']}/reject").json()["action"]
+    assert reply["status"] == "rejected" and "Dismissed by you" in reply["message"]
+    assert ("browser_handle_dialog", {"accept": False}) in fake.calls and fake.accepted == []
+    assert "Your list (kept)" in call(client, operation="snapshot")["snapshot"]
+
+
+def test_the_model_can_dismiss_but_never_accept_on_its_own(client, fake):
+    dialog_page(client, fake, "Delete list")
+    held = call(client, operation="dialog", accept=True)
+    assert held["status"] == "approval_required" and fake.accepted == []
+    # A site grant never covers accepting a dialog.
+    session = client.get("/api/browser/sessions/current").json()["session"]
+    client.post(f"/api/browser/sessions/{session['id']}/grants", json={"origin": "https://dialogs.example"})
+    assert call(client, operation="dialog", accept=True)["status"] == "approval_required" and fake.accepted == []
+    dismissed = call(client, operation="dialog", accept=False)
+    assert dismissed["status"] == "ok" and "Your list (kept)" in dismissed["snapshot"]
+    assert all(a["status"] != "pending_approval" for a in client.get("/api/browser/sessions/current").json()["actions"] if a["tool"] == "dialog")
+
+
+def test_prompt_text_is_reviewed_with_the_dialog(client, fake):
+    dialog_page(client, fake, "Rename list")
+    held = call(client, operation="dialog", accept=True, text="Groceries")
+    assert held["status"] == "approval_required" and held["action"]["text"] == "Groceries"
+    pending = [a for a in client.get("/api/browser/sessions/current").json()["actions"] if a["tool"] == "dialog" and a["status"] == "pending_approval"]
+    assert [a["text"] for a in pending] == ["Groceries"], "the newer choice replaces the automatic review"
+    assert approve(client, pending[0]).json()["action"]["status"] == "succeeded"
+    assert fake.accepted == [("prompt", "Groceries")] and "Groceries" in call(client, operation="snapshot")["snapshot"]
+
+
+def test_a_dialog_that_closed_meanwhile_makes_the_review_stale(client, fake):
+    dialog_page(client, fake, "Delete list")
+    review = [a for a in client.get("/api/browser/sessions/current").json()["actions"] if a["tool"] == "dialog" and a["status"] == "pending_approval"][0]
+    fake.dialog = None  # the page closed it itself
+    assert approve(client, review).json()["action"]["status"] == "stale" and fake.accepted == []
+
+
+def test_scroll_loads_more_and_reports_position_without_model_code(client, fake):
+    page = opened(client, "https://feed.example/")
+    assert page["snapshot"].count("article") == 2
+    first = call(client, operation="scroll")
+    assert first["status"] == "ok" and first["scroll"]["direction"] == "down"
+    bottom = call(client, operation="scroll", direction="bottom")
+    assert bottom["scroll"]["atEnd"] is True and bottom["snapshot"].count("article") > 2, "reaching the end loads more"
+    top = call(client, operation="scroll", direction="top")
+    assert top["scroll"]["atTop"] is True
+    scripts = [args["function"] for name, args in fake.calls if name == "browser_evaluate"]
+    from orbit.browser.gateway import _SCROLL_PAGE, _SCROLL_IN, _INTO_VIEW
+    assert set(scripts) <= set(_SCROLL_PAGE.values()) | set(_SCROLL_IN.values()) | {_INTO_VIEW}, "only Orbit's fixed scripts run"
+    into_view = call(client, operation="scroll", ref=ref(top["snapshot"], "Post 2"))
+    assert into_view["scroll"]["direction"] == "into_view"
+    assert client.post("/api/browser/tool", json={"operation": "scroll", "direction": "sideways"}, headers={"X-Test-User": "alice"}).status_code == 422
+    assert call(client, operation="scroll", ref="e999")["status"] == "unknown_ref"
+
+
+def test_hover_reveals_a_menu_without_approval(client, fake):
+    page = opened(client, "https://menu.example/")
+    hovered = call(client, operation="hover", ref=ref(page["snapshot"], "Products"), element="Products")
+    assert hovered["status"] == "ok" and "Laptops" in hovered["snapshot"] and "Phones" in hovered["snapshot"]
+    assert ("browser_hover", {"element": "Products", "target": ref(page["snapshot"], "Products")}) in fake.calls
+    assert call(client, operation="hover", ref="e999")["status"] == "unknown_ref"
+
+
+def test_screenshots_reach_the_model_only_after_the_user_allows_them(client, fake):
+    opened(client)
+    asked = call(client, operation="screenshot")
+    assert asked["status"] == "permission_required" and "modelImage" not in asked
+    session = client.get("/api/browser/sessions/current").json()["session"]
+    assert session["screenshotRequested"] is True and session["modelScreenshots"] is False
+    allowed = client.post(f"/api/browser/sessions/{session['id']}/screenshots", json={"allow": True}).json()["session"]
+    assert allowed["modelScreenshots"] is True and allowed["screenshotRequested"] is False
+    shot = call(client, operation="screenshot")
+    assert shot["status"] == "ok" and shot["modelImage"]["mimeType"] == "image/jpeg" and shot["modelImage"]["data"] and shot["untrustedData"] is True
+    client.post(f"/api/browser/sessions/{session['id']}/screenshots", json={"allow": False})
+    assert call(client, operation="screenshot")["status"] == "permission_required"
+    # Other reads still never include an image.
+    assert "modelImage" not in call(client, operation="snapshot") and "screenshot" not in call(client, operation="snapshot")
+
+
+def test_no_screenshot_for_a_page_that_looked_like_instructions(client, fake):
+    opened(client)
+    session = client.get("/api/browser/sessions/current").json()["session"]
+    client.post(f"/api/browser/sessions/{session['id']}/screenshots", json={"allow": True})
+    call(client, operation="navigate", url="https://evil.example/")
+    shot = call(client, operation="screenshot")
+    assert shot["status"] == "content_blocked" and "modelImage" not in shot
+
+
+def test_screenshot_permission_is_per_session_and_owner(client, fake):
+    opened(client)
+    session = client.get("/api/browser/sessions/current").json()["session"]
+    assert client.post(f"/api/browser/sessions/{uuid4()}/screenshots", json={"allow": True}).status_code == 404
+    client.post(f"/api/browser/sessions/{session['id']}/screenshots", json={"allow": True})
+    call(client, operation="close"); call(client, operation="start"); call(client, operation="navigate", url="https://shop.example/")
+    assert call(client, operation="screenshot")["status"] == "permission_required", "a new session starts without permission"
 
 
 def test_operation_id_replay_and_reuse(client, fake):
