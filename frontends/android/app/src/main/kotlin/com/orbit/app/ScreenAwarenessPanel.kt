@@ -51,6 +51,11 @@ import androidx.compose.ui.unit.dp
                 Button(enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }) { Text("Allow screen access for this session") }
             } else {
                 if (screen.answer.isNotEmpty()) Text(screen.answer)
+                Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    Text("Read answers aloud on this phone", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    Switch(screen.readAloud, screen::chooseReadAloud)
+                }
+                if (screen.speechNote.isNotEmpty()) Text(screen.speechNote, style = MaterialTheme.typography.bodySmall)
                 if (screen.sourceReady) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Button(enabled = !busy, onClick = { screen.startAnalysis("snapshot") }) { Text("Analyze screen") }

@@ -1,3 +1,4 @@
+import { LocalSpeaker } from './local-speaker'
 import config from '../../../../shared/config/screen-awareness.json'
 import { screenRequest, validConsent, type ScreenConsent, type ScreenMode } from './screen-policy'
 import { NanoVision } from './nano-vision'
@@ -7,10 +8,19 @@ export interface LocalVision { load(progress: (value: number) => void): Promise<
 export interface ScreenState {
   phase: 'idle' | 'confirmation' | 'choosing' | 'analyzing' | 'sharing' | 'result' | 'error' | 'ready' | 'reconnect'
   pending: ScreenConsent | null; mode: ScreenMode | null; ready: boolean; loading: boolean; progress: number
-  approved: boolean; sourceReady: boolean; question: string; answer: string; error: string; frames: number
+  approved: boolean; sourceReady: boolean; question: string; answer: string; error: string; frames: number; readAloud: boolean; speechNote: string
 }
-const initial = (): ScreenState => ({ phase: 'idle', pending: null, mode: null, approved: false, sourceReady: false, question: '', ready: false, loading: false, progress: 0, answer: '', error: '', frames: 0 })
+const initial = (): ScreenState => ({ phase: 'idle', pending: null, mode: null, approved: false, sourceReady: false, question: '', ready: false, loading: false, progress: 0, answer: '', error: '', frames: 0, readAloud: readAloudSaved(), speechNote: '' })
+const readAloudKey = 'orbit:screen:readAloud'
+function readAloudSaved() { try { return typeof localStorage === 'undefined' || localStorage.getItem(readAloudKey) !== 'off' } catch { return true } }
 export class ScreenAwareness {
+  private speaker = new LocalSpeaker()
+  /** Read answers aloud with an on-device browser voice. Remembered in this browser. */
+  setReadAloud(value: boolean) {
+    try { localStorage.setItem(readAloudKey, value ? 'on' : 'off') } catch { /* The choice still applies to this tab. */ }
+    if (!value) this.speaker.stop()
+    this.publish({ readAloud: value, speechNote: '' })
+  }
   private state = initial()
   private listeners = new Set<() => void>()
   private generation = 0
@@ -125,6 +135,7 @@ export class ScreenAwareness {
       const answer = await this.vision.infer(frame, question)
       if (epoch !== this.generation) return
       this.publish({ answer, frames: this.state.frames + 1, phase: this.state.mode === 'snapshot' ? 'result' : 'sharing' })
+      if (this.state.readAloud && !this.speaker.say(answer)) this.publish({ speechNote: 'This browser has no on-device voice, so answers are shown but not read aloud.' })
       if (this.state.mode === 'stream') this.timer = setTimeout(() => { void this.analyze(epoch) }, config.sampleIntervalMs)
     } catch (error) { if (epoch === this.generation) { this.pauseWork(); this.busy = false; this.vision.close(); this.publish({ phase: 'error', ready: false, error: error instanceof Error ? error.message : 'Local analysis failed.' }) } }
     finally { if (epoch === this.generation) this.busy = false }
@@ -134,6 +145,7 @@ export class ScreenAwareness {
   private sourceEnded() { this.finish(); this.closeSource() }
   /** Close the local panel without revoking the user's session approval/source. */
   finish() {
+    this.speaker.stop()
     this.pauseWork()
     if (this.busy || this.state.loading) { this.vision.close(); this.publish({ ready: false, loading: false }) }
     this.busy = false

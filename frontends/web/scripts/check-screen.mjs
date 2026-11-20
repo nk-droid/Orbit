@@ -84,5 +84,19 @@ try {
   assert.ok(screen.snapshot().pending.expiresAt>Date.now())
   assert.equal(screen.snapshot().approved,false);assert.equal(downloadCaptures,0)
  } finally {Date.now=clock}
- console.log('Screen privacy checks passed: no capture before user confirmation/model readiness, expiry/owner/ID checks, long-download setup without approval, one-time approval per initialization, repeated source reuse, Done versus Stop, private tool results, and late picker/inference cancellation.')
+ // Answers are read aloud only with voices the browser marks as local; remote voices would send the text to a server.
+ {
+  const { LocalSpeaker } = await server.ssrLoadModule('/src/lib/local-speaker.ts')
+  globalThis.SpeechSynthesisUtterance ??= class { constructor(text) { this.text = text } }
+  const spoken = [], synth = (voices) => ({ speaking: false, getVoices: () => voices, speak: u => spoken.push([u.text, u.voice.name]), cancel: () => spoken.push(['cancel']) })
+  const remote = { name: 'Google US English', lang: 'en-US', localService: false }, local = { name: 'Samantha', lang: 'en-US', localService: true }
+  const onlyRemote = new LocalSpeaker(synth([remote]))
+  assert.equal(onlyRemote.say('Two tabs are open.'), false); assert.deepEqual(spoken, [], 'a remote voice is never used')
+  const speaker = new LocalSpeaker(synth([remote, local]))
+  assert.equal(speaker.say('Two tabs are open.'), true); assert.equal(speaker.say('Two tabs are open.'), true)
+  assert.deepEqual(spoken, [['Two tabs are open.', 'Samantha']], 'the local voice reads it once; an unchanged Watch answer is not repeated')
+  speaker.stop(); speaker.say('Two tabs are open.')
+  assert.deepEqual(spoken.slice(-2), [['cancel'], ['Two tabs are open.', 'Samantha']], 'Done stops speech and a later answer is read again')
+ }
+ console.log('Screen privacy checks passed: no capture before user confirmation/model readiness, expiry/owner/ID checks, long-download setup without approval, one-time approval per initialization, repeated source reuse, Done versus Stop, private tool results, and late picker/inference cancellation; answers are read aloud only with on-device voices.')
 } finally {screen?.dispose();await server.close()}

@@ -28,6 +28,12 @@ class ScreenAwareness(private val application: Application, private val scope: C
     var sourceReady by mutableStateOf(false); private set
     var sourceRequestId by mutableStateOf(""); private set
     var pauseCloud: () -> Unit = {}
+    private val prefs = application.getSharedPreferences("orbit-screen", Context.MODE_PRIVATE)
+    /** Read answers aloud with a voice installed on this phone. Remembered on this device. */
+    var readAloud by mutableStateOf(prefs.getBoolean("readAloud", true)); private set
+    var speechNote by mutableStateOf(""); private set
+    private val speaker by lazy { LocalSpeaker(application) { message -> speechNote = message } }
+    fun chooseReadAloud(value: Boolean) { readAloud = value; prefs.edit().putBoolean("readAloud", value).apply(); if (!value) speaker.stop() }
     private var approvedOwner: String? = null
     private var requestedMode = "snapshot"
     @Volatile private var analysis: ScreenAnalysis? = null
@@ -134,6 +140,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
                 val result = model.analyze(bytes, request.question)
                 if (request !== analysis || !request.valid(owner) || grant?.valid(owner) != true) return@launch
                 answer = result; frames++
+                if (readAloud) speaker.say(result)
                 phase = if (request.mode == "snapshot") "result" else "sharing"
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (request === analysis) fail("The local model could not analyze this frame. No cloud fallback was used.") }
@@ -144,7 +151,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
     fun fail(message: String) { finish(); phase = "error"; error = message }
     /** Done pauses pixel processing, clears local text, and retains the selected OS source. */
     fun finish() {
-        cancelAnalysis(); pending = null
+        cancelAnalysis(); pending = null; if (readAloud) speaker.stop()
         setup?.cancel(); setup = null; importing = false; expiry?.cancel(); expiry = null
         if (!sourceReady) { grant?.revoke(); grant = null }
         cancelRequestNotification()

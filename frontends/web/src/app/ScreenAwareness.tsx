@@ -19,6 +19,8 @@ export default function ScreenAwarenessPanel({ store, state }: { store: ScreenAw
       </>}
       {pending ? <div className="task-card-actions"><button onClick={() => store.finish()}>Cancel</button><button disabled={!state.ready || state.loading} onClick={() => { void store.approve(pending.id) }}>Allow screen access for this session</button></div> : <>
         {state.answer && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{state.answer}</p>}
+        <label className="screen-read-aloud"><input type="checkbox" checked={state.readAloud} onChange={event => store.setReadAloud(event.target.checked)} /> Read answers aloud with this device’s voice</label>
+        {state.speechNote && <p className="task-card-meta">{state.speechNote}</p>}
         {!state.sourceReady && <button disabled={!state.ready || busy} onClick={() => { void store.chooseSource() }}>Choose screen source</button>}
         {state.sourceReady && <div className="task-card-actions"><button disabled={!state.ready || busy} onClick={() => { void store.run('snapshot') }}>Analyze screen</button><button disabled={!state.ready || busy} onClick={() => { void store.run('stream') }}>Watch screen</button></div>}
         <p className="task-card-meta">Local models can miss small text. Analysis cannot execute actions. Screen sharing stays visible until stopped.</p>

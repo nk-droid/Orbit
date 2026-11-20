@@ -11,7 +11,7 @@ struct ScreenAwarenessView: View {
             Text("Apple on-device model + local OCR. Reads visible text; pictures, icons, and chart shapes are not interpreted. Requires Apple Intelligence.").font(.caption).foregroundStyle(.secondary)
             if let consent = screen.pending {
                 Text("Allow Orbit to analyze the screen/window you choose for this app session? Later screenshot and watch requests reuse this approval and source.")
-                Text("Cloud voice stops before analysis. Images and local answers are not uploaded or saved to history. Done keeps access; Stop screen access revokes it.").font(.caption)
+                Text("Cloud voice stops before analysis. Images and local answers are not uploaded or saved to history. Answers are read aloud with the Mac’s own voice, not the cloud. Done keeps access; Stop screen access revokes it.").font(.caption)
                 questionField
                 modelButton
                 HStack { Button("Cancel", action: screen.finish); Button("Allow screen access for this session") { screen.approve(consent.id, stopCloud: stopCloud) }.disabled(!screen.ready || screen.checking) }
@@ -20,6 +20,7 @@ struct ScreenAwarenessView: View {
                 questionField
                 if !screen.ready { modelButton }
                 if !screen.answer.isEmpty { Text(screen.answer).textSelection(.enabled) }
+                Toggle("Read answers aloud on this Mac", isOn: $screen.readAloud).toggleStyle(.checkbox).font(.caption)
                 if screen.sourceReady {
                     HStack { Button("Analyze screen") { screen.run("snapshot") }; Button("Watch screen") { screen.run("stream") } }.disabled(busy || !screen.ready)
                 } else { Button("Choose screen source") { screen.chooseSource() }.disabled(busy || !screen.ready) }

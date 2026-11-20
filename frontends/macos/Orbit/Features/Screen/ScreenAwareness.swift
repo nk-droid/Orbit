@@ -33,6 +33,12 @@ struct ScreenTool: Decodable {
     @Published private(set) var frames = 0
     @Published private(set) var approved = false
     @Published private(set) var sourceReady = false
+    /// Read answers aloud with the Mac's on-device voice. Remembered on this Mac.
+    @Published var readAloud = UserDefaults.standard.object(forKey: "orbit.screen.readAloud") as? Bool ?? true { didSet { UserDefaults.standard.set(readAloud, forKey: "orbit.screen.readAloud"); if !readAloud { speaker.stop() } } }
+    private let speaker = LocalSpeaker()
+    /// The voice for screen answers; empty means the best installed voice. Remembered on this Mac.
+    @Published var voiceID = UserDefaults.standard.string(forKey: LocalSpeaker.voiceKey) ?? "" { didSet { if voiceID.isEmpty { UserDefaults.standard.removeObject(forKey: LocalSpeaker.voiceKey) } else { UserDefaults.standard.set(voiceID, forKey: LocalSpeaker.voiceKey) } } }
+    func previewVoice() { speaker.preview() }
     var privateMode: Bool { phase != "idle" }
     private var windows = Set<UUID>()
     private var owner: String?
@@ -124,6 +130,7 @@ struct ScreenTool: Decodable {
                 let result = try await runtime.analyze(jpeg, question: prompt)
                 guard current == epoch, !Task.isCancelled else { return }
                 answer = result; frames += 1
+                if readAloud { speaker.say(result) }
                 if mode == "snapshot" { phase = "result"; return }
                 phase = "sharing"
                 try await Task.sleep(for: .seconds(5))
@@ -144,7 +151,7 @@ struct ScreenTool: Decodable {
     private func removeStopControl() { if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }; statusItem = nil }
     private func closePicker() { pickerEpoch += 1; if let pickerObserver { SCContentSharingPicker.shared.remove(pickerObserver) }; pickerObserver = nil; SCContentSharingPicker.shared.isActive = false }
     private func pauseWork() { epoch += 1; work?.cancel(); work = nil; runtime.cancel(); runtime = LocalVision(); checking = false }
-    func finish() { if phase == "choosing" { closePicker() }; pauseWork(); pending = nil; question = ScreenPolicy.defaultQuestion; answer = ""; error = ""; frames = 0; phase = "idle" }
+    func finish() { if phase == "choosing" { closePicker() }; pauseWork(); speaker.stop(); pending = nil; question = ScreenPolicy.defaultQuestion; answer = ""; error = ""; frames = 0; phase = "idle" }
     func sourceLost() { finish(); filter = nil; sourceReady = false; closePicker(); removeStopControl() }
     func stop() { sourceLost(); approval.reset(); approved = false; ready = false }
 }
