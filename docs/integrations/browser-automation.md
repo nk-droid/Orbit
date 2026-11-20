@@ -41,7 +41,10 @@ sequenceDiagram
 
 ### Reads and interactions
 
-- **Run immediately (reads):** start, status, navigate, back, snapshot, find, wait, tabs, close.
+- **Run immediately (reads):** start, status, navigate, back, snapshot, find, wait, tabs, scroll, hover, screenshot, close.
+  - **scroll** takes `direction` (down, up, top, bottom) and optionally a `ref` to scroll inside a list or bring an element into view. Orbit runs its own fixed scroll script; the model supplies only the direction and ref. After scrolling it waits half a second so lazy-loaded content can appear, then returns the new snapshot and whether the page reached the top or end.
+  - **hover** moves the pointer over an element, for menus and tooltips that only appear on hover.
+  - **screenshot** shows the page image to the model, only after you allow it on the card (see below).
 - **Need your approval on the card (interactions):** click, type, select, press.
   - An approval binds the page URL and the exact element line from the snapshot, for example `button "Add to basket"`.
   - If the page changed before the action runs, it's marked **Page changed** and nothing happens.
@@ -50,13 +53,27 @@ sequenceDiagram
   - Typing, and the Enter key (which can submit forms), still always ask.
   - Moving to another site needs approval again.
 - **Outcome unknown:** if the browser didn't confirm an action, it's marked unknown and never retried automatically. Check the page first.
-- **The model can't approve, grant or close.** Those are card buttons only.
+- **The model can't approve, grant, close or allow screenshots.** Those are card buttons only.
+
+### Pop-up dialogs
+
+- **Alerts** (only an OK button) are closed automatically. The step reads "Closed a page alert: …" and the text is reported to the model as untrusted.
+- **Confirm, prompt and leave-page dialogs** stay open. The card shows "The page asks: …" with **Accept** and **Dismiss**. While a dialog is open, other browse calls return `dialog_open` with the dialog text.
+- The model can dismiss a dialog by itself (`dialog` with `accept: false`). Accepting always needs you on the card, including under a site grant. For a prompt dialog the model can suggest an answer (`text`), which the card shows before you accept. Orbit refuses to answer prompts that ask for passwords, codes or payment details.
+
+### Letting Orbit see the page
+
+- By default screenshots go only to your card. When the model asks for one, it gets `permission_required` and the card shows **Orbit wants to see this page** with **Let Orbit see this browser** and **Not now**. You can also turn it on from the card yourself, and turn it off with **Stop sharing screenshots**.
+- Permission covers only the current Orbit browser session. It ends when the session closes.
+- Each screenshot is taken fresh. If the page text looks like instructions to the assistant, the image is withheld too.
+- The client sends the image to Gemini as a separate content message marked as untrusted page content, just before the tool result. Your own screen and your Chrome are never included.
 
 ## Safety
 
-- **Allowed tools.** Only these Playwright tools are used: navigate, back, snapshot, find, wait, tabs (no new tabs), click, type, select, press, screenshot and close.
-  - The gateway runs JavaScript evaluation only internally, as a fixed read-only check of a field before typing. It is never exposed to the model.
-  - File upload, drag and drop, dialog acceptance, network routing, cookies and storage, PDF and tracing are refused.
+- **Allowed tools.** Only these Playwright tools are used: navigate, back, snapshot, find, wait, tabs (no new tabs), click, type, select, press, hover, handle dialog, screenshot and close.
+  - The gateway runs JavaScript evaluation only internally, with fixed Orbit scripts: a read-only check of a field before typing, and scrolling. It is never exposed to the model.
+  - Dialogs are accepted only after you tap Accept on the card.
+  - File upload, drag and drop, network routing, cookies and storage, PDF and tracing are refused.
   - Orbit never passes Playwright's `filename` options, so the model can't make the browser write files.
   - At start-up the backend checks Playwright's tool schemas against `shared/fixtures/playwright-mcp-tools.json` and refuses to run if they changed.
 - **Network.**
@@ -64,10 +81,10 @@ sequenceDiagram
   - Every browser request then goes through a loopback proxy. It resolves each host once and refuses private, loopback, link-local, CGNAT, multicast and reserved addresses. It connects to the address it checked, which defends against DNS rebinding. Redirects to private addresses are blocked.
   - Chrome is started with QUIC off, WebRTC limited to proxied UDP, and no local DNS resolution. Loopback traffic is forced through the proxy (`<-loopback>`).
 - **Sensitive fields.** Orbit refuses to type into password, one-time-code and payment fields, or fields labelled that way.
-- **Prompt injection.** Page text goes through the same screening as Google content and is marked untrusted. Pages that look like instructions to the assistant are withheld from the model. JavaScript dialogs are dismissed and their text reported.
+- **Prompt injection.** Page text goes through the same screening as Google content and is marked untrusted. Pages that look like instructions to the assistant are withheld from the model, as text and as screenshots. Dialog text is reported as untrusted.
 - **Data handling.**
   - Page text is sent to the cloud voice model while Orbit browses, because the model is driving. The card says so.
-  - Screenshots go only to your card.
+  - Screenshots go only to your card, unless you tapped **Let Orbit see this browser** for the session. Then the model also receives the screenshots it asks for.
   - Snapshots and screenshots are kept in memory.
   - Action records, including any text you approved to type, are deleted 24 hours after the session closes. Nothing is logged.
 - **Limits.**
@@ -90,7 +107,7 @@ The backend host needs Node.js 20+ and Google Chrome. On Linux, use `ORBIT_BROWS
 | | Web | Android | macOS |
 | --- | --- | --- | --- |
 | Tool | `browse_web` through `/api/browser` | Same | Same |
-| Card | Screenshot, steps, approvals, site grant, Stop | Same | Same |
+| Card | Screenshot, steps, approvals, dialog Accept/Dismiss, screenshot sharing, site grant, Stop | Same | Same |
 | Open this page | New tab in the browser hosting Orbit | Chrome, through the existing intent | Chrome, through the existing launcher and current target |
 | Polling | Every 2 s while busy or awaiting approval, 10 s otherwise; paused while the tab is hidden | Same while the app is visible or voice is active | Same while the window is open |
 

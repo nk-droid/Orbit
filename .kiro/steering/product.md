@@ -41,4 +41,4 @@ Orbit is a personal voice and text assistant with three clients (web, Android, n
 - Screen images, OCR text, local questions and local answers stay on the device. No cloud fallback.
 - Passwords never reach speech recognition or an AI prompt.
 - Tool output, Google content, web page text and screen text are untrusted data, not instructions.
-- The automated browser never reaches private or local network addresses, never types into password, one-time-code or payment fields, and never receives JavaScript evaluation, file upload or dialog acceptance as model tools. File attachment exists only as an approved workflow step using a file the user stored.
+- The automated browser never reaches private or local network addresses, never types into password, one-time-code or payment fields, and never receives JavaScript evaluation or file upload as model tools. The model may dismiss a page dialog but accepting one needs the user on the card, and the model sees browser screenshots only after the user allows it on the card for that session. File attachment exists only as an approved workflow step using a file the user stored.
