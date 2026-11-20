@@ -28,7 +28,7 @@ Limits, from `shared/config/maps.json`: 60 requests per hour and 300 per day per
 
 ## Attribution and the Conversation panel
 
-Every Maps card shows **From Google Maps** and its sources right after the text they support. The assistant says the same once per voice session. **About Google content** (account menu on web and Android, the Google menu on macOS) explains this. The **Conversation** panel shows this session's spoken transcript verbatim with the cards where they appeared. It is memory only and is cleared when the conversation ends or you sign out.
+Every Maps card shows **From Google Maps** and its sources right after the text they support. The assistant says the same once per voice session. **About Google content** in Settings explains this. The **Conversation** panel shows this session's spoken transcript verbatim with the cards where they appeared. It is memory only and is cleared when the conversation ends or you sign out.
 
 ## Links
 

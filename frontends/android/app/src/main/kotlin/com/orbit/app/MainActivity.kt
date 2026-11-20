@@ -172,6 +172,30 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     if (panel == "conversation") ConversationDialog(runtime.record) { panel = null }
     if (panel == "about") AboutGoogleDialog { panel = null }
+    if (panel == "settings") androidx.compose.ui.window.Dialog(onDismissRequest = { panel = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Settings", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); TextButton(onClick = { panel = null }) { Text("Done") } }
+                SettingsGroup("Account")
+                Text("Signed in as ${account.email}", style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") }
+                SettingsGroup("Voice")
+                SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
+                SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
+                SettingsSwitch("Hey Orbit · local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
+                SettingsGroup("Notifications and sync")
+                TextButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
+                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
+                if (!ReminderNotifications.precise(context)) TextButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
+                TextButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
+                SettingsGroup("Screen")
+                Text(if (screen.sessionApproved) "Screen access: on for this session" else "Screen access: off", style = MaterialTheme.typography.bodyMedium)
+                if (screen.sessionApproved) TextButton(onClick = { screen.stop() }) { Text("Stop screen access") }
+                SettingsGroup("Google content")
+                Text(GoogleModel.aboutText, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
         confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
@@ -205,30 +229,24 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                         }
                         DropdownMenu(menu, { menu = false }) {
                             Text(account.email, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelSmall)
-                            DropdownMenuItem(text = { Text("Set up Orbit") }, onClick = { menu = false; setup.restart() })
+                            DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; panel = "settings" })
+                            MenuGroup("Open")
                             DropdownMenuItem(text = { Text("Google accounts and tasks") }, onClick = { menu = false; workspace.showAccounts() })
+                            DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
+                            DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
+                            DropdownMenuItem(text = { Text("Conversation") }, onClick = { menu = false; panel = "conversation" })
+                            MenuGroup("Screen")
                             DropdownMenuItem(text = { Text("See my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "snapshot")) })
                             DropdownMenuItem(text = { Text("Watch my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "stream")) })
                             if (screen.sessionApproved) DropdownMenuItem(text = { Text("Stop screen access") }, onClick = { menu = false; screen.stop() })
+                            MenuGroup("Chrome")
                             DropdownMenuItem(text = { Text("Open Chrome") }, onClick = { menu = false; runtime.openChrome() })
-                            DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
-                            DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
-                            DropdownMenuItem(text = { Text("Conversation") }, onClick = { menu = false; panel = "conversation" })
-                            DropdownMenuItem(text = { Text("About Google content") }, onClick = { menu = false; panel = "about" })
-                            DropdownMenuItem(text = { Text("Allow voice interruptions") }, trailingIcon = { Checkbox(voice.allowVoiceInterruptions, null) }, onClick = { menu = false; voice.setVoiceInterruptions(!voice.allowVoiceInterruptions); notice = if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before listening again." })
-                            DropdownMenuItem(text = { Text("Background conversation") }, trailingIcon = { Checkbox(runtime.backgroundEnabled, null) }, onClick = { menu = false; if (runtime.backgroundEnabled) runtime.configureBackground(false) else requestBackground("background") })
-                            DropdownMenuItem(text = { Text("Hey Orbit · local wake phrase") }, trailingIcon = { Checkbox(runtime.wakeArmed, null) }, onClick = { menu = false; if (runtime.wakeArmed) runtime.disableWake() else requestBackground("wake") })
-                            if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
-                            DropdownMenuItem(text = { Text("Enable notifications") }, onClick = {
-                                menu = false
-                                enableNotifications()
-                            })
-                            DropdownMenuItem(text = { Text("Notification settings") }, onClick = { menu = false; context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) })
-                            if (!ReminderNotifications.precise(context)) DropdownMenuItem(text = { Text("Allow precise alert timing") }, onClick = { menu = false; ReminderNotifications.requestPrecise(context) })
-                            DropdownMenuItem(text = { Text("Sync saved changes") }, onClick = { menu = false; reminders.syncNow(); notice = "Sync requested." })
+                            if (cards.cards.isNotEmpty()) MenuGroup("Cards")
                             if (cards.visible.isNotEmpty()) DropdownMenuItem(text = { Text("Minimize all cards") }, onClick = { menu = false; cards.minimizeAll() })
                             if (cards.cards.any { it.minimized }) DropdownMenuItem(text = { Text("Restore all cards") }, onClick = { menu = false; cards.restoreAll() })
                             if (cards.cards.isNotEmpty()) DropdownMenuItem(text = { Text("Close all cards") }, onClick = { menu = false; cards.closeAll() })
+                            HorizontalDivider()
+                            if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
                             if (voice.active) DropdownMenuItem(text = { Text("End conversation") }, onClick = { menu = false; runtime.endConversation() })
                             DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
                         }
@@ -283,5 +301,17 @@ private fun MicGlyph(on: Boolean, color: Color) {
         drawArc(color, 0f, 180f, false, Offset(5 * unit, 4 * unit), Size(14 * unit, 14 * unit), style = Stroke(1.6f * unit, cap = StrokeCap.Round))
         drawLine(color, Offset(12 * unit, 18 * unit), Offset(12 * unit, 22 * unit), 1.6f * unit, cap = StrokeCap.Round)
         if (on) drawLine(color, Offset(2 * unit, 2 * unit), Offset(22 * unit, 22 * unit), 1.6f * unit, cap = StrokeCap.Round)
+    }
+}
+@Composable private fun MenuGroup(title: String) {
+    Text(title.uppercase(), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+@Composable private fun SettingsGroup(title: String) {
+    Text(title.uppercase(), Modifier.padding(top = 18.dp), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+@Composable private fun SettingsSwitch(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.bodyMedium); Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Switch(checked, onChange)
     }
 }

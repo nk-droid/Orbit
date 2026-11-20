@@ -1,3 +1,4 @@
+import { DeviceCommandStore } from '../lib/device-commands'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 import { useLiveVoice } from '../lib/use-live-voice'
 import AccountGate from './AccountGate'
@@ -15,6 +16,7 @@ import { MapsStore } from '../lib/maps'
 import { ConversationLog } from '../lib/conversation'
 import { coarseLocation, forgetLocation } from '../lib/location'
 import { AboutGoogle, ConversationPanel } from './GoogleCards'
+import { SettingsPanel } from './SettingsPanel'
 import TaskCards, { CardUndo, TaskCardShelf } from './TaskCards'
 import { ScreenAwareness } from '../lib/screen-awareness'
 import { screenIntent } from '../lib/screen-policy'
@@ -48,9 +50,11 @@ function OrbitWorkspace({ user }: { user: User }) {
   const tasks = useMemo(() => new TaskStore(user, cards, reminders), [user.uid])
   const taskState = useSyncExternalStore(tasks.subscribe, tasks.snapshot)
   useEffect(() => { tasks.start(); return () => tasks.stop() }, [tasks])
+  const devices = useMemo(() => new DeviceCommandStore(tasks.request, cards), [tasks, cards])
+  useEffect(() => { devices.start(); return () => devices.stop() }, [devices])
   const conversation = useMemo(() => new ConversationLog(), [user.uid])
   const maps = useMemo(() => new MapsStore(user, cards), [user.uid])
-  const [panel, setPanel] = useState<'conversation' | 'about' | null>(null)
+  const [panel, setPanel] = useState<'conversation' | 'about' | 'settings' | null>(null)
   useEffect(() => () => { conversation.clear(); forgetLocation() }, [conversation])
   const cloudStop = useRef<() => Promise<void>>(async () => {})
   const screen = useMemo(() => new ScreenAwareness(user.uid, () => cloudStop.current()), [user.uid])
@@ -65,7 +69,7 @@ function OrbitWorkspace({ user }: { user: User }) {
     screenReady: screen.snapshot().ready && screen.snapshot().approved })), [user.uid, workspace, screen])
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
-  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation)
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
@@ -127,24 +131,25 @@ function OrbitWorkspace({ user }: { user: User }) {
       <button className="orbit-utility" aria-label="Google accounts and tasks" title="Google accounts and tasks" onClick={() => { void workspace.refresh(true) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2" /><circle cx="14.5" cy="6" r="2.5" /><circle cx="8.5" cy="12" r="2.5" /><circle cx="16.5" cy="18" r="2.5" /></svg></button>
       <details className="orbit-menu"><summary aria-label="Account and controls"><span className="orbit-account-initial">{(user.displayName || user.email || 'O').slice(0, 1).toUpperCase()}</span></summary><div>
         <p>{user.email}</p>
-        <button onClick={() => setup.restart()}>Set up Orbit</button>
+        <button onClick={() => setPanel('settings')}>Settings</button>
+        <h3 className="orbit-menu-group">Open</h3>
         <button onClick={() => { void workspace.refresh(true) }}>Google accounts and tasks</button>
-        <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
-        <button onClick={() => { void browse.refresh(true) }}>Orbit browser</button>
         <button onClick={() => { void workflows.refresh() }}>Saved workflows</button>
+        <button onClick={() => { void browse.refresh(true) }}>Orbit browser</button>
         <button onClick={() => setPanel('conversation')}>Conversation</button>
-        <button onClick={() => setPanel('about')}>About Google content</button>
+        <h3 className="orbit-menu-group">Screen</h3>
         <button onClick={() => { screen.request({ action: 'snapshot' }) }}>See my screen</button>
         <button onClick={() => { screen.request({ action: 'stream' }) }}>Watch my screen</button>
         {screenState.approved && <button onClick={() => screen.stop()}>Stop screen access</button>}
+        <h3 className="orbit-menu-group">Chrome</h3>
+        <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
         {browserPlatform() === 'macos' && <button onClick={() => { browser.tool({ action: 'profiles' }) }}>Chrome profiles</button>}
-        <button aria-pressed={voice.allowVoiceInterruptions} onClick={() => { voice.setVoiceInterruptions(!voice.allowVoiceInterruptions); setNotice(voice.allowVoiceInterruptions ? 'Orbit finishes speaking before listening again.' : 'You can speak over Orbit. Headphones help prevent echo.') }}>Voice interruptions: {voice.allowVoiceInterruptions ? 'on' : 'off'}</button>
-        <button onClick={() => { void reminders.enableAlerts().catch(error => setNotice(error.message)) }}>Enable notifications</button>
-        <button onClick={() => { void reminders.sync(); setNotice('Sync requested.') }}>Sync saved changes{saved.queue.length ? ` (${saved.queue.length})` : ''}</button>
-        {voice.phase !== 'idle' && <button onClick={() => { void voice.stop() }}>End conversation</button>}
+        {shownCards.length > 0 && <h3 className="orbit-menu-group">Cards</h3>}
         {visible.length > 0 && <button onClick={() => cards.minimizeAll()}>Minimize all cards</button>}
         {shownCards.some(card => card.minimized) && <button onClick={() => cards.restoreAll()}>Restore all cards</button>}
         {shownCards.length > 0 && <button onClick={() => cards.closeAll()}>Close all cards</button>}
+        <hr />
+        {voice.phase !== 'idle' && <button onClick={() => { void voice.stop() }}>End conversation</button>}
         <button onClick={() => { void signOut() }}>Sign out</button>
       </div></details>
     </header>
@@ -172,6 +177,11 @@ function OrbitWorkspace({ user }: { user: User }) {
       <TaskCardShelf cards={shownCards} store={cards} />
       {panel === 'conversation' && <ConversationPanel log={conversation} onClose={() => setPanel(null)} />}
       {panel === 'about' && <AboutGoogle onClose={() => setPanel(null)} />}
+      {panel === 'settings' && <SettingsPanel email={user.email ?? ''} onClose={() => setPanel(null)} onSetUp={() => { setPanel(null); setup.restart() }}
+        interruptions={voice.allowVoiceInterruptions} onInterruptions={allowed => voice.setVoiceInterruptions(allowed)}
+        onEnableAlerts={() => reminders.enableAlerts().catch(error => setNotice(error.message))}
+        pending={saved.queue.length} onSync={() => { void reminders.sync(); setNotice('Sync requested.') }}
+        screenOn={screenState.approved} onStopScreen={() => screen.stop()} />}
     </div>
     <footer className="orbit-dock">
       <OrbitOrb phase={displayPhase} small />

@@ -13,7 +13,7 @@ Orbit now asks for an account before opening the assistant on web, Android, and 
 | Internet access | Account operations and normal Gemini Live voice/text use the cloud. Private screen inference uses a separate local model. |
 | Understanding of audio handling | Voice and typed requests use cloud processing. Microphone capture starts explicitly; the app does not save raw audio or persistent conversation history. See [running](running.md) for details. |
 | A microphone and permission | Permission is requested when Orbit/the microphone is tapped, after account onboarding. Typing does not request it. Denying it does not delete or prevent access to the account. |
-| Reminder timezone and alerts | Reminder tools use the device timezone and store the resolved instant and IANA zone. The optional setup card or account menu offers notification controls; signing in alone does not request permission. |
+| Reminder timezone and alerts | Reminder tools use the device timezone and store the resolved instant and IANA zone. The optional setup card or Settings offers notification controls; signing in alone does not request permission. |
 | A speaker or headphones | Used for Gemini’s spoken response. Existing platform audio routing applies. |
 
 A Google or Slack connection is not required for voice. Orbit sign-in does not grant Calendar, Gmail, Docs, Sheets, Maps, Slack, or Chrome access. Those integrations remain separate features with their own account selection, permissions, and approval flows.
@@ -42,7 +42,7 @@ flowchart TD
     Welcome --> Guide["Guided onboarding: choices, text, or explicit voice"]
     Guide -->|"Start using Orbit or Set up later"| Assistant["Show the main Orbit screen"]
     Saved -->|"Yes"| Assistant
-    Assistant -->|"Account menu: Set up Orbit"| Guide
+    Assistant -->|"Settings: Set up Orbit again"| Guide
 ```
 
 The welcome is a useful onboarding step rather than an acknowledgement of a voice introduction. Integrations are optional: **Set up later** enters the main screen, and **Start using Orbit** finishes the guide. Opening onboarding does not start the microphone, request notifications, open Google consent, or capture the screen.
@@ -61,7 +61,7 @@ Email verification remains required. After verification, the same split presenta
 
 ## Guided setup flow
 
-After verification, integrations continue before the main Orbit screen. Orbit, voice controls, and the latest spoken reply stay on the left. Only the current integration question, its required controls, and a compact text input appear on the right. There is a small progress indicator rather than a catalogue or a row of integration tabs. The main orb workspace, main toolbar, and main composer are not rendered underneath this flow. An unfinished guide resumes on the same device; completed or deferred onboarding is not shown again automatically. Choose **Set up Orbit** from the account menu to revisit it.
+After verification, integrations continue before the main Orbit screen. Orbit, voice controls, and the latest spoken reply stay on the left. Only the current integration question, its required controls, and a compact text input appear on the right. There is a small progress indicator rather than a catalogue or a row of integration tabs. The main orb workspace, main toolbar, and main composer are not rendered underneath this flow. An unfinished guide resumes on the same device; completed or deferred onboarding is not shown again automatically. Choose **Set up Orbit again** in Settings to revisit it.
 
 Use integration choices, the onboarding text box, or **Talk with Orbit**. The voice button explicitly requests microphone access and asks the current Live session to welcome and guide the user. It uses the existing reply protection and audio pipeline. **Stop listening** stops the conversation. Typed replies use speaker playback without microphone capture.
 
@@ -73,7 +73,7 @@ Use integration choices, the onboarding text box, or **Talk with Orbit**. The vo
 | Voice | Start explicitly with **Use voice** or **Talk with Orbit**. Android also offers **Enable Hey Orbit**, using its existing permission and foreground-service flow. It is not offered on desktop. |
 | Chrome | Open Chrome on the current device. Native Mac also offers profile discovery and the real profile-folder access picker. Desktop supports profiles and Guest; Android uses its current Chrome profile. Web can show its existing native handoff card. |
 | Private screen awareness | Open the separate local panel, prepare its device-specific model, approve first access, and choose a source. Return using **Done · keep screen access**. Screen images, OCR, private questions, and local answers never enter cloud onboarding. |
-| Ready | Review the connected-account count, then **Start using Orbit**. Skipped features remain available from the main screen and account menu. |
+| Ready | Review the connected-account count, then **Start using Orbit**. Skipped features remain available from the main screen, the account menu and Settings. |
 
 ```mermaid
 flowchart TD
@@ -113,7 +113,7 @@ Progress is keyed by Firebase UID in browser localStorage, Android SharedPrefere
 2. Verify email through Firebase's email link and refresh verification in Orbit. Unverified accounts cannot reach onboarding or the main workspace.
 3. Load this account's onboarding progress before showing the main screen. A new user sees the welcome and integration choices; an unfinished user resumes their current step.
 4. Tell Orbit what to connect, select choices, or skip optional integrations. Orbit asks for missing app choices and starts available connection flows on command. Consent and permissions stay in their actual provider/OS controls.
-5. Choose **Start using Orbit** or **Set up later** to enter the minimal main assistant. Returning users with saved completion/defer enter it directly. The account menu can reopen onboarding.
+5. Choose **Start using Orbit** or **Set up later** to enter the minimal main assistant. Returning users with saved completion/defer enter it directly. Settings can reopen onboarding.
 6. Normal typed and voice requests use the same existing Live session path. The onboarding UI does not add a second model provider or save conversation history.
 7. Sign-out stops voice and clears visible private workspace state. Pending reminder edits retain the existing discard warning; server-synced data remains owned by the same Firebase UID.
 

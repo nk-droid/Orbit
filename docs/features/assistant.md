@@ -105,7 +105,7 @@ Stopping with an existing caption can leave Standby instead of Idle. Android's a
 
 ## Reminder actions
 
-Ask or type “Remind me to stretch in ten minutes,” “List my reminders,” “Complete the parcel reminder,” or “Snooze it by ten minutes.” Use the overflow menu to enable notifications. Google Calendar/Gmail use the separate Workspace tool after configuration; Slack remains planned. [Reminders](reminders.md) documents persistence, account ownership, and notification limits.
+Ask or type “Remind me to stretch in ten minutes,” “List my reminders,” “Complete the parcel reminder,” or “Snooze it by ten minutes.” Use **Settings** to enable notifications. Google Calendar/Gmail use the separate Workspace tool after configuration; Slack remains planned. [Reminders](reminders.md) documents persistence, account ownership, and notification limits.
 
 ## Verification
 
@@ -136,7 +136,7 @@ Android uses a bounded PCM queue with backpressure instead of throwing when a lo
 
 Reply protection is enabled by default on all three clients. While Orbit has queued/playing speech and for a 200ms echo tail, microphone callbacks send silence instead of captured samples. The microphone hardware remains active, but those captured samples are discarded locally rather than forwarded. This prevents speaker feedback from being interpreted as a new user turn. The state stays Speaking through the short tail and the dock says **Listening after reply**; listening then resumes automatically.
 
-The account menu offers **Allow voice interruptions** to restore talk-over behavior, especially with headphones. This is a local workspace setting. With protection on, stop or type to interrupt a reply explicitly. A real server interruption still flushes queued audio. Debug diagnostics identify server interruptions separately from playback underrun counters, without logging speech contents or credentials. A larger token ceiling applies to a **new** Live connection, so end/restart a conversation after updating; refresh a running web tab to load the new client.
+**Settings** offers **Allow voice interruptions** to restore talk-over behavior, especially with headphones. This is a local workspace setting. With protection on, stop or type to interrupt a reply explicitly. A real server interruption still flushes queued audio. Debug diagnostics identify server interruptions separately from playback underrun counters, without logging speech contents or credentials. A larger token ceiling applies to a **new** Live connection, so end/restart a conversation after updating; refresh a running web tab to load the new client.
 
 `npm run test:audio` checks jittery packet scheduling, PCM conversion, drain/rebuffer, interruption cleanup, and output without microphone capture. `./scripts/run-macos.sh --check-sustained` asks the real Live model to count through twenty and finish with an expected word, then waits for the native buffered player to drain. This diagnostic mutes playback and leaves microphone capture off. The sustained check completed with approximately 27 seconds of PCM and its expected final word. Android diagnostics during the reported failure showed repeated server interruptions with the microphone on and zero playback underruns; the user confirmed typed requests with microphone off were smooth. After installing reply protection, the user confirmed that the Android voice reply finishes without cutting off. Other speaker/room setups and Bluetooth routing still require device listening checks.
 

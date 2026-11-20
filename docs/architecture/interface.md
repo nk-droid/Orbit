@@ -25,12 +25,30 @@ The previous green/pastel surface now uses the original Orbit's dark visual iden
 | Input | Bottom dock; typing can start from idle | Native input/IME Send, dock above keyboard | Native text field, Return sends |
 | Small screen | Orb docks at the top while cards show (class S); header drops extra readouts | Orb docks at the top; keyboard resizes available stage | Compact toolbar; orb docks at the top while cards show |
 | Background cards | Click a shelf item to restore | Tap shelf item to restore | Click native shelf item to restore |
-| Account controls | Header account menu; Google control opens a card | Native dropdown; Google control opens a card | Native menu; Google control opens a card |
+| Account controls | Header account menu and a Settings panel; Google control opens a card | Native dropdown and a full-screen Settings dialog; Google control opens a card | Native menu with sections and a Settings sheet (⌘,); Google control opens a card |
 | Fonts | Locally served WOFF2 | Bundled native TTF resources | App-scoped Core Text font registration |
 
 Cards sit in slots around the orb, which stays centered on big screens (see [layout and pop-open](../features/task-cards.md#layout-and-pop-open)). Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
 
-On Android the account menu also offers **Background conversation**, **Hey Orbit · local wake phrase**, and **Stop all listening**; see [background voice](../platforms/android/android-background-voice.md). The voice menu offers **Allow voice interruptions**. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](../integrations/google-workspace.md).
+The account menu holds things you do now, grouped the same way on every client:
+
+- **Settings** (⌘, on the Mac).
+- **Open**: Google accounts and tasks, Saved workflows, Orbit browser, Conversation.
+- **Screen**: See my screen, Watch my screen, and Stop screen access while it is on.
+- **Chrome**: Open Chrome. The Mac also has Open Chrome as Guest and Chrome profiles; web on a Mac has Chrome profiles.
+- **Cards**: Minimize, restore or close all. Web and Android only, shown when there are cards; the Mac keeps these in the **Cards** menu bar menu.
+- End conversation and, on Android, Stop all listening, while they apply. Then Sign out.
+
+**Settings** holds what you change once:
+
+- **Account**: Set up Orbit again.
+- **Voice**: Allow voice interruptions; on Android also **Background conversation** and **Hey Orbit · local wake phrase** (see [background voice](../platforms/android/android-background-voice.md)).
+- **Notifications and sync**: Enable notifications, Sync saved changes; on Android also Notification settings and Allow precise alert timing.
+- **Chrome** (Mac): Allow Chrome profile access.
+- **Screen**: whether access is on, and Stop screen access.
+- **Google content**: the note on how Google content is used.
+
+On the Mac, Settings opens as a sheet in the Orbit window, because these settings belong to the signed-in account in that window. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations still require the deferred backend configuration in [Google Workspace](../integrations/google-workspace.md).
 
 ## Build and run
 
