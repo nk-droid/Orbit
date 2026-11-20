@@ -12,6 +12,7 @@ Orbit is a personal voice and text assistant with three clients (web, Android, n
 - Guided setup: a per-account, per-device onboarding flow (`configure_orbit` tool). The model can navigate but can never grant a permission; it returns `requires_tap`.
 - Live voice and typed input: Firebase AI Logic Live API, Gemini Developer API backend, model and voice from `shared/config/voice.json`. Cloud only. Typing works without the microphone.
 - Reminders: create, list, edit, complete, snooze, cancel, reopen through the `manage_reminders` tool. Offline outbox per client, synced to the backend with operation IDs and revisions.
+- Memory (`memory` tool, Settings → Memory, off by default): conversations continue across devices for 24 h, facts the user asks Orbit to keep or Orbit learns from what they said (server-checked), all encrypted with `ORBIT_DATA_KEY`. See `docs/features/memory.md`.
 - Device commands (`use_device`): show a card on another of the user's signed-in devices, or open a page on their Mac after a tap there. Target must have Orbit open; see `docs/features/device-commands.md`.
 - Cards: note, checklist, chart (line, bar, area, pie, donut) via `show_task_card`; reminder and Google result cards.
 - Google Workspace: Gmail, Chat, Calendar, Docs, Sheets through the backend's remote MCP gateway. Writes require an explicit user review in the UI. Gmail can send with a 10 s undo. `google_maps` answers places, routes and weather through the backend. Needs server configuration (OAuth client, `ORBIT_MAPS_API_KEY`) that is not present on this machine.
@@ -29,7 +30,6 @@ Orbit is a personal voice and text assistant with three clients (web, Android, n
 
 ## Not implemented (do not claim these exist)
 
-- Persistent memory or conversation history. Only the latest transcript is kept in memory.
 - Slack. Maps and Gmail send are built but unverified against real Google (no key or OAuth client here); see `docs/integrations/google-maps.md`.
 - Remote control of the Mac from phone or web (design notes only, in the untracked `docs/pending-tasks.md`).
 - Production deployment, hosting, or release signing for any client.

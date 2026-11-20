@@ -30,6 +30,7 @@ All shell commands in these guides run from the repository root unless a guide s
 | [Graph cards](features/graphs.md) | Generated data, frontend renderers, chart payloads, and data origin |
 | [Local screen awareness](features/screen-awareness.md) | Capture consent, local models, platform setup, and privacy |
 | [Task continuation](features/task-continuation.md) | Shared tasks, device identity, approvals, offline commands, and results |
+| [Memory](features/memory.md) | Continue a conversation on another device, facts Orbit keeps or learns about you, and how to see and delete them |
 | [Device commands](features/device-commands.md) | Show a card on another of your devices, or open a page on your Mac after a tap there |
 | [Saved workflows](features/workflows.md) | Saving, running, reviewing, and resuming reusable workflows |
 

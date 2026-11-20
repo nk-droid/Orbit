@@ -42,6 +42,7 @@ The account menu holds things you do now, grouped the same way on every client:
 **Settings** holds what you change once:
 
 - **Account**: Set up Orbit again.
+- **Memory**: remember conversations and facts across devices, Learn from conversations, the list of memories, and deletion ([memory](../features/memory.md)).
 - **Voice**: Allow voice interruptions; on Android also **Background conversation** and **Hey Orbit · local wake phrase** (see [background voice](../platforms/android/android-background-voice.md)).
 - **Notifications and sync**: Enable notifications, Sync saved changes; on Android also Notification settings and Allow precise alert timing.
 - **Chrome** (Mac): Allow Chrome profile access.
