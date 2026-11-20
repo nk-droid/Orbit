@@ -25,6 +25,7 @@ cp "$ORBIT_ROOT/shared/config/browser-automation.json" "$APP_DIR/Contents/Resour
 cp "$ORBIT_ROOT/shared/config/workflows.json" "$APP_DIR/Contents/Resources/Workflows.json"
 cp "$ORBIT_ROOT/shared/config/card-layout.json" "$APP_DIR/Contents/Resources/CardLayout.json"
 cp "$ORBIT_ROOT/shared/config/task-tool.json" "$APP_DIR/Contents/Resources/TaskTool.json"
+cp "$ORBIT_ROOT/shared/config/device-tool.json" "$APP_DIR/Contents/Resources/DeviceTool.json"
 cp "$ORBIT_ROOT/shared/config/screen-awareness.json" "$APP_DIR/Contents/Resources/ScreenAwareness.json"
 cp "$ORBIT_ROOT/shared/config/setup-tool.json" "$APP_DIR/Contents/Resources/SetupTool.json"
 cp "$ORBIT_ROOT/shared/config/maps.json" "$APP_DIR/Contents/Resources/Maps.json"
@@ -32,7 +33,18 @@ cp "$ORBIT_ROOT/shared/config/workspace-intents.json" "$APP_DIR/Contents/Resourc
 cp "$ORBIT_ROOT/shared/config/account-journey.json" "$APP_DIR/Contents/Resources/AccountJourney.json"
 mkdir -p "$APP_DIR/Contents/Resources/Fonts"
 cp "$ORBIT_ROOT/shared/design/fonts/"* "$APP_DIR/Contents/Resources/Fonts/"
-codesign --force --sign - "$APP_DIR"
+# macOS ties Screen Recording, Microphone and keychain grants to the signature. An ad-hoc signature ("-") changes
+# on every build, so earlier grants stop matching. Sign with a stable identity when one exists:
+# ORBIT_SIGN_IDENTITY, else a certificate named "Orbit Local Signing" in the login keychain (see docs/getting-started/running.md).
+IDENTITY="${ORBIT_SIGN_IDENTITY:-}"
+if [[ -z "$IDENTITY" ]] && security find-identity -p codesigning 2>/dev/null | grep -q '"Orbit Local Signing"'; then IDENTITY="Orbit Local Signing"; fi
+if [[ -n "$IDENTITY" ]]; then
+    codesign --force --sign "$IDENTITY" "$APP_DIR"
+    printf 'Signed with "%s"; macOS permissions carry over between builds.\n' "$IDENTITY"
+else
+    codesign --force --sign - "$APP_DIR"
+    printf 'Signed ad hoc. macOS permissions (screen, microphone, keychain) must be granted again after each build; see docs/getting-started/running.md.\n'
+fi
 
 # Register the explicit, user-confirmed web-to-native browser handoff, even for --build-only.
 LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister"
