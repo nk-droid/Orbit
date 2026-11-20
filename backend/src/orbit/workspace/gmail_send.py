@@ -22,7 +22,7 @@ from .store import action, connection, database
 BUILDER = "orbit.gmail.send.v1"
 API = "https://gmail.googleapis.com/gmail/v1/users/me"
 HTTP = {"factory": None}  # tests set this to build a client over httpx.MockTransport
-CONTROL = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]")
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")  # C0, DEL, C1 (incl. NEL \x85), and Unicode line/paragraph separators: everything str.splitlines() breaks on
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 def undo_seconds() -> float: return float(os.getenv("ORBIT_GMAIL_UNDO_SECONDS", LIMITS["undoSeconds"]))
 def send_mode() -> str: return os.getenv("ORBIT_GMAIL_SEND", "send")  # "draft_only" is decision D1's alternative

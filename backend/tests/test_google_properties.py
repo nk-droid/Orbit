@@ -1,4 +1,5 @@
 """Property tests for Gmail send, recipient extraction and the send state machine (spec task 12)."""
+import pytest
 import asyncio
 import base64
 import json
@@ -133,3 +134,10 @@ class SendMachine(RuleBasedStateMachine):
         assert len(creates) <= 1
 SendMachine.TestCase.settings = settings(max_examples=int(os.getenv("ORBIT_PROPERTY_EXAMPLES", 50)), stateful_step_count=14, deadline=None, suppress_health_check=list(HealthCheck))
 TestSendMachine = SendMachine.TestCase
+
+def test_every_character_python_treats_as_a_line_break_is_refused_in_a_subject():
+    # Found by Hypothesis: NEL (\x85) passed the old check, then the email library refused the header with a ValueError.
+    breaks = [c for c in map(chr, range(0x3000)) if len(f"a{c}b".splitlines()) > 1]
+    for c in breaks:
+        with pytest.raises(WorkspaceError):
+            gmail_send.check(["a@example.com"], [], f"Hi{c}Bcc: x@evil.example", "body", None)
