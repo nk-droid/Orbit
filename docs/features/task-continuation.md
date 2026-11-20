@@ -86,3 +86,5 @@ Run these with two or three signed-in devices and tick them off:
 - [ ] Restart the backend during a 10-step plan: it resumes and each reminder exists once (E6).
 - [ ] Phone in a different timezone from the Mac: the same instant shows in each device's local time with the stored zone named (E15).
 - [ ] Sign out with an unsent change: the warning appears, then local tasks and the device credential are deleted (E10).
+
+To have another device *do* something (show a graph on the Mac, open a page there), see [device commands](device-commands.md). Task plans themselves don't yet include device-targeted steps.

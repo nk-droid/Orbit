@@ -37,6 +37,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var workflowTool: (suspend (JSONObject) -> JSONObject)? = null
     var taskTool: (suspend (JSONObject) -> JSONObject)? = null
     var mapsTool: (suspend (JSONObject) -> JSONObject)? = null
+    var deviceTool: (suspend (JSONObject) -> JSONObject)? = null
     /** Transcripts for the Conversation panel: input text, output text, turn end, card shown, and session end. */
     var onInputText: (String) -> Unit = {}; var onOutputText: (String) -> Unit = {}; var onTurnEnd: () -> Unit = {}; var onCardShown: (String) -> Unit = {}; var onSessionEnd: () -> Unit = {}
     /** Every tool result, so saved workflows can learn from local actions (metadata only). */
@@ -131,6 +132,12 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "mode" to Schema.enumeration(GoogleModel.mapsModes), "departAt" to Schema.string(), "arriveAt" to Schema.string(), "traffic" to Schema.boolean(), "details" to Schema.boolean(), "pageSize" to Schema.integer(),
             "nearMe" to Schema.boolean(), "kinds" to Schema.array(Schema.enumeration(GoogleModel.weatherKinds)), "place" to Schema.string(), "placeUrl" to Schema.string()
         ), optionalParameters = GoogleModel.mapsFields.drop(1)))
+        if (deviceTool != null) declarations.add(FunctionDeclaration(DeviceCommandModel.name, DeviceCommandModel.description, parameters = mapOf(
+            "operation" to Schema.enumeration(DeviceCommandModel.operations), "device" to Schema.string(), "action" to Schema.enumeration(DeviceCommandModel.actions),
+            "kind" to Schema.enumeration(listOf("note", "checklist", "chart")), "title" to Schema.string(), "body" to Schema.string(), "items" to Schema.array(Schema.string()),
+            "chart" to Schema.obj(properties = mapOf("type" to Schema.enumeration(listOf("line", "bar", "area", "pie", "donut")), "dataKind" to Schema.enumeration(listOf("illustrative", "provided", "calculated", "sourced")), "labels" to Schema.array(Schema.string()), "series" to Schema.array(Schema.obj(properties = mapOf("name" to Schema.string(), "values" to Schema.array(Schema.double(nullable = true))))), "xLabel" to Schema.string(), "yLabel" to Schema.string(), "unit" to Schema.string(), "source" to Schema.string()), optionalProperties = listOf("xLabel", "yLabel", "unit", "source")),
+            "url" to Schema.string(), "commandId" to Schema.string()
+        ), optionalParameters = listOf("device", "action", "kind", "title", "body", "items", "chart", "url", "commandId")))
         if (taskTool != null) declarations.add(FunctionDeclaration(TaskModel.name, TaskModel.description, parameters = mapOf(
             "operation" to Schema.enumeration(TaskModel.operations), "taskId" to Schema.string(), "title" to Schema.string(), "summary" to Schema.string(),
             "steps" to Schema.array(Schema.obj(properties = mapOf("id" to Schema.string(), "kind" to Schema.enumeration(TaskModel.stepKinds), "title" to Schema.string(), "dueLocal" to Schema.string(), "delayMinutes" to Schema.double(), "utcOffset" to Schema.string()), optionalProperties = listOf("id", "dueLocal", "delayMinutes", "utcOffset")))
@@ -146,7 +153,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 responseModality = ResponseModality.AUDIO; speechConfig = SpeechConfig(Voice(BuildConfig.LIVE_VOICE)); maxOutputTokens = BuildConfig.VOICE_MAX_OUTPUT_TOKENS
                 inputAudioTranscription = AudioTranscriptionConfig(); outputAudioTranscription = AudioTranscriptionConfig()
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (deviceTool != null) "\n" + DeviceCommandModel.instruction else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
         ).connect()
         if (current != generation || !currentCoroutineContext().isActive) { withContext(NonCancellable) { live.close() }; throw CancellationException() }
         val io = try { LiveAudioIO(viewModelScope) { message -> viewModelScope.launch { fail(message, current) } } } catch (cause: Exception) { live.close(); throw cause }
@@ -176,6 +183,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     ChromeActions.NAME -> chromeTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Chrome actions unavailable.")
                                     browse.getString("name") -> browseTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "The Orbit browser is unavailable.")
                                     GoogleModel.mapsName -> mapsTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Google Maps is unavailable.")
+                                    DeviceCommandModel.name -> deviceTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Other devices are unavailable.")
                                     TaskModel.name -> taskTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Tasks are unavailable.")
                                     WorkflowModel.name -> workflowTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Saved workflows are unavailable.")
                                     tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }

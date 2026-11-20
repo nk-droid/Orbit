@@ -38,6 +38,7 @@ A request-body UID never chooses the acting account. Firebase identity verificat
 | `GET /api/devices`, `POST /api/devices/{id}/label`, `POST /api/devices/{id}/revoke`, `POST /api/devices/current/revoke` | Device list, rename and revoke (task-device credential required except for register) |
 | `POST /api/tasks/commands` | One idempotent task command (create, revise, submit, approve, reject, set_step, focus, cancel) |
 | `GET /api/tasks?state=active|recent&after=`, `GET /api/tasks/{id}`, `GET /api/tasks/{id}/events?after=&limit=` | Task checkpoints and the append-only event log |
+| `GET /api/device-commands/devices`, `POST /api/device-commands`, `GET /api/device-commands/inbox`, `GET /api/device-commands/{id}`, `POST /api/device-commands/{id}/result` | Ask another of your devices to show a card or (Mac only, after a tap there) open a page. See [device commands](../features/device-commands.md) |
 | `GET /api/health` | Backend health: `{"status":"ok","app":"orbit"}` |
 | `GET /docs` | Interactive API documentation |
 | `GET /openapi.json` | Machine-readable API schema |

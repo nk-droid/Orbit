@@ -16,6 +16,7 @@ struct TaskCardsView: View {
     var workflows: WorkflowStore? = nil
     var tasks: TaskStore? = nil
     var onSources: () -> Void = {}
+    var devices: DeviceCommandStore? = nil
     @StateObject private var state = CardViewState()
     var stage = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -68,9 +69,9 @@ struct TaskCardsView: View {
         let attention = store.needsAttention(card)
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 11) {
-                Image(systemName: card.kind == "chart" ? "chart.xyaxis.line" : card.kind == "checklist" ? "checkmark" : card.kind.hasPrefix("reminder") ? "bell" : card.kind == "google_accounts" ? "person.crop.circle" : card.kind == "workspace" ? "arrow.up.right" : card.kind == "browser_session" ? "globe" : card.kind.hasPrefix("workflow") ? "arrow.triangle.2.circlepath" : card.kind == "task" ? "checklist" : card.kind == "places" ? "mappin.and.ellipse" : card.kind == "route" ? "arrow.triangle.turn.up.right.diamond" : card.kind == "weather" ? "cloud.sun" : card.kind.hasPrefix("mail") ? "envelope" : card.kind == "chat_messages" ? "bubble.left" : "text.alignleft").font(.system(size: 12)).foregroundStyle(tone).frame(width: 28, height: 28).background(tone.opacity(0.06), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(tone.opacity(0.4), lineWidth: 1))
+                Image(systemName: card.kind == "chart" ? "chart.xyaxis.line" : card.kind == "checklist" ? "checkmark" : card.kind.hasPrefix("reminder") ? "bell" : card.kind == "google_accounts" ? "person.crop.circle" : card.kind == "workspace" ? "arrow.up.right" : card.kind == "browser_session" ? "globe" : card.kind.hasPrefix("workflow") ? "arrow.triangle.2.circlepath" : card.kind == "task" ? "checklist" : card.kind == "device_request" ? "laptopcomputer.and.arrow.down" : card.kind == "places" ? "mappin.and.ellipse" : card.kind == "route" ? "arrow.triangle.turn.up.right.diamond" : card.kind == "weather" ? "cloud.sun" : card.kind.hasPrefix("mail") ? "envelope" : card.kind == "chat_messages" ? "bubble.left" : "text.alignleft").font(.system(size: 12)).foregroundStyle(tone).frame(width: 28, height: 28).background(tone.opacity(0.06), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(tone.opacity(0.4), lineWidth: 1))
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(["places", "route", "weather"].contains(card.kind) ? "GOOGLE MAPS" : card.kind == "mail_list" || card.kind == "mail_thread" ? "GMAIL · UNTRUSTED CONTENT" : card.kind == "chat_messages" ? "GOOGLE CHAT · UNTRUSTED CONTENT" : card.kind == "task" ? "TASK · CONTINUES ON ANY OF YOUR DEVICES" : card.kind == "workflow_draft" ? "WORKFLOW DRAFT · REVIEW BEFORE SAVING" : card.kind == "workflow_run" ? "WORKFLOW RUN" : card.kind == "workflows" ? "SAVED WORKFLOWS" : card.kind == "browser_session" ? "ORBIT BROWSER · SIGNED OUT, ON ORBIT’S SERVER" : card.kind == "workspace" || card.kind == "google_accounts" ? "GOOGLE WORKSPACE" : card.kind == "chart" ? "GRAPH · THIS SESSION" : card.kind == "checklist" ? "SUGGESTED CHECKLIST · THIS SESSION" : card.kind == "note" ? "NOTE · THIS SESSION" : card.kind == "result" ? "ACTION RESULT" : "REMINDERS").font(OrbitTypography.mono(8)).tracking(1).foregroundStyle(.secondary)
+                    Text(card.kind == "device_request" ? "FROM YOUR OTHER DEVICE" : ["places", "route", "weather"].contains(card.kind) ? "GOOGLE MAPS" : card.kind == "mail_list" || card.kind == "mail_thread" ? "GMAIL · UNTRUSTED CONTENT" : card.kind == "chat_messages" ? "GOOGLE CHAT · UNTRUSTED CONTENT" : card.kind == "task" ? "TASK · CONTINUES ON ANY OF YOUR DEVICES" : card.kind == "workflow_draft" ? "WORKFLOW DRAFT · REVIEW BEFORE SAVING" : card.kind == "workflow_run" ? "WORKFLOW RUN" : card.kind == "workflows" ? "SAVED WORKFLOWS" : card.kind == "browser_session" ? "ORBIT BROWSER · SIGNED OUT, ON ORBIT’S SERVER" : card.kind == "workspace" || card.kind == "google_accounts" ? "GOOGLE WORKSPACE" : card.kind == "chart" ? "GRAPH · THIS SESSION" : card.kind == "checklist" ? "SUGGESTED CHECKLIST · THIS SESSION" : card.kind == "note" ? "NOTE · THIS SESSION" : card.kind == "result" ? "ACTION RESULT" : "REMINDERS").font(OrbitTypography.mono(8)).tracking(1).foregroundStyle(.secondary)
                     Text(card.title).font(OrbitTypography.title(13))
                 }
                 Spacer()
@@ -86,6 +87,7 @@ struct TaskCardsView: View {
             if card.kind == "workflows", let workflows { WorkflowListCardView(store: workflows) }
                     if card.kind == "task", let tasks, let ref = card.taskRef { TaskPlanView(store: tasks, taskId: ref) { id in store.recordReminder(["action": "create"], ["status": "synced", "reminder": ["id": id]], reminders) } }
             if let data = card.data, ["places", "route", "weather"].contains(card.kind) { MapsResultCardView(data: data, onSources: onSources) }
+            if let data = card.data, card.kind == "device_request", let devices { DeviceRequestView(data: data, store: devices) }
             if let data = card.data, card.kind == "mail_list" { MailListCardView(data: data) }
             if let data = card.data, card.kind == "mail_thread" { MailThreadCardView(data: data) }
             if let data = card.data, card.kind == "chat_messages" { ChatMessagesCardView(data: data) }
@@ -125,6 +127,7 @@ struct TaskCardsView: View {
     }
     private func cardTone(_ card: OrbitTaskCard) -> Color {
         let status = card.workspace?["status"] as? String ?? card.status ?? ""
+        if card.kind == "device_request" { return OrbitGlassDesign.color((card.data?["state"] as? String ?? "waiting") == "waiting" ? "warm" : card.data?["state"] as? String == "done" ? "ok" : "accent") }
         if card.kind == "task" { return OrbitGlassDesign.color(["awaiting_approval", "needs_attention"].contains(status) ? "warm" : status == "completed" ? "ok" : ["expired", "cancelled"].contains(status) ? "alert" : "accent") }
         return OrbitGlassDesign.color((card.kind == "workspace" || card.kind == "browser_session") && ["pending", "confirmation_required"].contains(status) ? "warm" : card.kind.hasPrefix("workflow") && ["waiting_user", "waiting_approval", "needs_review", "paused"].contains(status) ? "warm" : ["error", "conflict", "failed", "unknown"].contains(status) ? "alert" : ["succeeded", "synced", "completed", "saved"].contains(status) ? "ok" : "accent")
     }

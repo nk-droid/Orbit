@@ -51,8 +51,9 @@ class TaskStore(private val application: Application, private val owner: String,
         check(preferences.edit().putString("cache:$owner", saved.toString()).commit()) { "Device storage is unavailable. The change was not saved; free some space and retry." }
     }
     // ----- transport -----
-    private class Reply(val status: Int, val json: JsonObject)
-    private suspend fun request(method: String, path: String, body: JsonObject? = null): Reply {
+    class Reply(val status: Int, val json: JsonObject)
+    /** Authenticated with the Firebase token and this device's credential; also used by DeviceCommandStore. */
+    suspend fun request(method: String, path: String, body: JsonObject? = null): Reply {
         repeat(3) { pass ->
             val stamp = generation; current(stamp)
             val token = FirebaseAuth.getInstance().currentUser!!.getIdToken(pass > 0).await().token ?: error("Sign in again.")

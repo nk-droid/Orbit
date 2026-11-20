@@ -20,6 +20,7 @@ from orbit.workflows.api import router as workflows_router
 from orbit.devices import router as devices_router
 from orbit.maps.api import router as maps_router
 from orbit.tasks.api import router as tasks_router
+from orbit.device_commands import router as device_commands_router
 from orbit.tasks import engine as task_engine, store as task_store
 from orbit.workflows import engine as workflow_engine, trace as workflow_trace
 
@@ -52,6 +53,7 @@ app.include_router(workflows_router)
 app.include_router(devices_router)
 app.include_router(maps_router)
 app.include_router(tasks_router)
+app.include_router(device_commands_router)
 # Local development can use web clients on localhost or the LAN.
 app.add_middleware(
     CORSMiddleware,

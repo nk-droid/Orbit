@@ -18,7 +18,7 @@ private final class TaskNetworkDelegate: NSObject, URLSessionTaskDelegate, @unch
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
 }
 private struct TaskCache: Codable { var uid: String; var tasks: [String]; var outbox: [TaskCommand]; var lastConfirmed: Date?; var notified: [String] }
-private struct TaskReply { let status: Int; let json: [String: Any] }
+struct TaskReply { let status: Int; let json: [String: Any] }
 /// Client for /api/tasks: checkpoint cache, durable command outbox, polling and the assistant's manage_tasks tool (spec: cross-device-task-continuation).
 @MainActor final class TaskStore: ObservableObject {
     @Published private(set) var tasks: [[String: Any]] = []
@@ -114,10 +114,12 @@ private struct TaskReply { let status: Int; let json: [String: Any] }
     private func register(token: String) async throws -> String {
         let reply = try await send("POST", "/devices/register", DeviceIdentity.registrationBody(), token: token, credential: nil)
         guard reply.status == 200, let credential = reply.json["credential"] as? String else { throw TaskModel.failure("Could not register this device.") }
-        guard DeviceVault(account: owner).save(credential) else { throw TaskModel.failure("Orbit could not save this device's credential in the keychain.") }
+        // If the keychain refuses the write, the credential still works for this launch; the next launch registers again.
+        DeviceVault(account: owner).save(credential)
         return credential
     }
-    private func request(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> TaskReply {
+    /// Authenticated with the Firebase token and this device credential; also used by DeviceCommandStore.
+    func request(_ method: String, _ path: String, _ body: [String: Any]? = nil) async throws -> TaskReply {
         for pass in 0..<3 {
             let stamp = generation; try current(stamp)
             guard let account else { throw TaskModel.failure("Sign in again.") }

@@ -12,6 +12,7 @@ Orbit is a personal voice and text assistant with three clients (web, Android, n
 - Guided setup: a per-account, per-device onboarding flow (`configure_orbit` tool). The model can navigate but can never grant a permission; it returns `requires_tap`.
 - Live voice and typed input: Firebase AI Logic Live API, Gemini Developer API backend, model and voice from `shared/config/voice.json`. Cloud only. Typing works without the microphone.
 - Reminders: create, list, edit, complete, snooze, cancel, reopen through the `manage_reminders` tool. Offline outbox per client, synced to the backend with operation IDs and revisions.
+- Device commands (`use_device`): show a card on another of the user's signed-in devices, or open a page on their Mac after a tap there. Target must have Orbit open; see `docs/features/device-commands.md`.
 - Cards: note, checklist, chart (line, bar, area, pie, donut) via `show_task_card`; reminder and Google result cards.
 - Google Workspace: Gmail, Chat, Calendar, Docs, Sheets through the backend's remote MCP gateway. Writes require an explicit user review in the UI. Gmail can send with a 10 s undo. `google_maps` answers places, routes and weather through the backend. Needs server configuration (OAuth client, `ORBIT_MAPS_API_KEY`) that is not present on this machine.
 - Chrome actions (`open_chrome`): native launch on macOS (profiles, Guest, tabs, windows) and Android (one profile). Web can only show a tap-to-open card or hand off to the native app via `orbit-browser://`.

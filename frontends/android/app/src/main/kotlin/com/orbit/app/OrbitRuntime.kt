@@ -28,6 +28,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     var browse by mutableStateOf<BrowserSessionStore?>(null); private set
     var workflows by mutableStateOf<WorkflowStore?>(null); private set
     var tasks by mutableStateOf<TaskStore?>(null); private set
+    private var devices: DeviceCommandStore? = null
+    private var deviceWatching: Boolean? = null
     var maps by mutableStateOf<MapsStore?>(null); private set
     val locationHelper = LocationHelper(application)
     /** The current voice session's transcript. In memory only; cleared when the session ends or the account changes. */
@@ -74,12 +76,13 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         if (next != owner) {
             // Initial identity attachment has no old session to stop. A real account change does.
             if (owner != null) { screen.stop(); stopAll() }
-            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
+            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); devices?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
             // A different account must never see the previous account's tasks, outbox or device credential.
             if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
+            devices = tasks?.let { DeviceCommandStore(it, cards) }; deviceWatching = null
             maps = next?.let { MapsStore(it, cards, locationHelper) }
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
@@ -106,6 +109,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.mapsTool = { args -> maps?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use Google Maps.") }
         voice.onInputText = { record = record.input(it) }; voice.onOutputText = { record = record.output(it) }; voice.onTurnEnd = { record = record.endTurn() }; voice.onCardShown = { record = record.card(it) }
         voice.onSessionEnd = { record = record.clear(); maps?.endSession() }
+        voice.deviceTool = { args -> devices?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use your other devices.") }
         voice.taskTool = { args -> tasks?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use tasks.") }
         voice.onToolResult = { name, args, result -> workflows?.report(name, args, result) }
         voice.onTurnInterrupted = { chrome.cancelQueued() }
@@ -146,6 +150,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     private fun syncWorkspacePolling() {
         val visibleTasks = uiVisible || voice.active
         if (taskWatching != visibleTasks) { taskWatching = visibleTasks; tasks?.watch(visibleTasks) }
+        if (deviceWatching != visibleTasks) { deviceWatching = visibleTasks; devices?.watch(visibleTasks) }
         val shouldWatch = workspace != null && (uiVisible || voice.active)
         if (shouldWatch == workspaceWatching) return
         workspaceWatching = shouldWatch

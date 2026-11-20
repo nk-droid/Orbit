@@ -1,0 +1,32 @@
+{
+  "name": "use_device",
+  "description": "Do something on another of the user's own devices signed in to Orbit: show a card (note, checklist or chart) there, or open a web page in Chrome on their Mac. Operations: devices lists the user's other devices; send sends one action to a device; status reads a sent action's outcome by commandId.",
+  "instruction": "When the user asks to show, put or open something on another of their devices (\"show this graph on my Mac\", \"put the checklist on my phone\", \"open this page on my Mac\"), call use_device with operation send, device set to what they said (for example \"mac\", \"phone\", \"web\" or the device name), and action show_card with the same kind, title, body, items and chart fields as show_task_card, or action open_url with url. Do not also call show_task_card for the same content on this device unless the user asks. Report the returned outcome exactly: shown, waiting for the user to tap Open on the Mac, queued because the device is not open, or the error. Opening a page on the Mac always needs the user to tap Open on the Mac. Only the user's own devices can be targeted.",
+  "operations": ["devices", "send", "status"],
+  "actions": {
+    "show_card": { "platforms": ["web", "android", "macos"], "needsTap": false },
+    "open_url": { "platforms": ["macos"], "needsTap": true }
+  },
+  "aliases": {
+    "macos": ["mac", "macbook", "imac", "macos", "computer", "laptop", "desktop"],
+    "android": ["phone", "android", "mobile", "my phone"],
+    "web": ["web", "browser", "chrome"]
+  },
+  "statuses": ["queued", "delivered", "done", "needs_tap", "declined", "failed", "expired"],
+  "terminalStatuses": ["done", "declined", "failed", "expired"],
+  "statusLabels": {
+    "queued": "Waiting for the device",
+    "delivered": "Delivered",
+    "done": "Done",
+    "needs_tap": "Waiting for a tap on the device",
+    "declined": "Dismissed on the device",
+    "failed": "Failed",
+    "expired": "Expired"
+  },
+  "ttlSeconds": 300,
+  "tapSeconds": 3600,
+  "leaseSeconds": 30,
+  "pollSeconds": { "foreground": 4, "background": 10 },
+  "waitSeconds": 8,
+  "limits": { "argsBytes": 16000, "url": 2048, "message": 300, "pendingPerDevice": 20, "inbox": 10 }
+}

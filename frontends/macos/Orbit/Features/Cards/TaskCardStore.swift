@@ -171,6 +171,10 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
     }
     private var googleCards = 0
     /// Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the assistant can't create these kinds.
+    /// A page another of the user's devices asked this Mac to open. Projected only from this device's authenticated inbox.
+    func recordDevice(id: String, title: String, data: [String: Any]) {
+        upsert(OrbitTaskCard(id: "device:\(id)", kind: "device_request", title: String(title.prefix(120)), data: data), explicit: true)
+    }
     func recordGoogle(kind: String, title: String, data: [String: Any]) {
         googleCards += 1
         upsert(OrbitTaskCard(id: "google:\(kind):\(googleCards)", kind: kind, title: String(title.prefix(120)), data: data), explicit: true)

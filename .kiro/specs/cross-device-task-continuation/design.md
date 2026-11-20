@@ -18,7 +18,7 @@ A signed-in user starts a task on one Orbit device and continues it on another w
 
 **Out of scope for the slice:**
 - Push notifications (FCM or APNs).
-- Running device-local actions on another device, such as opening Chrome on the Mac from the phone.
+- Running device-local actions on another device, such as opening Chrome on the Mac from the phone. (Added later for cards and Mac page opens; see `docs/features/device-commands.md`.)
 - Persistent conversation transcripts.
 - Google steps.
 - Production deployment.
@@ -483,7 +483,7 @@ Every task card on every client shows:
 1. **Google step kind.** `workspace.call` steps link to an existing `workspace_actions` row:
    - Approving the task approves that row, using its digest.
    - Its `unknown` status maps to step `failed` with `code: outcome_unknown`, and is never retried automatically.
-2. **Device-targeted steps** (the `pending-tasks.md` design). Steps with `targetDevice` are claimed by that device through a lease, and the device reports the result.
+2. **Device-targeted steps** (the `pending-tasks.md` design). Steps with `targetDevice` are claimed by that device through a lease, and the device reports the result. *Built as standalone device commands (show a card anywhere, open a page on the Mac after a tap there): `backend/src/orbit/device_commands.py`, `docs/features/device-commands.md`. Not yet attached to task plans as step kinds.*
 3. Push notifications for approval requests.
 4. Option B device key pairs.
 

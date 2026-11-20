@@ -15,6 +15,7 @@ import type { WorkflowStore } from './workflows'
 import type { TaskStore } from './tasks'
 import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
+import type { DeviceCommandStore } from './device-commands'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
@@ -30,7 +31,7 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog) { this.browser = cards ? new BrowserActions(cards) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore) { this.browser = cards ? new BrowserActions(cards) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     this.state = { ...this.state, ...patch }; this.update(this.state)
@@ -60,7 +61,7 @@ export class LiveVoice {
         if (generation !== this.generation) return
         const live = await createVoiceModel(config, { ...voice,
           debugToken: import.meta.env.DEV ? import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN : undefined,
-          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
+          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, devices: !!this.devices, screen: !!this.screen, setupContext: this.setup?.context() }).connect()
         if (generation !== this.generation) { await live.close(); return }
         this.session = live; this.idleAt = Date.now(); this.publish({ phase: 'standby' })
         this.monitor = setInterval(() => {
@@ -97,6 +98,7 @@ export class LiveVoice {
               : call.name === 'open_chrome' && this.browser ? this.browser.tool(call.args as Record<string, unknown>)
               : call.name === 'browse_web' && this.browse ? await this.browse.tool(call.args as Record<string, unknown>)
               : call.name === 'workflows' && this.workflows ? await this.workflows.tool(call.args as Record<string, unknown>)
+              : call.name === 'use_device' && this.devices ? await this.devices.tool(call.args as Record<string, unknown>)
               : call.name === 'google_maps' && this.maps ? await this.maps.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_tasks' && this.tasks ? await this.tasks.tool(call.args as Record<string, unknown>)
               : call.name === 'manage_reminders' ? await this.reminders.tool(call.args as Record<string, unknown>)

@@ -24,6 +24,7 @@ val browserAutomation = JsonSlurper().parse(rootProject.file("../../shared/confi
 val workflowSettings = JsonSlurper().parse(rootProject.file("../../shared/config/workflows.json"))
 val cardLayoutSettings = JsonSlurper().parse(rootProject.file("../../shared/config/card-layout.json"))
 val taskSettings = JsonSlurper().parse(rootProject.file("../../shared/config/task-tool.json"))
+val deviceTool = JsonSlurper().parse(rootProject.file("../../shared/config/device-tool.json"))
 val mapsSettings = JsonSlurper().parse(rootProject.file("../../shared/config/maps.json"))
 val workspaceIntents = JsonSlurper().parse(rootProject.file("../../shared/config/workspace-intents.json"))
 val debugProperties = Properties().apply {
@@ -65,6 +66,7 @@ android {
         buildConfigField("String", "WORKFLOWS", JsonOutput.toJson(JsonOutput.toJson(workflowSettings)))
         buildConfigField("String", "CARD_LAYOUT", JsonOutput.toJson(JsonOutput.toJson(cardLayoutSettings)))
         buildConfigField("String", "TASK_TOOL", JsonOutput.toJson(JsonOutput.toJson(taskSettings)))
+        buildConfigField("String", "DEVICE_TOOL", JsonOutput.toJson(JsonOutput.toJson(deviceTool)))
         buildConfigField("String", "MAPS_TOOL", JsonOutput.toJson(JsonOutput.toJson(mapsSettings)))
         buildConfigField("String", "WORKSPACE_INTENTS", JsonOutput.toJson(JsonOutput.toJson(workspaceIntents)))
     }

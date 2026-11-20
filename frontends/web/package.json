@@ -28,7 +28,9 @@
     "test:tasks": "node scripts/check-tasks.mjs",
     "test:tasks-properties": "node scripts/check-tasks-properties.mjs",
     "live:tasks": "node scripts/check-tasks-live.mjs",
-    "test:google": "node scripts/check-google.mjs"
+    "test:google": "node scripts/check-google.mjs",
+    "test:device-commands": "node scripts/check-device-commands.mjs",
+    "live:device-commands": "node scripts/check-device-commands-live.mjs"
   },
   "dependencies": {
     "@js-temporal/polyfill": "^0.5.1",

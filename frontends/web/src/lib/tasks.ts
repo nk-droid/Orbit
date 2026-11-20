@@ -149,6 +149,8 @@ export class TaskStore {
     this.storage.removeItem(cacheKey(this.uid)); this.identity.forget()
     this.emit({ tasks: [], outbox: [], online: false, revoked: true, message: 'This device was removed from your account. Sign in again to use tasks here.' })
   }
+  /** The same authenticated device transport, for the device-command store. */
+  request: Transport = (method, path, body) => this.state.revoked ? Promise.resolve({ status: 403, json: { detail: { code: 'device_revoked', message: 'This device was removed from your account.' } } }) : this.transport(method, path, body)
   // ----- transport -----
   private httpTransport: Transport = async (method, path, body) => {
     for (let pass = 0; pass < 3; pass++) {
