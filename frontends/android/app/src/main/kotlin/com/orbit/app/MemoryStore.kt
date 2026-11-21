@@ -149,6 +149,9 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
         if (current != null) runCatching { call("POST", "/conversations/${enc(current)}/close") }
         begin(null)
     }
+    /** The last few turns of a conversation the user may continue, for the continue card's title. Shown only on this device. */
+    suspend fun peek(conversationId: String): List<JsonObject> = runCatching { call("GET", "/conversations/${enc(conversationId)}/peek") }.getOrNull()
+        ?.takeIf { it.status == 200 }?.let { (it.json["turns"] as? JsonArray)?.map { turn -> turn.jsonObject } } ?: emptyList()
     suspend fun forgetAllConversations() {
         val reply = call("POST", "/conversations/forget-all"); check(reply.status == 200) { message(reply.json, "Orbit could not delete conversation history.") }
         recording = false; queue.clear(); handle = null; conversation = null
@@ -226,20 +229,19 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
                 val claim = call("POST", "/conversations/${enc(conversationId)}/extraction/claim")
                 if (claim.status != 200) return
                 val job = claim.json
-                val operations = try { extract(job) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { return }
-                call("POST", "/memory/learned", buildJsonObject { put("conversationId", conversationId); put("claimId", str(job, "claimId")!!); put("operations", JsonArray(operations)) })
+                val (operations, inference) = try { extract(job) } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { return }
+                call("POST", "/memory/learned", buildJsonObject { put("conversationId", conversationId); put("claimId", str(job, "claimId")!!); put("inference", inference); put("operations", JsonArray(operations)) })
             }
         } catch (cancelled: CancellationException) { throw cancelled } catch (_: Exception) { } finally { extracting = false; showLearned() }
     }
-    /** A text model through Firebase AI Logic (App Check), JSON output, given only the user's words and existing memories. */
-    private suspend fun extract(job: JsonObject): List<JsonObject> {
+    /** The job's cloud model through the hybrid runner (Android has no local text model yet), JSON output, given only the user's words and existing memories. */
+    private suspend fun extract(job: JsonObject): Pair<List<JsonObject>, JsonObject> {
         val schema = Schema.obj(mapOf("operations" to Schema.array(Schema.obj(mapOf(
             "op" to Schema.enumeration(listOf("add", "update")), "text" to Schema.string(), "kind" to Schema.enumeration(MemoryModel.kinds),
             "category" to Schema.enumeration(MemoryModel.categories), "evidence" to Schema.string(), "id" to Schema.string()), optionalProperties = listOf("kind", "id")))))
-        val model = FirebaseAI.getInstance(FirebaseApp.getInstance(), GenerativeBackend.googleAI(), true).generativeModel(str(job, "model")!!,
-            generationConfig = generationConfig { responseMimeType = "application/json"; responseSchema = schema; temperature = 0f; maxOutputTokens = 1024 },
-            systemInstruction = content { text(str(job, "instruction")!!) })
-        val reply = model.generateContent(MemoryModel.extractionPrompt(job))
-        return MemoryModel.parseOperations(reply.text.orEmpty(), (job["limits"] as? JsonObject)?.get("facts")?.jsonPrimitive?.intOrNull ?: 5)
+        val result = HybridTask.run("memory_learning", MemoryModel.extractionPrompt(job), instruction = str(job, "instruction")!!, cloudModel = str(job, "model")!!, schema = schema,
+            validate = { it.jsonObject["operations"] is JsonArray })
+        val operations = MemoryModel.parseOperations(result.value.toString(), (job["limits"] as? JsonObject)?.get("facts")?.jsonPrimitive?.intOrNull ?: 5)
+        return operations to buildJsonObject { put("source", result.source); put("model", result.model) }
     }
 }

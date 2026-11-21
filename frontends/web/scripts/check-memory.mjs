@@ -112,7 +112,7 @@ try {
     let seen = null
     const { request, log } = backend({ 'GET /conversations/extraction/next': (() => { let first = true; return () => ({ status: 200, json: { conversationId: first ? (first = false, contract.continue.conversation.id) : null } }) })(),
       [`POST /conversations/${contract.continue.conversation.id}/extraction/claim`]: { status: 200, json: job }, 'POST /memory/learned': { status: 200, json: contract.learned } })
-    const store = new MemoryStore(request, new TaskCardStore(), { random: sequence(), extract: async given => { seen = given; return [{ op: 'add', text: 'I wake up at 6 am.', kind: 'routine', category: 'routine', evidence: 'I usually wake up at 6 am' }] } })
+    const store = new MemoryStore(request, new TaskCardStore(), { random: sequence(), extract: async given => { seen = given; return { operations: [{ op: 'add', text: 'I wake up at 6 am.', kind: 'routine', category: 'routine', evidence: 'I usually wake up at 6 am' }], inference: { source: 'on_device', model: 'gemini-nano' } } } })
     await store.load() // load() starts learning in the background
     for (let i = 0; i < 100 && !log.some(([method, path]) => method === 'POST' && path === '/memory/learned'); i++) await new Promise(resolve => setTimeout(resolve, 5))
     assert.deepEqual(seen.userTurns, ['Remember that I\'m vegetarian', 'Find two hotels in Goa near the beach', 'I usually wake up at 6 am'])
@@ -120,6 +120,9 @@ try {
     assert.ok(!prompt.includes('Taj Holiday') && !prompt.includes('Goa hotels (note)'), "Orbit's replies and cards never reach the extraction model")
     const posted = log.find(([method, path]) => method === 'POST' && path === '/memory/learned')[2]
     assert.equal(posted.claimId, job.claimId); assert.deepEqual(posted.operations.map(op => op.text), ['I wake up at 6 am.'])
+    // Hybrid inference: where learning ran is posted, and the contract returns it with each saved fact.
+    assert.deepEqual(posted.inference, { source: 'on_device', model: 'gemini-nano' })
+    assert.deepEqual(contract.learned.saved.map(item => item.source.inference), ['on_device'])
     assert.deepEqual(parseOperations('not json', 5), [])
     assert.deepEqual(parseOperations(JSON.stringify({ operations: [{ op: 'add', text: 'a', evidence: 'a' }, { op: 'delete', text: 'b', evidence: 'b' }, { op: 'add', text: 5 }] }), 5).map(op => op.text), ['a'])
   }

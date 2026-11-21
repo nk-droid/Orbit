@@ -10,7 +10,7 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory'
   workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
   minimized?: boolean; workspace?: WorkspaceAction; status?: string; nextOffset?: number; includeHistory?: boolean
@@ -162,6 +162,14 @@ export class TaskCardStore {
   }
   private googleCards = 0
   /** Memory cards (saved, suggestion, learned, forgotten, continue, offer). Projected only from authenticated memory responses. */
+  /** An offline reminder read by this device's model (hybrid-inference slice 3). Saved only when the user taps Save. */
+  recordReminderDraft(draft: Record<string, unknown>) {
+    this.upsert({ id: `reminder-draft:${crypto.randomUUID()}`, kind: 'reminder_draft', title: 'Reminder draft', body: '', items: [], checked: [], reminderIds: [], status: 'draft', data: draft }, true)
+  }
+  settleReminderDraft(id: string, status: 'saved' | 'discarded', reminderId?: string) {
+    const card = this.cards.find(item => item.id === id); if (!card) return
+    this.upsert({ ...card, status, ...(reminderId ? { reminderIds: [reminderId] } : {}) }, false)
+  }
   recordMemory(key: string, title: string, data: Record<string, unknown>) {
     this.upsert({ id: `memory:${key}`, kind: 'memory', title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { key, ...data } }, true)
   }

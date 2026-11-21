@@ -5,7 +5,7 @@ import type { TaskCardStore } from './task-cards'
 /** The task store's authenticated transport: Firebase token plus this device's credential. */
 export type MemoryRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<{ status: number; json: any }>
 export interface DeviceRef { id: string; displayName: string; platform: string; online?: boolean; current?: boolean }
-export interface MemoryItem { id: string; text: string; kind: string; category?: string | null; pinned: boolean; status: 'active' | 'suggested'; label: string; source: { by: string; device?: string | null; deviceName?: string; conversationId?: string | null }; createdAt: string; updatedAt: string; lastUsedAt?: string | null }
+export interface MemoryItem { id: string; text: string; kind: string; category?: string | null; pinned: boolean; status: 'active' | 'suggested'; label: string; source: { by: string; device?: string | null; deviceName?: string; conversationId?: string | null; inference?: 'on_device' | 'in_cloud' | null }; createdAt: string; updatedAt: string; lastUsedAt?: string | null }
 export interface Conversation { id: string; status: string; lastDevice: DeviceRef | null; lastTurnAt: string; minutesAgo: number; turnCount: number; leaseHere: boolean; autoContinue: boolean; nextSeq: number }
 export interface ReplayTurn { role: 'user' | 'orbit' | 'card'; text: string; at: string; device: DeviceRef | null }
 export interface MemoryState {
@@ -22,8 +22,10 @@ export interface MemoryState {
 }
 /** What the voice controller needs at connect. */
 export interface ConnectPlan { digest: string; replay: string; turns: ReplayTurn[]; handle?: string; from?: string }
-export interface MemoryOptions { random?: () => string; now?: () => number; extract?: (job: ExtractionJob) => Promise<LearnedOperation[]> }
+export interface MemoryOptions { random?: () => string; now?: () => number; extract?: (job: ExtractionJob) => Promise<LearnedOperation[] | LearnedExtraction> }
 export interface ExtractionJob { claimId: string; userTurns: string[]; memories: { id: string; text: string }[]; model: string; instruction: string; limits: { facts: number; text: number }; categories: string[] }
+/** What learning produced and where it ran (hybrid-inference spec, requirement 3.3). */
+export interface LearnedExtraction { operations: LearnedOperation[]; inference?: { source: 'on_device' | 'in_cloud'; model: string } }
 export interface LearnedOperation { op: 'add' | 'update'; text: string; kind?: string; category?: string; evidence: string; id?: string }
 
 const ARGS: Record<string, string[]> = { remember: ['text', 'kind'], suggest: ['text', 'kind'], search: ['query'], list: [], forget: ['query'] }
@@ -180,6 +182,10 @@ export class MemoryStore {
     if (conversation) await this.request('POST', `/conversations/${conversation.id}/close`).catch(() => {})
     await this.begin(null)
   }
+  /** The last few turns of a conversation the user may continue, for the continue card's title. Shown only on this device. */
+  async peek(conversationId: string): Promise<{ role: string; text: string }[]> {
+    try { const reply = await this.request('GET', `/conversations/${encodeURIComponent(conversationId)}/peek`); return reply.status === 200 && Array.isArray(reply.json.turns) ? reply.json.turns : [] } catch { return [] }
+  }
   async forgetAllConversations() {
     const reply = await this.request('POST', '/conversations/forget-all')
     if (reply.status !== 200) throw new Error(problem(reply.json, 'Orbit could not delete conversation history.'))
@@ -263,9 +269,9 @@ export class MemoryStore {
         const claim = await this.request('POST', `/conversations/${encodeURIComponent(conversationId)}/extraction/claim`)
         if (claim.status !== 200) return
         const job = claim.json as ExtractionJob
-        let operations: LearnedOperation[] = []
-        try { operations = (await this.options.extract(job)).slice(0, job.limits.facts) } catch { return } // the claim expires and another device can retry
-        await this.request('POST', '/memory/learned', { conversationId, claimId: job.claimId, operations: operations.map(op => ({ op: op.op, text: op.text, kind: KINDS.has(op.kind ?? '') ? op.kind : 'fact', category: op.category ?? 'fact', evidence: op.evidence, ...(op.op === 'update' && op.id ? { id: op.id } : {}) })) })
+        let operations: LearnedOperation[] = [], inference: LearnedExtraction['inference']
+        try { const extracted = await this.options.extract(job); operations = (Array.isArray(extracted) ? extracted : extracted.operations).slice(0, job.limits.facts); inference = Array.isArray(extracted) ? undefined : extracted.inference } catch { return } // the claim expires and another device can retry
+        await this.request('POST', '/memory/learned', { conversationId, claimId: job.claimId, ...(inference ? { inference } : {}), operations: operations.map(op => ({ op: op.op, text: op.text, kind: KINDS.has(op.kind ?? '') ? op.kind : 'fact', category: op.category ?? 'fact', evidence: op.evidence, ...(op.op === 'update' && op.id ? { id: op.id } : {}) })) })
       }
     } catch { /* retried at the next pause or connect */ }
     finally { this.extracting = false; void this.showLearned() }

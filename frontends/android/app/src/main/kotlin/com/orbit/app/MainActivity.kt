@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         runtime = (application as OrbitApplication).runtime
+        HybridTask.install(this)
         account = ViewModelProvider(this)[AccountViewModel::class.java]
         openReminders = intent.getBooleanExtra("open_reminders", false)
         notificationId = intent.getStringExtra("reminder_id")
@@ -191,6 +192,10 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
                 if (!ReminderNotifications.precise(context)) TextButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
                 TextButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
+                SettingsGroup("Privacy")
+                val hybridContext = androidx.compose.ui.platform.LocalContext.current
+                var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
+                SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + if (hybridFallback) " This phone has no on-device model for these yet, so they run in the cloud and say so." else " Off: these features don’t run on this phone.", hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
                 SettingsGroup("Screen")
                 Text(if (screen.sessionApproved) "Screen access: on for this session" else "Screen access: off", style = MaterialTheme.typography.bodyMedium)
                 if (screen.sessionApproved) TextButton(onClick = { screen.stop() }) { Text("Stop screen access") }

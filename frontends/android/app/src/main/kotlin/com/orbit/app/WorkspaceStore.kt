@@ -4,6 +4,8 @@ import androidx.compose.runtime.*
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.*
 import kotlinx.coroutines.tasks.await
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URI
@@ -138,6 +140,16 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun checkSend(row: JSONObject) = perform { receive(request("/workspace/actions/${row.getString("id")}/check", JSONObject())) }
     fun disconnect(id: String) = perform { request("/google/connections/$id/disconnect", JSONObject()); refresh(true) }
     fun rename(id: String, label: String) = perform { request("/google/connections/$id/label", JSONObject().put("label", label)); refresh(true) }
+    /** A card action, never a model tool: prepare a new review with the rewritten text (new operation ID and digest), then cancel the old one. */
+    suspend fun rewrite(row: JSONObject, text: String) {
+        val target = GoogleModel.rewriteTarget(Json.parseToJsonElement(row.toString()).jsonObject)
+        check(target != null && row.optString("status") == "pending") { "Only a draft that is still waiting for review can be rewritten." }
+        val stamp = generation; current(stamp)
+        val params = JSONObject(target.params(text).toString()); row.optString("connectionId").takeIf { it.isNotBlank() }?.let { params.put("connectionId", it) }
+        val result = receive(request("/workspace/tool", JSONObject().put("operation", "intent").put("intent", target.intent).put("operationId", java.util.UUID.randomUUID().toString()).put("params", params)))
+        val fresh = result.optJSONObject("action")?.optString("id")
+        if (!fresh.isNullOrBlank() && fresh != row.getString("id")) receive(request("/workspace/actions/${row.getString("id")}/cancel", JSONObject()))
+    }
     fun action(row: JSONObject, operation: String) = perform {
         check(operation in listOf("approve", "cancel"))
         receive(request("/workspace/actions/${row.getString("id")}/$operation", if (operation == "approve") JSONObject().put("digest", row.getString("digest")) else JSONObject()))

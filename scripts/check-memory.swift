@@ -26,6 +26,8 @@ import Foundation
         record.clear(); record.input("after clear")
         precondition(record.entries.first!.id > turns.count + 2, "ids keep growing across clear(), so memory uploads tracked by id stay correct")
         // Automatic learning sees only the user's words; malformed model output is dropped.
+        // Hybrid inference: the server returns where each learned fact was learned.
+        precondition((contract["learned"]!["saved"] as! [[String: Any]]).map { ($0["source"] as? [String: Any])?["inference"] as? String } == ["on_device"])
         let prompt = MemoryModel.extractionPrompt(contract["claim"]!)
         precondition(prompt.contains("I usually wake up at 6 am") && !prompt.contains("Taj Holiday") && !prompt.contains("Goa hotels (note)"))
         precondition(model.parseOperations("not json", limit: 5).isEmpty)

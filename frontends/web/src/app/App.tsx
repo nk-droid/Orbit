@@ -1,5 +1,6 @@
 import { MemoryStore } from '../lib/memory'
 import { extractFacts } from '../lib/memory-extract'
+import { draftReminder, isReminderRequest } from '../lib/offline-capture'
 import { DeviceCommandStore } from '../lib/device-commands'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 import { useLiveVoice } from '../lib/use-live-voice'
@@ -113,7 +114,17 @@ function OrbitWorkspace({ user }: { user: User }) {
     const intent = screenIntent(value)
     if (intent) { screen.request({ action: intent, question: value }); setInput(''); return }
     if (localMode) return
+    // Offline reminder capture: only when Orbit can't connect, and only with this device's own model (hybrid-inference slice 3).
+    const capture = async () => {
+      try {
+        const draft = await draftReminder(value)
+        if (!draft) { setNotice('Orbit can’t connect right now. Only reminders can be captured offline.'); return }
+        cards.recordReminderDraft({ ...draft }); setInput(current => current === value ? '' : current); setNotice('')
+      } catch (error) { setNotice(error instanceof Error ? `Orbit can’t connect right now. ${error.message}` : 'Orbit can’t connect right now.') }
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && isReminderRequest(value)) { await capture(); return }
     if (await voice.sendText(value)) setInput(current => current === value ? '' : current)
+    else if (voice.phaseNow() === 'error' && isReminderRequest(value)) await capture()
   }
   async function signOut() {
     if ((saved.queue.length || taskState.outbox.length) && !window.confirm('Sign out with pending changes? Local unsynced reminder and task changes will be discarded. Synced reminders and tasks stay in your account.')) return

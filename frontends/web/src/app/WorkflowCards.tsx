@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import { describeAction } from '../lib/browser-session'
 import { describeStep, effectLabels, flatSteps, statusLabels, type WorkflowRun, type WorkflowStore } from '../lib/workflows'
+import { WorkflowNameSuggestion } from './HybridActions'
 
 /** Review a draft: every capability, site and approval mark is listed before Save. Only this card can save. */
 export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; draftId: string }) {
@@ -11,6 +12,8 @@ export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; dr
   const definition = draft.definition
   const effects = Object.fromEntries(draft.effects.map(row => [row.id, row.effect]))
   return <div className="workflow-card">
+    <WorkflowNameSuggestion busy={state.busy} steps={flatSteps(definition.steps).map(step => describeStep(step))}
+      onApply={(name, description) => { void store.editDraft(draftId, [{ op: 'set_meta', name, description }]) }} />
     <p className="task-card-meta">Uses {definition.scope.capabilities.join(', ') || 'nothing yet'}{definition.scope.sites.length ? ` · sites: ${definition.scope.sites.join(', ')}` : ''}{definition.scope.connections.length ? ` · Google accounts: ${definition.scope.connections.length}` : ''}</p>
     <ol className="workflow-steps">{flatSteps(definition.steps).map(step => <li key={step.id}>
       <span>{describeStep(step)}</span>{effects[step.id] && <b className={`workflow-effect effect-${effects[step.id]}`}> · {effectLabels[effects[step.id]] || effects[step.id]}</b>}

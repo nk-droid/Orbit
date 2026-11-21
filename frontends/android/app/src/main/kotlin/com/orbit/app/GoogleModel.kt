@@ -66,6 +66,26 @@ object GoogleModel {
         }
     }
     fun firstTime(action: JsonObject): List<String> = ((action["preview"] as? JsonObject)?.get("firstTime") as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()
+    /** Which intent rebuilds a pending email or Chat draft with new text, and the draft's current text (hybrid-inference slice 2). */
+    data class RewriteTarget(val intent: String, val text: String, val params: (String) -> JsonObject)
+    fun rewriteTarget(row: JsonObject): RewriteTarget? {
+        val args = row["arguments"] as? JsonObject ?: return null; val preview = row["preview"] as? JsonObject
+        val tool = (row["tool"] as? JsonPrimitive)?.contentOrNull; val service = (row["service"] as? JsonPrimitive)?.contentOrNull
+        fun s(key: String) = (args[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+        if (service == "gmail" && preview?.get("emailPreview") != null && tool in listOf("gmail.send", "create_draft")) {
+            val subject = s("subject") ?: return null; val body = s("body") ?: return null
+            return RewriteTarget(if (tool == "gmail.send") "mail.send" else "mail.draft", body) { text -> buildJsonObject {
+                put("to", args["to"] as? JsonArray ?: JsonArray(emptyList())); (args["cc"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { put("cc", it) }
+                put("subject", subject); put("body", text); s("replyToMessageId")?.takeIf { it.isNotEmpty() }?.let { put("replyToMessageId", it) }
+            } }
+        }
+        if (service == "chat" && preview?.get("chatPreview") != null && tool == "send_message") {
+            val text = s("messageText") ?: return null; val conversation = s("conversationId") ?: return null
+            return RewriteTarget("chat.send", text) { value -> buildJsonObject { put("conversationId", conversation); put("text", value); s("threadId")?.takeIf { it.isNotEmpty() }?.let { put("threadId", it) } } }
+        }
+        return null
+    }
+
 }
 /** The current voice session's transcripts, verbatim, with the cards shown where they appeared. Memory only: cleared when the session ends. */
 data class SessionRecord(val entries: List<Entry> = emptyList(), private val open: String? = null) {

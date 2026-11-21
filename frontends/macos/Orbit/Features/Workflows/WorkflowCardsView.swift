@@ -24,6 +24,7 @@ struct WorkflowDraftCardView: View {
         let errors = draft["errors"] as? [String] ?? []
         Text("Uses \(capabilities.isEmpty ? "nothing yet" : capabilities.joined(separator: ", "))" + (sites.isEmpty ? "" : " · sites: \(sites.joined(separator: ", "))") + (connections.isEmpty ? "" : " · Google accounts: \(connections.count)")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
         let steps = WorkflowModel.steps(definition["steps"])
+        WorkflowNameSuggestionView(steps: steps.map { WorkflowModel.describeStep($0) }, busy: store.busy) { name, description in store.editDraft(draftId, [["op": "set_meta", "name": name, "description": description]]) }
         ForEach(steps.indices, id: \.self) { index in
             let step = steps[index], id = step["id"] as? String ?? "", effect = effects[id]
             HStack {

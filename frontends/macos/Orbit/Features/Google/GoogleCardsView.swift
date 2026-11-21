@@ -124,6 +124,7 @@ struct MailThreadCardView: View {
                     if let files = message["attachments"] as? [String], !files.isEmpty { note("Attachments: \(files.joined(separator: ", ")) (not opened)") }
                 }.textSelection(.enabled)
             }
+            HybridSummaryView(text: (data["messages"] as? [[String: Any]] ?? []).map { "From \(who($0["from"])) on \(when($0["date"]))\nSubject: \($0["subject"] as? String ?? "")\n\($0["text"] as? String ?? "")" }.joined(separator: "\n\n"))
         }
     }
 }
@@ -141,6 +142,7 @@ struct ChatMessagesCardView: View {
                     Text(message["text"] as? String ?? "").font(OrbitTypography.body(12))
                 }.textSelection(.enabled)
             }
+            HybridSummaryView(text: messages.map { "\($0["sender"] as? String ?? "Someone") (\(when($0["time"]))): \($0["text"] as? String ?? "")" }.joined(separator: "\n"))
         }
     }
 }
@@ -171,6 +173,7 @@ struct EmailReviewView: View {
                 let seconds = preview["undoSeconds"] as? Int ?? 10
                 note("Nothing is \(draftOnly ? "created" : "sent") until you press \(draftOnly ? "Create draft" : "Send"). After Send you have \(seconds) seconds to undo.")
                 HStack { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                HybridRewriteView(row: row, store: store)
             }
             if status == "sending_scheduled" {
                 HStack { Text("Sending in \(live.undoLeft) s…").font(OrbitTypography.body(12)); Button("Undo") { store.action(row, "cancel") }.disabled(store.busy || !live.canUndo).controlSize(.small) }
@@ -194,7 +197,7 @@ struct ChatReviewView: View {
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-            if status == "pending" { HStack { Button("Post") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy) }
+            if status == "pending" { HStack { Button("Post") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
             if status == "executing" { Text("Posting…").font(OrbitTypography.body(12)) }
             if status == "succeeded" { Text("Posted.").font(OrbitTypography.body(12)) }
             if status == "failed" { Text(result["message"] as? String ?? "This message wasn’t posted.").font(OrbitTypography.body(12)).foregroundStyle(.red) }

@@ -16,6 +16,16 @@ export interface WorkspaceStatus { configured: boolean; message: string; connect
 const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
 export const intentNames = Object.keys(intents.intents)
 export const safeMailURL = (raw: unknown) => { try { const url = new URL(String(raw)); return url.protocol === 'https:' && url.hostname === 'mail.google.com' && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null } }
+/** Which intent rebuilds a pending draft with new text, and the draft's current text. Email and Chat drafts only. */
+export function rewriteTarget(row: WorkspaceAction): { intent: string; text: string; params: (text: string) => Record<string, unknown> } | null {
+  const args = row.arguments as Record<string, any>, preview = row.preview as Record<string, any> | undefined
+  if (row.service === 'gmail' && preview?.emailPreview && (row.tool === 'gmail.send' || row.tool === 'create_draft') && typeof args.subject === 'string' && typeof args.body === 'string')
+    return { intent: row.tool === 'gmail.send' ? 'mail.send' : 'mail.draft', text: args.body,
+      params: body => ({ to: args.to ?? [], ...(args.cc?.length ? { cc: args.cc } : {}), subject: args.subject, body, ...(args.replyToMessageId ? { replyToMessageId: args.replyToMessageId } : {}) }) }
+  if (row.service === 'chat' && preview?.chatPreview && row.tool === 'send_message' && typeof args.messageText === 'string' && typeof args.conversationId === 'string')
+    return { intent: 'chat.send', text: args.messageText, params: text => ({ conversationId: args.conversationId, text, ...(args.threadId ? { threadId: args.threadId } : {}) }) }
+  return null
+}
 export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: 'Google Calendar', docs: 'Google Docs', sheets: 'Google Sheets' }
 export function safeGoogleURL(raw: string, authorization = false) {
   try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
@@ -125,6 +135,16 @@ export class WorkspaceStore {
   checkSend(row: WorkspaceAction) { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/check', {})) }) }
   disconnect(id: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/disconnect', {}); await this.refresh(true) }) }
   rename(id: string, label: string) { return this.perform(async () => { await this.request('/google/connections/' + id + '/label', { label }); await this.refresh(true) }) }
+  /**
+   * A card action, never a model tool: replace a pending draft's text with a rewrite. It prepares a new review with a new
+   * operation ID (its own digest, still needing Send or Post) and then cancels the old review.
+   */
+  rewrite(row: WorkspaceAction, text: string) { return this.perform(async () => {
+    const target = rewriteTarget(row)
+    if (!target || row.status !== 'pending') throw Error('Only a draft that is still waiting for review can be rewritten.')
+    const result = this.receive(await this.request('/workspace/tool', { operation: 'intent', intent: target.intent, operationId: crypto.randomUUID(), params: { ...target.params(text), connectionId: row.connectionId } }))
+    if (result.action?.id && result.action.id !== row.id) this.receive(await this.request('/workspace/actions/' + row.id + '/cancel', {}))
+  }) }
   action(row: WorkspaceAction, operation: 'approve' | 'cancel') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest } : {})) }) }
   confirm(row: WorkspaceAction, choice: 'accept' | 'decline', content?: object) { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/confirm', { challengeId: row.confirmation?.challengeId, choice, content })) }) }
 }

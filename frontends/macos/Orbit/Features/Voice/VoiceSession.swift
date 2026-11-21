@@ -217,7 +217,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             }
         }
     }
-    func sendText(_ text: String, reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, accepted: (@MainActor () -> Void)? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
+    func sendText(_ text: String, reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, accepted: (@MainActor () -> Void)? = nil, failed: (@MainActor () -> Void)? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
         let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
         guard !ScreenAwareness.shared.privateMode, !text.isEmpty, !busy else { return }
         let current = generation
@@ -231,7 +231,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 onTypedText?(text)
                 await live.sendContent(text, turnComplete: true)
                 if current == generation { accepted?() }
-            } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current) }
+            } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current); if current == generation { failed?() } }
         }
     }
     /// The user chose Continue on the card: give the open session the earlier turns as context.

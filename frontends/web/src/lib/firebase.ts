@@ -54,19 +54,13 @@ const deviceDeclaration = { name: deviceTool.name, description: deviceTool.descr
 const memoryDeclaration = { name: memoryTool.name, description: memoryTool.description, parameters: Schema.object({ properties: {
   operation: Schema.enumString({ enum: memoryTool.operations }), text: Schema.string(), kind: Schema.enumString({ enum: memoryTool.kinds }), query: Schema.string(),
 }, optionalProperties: ['text', 'kind', 'query'] }) }
-/** The text model for automatic learning (design §6.6): JSON output with at most a few operations. */
-export function createExtractionModel(config: FirebaseOptions, options: { debugToken?: string; siteKey?: string }, model: string, instruction: string) {
-  const app = ensureAppCheck(config, options)
-  return getGenerativeModel(getAI(app, { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), {
-    model, systemInstruction: instruction,
-    generationConfig: { responseMimeType: 'application/json', temperature: 0, maxOutputTokens: 1024, responseSchema: Schema.object({ properties: {
-      operations: Schema.array({ items: Schema.object({ properties: {
-        op: Schema.enumString({ enum: ['add', 'update'] }), text: Schema.string(), kind: Schema.enumString({ enum: memoryTool.kinds }),
-        category: Schema.enumString({ enum: [...memoryTool.allowedCategories, ...memoryTool.blockedCategories] }), evidence: Schema.string(), id: Schema.string(),
-      }, optionalProperties: ['kind', 'id'] }) }),
-    } }) },
-  })
-}
+/** Automatic learning's output (design §6.6): at most a few operations. Used in the cloud and as the on-device constraint. */
+export const extractionSchema = Schema.object({ properties: {
+  operations: Schema.array({ items: Schema.object({ properties: {
+    op: Schema.enumString({ enum: ['add', 'update'] }), text: Schema.string(), kind: Schema.enumString({ enum: memoryTool.kinds }),
+    category: Schema.enumString({ enum: [...memoryTool.allowedCategories, ...memoryTool.blockedCategories] }), evidence: Schema.string(), id: Schema.string(),
+  }, optionalProperties: ['kind', 'id'] }) }),
+} })
 export function createVoiceModel(config: FirebaseOptions, options: {
   model: string; voice: string; systemInstruction: string; debugToken?: string; siteKey?: string; reminders?: boolean; cards?: boolean; workspace?: boolean; browser?: boolean; screen?: boolean; browse?: boolean; workflows?: boolean; tasks?: boolean; maps?: boolean; devices?: boolean; memory?: boolean; memoryDigest?: string; maxOutputTokens?: number; setupContext?: string
 }) {

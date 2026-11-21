@@ -114,3 +114,27 @@ struct SessionRecord: Equatable {
     }
     mutating func clear() { entries = []; open = nil }
 }
+
+extension GoogleModel {
+    /// Which intent rebuilds a pending email or Chat draft with new text, and the draft's current text (hybrid-inference slice 2).
+    struct RewriteTarget { let intent: String; let text: String; let params: (String) -> [String: Any] }
+    static func rewriteTarget(_ row: [String: Any]) -> RewriteTarget? {
+        let args = row["arguments"] as? [String: Any] ?? [:], preview = row["preview"] as? [String: Any] ?? [:], tool = row["tool"] as? String ?? ""
+        if row["service"] as? String == "gmail", preview["emailPreview"] != nil, ["gmail.send", "create_draft"].contains(tool), let subject = args["subject"] as? String, let body = args["body"] as? String {
+            return RewriteTarget(intent: tool == "gmail.send" ? "mail.send" : "mail.draft", text: body) { text in
+                var params: [String: Any] = ["to": args["to"] as? [String] ?? [], "subject": subject, "body": text]
+                if let cc = args["cc"] as? [String], !cc.isEmpty { params["cc"] = cc }
+                if let reply = args["replyToMessageId"] as? String, !reply.isEmpty { params["replyToMessageId"] = reply }
+                return params
+            }
+        }
+        if row["service"] as? String == "chat", preview["chatPreview"] != nil, tool == "send_message", let text = args["messageText"] as? String, let conversation = args["conversationId"] as? String {
+            return RewriteTarget(intent: "chat.send", text: text) { value in
+                var params: [String: Any] = ["conversationId": conversation, "text": value]
+                if let thread = args["threadId"] as? String, !thread.isEmpty { params["threadId"] = thread }
+                return params
+            }
+        }
+        return nil
+    }
+}

@@ -35,6 +35,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
             key == "continue" -> {
                 val conversation = data["conversation"] as? JsonObject
                 Text(conversation?.let { MemoryModel.continuedLine(it).replace("Continued from", "Carry on the conversation from") + "?" } ?: "Carry on your last conversation?")
+                ContinueTitle(str(conversation, "id"), ui.store)
                 Row { TextButton(onClick = { ui.onContinue(true) }) { Text("Continue") }; TextButton(onClick = { ui.onContinue(false) }) { Text("Start fresh") } }
             }
             key.startsWith("suggestion:") && memory != null -> {
@@ -94,7 +95,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
                     Row { TextButton(onClick = { run { store.edit(id, text = editing!!.second); editing = null } }) { Text("Save") }; TextButton(onClick = { editing = null }) { Text("Cancel") } }
                 } else Text((if (item["pinned"]?.jsonPrimitive?.boolean == true) "📌 " else "") + str(item, "text").orEmpty())
                 val source = item["source"] as? JsonObject
-                Text((if (suggested) "Suggested · not saved yet" else str(item, "label").orEmpty()) + (str(source, "deviceName")?.let { " · from $it" } ?: "") + " · " + str(item, "createdAt").orEmpty().take(10), style = MaterialTheme.typography.bodySmall)
+                Text((if (suggested) "Suggested · not saved yet" else str(item, "label").orEmpty()) + (if (str(source, "by") == "learned") str(source, "inference")?.let { " " + HybridTaskModel.label(it).lowercase() } ?: "" else "") + (str(source, "deviceName")?.let { " · from $it" } ?: "") + " · " + str(item, "createdAt").orEmpty().take(10), style = MaterialTheme.typography.bodySmall)
                 Row {
                     if (suggested) { TextButton(onClick = { run { store.confirm(id) } }) { Text("Save") }; TextButton(onClick = { run { store.dismiss(id) } }) { Text("Not now") } }
                     else {

@@ -10,6 +10,7 @@ import TaskPlanCard from './TaskPlanCard'
 import { MemoryCard, type MemoryActions } from './MemoryCards'
 import type { MemoryStore } from '../lib/memory'
 import { ChatMessagesCard, MailListCard, MailThreadCard, MapsResultCard } from './GoogleCards'
+import { SourceBadge } from './HybridActions'
 import type { TaskStore } from '../lib/tasks'
 import { useState } from 'react'
 import { deviceTimezone, reminderTime, type Reminder, type ReminderStore } from '../lib/reminders'
@@ -136,6 +137,7 @@ export default function TaskCards({ cards, store, reminders, workspace, browse, 
         {card.data && card.kind === 'mail_list' && <MailListCard data={card.data} />}
         {card.data && card.kind === 'mail_thread' && <MailThreadCard data={card.data} />}
         {card.data && card.kind === 'chat_messages' && <ChatMessagesCard data={card.data} />}
+        {card.data && card.kind === 'reminder_draft' && <ReminderDraftCard card={card} store={store} reminders={reminders} />}
         {tasks && card.kind === 'task' && card.taskRef && <TaskPlanCard store={tasks} taskId={card.taskRef} onShowReminder={id => store.recordReminder({ action: 'create' }, { status: 'synced', reminder: { id } }, reminders)} />}
         {workspace && card.kind === 'google_accounts' && <GoogleAccountsCard store={workspace} stopVoice={stopVoice} />}
         {workspace && card.kind === 'workspace' && card.workspace && <WorkspaceActionCard key={card.workspace.confirmation?.challengeId || card.id} row={card.workspace} store={workspace} stopVoice={stopVoice} />}
@@ -179,4 +181,24 @@ export function TaskCardShelf({ cards, store }: { cards: TaskCard[]; store: Task
       <button className="task-card-chip-action" onClick={() => store.dismiss(card.id)} aria-label={`Close ${card.title} card`} title="Close">×</button>
     </span>)}
     {background.length > 1 && <button onClick={() => store.restoreAll()}>Restore all</button>}</aside> : null
+}
+/** A reminder read offline by this device's own model. Save queues it in the outbox; it isn't synced until Orbit reconnects. */
+function ReminderDraftCard({ card, store, reminders }: { card: TaskCard; store: TaskCardStore; reminders: ReminderStore }) {
+  const draft = card.data as { title: string; dueLocal?: string; delayMinutes?: number; localDueAt: string; source: 'on_device' }
+  const [title, setTitle] = useState(draft.title), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const saved = card.status === 'saved', row = card.reminderIds[0] ? reminders.snapshot().items.find(item => item.id === card.reminderIds[0]) : undefined
+  const when = new Date(draft.localDueAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  if (card.status === 'discarded') return <p role="status">Discarded. Nothing was saved.</p>
+  if (saved) return <p role="status">{reminders.snapshot().queue.some(op => op.id === row?.id) || !row ? 'Saved on this device. It will sync when Orbit reconnects.' : 'Saved and synced.'}</p>
+  const save = () => { setBusy(true); setError(''); void reminders.tool({ action: 'create', title: title.trim(), ...(draft.delayMinutes ? { delayMinutes: draft.delayMinutes } : { dueLocal: draft.dueLocal }) }).then((result: any) => {
+    if (result.status === 'error') { setError(result.error); return }
+    store.settleReminderDraft(card.id, 'saved', result.reminder?.id)
+  }).finally(() => setBusy(false)) }
+  return <div className="reminder-draft">
+    <p>Orbit can’t connect, so this device’s own model read your request. Check it before saving.</p>
+    <label>Remind me to <input value={title} maxLength={80} onChange={event => setTitle(event.target.value)} /></label>
+    <p><strong>{when}</strong> <SourceBadge source={draft.source} /></p>
+    <div className="task-card-actions"><button disabled={busy || !title.trim()} onClick={save}>Save</button><button disabled={busy} onClick={() => store.settleReminderDraft(card.id, 'discarded')}>Discard</button></div>
+    {error && <p className="orbit-error" role="alert">{error}</p>}
+  </div>
 }

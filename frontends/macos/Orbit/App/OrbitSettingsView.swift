@@ -12,6 +12,7 @@ struct OrbitSettingsView: View {
     var allowChromeProfiles: () -> Void
     var close: () -> Void
     var memory: MemoryStore? = nil
+    @StateObject private var hybrid = HybridSettingState()
     private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -46,6 +47,10 @@ struct OrbitSettingsView: View {
                     if LocalSpeaker.onlyBasicVoices { caption("Only basic voices are installed, and they sound robotic. Download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Orbit picks it up automatically. Voices run on this Mac.") }
                     else { caption("Screen answers are read on this Mac. Enhanced and Premium voices sound the most natural.") }
                     Button("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { NSWorkspace.shared.open(url) } }
+                }
+                Section("Privacy") {
+                    Toggle((try? HybridTaskModel.bundled())?.settingLabel ?? "Use the cloud when this device can't run it", isOn: $hybrid.allowed)
+                    caption(((try? HybridTaskModel.bundled())?.settingHelp ?? "") + (hybrid.allowed ? " Each result says whether it ran on this Mac or in the cloud." : " Off: these features run only when Apple’s on-device model can, and otherwise don’t run."))
                 }
                 Section("Screen") {
                     LabeledContent("Screen access", value: screen.approved ? "On for this session" : "Off")

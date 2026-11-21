@@ -10,6 +10,14 @@ import SwiftUI
     @Published var adding = ""
     @Published var editing: (id: String, text: String)?
     @Published var confirm = ""
+    @Published var title: (text: String, source: String)?
+    /// A short title for the continue card from the conversation's last turns. On failure the card keeps its default text.
+    func loadTitle(_ conversationId: String, store: MemoryStore) async {
+        let turns = await store.peek(conversationId)
+        guard !turns.isEmpty, let model = try? HybridTaskModel.bundled() else { return }
+        let text = turns.map { "\($0["role"] as? String == "user" ? "User" : "Orbit"): \($0["text"] as? String ?? "")" }.joined(separator: "\n")
+        if let result = try? await HybridTask.run("continue_title", prompt: model.framed(text)), let value = result.value as? String { title = (value, result.source) }
+    }
     func run(_ work: @escaping @MainActor () async throws -> Void) {
         busy = true; error = ""
         Task { @MainActor in
@@ -38,7 +46,9 @@ struct MemoryCardView: View {
             } else if key == "continue" {
                 let conversation = data["conversation"] as? [String: Any]
                 Text(conversation.map { MemoryModel.continuedLine($0).replacingOccurrences(of: "Continued from", with: "Carry on the conversation from") + "?" } ?? "Carry on your last conversation?").font(OrbitTypography.body(12))
+                if let title = form.title { HStack(spacing: 6) { caption("“\(title.text)”"); HybridSourceBadge(source: title.source) } }
                 HStack { Button("Continue") { onContinue(true) }; Button("Start fresh") { onContinue(false) } }.controlSize(.small)
+                    .task(id: conversation?["id"] as? String) { if let id = conversation?["id"] as? String { await form.loadTitle(id, store: store) } }
             } else if key.hasPrefix("suggestion:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save.")
                 HStack { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
@@ -72,7 +82,7 @@ struct MemorySettingsView: View {
         else {
             Toggle("Remember conversations and facts across my devices", isOn: Binding(get: { store.enabled }, set: { on in form.run { try await store.configure(enabled: on, offered: true); if on { try await store.refresh() } } }))
             if store.enabled { Toggle("Learn from conversations", isOn: Binding(get: { store.learn }, set: { on in form.run { try await store.configure(learn: on) } })) }
-            caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is sent to Gemini once more afterwards to find lasting facts. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
+            caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is read once more afterwards to find lasting facts: on this Mac when Apple’s model can, otherwise by Gemini in the cloud. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
             if !store.enabled { caption("Memory is off. Anything already saved stays until you delete it.") }
             if store.enabled {
                 HStack {
@@ -100,7 +110,7 @@ struct MemorySettingsView: View {
                     Button("Save") { let text = form.editing?.text ?? ""; form.run { try await store.edit(id, text: text); form.editing = nil } }; Button("Cancel") { form.editing = nil }
                 }
             } else { Text((pinned ? "📌 " : "") + (item["text"] as? String ?? "")).font(OrbitTypography.body(12)) }
-            caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
+            caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + (source?["by"] as? String == "learned" ? ((source?["inference"] as? String).map { " " + ((try? HybridTaskModel.bundled())?.label($0) ?? $0).lowercased() } ?? "") : "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
             HStack {
                 if suggested { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }
                 else { Button("Edit") { form.editing = (id, item["text"] as? String ?? "") }; Button(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; Button("Delete") { form.run { try await store.remove(id) } } }

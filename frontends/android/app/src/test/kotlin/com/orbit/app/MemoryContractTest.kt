@@ -51,6 +51,8 @@ class MemoryContractTest {
             assertThrows(IllegalArgumentException::class.java) { MemoryModel.checkArgs(keys, operation) }
     }
     @Test fun learnedNoticeAndErrors() {
+        // Hybrid inference: the server returns where each learned fact was learned.
+        assertEquals(listOf("on_device"), obj("learned")["saved"]!!.jsonArray.map { text(it.jsonObject["source"] as? JsonObject, "inference") })
         val count = obj("notice")["items"]!!.jsonArray.size
         assertEquals("Orbit learned $count thing${if (count == 1) "" else "s"} from your last conversation", MemoryModel.learnedTitle(count))
         assertEquals("sensitive", text(obj("errors")["sensitive"]!!.jsonObject["detail"] as? JsonObject, "code"))

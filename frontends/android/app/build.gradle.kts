@@ -26,6 +26,7 @@ val cardLayoutSettings = JsonSlurper().parse(rootProject.file("../../shared/conf
 val taskSettings = JsonSlurper().parse(rootProject.file("../../shared/config/task-tool.json"))
 val deviceTool = JsonSlurper().parse(rootProject.file("../../shared/config/device-tool.json"))
 val memoryTool = JsonSlurper().parse(rootProject.file("../../shared/config/memory-tool.json"))
+val hybridTasks = JsonSlurper().parse(rootProject.file("../../shared/config/hybrid-tasks.json"))
 val mapsSettings = JsonSlurper().parse(rootProject.file("../../shared/config/maps.json"))
 val workspaceIntents = JsonSlurper().parse(rootProject.file("../../shared/config/workspace-intents.json"))
 val debugProperties = Properties().apply {
@@ -69,6 +70,7 @@ android {
         buildConfigField("String", "TASK_TOOL", JsonOutput.toJson(JsonOutput.toJson(taskSettings)))
         buildConfigField("String", "DEVICE_TOOL", JsonOutput.toJson(JsonOutput.toJson(deviceTool)))
         buildConfigField("String", "MEMORY_TOOL", JsonOutput.toJson(JsonOutput.toJson(memoryTool)))
+        buildConfigField("String", "HYBRID_TASKS", JsonOutput.toJson(JsonOutput.toJson(hybridTasks)))
         buildConfigField("String", "MAPS_TOOL", JsonOutput.toJson(JsonOutput.toJson(mapsSettings)))
         buildConfigField("String", "WORKSPACE_INTENTS", JsonOutput.toJson(JsonOutput.toJson(workspaceIntents)))
     }
@@ -165,6 +167,8 @@ tasks.withType<Test>().configureEach {
     inputs.file(workflowContract)
     systemProperty("orbit.workflowContract", workflowContract.absolutePath)
     systemProperty("orbit.memoryContract", rootProject.file("../../shared/fixtures/memory-contract.json").absolutePath)
+    systemProperty("orbit.hybridRouting", rootProject.file("../../shared/fixtures/hybrid-routing.json").absolutePath)
+    systemProperty("orbit.hybridTasks", rootProject.file("../../shared/config/hybrid-tasks.json").absolutePath)
     val googleContract = rootProject.file("../../shared/fixtures/google-contract.json")
     inputs.file(googleContract)
     systemProperty("orbit.googleContract", googleContract.absolutePath)

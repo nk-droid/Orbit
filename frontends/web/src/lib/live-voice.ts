@@ -37,6 +37,8 @@ export class LiveVoice {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     this.state = { ...this.state, ...patch }; this.update(this.state)
   }
+  /** The current phase, read after an awaited call (React state may not have re-rendered yet). */
+  phaseNow() { return this.state.phase }
   setVoiceInterruptions(allowed: boolean) { if (this.audio) this.audio.protectReplies = !allowed; this.publish({ allowVoiceInterruptions: allowed }) }
   private refresh() {
     if (!this.session || this.state.phase === 'connecting' || this.state.phase === 'error') return

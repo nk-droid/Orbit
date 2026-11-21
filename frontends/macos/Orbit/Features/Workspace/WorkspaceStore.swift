@@ -168,6 +168,15 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     func checkSend(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/workspace/actions/\(id)/check", [:])) } }
     func disconnect(_ id: String) { perform { _ = try await self.request("/google/connections/\(id)/disconnect", [:]); await self.refresh(show: true) } }
     func rename(_ id: String, label: String) { perform { _ = try await self.request("/google/connections/\(id)/label", ["label": label]); await self.refresh(show: true) } }
+    /// A card action, never a model tool: prepare a new review with the rewritten text (new operation ID and digest), then cancel the old one.
+    func rewrite(_ row: [String: Any], text: String) async throws {
+        guard let target = GoogleModel.rewriteTarget(row), row["status"] as? String == "pending", let id = row["id"] as? String else { throw failure("Only a draft that is still waiting for review can be rewritten.") }
+        let stamp = generation; try current(stamp)
+        var params = target.params(text); if let connection = row["connectionId"] as? String { params["connectionId"] = connection }
+        let result = try await request("/workspace/tool", ["operation": "intent", "intent": target.intent, "operationId": UUID().uuidString.lowercased(), "params": params])
+        receive(result)
+        if let fresh = (result["action"] as? [String: Any])?["id"] as? String, fresh != id { receive(try await request("/workspace/actions/\(id)/cancel", [:])) }
+    }
     func action(_ row: [String: Any], _ operation: String) {
         guard let id = row["id"] as? String, let digest = row["digest"] as? String, ["approve", "cancel"].contains(operation) else { return }
         perform { self.receive(try await self.request("/workspace/actions/\(id)/\(operation)", operation == "approve" ? ["digest": digest] : [:])) }

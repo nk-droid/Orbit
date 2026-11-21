@@ -27,6 +27,9 @@ fun WorkflowDraftCard(store: WorkflowStore, draftId: String) {
     var values by remember(draftId) { mutableStateOf(mapOf<String, String>()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Uses ${list("capabilities").joinToString(", ").ifBlank { "nothing yet" }}" + (list("sites").takeIf { it.isNotEmpty() }?.let { " · sites: ${it.joinToString(", ")}" } ?: "") + (list("connections").takeIf { it.isNotEmpty() }?.let { " · Google accounts: ${it.size}" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        WorkflowNameSuggestion(WorkflowModel.steps(definition["steps"] as? JsonArray).map { WorkflowModel.describeStep(it) }, store.busy) { name, description ->
+            store.editDraft(draftId, buildJsonArray { add(buildJsonObject { put("op", "set_meta"); put("name", name); put("description", description) }) })
+        }
         WorkflowModel.steps(definition["steps"] as? JsonArray).forEach { step ->
             val id = WorkflowModel.text(step, "id"); val effect = effects[id]
             Row(verticalAlignment = Alignment.CenterVertically) {

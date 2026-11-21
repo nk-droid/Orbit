@@ -77,6 +77,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
             Text(str(message, "text"), style = MaterialTheme.typography.bodyMedium)
             list(message, "attachments").takeIf { it.isNotEmpty() }?.let { Text("Attachments: ${it.joinToString { a -> a.jsonPrimitive.content }} (not opened)", style = MaterialTheme.typography.labelSmall, color = glass.muted) }
         } } }
+        HybridSummary(list(data, "messages").joinToString("\n\n") { m -> "From ${person(m.jsonObject["from"])} on ${str(m, "date")}\nSubject: ${str(m, "subject")}\n${str(m, "text")}" })
     }
 }
 @Composable fun ChatMessagesCard(data: JsonObject) {
@@ -85,6 +86,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         Text("Untrusted content from Google Chat, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (list(data, "messages").isEmpty()) Text("No messages.")
         list(data, "messages").forEach { m -> SelectionContainer { Column { Text(str(m, "sender").ifBlank { "Someone" } + "  " + str(m, "time"), style = MaterialTheme.typography.titleSmall); Text(str(m, "text")) } } }
+        HybridSummary(list(data, "messages").joinToString("\n") { m -> "${str(m, "sender").ifBlank { "Someone" }} (${str(m, "time")}): ${str(m, "text")}" })
     }
 }
 @Composable fun EmailReviewCard(row: JSONObject, store: WorkspaceStore) {
@@ -107,6 +109,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         if (state.canSend) {
             Text("Nothing is ${if (draftOnly) "created" else "sent"} until you press ${if (draftOnly) "Create draft" else "Send"}. After Send you have 10 seconds to undo.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text(if (draftOnly) "Create draft" else "Send") }; OutlinedButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
+            HybridRewrite(row, store)
         }
         if (row.optString("status") == "sending_scheduled") Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Sending in ${state.undoLeft} s…"); OutlinedButton(enabled = !store.busy && state.canUndo, onClick = { store.action(row, "cancel") }) { Text("Undo") } }
         if (state.message.isNotBlank()) Text(state.message, color = if (row.optString("status") in listOf("failed", "unknown")) MaterialTheme.colorScheme.error else glass.ink, style = MaterialTheme.typography.bodyMedium)
@@ -124,7 +127,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         Text("Google Chat · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text("Post to ${str(chat, "conversation").ifBlank { "a conversation" }}" + if (str(chat, "threadId").isNotBlank()) " in a thread" else "", style = MaterialTheme.typography.titleSmall)
         SelectionContainer { Text(str(chat, "text")) }
-        if (status == "pending") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Post") }; OutlinedButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
+        if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Post") }; OutlinedButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }; HybridRewrite(row, store) }
         when (status) { "executing" -> Text("Posting…"); "succeeded" -> Text("Posted."); "failed" -> Text(str(result, "message").ifBlank { "This message wasn’t posted." }, color = MaterialTheme.colorScheme.error)
             "unknown" -> Text("Orbit isn’t sure this was posted. Check the conversation before trying again.", color = MaterialTheme.colorScheme.error); "confirmation_required" -> Text("Google needs an extra confirmation. Open the Google accounts card to answer it.") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

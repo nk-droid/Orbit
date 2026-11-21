@@ -414,6 +414,17 @@ struct OrbitApp: App {
         if let mode = ScreenPolicy.intent(model.input) { _ = screen.tool(["action": mode, "question": model.input]); model.input = ""; return }
         guard !screen.privateMode, !voice.busy, !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let value = model.input
-        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = "" }) { try await account.prepareVoice() }
+        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = "" },
+                       failed: { captureOffline(value) }) { try await account.prepareVoice() }
+    }
+    /// Offline reminder capture: only after Orbit couldn't connect, and only with Apple's on-device model (hybrid-inference slice 3).
+    private func captureOffline(_ value: String) {
+        guard let hybrid = try? HybridTaskModel.bundled(), hybrid.isReminderRequest(value) else { return }
+        Task {
+            do {
+                guard let draft = try await OfflineCapture.draft(value) else { model.notice = "Orbit can’t connect right now. Only reminders can be captured offline."; return }
+                cards.recordReminderDraft(draft); if model.input == value { model.input = "" }; model.notice = ""
+            } catch { model.notice = "Orbit can’t connect right now. \(error.localizedDescription)" }
+        }
     }
 }

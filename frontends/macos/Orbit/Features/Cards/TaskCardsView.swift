@@ -95,6 +95,7 @@ struct TaskCardsView: View {
             if let data = card.data, card.kind == "mail_list" { MailListCardView(data: data) }
             if let data = card.data, card.kind == "mail_thread" { MailThreadCardView(data: data) }
             if let data = card.data, card.kind == "chat_messages" { ChatMessagesCardView(data: data) }
+            if card.kind == "reminder_draft" { ReminderDraftCardView(card: card, store: store, reminders: reminders) }
             if card.kind == "google_accounts" { GoogleAccountsCardView(store: workspace, stopVoice: stopVoice) }
             if card.kind == "workspace", let row = card.workspace { WorkspaceActionCardView(row: row, store: workspace, stopVoice: stopVoice).id((row["confirmation"] as? [String: Any])?["challengeId"] as? String ?? card.id) }
             if !card.body.isEmpty { Text(card.body).font(OrbitTypography.body(13)).textSelection(.enabled).foregroundStyle(card.status == "error" || card.status == "conflict" ? .red : .primary) }

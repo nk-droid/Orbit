@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { continuedLine, type MemoryItem, type MemoryStore } from '../lib/memory'
+import { SourceBadge, useContinueTitle } from './HybridActions'
 
 export interface MemoryActions { onContinue: (yes: boolean) => void; onReview: () => void }
 /** The body of a memory card: offer, continue, saved, suggestion, learned or forgotten. Buttons call the memory store; the model has no path to them. */
@@ -9,6 +10,7 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
   const [undone, setUndone] = useState<string[]>([])
   const act = (work: () => Promise<unknown>) => { setBusy(true); setError(''); void work().catch(failure => setError(failure instanceof Error ? failure.message : 'That didn’t work.')).finally(() => setBusy(false)) }
   const key = String(data.key ?? '')
+  const title = useContinueTitle(key === 'continue' ? data.conversation?.id : undefined, id => store.peek(id))
   if (data.resolved) return <p role="status">{data.resolved}</p>
   const memory = data.memory as MemoryItem | undefined
   const body = (() => {
@@ -19,6 +21,7 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
     </>
     if (key === 'continue') return <>
       <p>{data.conversation ? continuedLine(data.conversation).replace('Continued from', 'Carry on the conversation from') + '?' : 'Carry on your last conversation?'}</p>
+      {title && <p className="task-card-meta">“{title.text}” <SourceBadge source={title.source} /></p>}
       <div className="task-card-actions"><button disabled={busy} onClick={() => actions.onContinue(true)}>Continue</button><button disabled={busy} onClick={() => actions.onContinue(false)}>Start fresh</button></div>
     </>
     if (key.startsWith('suggestion:') && memory) return <>

@@ -159,6 +159,11 @@ struct MemoryTool {
         if let current { _ = try? await call("POST", "/conversations/\(enc(current))/close") }
         _ = try? await begin(nil)
     }
+    /// The last few turns of a conversation the user may continue, for the continue card's title. Shown only on this device.
+    func peek(_ conversationId: String) async -> [[String: Any]] {
+        guard let reply = try? await call("GET", "/conversations/\(enc(conversationId))/peek"), reply.status == 200 else { return [] }
+        return reply.json["turns"] as? [[String: Any]] ?? []
+    }
     func forgetAllConversations() async throws {
         let reply = try await call("POST", "/conversations/forget-all")
         guard reply.status == 200 else { throw MemoryModel.failure(message(reply.json, "Orbit could not delete conversation history.")) }
@@ -233,20 +238,19 @@ struct MemoryTool {
             guard let next = try? await call("GET", "/conversations/extraction/next"), let conversationId = next.json["conversationId"] as? String,
                   let claim = try? await call("POST", "/conversations/\(enc(conversationId))/extraction/claim"), claim.status == 200 else { return }
             let job = claim.json
-            guard let operations = try? await extract(job, model: model) else { return } // the claim expires and another device can retry
-            _ = try? await call("POST", "/memory/learned", ["conversationId": conversationId, "claimId": job["claimId"] as? String ?? "", "operations": operations])
+            guard let (operations, inference) = try? await extract(job, model: model) else { return } // the claim expires and another device can retry
+            _ = try? await call("POST", "/memory/learned", ["conversationId": conversationId, "claimId": job["claimId"] as? String ?? "", "operations": operations, "inference": inference])
         }
     }
-    /// A text model through Firebase AI Logic (App Check), JSON output, given only the user's words and existing memories.
-    private func extract(_ job: [String: Any], model: MemoryModel) async throws -> [[String: Any]] {
-        try VoiceSession.configureFirebase()
+    /// Apple's on-device model when it's ready and the job fits, otherwise the job's cloud model through Firebase AI Logic
+    /// (App Check). JSON output, given only the user's words and existing memories. The server checks every fact either way.
+    private func extract(_ job: [String: Any], model: MemoryModel) async throws -> ([[String: Any]], [String: Any]) {
         let schema = Schema.object(properties: ["operations": .array(items: .object(properties: [
             "op": .enumeration(values: ["add", "update"]), "text": .string(), "kind": .enumeration(values: model.kinds),
             "category": .enumeration(values: model.categories), "evidence": .string(), "id": .string()], optionalProperties: ["kind", "id"]))])
-        let generator = FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).generativeModel(modelName: job["model"] as? String ?? model.extractionModel,
-            generationConfig: GenerationConfig(temperature: 0, maxOutputTokens: 1024, responseMIMEType: "application/json", responseSchema: schema),
-            systemInstruction: ModelContent(role: "system", parts: [TextPart(job["instruction"] as? String ?? "")]))
-        let response = try await generator.generateContent(MemoryModel.extractionPrompt(job))
-        return model.parseOperations(response.text ?? "", limit: (job["limits"] as? [String: Any])?["facts"] as? Int ?? 5)
+        let result = try await HybridTask.run("memory_learning", prompt: MemoryModel.extractionPrompt(job), instruction: job["instruction"] as? String ?? "",
+            cloudModel: job["model"] as? String ?? model.extractionModel, schema: schema, choices: ["kinds": model.kinds, "categories": model.categories], validate: { ($0 as? [String: Any])?["operations"] is [Any] })
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: result.value), as: UTF8.self)
+        return (model.parseOperations(text, limit: (job["limits"] as? [String: Any])?["facts"] as? Int ?? 5), ["source": result.source, "model": result.model])
     }
 }

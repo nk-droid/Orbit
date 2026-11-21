@@ -185,6 +185,15 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
         card.data = (card.data ?? [:]).merging(["resolved": outcome]) { $1 }
         upsert(card)
     }
+    /// An offline reminder read by Apple's model (hybrid-inference slice 3). Saved only when the user taps Save.
+    func recordReminderDraft(_ draft: [String: Any]) {
+        upsert(OrbitTaskCard(id: "reminder-draft:\(UUID().uuidString.lowercased())", kind: "reminder_draft", title: "Reminder draft", status: "draft", data: draft), explicit: true)
+    }
+    func settleReminderDraft(_ id: String, status: String, reminderId: String? = nil) {
+        guard var card = cards.first(where: { $0.id == id }) else { return }
+        card.status = status; if let reminderId { card.reminderIds = [reminderId] }
+        upsert(card)
+    }
     func recordGoogle(kind: String, title: String, data: [String: Any]) {
         googleCards += 1
         upsert(OrbitTaskCard(id: "google:\(kind):\(googleCards)", kind: kind, title: String(title.prefix(120)), data: data), explicit: true)

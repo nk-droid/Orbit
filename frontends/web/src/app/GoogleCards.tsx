@@ -3,6 +3,7 @@ import maps from '../../../../shared/config/maps.json'
 import { mapsUrl, type MapsCard } from '../lib/maps'
 import { safeMailURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
 import type { ConversationLog } from '../lib/conversation'
+import { CardSummary, DraftRewrite } from './HybridActions'
 const when = (value?: string) => { const date = value ? new Date(value) : null; return date && !Number.isNaN(+date) ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : value || '' }
 const who = (person?: { name?: string; email?: string }) => person?.name ? `${person.name} <${person.email}>` : person?.email || 'Unknown sender'
 /** Sources go directly after the text they support and need no further navigation (Maps requirement 6.1). */
@@ -47,12 +48,14 @@ export function MailThreadCard({ data }: { data: any }) {
       <p><strong>{who(message.from)}</strong> <span className="task-card-meta">{when(message.date)}</span></p>
       {message.to?.length > 0 && <p className="task-card-meta">To {message.to.map(who).join(', ')}</p>}
       <p>{message.subject}</p><pre className="mail-body">{message.text}</pre>
-      {message.attachments?.length > 0 && <p className="task-card-meta">Attachments: {message.attachments.join(', ')} (not opened)</p>}</article>)}</div>
+      {message.attachments?.length > 0 && <p className="task-card-meta">Attachments: {message.attachments.join(', ')} (not opened)</p>}</article>)}
+    <CardSummary text={(data.messages ?? []).map((message: any) => `From ${who(message.from)} on ${when(message.date)}\nSubject: ${message.subject}\n${message.text}`).join('\n\n')} /></div>
 }
 export function ChatMessagesCard({ data }: { data: any }) {
   return <div className="mail-card"><p className="task-card-meta">Untrusted content from Google Chat, shown as text.</p>
     {!(data.messages ?? []).length && <p>No messages.</p>}
-    <ul className="mail-list">{(data.messages ?? []).map((message: any) => <li key={message.messageId}><p><strong>{message.sender || 'Someone'}</strong> <span className="task-card-meta">{when(message.time)}</span></p><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}</p></li>)}</ul></div>
+    <ul className="mail-list">{(data.messages ?? []).map((message: any) => <li key={message.messageId}><p><strong>{message.sender || 'Someone'}</strong> <span className="task-card-meta">{when(message.time)}</span></p><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}</p></li>)}</ul>
+    <CardSummary text={(data.messages ?? []).map((message: any) => `${message.sender || 'Someone'} (${when(message.time)}): ${message.text}`).join('\n')} /></div>
 }
 const useNow = (active: boolean) => { const [now, setNow] = useState(Date.now()); useEffect(() => { if (!active) return; const timer = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(timer) }, [active]); return now }
 /** The review for an email: every address, the full text, who is new to this account, Send, a 10 second Undo, then the real outcome. */
@@ -71,7 +74,8 @@ export function EmailReviewCard({ row, store }: { row: WorkspaceAction; store: W
     {recipients.filter(address => firstTime.includes(address)).map(address => <p key={address} className="orbit-warn" role="note">You haven’t emailed {address} before.</p>)}
     <pre className="mail-body">{email.body}</pre>
     {row.status === 'pending' && <><p className="task-card-meta">Nothing is {draftOnly ? 'created' : 'sent'} until you press {draftOnly ? 'Create draft' : 'Send'}. After Send you have {Math.round(((row.preview as any)?.undoSeconds ?? 10))} seconds to undo. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>
-      <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>{draftOnly ? 'Create draft' : 'Send'}</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div></>}
+      <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>{draftOnly ? 'Create draft' : 'Send'}</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>
+      <DraftRewrite row={row} store={store} /></>}
     {scheduled && <div className="task-card-actions" role="status"><span>Sending in {left} s…</span><button disabled={state.busy || left <= 0} onClick={() => { void store.action(row, 'cancel') }}>Undo</button></div>}
     {row.status === 'sending' && <p role="status">Sending…</p>}
     {row.status === 'succeeded' && <p role="status">{result.sent === false ? result.message || 'Draft created in Gmail.' : 'Sent.'} {open && <a href={open} target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>}</p>}
@@ -90,7 +94,7 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
     <p><span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
     <p>Post to <strong>{chat.conversation || 'a conversation'}</strong>{chat.threadId ? ' in a thread' : ''}</p>
     <pre className="mail-body">{chat.text}</pre>
-    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Post</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
+    {row.status === 'pending' && <><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Post</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div><DraftRewrite row={row} store={store} /></>}
     {row.status === 'executing' && <p role="status">Posting…</p>}
     {row.status === 'succeeded' && <p role="status">Posted.</p>}
     {row.status === 'failed' && <p className="orbit-error" role="alert">{result.code === 'chat_app_missing' ? result.message : (result.message || 'This message wasn’t posted.')}</p>}
