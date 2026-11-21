@@ -9,6 +9,8 @@ A personal assistant for web, native Android, and native macOS, with one FastAPI
 | macOS | Swift and SwiftUI | `frontends/macos/` |
 | Shared backend | Python and FastAPI | `backend/` |
 
+Each folder has its own README with setup, configuration, layout and tests: [backend](backend/README.md), [clients overview](frontends/README.md), [web](frontends/web/README.md), [Android](frontends/android/README.md) and [macOS](frontends/macos/README.md).
+
 ## Current implementation
 
 All three clients begin with a split welcome with Orbit on the left and the current question on the right that asks for a name, then email, then a manually entered password, one question at a time. Signin and recovery remain available, and Firebase email verification is required. Verified users complete or defer integration onboarding before entering the main assistant. Returning users restore their session. After onboarding, one minimal dark glass surface, styled after the original Orbit UI, shows the Orbit mark, runtime state, and one input bar. Feature tabs and separate reminder/settings screens are removed. Account, notification, sync, and end-conversation controls live in the small overflow menu. Contextual glass cards can show notes, suggested checklists, generated graphs, real reminder results, and reminder lists without separate pages. Voice connects directly through the Firebase AI Logic client SDK to Gemini Live, using project `my-first-firebase-projec-901d0`, model `gemini-3.1-flash-live-preview`, and the Puck voice. The shared model, voice, and system instruction live in [`shared/config/voice.json`](shared/config/voice.json).
