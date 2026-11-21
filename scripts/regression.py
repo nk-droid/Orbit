@@ -62,6 +62,7 @@ SWIFT_CHECKS = [
     ("account-prompts", ["frontends/macos/Orbit/Features/Account/AccountJourney.swift", "scripts/check-account-prompts.swift"]),
     ("card-layout", ["frontends/macos/Orbit/Features/Cards/CardLayout.swift", "scripts/check-card-layout.swift"]),
     ("card-deck", ["frontends/macos/Orbit/Features/Cards/CardDeck.swift", "scripts/check-card-deck.swift"]),
+    ("keychain", ["frontends/macos/Orbit/Features/Account/OrbitKeychain.swift", "scripts/check-keychain.swift"]),
     ("tasks", ["frontends/macos/Orbit/Features/Tasks/TaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-tasks.swift"]),
     ("workflows", ["frontends/macos/Orbit/Features/Workflows/WorkflowModel.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-workflows.swift"]),
     ("google", ["frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),

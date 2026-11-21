@@ -1,32 +1,16 @@
 import Foundation
 import Security
-/// This installation's identity with the Orbit backend. The credential lives in the login keychain (service com.orbit.macos.device), like the sign-in session; the installation ID is not secret.
-/// The keychain is read at most once per launch and the value is kept in memory. The task and device-command pollers call read() every few
-/// seconds, and on an ad-hoc signed build each keychain read can raise a macOS password prompt.
+/// This installation's identity with the Orbit backend. The credential lives in Orbit's single login-keychain item
+/// (see OrbitKeychain), next to the sign-in session; the installation ID is not secret. OrbitKeychain reads the keychain at
+/// most once per launch, so the task and device-command pollers, which call read() every few seconds, never prompt again.
 @MainActor struct DeviceVault {
-    /// Per account: the credential, or nil once a read found nothing or was refused. Absent means not read yet in this launch.
-    private static var memory: [String: String?] = [:]
     let account: String
-    private var query: [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "com.orbit.macos.device", kSecAttrAccount as String: account, kSecUseDataProtectionKeychain as String: false]
-    }
-    func read() -> String? {
-        if let known = Self.memory[account] { return known }
-        var request = query; request[kSecReturnData as String] = true; request[kSecMatchLimit as String] = kSecMatchLimitOne
-        var result: CFTypeRef?
-        let value = SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess ? (result as? Data).flatMap { String(data: $0, encoding: .utf8) } : nil
-        Self.memory[account] = .some(value)
-        return value
-    }
+    private var key: String { "device:" + account }
+    /// The credential, or nil when none is stored or the keychain refused this launch.
+    func read() -> String? { (try? OrbitKeychain.shared.value(key)) ?? nil }
     /// Keeps the credential in memory even if the keychain refuses the write, so this launch keeps working without asking again.
-    @discardableResult func save(_ credential: String) -> Bool {
-        Self.memory[account] = .some(credential)
-        let value = Data(credential.utf8)
-        var status = SecItemUpdate(query as CFDictionary, [kSecValueData as String: value] as CFDictionary)
-        if status == errSecItemNotFound { var item = query; item[kSecValueData as String] = value; item[kSecAttrLabel as String] = "Orbit device credential"; status = SecItemAdd(item as CFDictionary, nil) }
-        return status == errSecSuccess
-    }
-    func delete() { Self.memory[account] = .some(nil); SecItemDelete(query as CFDictionary) }
+    @discardableResult func save(_ credential: String) -> Bool { OrbitKeychain.shared.set(key, credential) == errSecSuccess }
+    func delete() { OrbitKeychain.shared.set(key, nil) }
 }
 enum DeviceIdentity {
     private static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("com.orbit.macos", isDirectory: true) }

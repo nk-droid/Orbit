@@ -8,7 +8,7 @@ Orbit has React web and native SwiftUI macOS clients on the MacBook Air, and a K
 
 The same Orbit account works on web, Android, and macOS. Orbit welcomes new users and asks name, then email, then a manually entered password with Orbit on the left and one question at a time on the right. Use **Already use Orbit? Sign in** for an existing account. Open Firebase’s verification email and return to **I’ve verified my email**. Verified accounts first see integration onboarding on a new device. Complete it or choose Set up later to open the main assistant; saved completion/defer skips it on later launches. Microphone permission is requested only when you start voice. Use **Forgot password?** for a reset link or the overflow menu → **Sign out** to change accounts.
 
-Sessions are restored on future launches. The Mac uses its own login-keychain item for the refresh token, avoiding the Apple SDK’s Keychain Sharing requirement in this local build. End users need no Firebase developer credentials or Google/Slack connection for voice. See [the onboarding guide](onboarding.md) for platform differences and release requirements.
+Sessions are restored on future launches. The Mac keeps the refresh token in its own login-keychain item, avoiding the Apple SDK’s Keychain Sharing requirement in this local build. End users need no Firebase developer credentials or Google/Slack connection for voice. See [the onboarding guide](onboarding.md) for platform differences and release requirements.
 
 ## Firebase setup
 
@@ -79,6 +79,8 @@ The development build uses the registered App Check debug provider with fresh li
 macOS ties Screen Recording, Microphone and keychain access to the app's code signature. By default `run-macos.sh` signs ad hoc, which gives every build a new signature. System Settings can still show Orbit switched on while macOS refuses it; the system log says `Failed to match existing code requirement for subject com.orbit.macos`.
 
 **Fix it once, until the next build:** quit Orbit. In System Settings → Privacy & Security → Screen & System Audio Recording, select Orbit and remove it with **−**. Do the same under Microphone if voice stops working. Then open Orbit, ask to see your screen, allow it when macOS asks, and reopen Orbit if macOS says so.
+
+**Keychain password prompt after a build:** Orbit keeps its sign-in session and device credential in one login-keychain item (`com.orbit.macos.secrets`), read once per launch, so an ad-hoc build asks for your Mac password once. Choose **Always Allow** so the rest of that launch doesn't ask again. The first launch after updating moves the two items older builds used (`com.orbit.macos.firebase-auth`, `com.orbit.macos.device`) into the new one and deletes them, so that launch can still ask for each. A stable signature (below) stops the prompt altogether.
 
 **Keep permissions across builds:** give the build a stable signature.
 
