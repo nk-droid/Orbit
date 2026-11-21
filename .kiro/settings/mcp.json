@@ -1,11 +1,24 @@
 {
   "mcpServers": {
+    "firebase": {
+      "command": "npx",
+      "args": ["-y", "firebase-tools@15.37.0", "mcp", "--only", "auth,developerknowledge"],
+      "disabled": false,
+      "autoApprove": [
+        "firebase_get_environment", "firebase_get_project", "firebase_list_apps", "firebase_list_projects",
+        "firebase_get_sdk_config", "firebase_get_security_rules", "firebase_validate_security_rules", "firebase_read_resources",
+        "developerknowledge_search_documents", "developerknowledge_answer_query", "developerknowledge_get_documents"
+      ]
+    },
+    "orbit-diagnostics": {
+      "command": "python3",
+      "args": ["scripts/orbit_diagnostics_mcp.py"],
+      "disabled": false,
+      "autoApprove": ["check_demo_readiness", "get_client_capabilities", "get_verification_report"]
+    },
     "playwright": {
       "command": "npx",
-      "args": [
-        "-y",
-        "@playwright/mcp@latest"
-      ],
+      "args": ["-y", "@playwright/mcp@latest"],
       "disabled": false
     }
   }

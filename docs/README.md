@@ -17,6 +17,7 @@ All shell commands in these guides run from the repository root unless a guide s
 | --- | --- |
 | [How Orbit works](architecture/flows.md) | Mermaid system overview, request flows, privacy boundaries, and source-code entry points |
 | [Backend API](architecture/api.md) | Authentication, endpoints, ownership, and request/response contracts |
+| [MCP roles](architecture/mcp.md) | Development-agent MCP servers (Firebase, Orbit diagnostics, Playwright) versus the backend's application MCP integrations |
 | [Shared interface](architecture/interface.md) | Visual language, layout, fonts, and differences across web, Android, and macOS |
 | [Device time and UTC storage](architecture/timekeeping.md) | Device timezones, scheduling, conversions, daylight saving, and storage |
 

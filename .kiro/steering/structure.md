@@ -25,6 +25,8 @@ frontends/web/scripts/check-*.mjs       Node + jsdom checks, one per feature (ch
 scripts/regression.py                   Affected suites, --privacy, evidence reports in .cache/regression-evidence/
 scripts/check-tool-parity.py            Web/Kotlin/Swift tool declaration parity
 scripts/check-screen-boundary.py        Static screen privacy boundary on all three clients
+scripts/orbit_diagnostics_mcp.py        Read-only dev MCP server: demo readiness, client capabilities, verification report
+.kiro/skills/                           Firebase agent skills (AI Logic, Auth, basics), copied from firebase/agent-skills
 
 frontends/android/app/src/main/kotlin/com/orbit/app/
   OrbitRuntime.kt    Process-wide coordinator (voice, wake, background service, screen, Chrome)
