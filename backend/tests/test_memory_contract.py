@@ -45,7 +45,7 @@ def test_memory_contract(client):
     mac.post(f"/api/conversations/{conversation['id']}/pause")
     out["extractionNext"] = mac.get("/api/conversations/extraction/next").json()
     out["claim"] = mac.post(f"/api/conversations/{conversation['id']}/extraction/claim").json()
-    out["learned"] = mac.post("/api/memory/learned", json={"conversationId": conversation["id"], "claimId": out["claim"]["claimId"], "operations": [
+    out["learned"] = mac.post("/api/memory/learned", json={"conversationId": conversation["id"], "claimId": out["claim"]["claimId"], "inference": {"source": "on_device", "model": "gemini-nano"}, "operations": [
         {"op": "add", "text": "I wake up at 6 am.", "kind": "routine", "category": "routine", "evidence": "I usually wake up at 6 am"},
         {"op": "add", "text": "My PIN is 1234.", "kind": "fact", "category": "fact", "evidence": "My PIN is 1234"}]}).json()
     out["notice"] = phone.get("/api/memory/learned/notice").json()

@@ -34,18 +34,24 @@ SINKS = {
         ("logging", r"\bconsole\.\w+"),
         ("browser storage", r"\b(sessionStorage|indexedDB|caches\.open)\b"),
         ("cloud or sync module", rf"from\s+'(\.\.?/)+(lib/)?({CLOUD_MODULES})'"),
+        ("hybrid runner", r"hybrid-task|hybrid-firebase|runHybrid"),
+        ("inference mode other than ONLY_ON_DEVICE", r"PREFER_ON_DEVICE|PREFER_IN_CLOUD|ONLY_IN_CLOUD"),
     ],
     "android": [
         ("network client", r"HttpURLConnection|openConnection|OkHttp|Retrofit|\bSocket\(|\bURL\("),
         ("logging", r"\bLog\.[vdiwe]\(|\bprintln\(|printStackTrace"),
         ("persistent text storage", r"\.putString(Set)?\(|openFileOutput|\.writeText\("),
         ("cloud or sync client", r"\b(MemoryStore|ConversationLog|MemoryModel|LiveSession|sendFunctionResponse|BackendClient|TaskStore|WorkspaceStore|FirebaseFirestore|FirebaseDatabase)\b"),
+        ("hybrid runner", r"\bHybridTask\b|\bOnDeviceConfig\b"),
+        ("inference mode other than ONLY_ON_DEVICE", r"PREFER_ON_DEVICE|PREFER_IN_CLOUD|ONLY_IN_CLOUD"),
     ],
     "macos": [
         ("network client", r"\bURLSession\b|\bURLRequest\b|NWConnection|\bdataTask\("),
         ("logging", r"\bprint\(|\bNSLog\(|\bos_log\(|\bLogger\(|\bdebugPrint\(|\bdump\("),
         ("file write", r"\.write\(to:|createFile\(atPath"),
         ("cloud or sync client", r"\b(MemoryStore|ConversationLog|VoiceSession|LiveSession|sendContent|sendFunctionResponses|TaskStore|WorkspaceStore)\b"),
+        ("hybrid runner", r"\bHybridTask\b|\bHybridModel\b|\bgeminiModel\(|\bgenerativeModel\("),
+        ("inference mode other than ONLY_ON_DEVICE", r"preferOnDevice|preferInCloud|onlyInCloud"),
     ],
 }
 # Reviewed exceptions: (file suffix, exact text that must appear on the line, how many times it may appear).
@@ -152,9 +158,9 @@ def consumer_findings(client, files, read):
 def self_test():
     """Every rule must catch a known leak, or the real run below proves nothing."""
     bad = {
-        "web": "fetch('/api/x', { body: answer })\nconsole.log(answer)\nimport { MemoryStore } from './memory'\nlocalStorage.setItem('last', answer)",
-        "android": 'Log.d("orbit", answer)\nval c = URL(u).openConnection()\nprefs.edit().putString("last", answer).apply()\nmemory: MemoryStore',
-        "macos": 'print(answer)\nURLSession.shared.dataTask(with: request)\nUserDefaults.standard.set(answer, forKey: "x")\nVoiceSession.shared',
+        "web": "fetch('/api/x', { body: answer })\nconsole.log(answer)\nimport { MemoryStore } from './memory'\nlocalStorage.setItem('last', answer)\nimport { runHybrid } from './hybrid-task'\nmode: InferenceMode.PREFER_ON_DEVICE",
+        "android": 'Log.d("orbit", answer)\nval c = URL(u).openConnection()\nprefs.edit().putString("last", answer).apply()\nmemory: MemoryStore\nHybridTask.run(answer)\nInferenceMode.PREFER_ON_DEVICE',
+        "macos": 'print(answer)\nURLSession.shared.dataTask(with: request)\nUserDefaults.standard.set(answer, forKey: "x")\nVoiceSession.shared\nHybridTask.run(answer)\nlet m = ai.generativeModel(modelName: "x")\nlet mode = HybridMode.preferOnDevice',
     }
     for client, snippet in bad.items():
         found = sink_findings(client, f"self-test.{client}", snippet)

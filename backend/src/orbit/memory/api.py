@@ -203,6 +203,18 @@ def forget_all(owner: Owner, device: CurrentDevice, response: Response):
         return {"forgotten": len(ids), "learnedRemoved": removed}
 
 # ----- automatic learning (extraction jobs) ----------------------------------------------------------------------
+@conversations.get("/{conversation_id}/peek")
+def peek(conversation_id: str, owner: Owner, device: CurrentDevice, response: Response):
+    """The last few turns of a continuable conversation, so the continue card can show what it was about. Read-only:
+    takes no lease and starts nothing. The text stays on the asking device (hybrid-inference spec, requirement 6.1)."""
+    private(response)
+    with transaction() as db:
+        require_on(db, owner.uid)
+        row = load_conversation(db, owner.uid, conversation_id)
+        if row["status"] not in ("active", "paused") or row["continue_until"] <= stamp(): raise problem(409, "not_continuable", "That conversation can no longer be continued.")
+        items = [item for item in turns(db, owner.uid, conversation_id, device.id) if item["role"] in ("user", "orbit")][-12:]
+        return {"turns": [{"role": item["role"], "text": item["text"][:300]} for item in items]}
+
 @conversations.get("/extraction/next")
 def next_extraction(owner: Owner, device: CurrentDevice, response: Response):
     private(response)
@@ -382,10 +394,16 @@ class LearnedOp(BaseModel):
     evidence: str = Field(min_length=1, max_length=1000)
     id: str | None = Field(default=None, max_length=64)
 
+class LearnedInference(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["on_device", "in_cloud"]
+    model: str = Field(default="", max_length=80)
 class LearnedBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     conversationId: str = Field(max_length=64)
     claimId: str = Field(max_length=64)
+    # Where the client's model ran. Recorded for transparency only: every check below is the same for both sources.
+    inference: LearnedInference | None = None
     operations: list[LearnedOp] = Field(default_factory=list, max_length=20)
 
 @memory.post("/learned")
@@ -418,12 +436,13 @@ def learned(body: LearnedBody, owner: Owner, device: CurrentDevice, response: Re
             if op.op == "update":
                 version = db.execute("SELECT COALESCE(MAX(version),0)+1 FROM memory_versions WHERE uid=? AND memory_id=?", (owner.uid, op.id)).fetchone()[0]
                 db.execute("INSERT INTO memory_versions VALUES (?,?,?,?,?,?)", (owner.uid, op.id, version, seal(text), "learned", now))
-                db.execute("UPDATE memories SET text_enc=?, kind=?, category=?, updated_at=?, source_conversation=?, noticed=0 WHERE uid=? AND id=?", (seal(text), op.kind, op.category, now, body.conversationId, owner.uid, op.id))
+                db.execute("UPDATE memories SET text_enc=?, kind=?, category=?, updated_at=?, source_conversation=?, noticed=0, source_inference=? WHERE uid=? AND id=?", (seal(text), op.kind, op.category, now, body.conversationId, body.inference.source if body.inference else None, owner.uid, op.id))
                 saved.append(memory_view(load_memory(db, owner.uid, op.id)))
             else:
                 try: memory_id = insert_memory(db, owner.uid, device.id, text, op.kind, "learned", "active", body.conversationId, op.category, noticed=False)
                 except Exception: dropped += 1; continue
                 db.execute("UPDATE memory_versions SET changed_by='learned' WHERE uid=? AND memory_id=?", (owner.uid, memory_id))
+                if body.inference: db.execute("UPDATE memories SET source_inference=? WHERE uid=? AND id=?", (body.inference.source, owner.uid, memory_id))
                 saved.append(memory_view(load_memory(db, owner.uid, memory_id)))
         db.execute("UPDATE conversations SET extraction='done', claim_id=NULL, claim_device=NULL, claim_until=NULL, extracted_user_turns=? WHERE uid=? AND id=?",
                    (user_turn_count(db, owner.uid, body.conversationId), owner.uid, body.conversationId))

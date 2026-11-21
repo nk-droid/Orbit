@@ -198,7 +198,8 @@
           "source": {
             "by": "learned",
             "conversationId": "id-3",
-            "device": "id-6"
+            "device": "id-6",
+            "inference": "on_device"
           },
           "status": "active",
           "text": "I wake up at 6 am.",
@@ -220,7 +221,8 @@
             "by": "learned",
             "conversationId": "id-3",
             "device": "id-6",
-            "deviceName": "Mac (Studio)"
+            "deviceName": "Mac (Studio)",
+            "inference": "on_device"
           },
           "status": "active",
           "text": "I wake up at 6 am.",
@@ -238,7 +240,8 @@
             "by": "suggest",
             "conversationId": null,
             "device": "id-4",
-            "deviceName": "Android Pixel"
+            "deviceName": "Android Pixel",
+            "inference": null
           },
           "status": "suggested",
           "text": "I like beach hotels.",
@@ -256,7 +259,8 @@
             "by": "assistant",
             "conversationId": "id-3",
             "device": "id-4",
-            "deviceName": "Android Pixel"
+            "deviceName": "Android Pixel",
+            "inference": null
           },
           "status": "active",
           "text": "I'm vegetarian.",
@@ -291,7 +295,8 @@
           "source": {
             "by": "learned",
             "conversationId": "id-3",
-            "device": "id-6"
+            "device": "id-6",
+            "inference": "on_device"
           },
           "status": "active",
           "text": "I wake up at 6 am.",
@@ -311,7 +316,8 @@
         "source": {
           "by": "assistant",
           "conversationId": "id-3",
-          "device": "id-4"
+          "device": "id-4",
+          "inference": null
         },
         "status": "active",
         "text": "I'm vegetarian.",
@@ -333,7 +339,8 @@
           "source": {
             "by": "assistant",
             "conversationId": "id-3",
-            "device": "id-4"
+            "device": "id-4",
+            "inference": null
           },
           "status": "active",
           "text": "I'm vegetarian.",
@@ -365,7 +372,8 @@
         "source": {
           "by": "suggest",
           "conversationId": null,
-          "device": "id-4"
+          "device": "id-4",
+          "inference": null
         },
         "status": "suggested",
         "text": "I like beach hotels.",

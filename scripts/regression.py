@@ -49,6 +49,7 @@ WEB_CHECKS = {
     "workspace": ["workspace", "google"], "google": ["google", "workspace", "cards"], "maps": ["google"], "location": ["google"], "workspace-intents": ["google", "workspace"], "google-contract": ["google"], "WorkspaceCard": ["workspace", "google"], "live-voice": ["assistant", "screen-canary"], "live-audio": ["audio"], "firebase": ["assistant", "nano", "screen-canary"],
     "setup": ["setup", "onboarding"], "Onboarding": ["onboarding"], "AccountGate": ["account-journey"], "account": ["account-journey"],
     "device-time": ["time"], "chart": ["charts", "cards"], "screen": ["screen", "screen-canary"], "nano": ["nano", "screen-canary"], "local-speaker": ["screen", "screen-canary"], "App.tsx": ["onboarding", "account-journey", "workflows", "card-layout", "card-controls"],
+    "hybrid": ["hybrid", "memory"], "HybridActions": ["hybrid"], "offline-capture": ["hybrid"], "memory-extract": ["hybrid", "memory"], "GoogleCards": ["hybrid", "google"],
     "workflow": ["workflows"], "Workflow": ["workflows"], "card-deck": ["cards", "card-controls"], "card-layout": ["card-layout", "card-controls"], "tasks": ["tasks", "tasks-properties", "cards", "card-controls"], "device": ["tasks", "device-commands"], "device-commands": ["device-commands"], "memory": ["memory", "screen-canary"], "memory-tool": ["memory"], "memory-contract": ["memory"], "conversation": ["google", "memory", "screen-canary"], "MemoryCards": ["memory"], "MemorySettings": ["memory"], "device-tool": ["device-commands"], "task-tool": ["tasks", "cards"], "task-contract": ["tasks"], "task-transitions": ["tasks"], "stage-harness": ["card-layout"], "ChartCard": ["charts", "card-controls"],
 }
 SWIFT_CHECKS = [
@@ -66,7 +67,10 @@ SWIFT_CHECKS = [
     ("google", ["frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),
     ("device-commands", ["frontends/macos/Orbit/Features/Devices/DeviceCommandModel.swift", "scripts/check-device-commands.swift"]),
     ("memory", ["frontends/macos/Orbit/Features/Memory/MemoryModel.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-memory.swift"]),
+    ("hybrid", ["frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-hybrid.swift"]),
 ]
+# Real Apple Foundation Models runs of hybrid tasks (memory learning JSON, card summary); skipped when Apple Intelligence isn't ready.
+HYBRID_LOCAL_CHECK = ["frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Hybrid/HybridLocalSchema.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-hybrid-local.swift"]
 # Real Apple Foundation Models run on a generated image; needs macOS 26 with Apple Intelligence, so it runs only in --privacy.
 LOCAL_VISION_CHECK = ["frontends/macos/Orbit/Features/Screen/ScreenPolicy.swift", "frontends/macos/Orbit/Features/Screen/LocalVision.swift", "scripts/check-local-vision.swift"]
 LOCAL_MODEL_UNAVAILABLE = re.compile(r"requires macOS 26|Apple Intelligence|does not support Apple|still preparing|on-device model is unavailable", re.I)
@@ -331,6 +335,7 @@ WEB_NOTES = {
     "nano": "real Firebase AI browser SDK on its on-device path with a fake Chrome Prompt API; network blocked",
     "screen-canary": "canary tokens from a synthetic screen through LiveVoice, Nano, ConversationLog and MemoryStore with a fake Live socket, Prompt API and backend; every cloud, log, storage and memory sink scanned",
     "screen": "consent and late-result rules with fake capture and a fake local model",
+    "hybrid": "real Firebase AI browser SDK with a fake Chrome Prompt API and a fake cloud endpoint: routing, fallback, source labels, offline capture, rewrites",
     "auth": "Firebase Auth emulator",
 }
 WEB_REAL = [
@@ -383,6 +388,7 @@ def macos_suite():
     ok = run("macos · swift build", ["swift", "build", "--package-path", ".", "--cache-path", ".build/cache", "--configuration", "debug"], ROOT / "frontends/macos", timeout=1500, kind="build", suite="macos", note="debug build of the app target")
     for name, sources in SWIFT_CHECKS:
         ok = swift_check(name, sources) and ok
+    ok = swift_check("hybrid-local", HYBRID_LOCAL_CHECK, kind="real", note="Apple Foundation Models on this Mac running memory learning and a card summary with synthetic input; no cloud model", skip_if=LOCAL_MODEL_UNAVAILABLE) and ok
     skip("macos · check-local-vision", "real Apple on-device model; runs in --privacy (the privacy-on-save hook)", "real", "macos")
     return ok
 

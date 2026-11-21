@@ -259,6 +259,48 @@ def test_blocked_categories_are_never_learned_even_when_the_user_said_them(phone
     ]}).json()
     assert result == {"saved": [], "dropped": 4}
 
+# ----- hybrid inference: where learning ran is recorded, never trusted ------------------------------------------
+LEARNING_CASE = ("I just moved to Pune last week", "Book a table for Friday", "I usually run at 6 am before work")
+LEARNING_OPS = [
+    {"op": "add", "text": "I live in Pune.", "kind": "place", "category": "place", "evidence": "I just moved to Pune"},
+    {"op": "add", "text": "I run at 6 am.", "kind": "routine", "category": "routine", "evidence": "I usually run at 6 am before work"},
+    {"op": "add", "text": "My PIN is 1234.", "kind": "fact", "category": "fact", "evidence": "My PIN is 1234"},
+    {"op": "add", "text": "I have high blood pressure.", "kind": "fact", "category": "fact", "evidence": "Book a table for Friday"},
+]
+
+@pytest.mark.parametrize("inference", [None, {"source": "on_device", "model": "gemini-nano"}, {"source": "in_cloud", "model": "gemini-3.8-flash"}])
+def test_learned_facts_record_where_they_were_learned_and_get_the_same_checks(phone, inference):
+    conversation_id = learning_ready(phone, *LEARNING_CASE)
+    job = claimed(phone, conversation_id)
+    body = {"conversationId": conversation_id, "claimId": job["claimId"], "operations": LEARNING_OPS, **({"inference": inference} if inference else {})}
+    result = phone.post("/api/memory/learned", json=body).json()
+    assert [item["text"] for item in result["saved"]] == ["I live in Pune.", "I run at 6 am."] and result["dropped"] == 2
+    expected = inference["source"] if inference else None
+    assert [item["source"]["inference"] for item in result["saved"]] == [expected, expected]
+    assert {item["source"]["inference"] for item in memories(phone, filter="learned")} == {expected}
+
+def test_learned_inference_must_be_a_known_source(phone):
+    conversation_id = learning_ready(phone, *LEARNING_CASE)
+    job = claimed(phone, conversation_id)
+    bad = phone.post("/api/memory/learned", json={"conversationId": conversation_id, "claimId": job["claimId"], "operations": [], "inference": {"source": "trusted"}})
+    assert bad.status_code == 422
+
+def test_peek_returns_recent_turns_without_taking_the_conversation(phone, mac):
+    turn_on(phone)
+    conversation_id = started(phone)["conversation"]["id"]
+    Speaker(phone, conversation_id).say(("user", "Plan Saturday's hike with Sam"), ("orbit", "Sure, which trail?"))
+    peek = mac.get(f"/api/conversations/{conversation_id}/peek")
+    assert peek.status_code == 200 and peek.json()["turns"] == [{"role": "user", "text": "Plan Saturday's hike with Sam"}, {"role": "orbit", "text": "Sure, which trail?"}]
+    assert phone.get("/api/conversations/current").json()["conversation"]["leaseHere"] is True
+
+def test_peek_is_owner_only(client, phone):
+    turn_on(phone)
+    conversation_id = started(phone)["conversation"]["id"]
+    Speaker(phone, conversation_id).say(("user", "Plan Saturday's hike"))
+    stranger = Device(client, user="mallory", platform="web", name="Chrome")
+    turn_on(stranger)
+    assert stranger.get(f"/api/conversations/{conversation_id}/peek").status_code == 404
+
 def test_only_one_device_can_claim_and_a_stale_claim_is_refused(phone, mac, clock):
     conversation_id = learning_ready(phone, "I work at Acme", "I like jazz", "I have a cat called Miso")
     job = claimed(phone, conversation_id)

@@ -56,6 +56,9 @@ def _prepare():
     """Creates the memory tables if missing (cheap: IF NOT EXISTS)."""
     with tasks_store.database() as db:
         db.executescript(SCHEMA)
+        # Hybrid inference: which model produced a learned fact (on_device or in_cloud). Added after the first release.
+        if "source_inference" not in {row[1] for row in db.execute("PRAGMA table_info(memories)")}:
+            db.execute("ALTER TABLE memories ADD COLUMN source_inference TEXT")
 
 @contextmanager
 def database():
@@ -82,7 +85,7 @@ def require_on(db, uid: str):
 
 def memory_view(row, text: str | None = None) -> dict:
     return {"id": row["id"], "text": text if text is not None else unseal(row["text_enc"]), "kind": row["kind"], "category": row["category"],
-            "pinned": bool(row["pinned"]), "status": row["status"], "source": {"by": row["source_by"], "device": row["source_device"], "conversationId": row["source_conversation"]},
+            "pinned": bool(row["pinned"]), "status": row["status"], "source": {"by": row["source_by"], "device": row["source_device"], "conversationId": row["source_conversation"], "inference": row["source_inference"] if "source_inference" in row.keys() else None},
             "label": CONFIG["statusLabels"].get(row["source_by"], ""), "createdAt": row["created_at"], "updatedAt": row["updated_at"], "lastUsedAt": row["last_used_at"]}
 
 def active_memories(db, uid: str) -> list[dict]:

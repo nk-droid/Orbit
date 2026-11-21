@@ -43,6 +43,9 @@
       "task": [
         "awaiting_approval",
         "needs_attention"
+      ],
+      "reminder_draft": [
+        "draft"
       ]
     },
     "reasons": {

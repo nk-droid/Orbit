@@ -1,0 +1,22 @@
+{
+  "description": "Routing vectors for the hybrid task runner (.kiro/specs/hybrid-inference). Every client must return the same route.",
+  "vectors": [
+    { "name": "web local ready, short", "task": "memory_learning", "platform": "web", "localReady": true, "chars": 2000, "fallback": true, "route": "local" },
+    { "name": "web local ready, over budget", "task": "memory_learning", "platform": "web", "localReady": true, "chars": 80000, "fallback": true, "route": "cloud" },
+    { "name": "web no local model", "task": "memory_learning", "platform": "web", "localReady": false, "chars": 2000, "fallback": true, "route": "cloud" },
+    { "name": "web no local model, fallback off", "task": "memory_learning", "platform": "web", "localReady": false, "chars": 2000, "fallback": false, "route": "refuse" },
+    { "name": "web over budget, fallback off", "task": "card_summary", "platform": "web", "localReady": true, "chars": 20000, "fallback": false, "route": "refuse" },
+    { "name": "web local ready, fallback off", "task": "card_summary", "platform": "web", "localReady": true, "chars": 500, "fallback": false, "route": "local" },
+    { "name": "macos local ready", "task": "draft_rewrite", "platform": "macos", "localReady": true, "chars": 1200, "fallback": true, "route": "local" },
+    { "name": "macos no Apple Intelligence", "task": "draft_rewrite", "platform": "macos", "localReady": false, "chars": 1200, "fallback": true, "route": "cloud" },
+    { "name": "android has no local model for any task", "task": "card_summary", "platform": "android", "localReady": true, "chars": 500, "fallback": true, "route": "cloud" },
+    { "name": "android fallback off", "task": "continue_title", "platform": "android", "localReady": false, "chars": 500, "fallback": false, "route": "refuse" },
+    { "name": "offline reminder is local only", "task": "offline_reminder", "platform": "web", "localReady": false, "chars": 40, "fallback": true, "route": "refuse" },
+    { "name": "offline reminder with a local model", "task": "offline_reminder", "platform": "macos", "localReady": true, "chars": 40, "fallback": true, "route": "local" },
+    { "name": "offline reminder isn't offered on android", "task": "offline_reminder", "platform": "android", "localReady": true, "chars": 40, "fallback": true, "route": "refuse" },
+    { "name": "offline reminder over budget", "task": "offline_reminder", "platform": "web", "localReady": true, "chars": 900, "fallback": true, "route": "refuse" },
+    { "name": "exactly at budget stays local", "task": "continue_title", "platform": "web", "localReady": true, "chars": 4000, "fallback": true, "route": "local" },
+    { "name": "one over budget goes to cloud", "task": "continue_title", "platform": "web", "localReady": true, "chars": 4001, "fallback": true, "route": "cloud" },
+    { "name": "unknown task", "task": "screen_awareness", "platform": "web", "localReady": true, "chars": 10, "fallback": true, "route": "refuse" }
+  ]
+}
