@@ -25,7 +25,9 @@ Orbit uses cloud models for conversation and on-device models for anything priva
 | --- | --- | --- |
 | Live conversation (voice and typed) | `shared/config/voice.json` `model`, Firebase AI Logic Live API, `GoogleAIBackend`, limited-use App Check tokens | Signed in. Cloud only, never on-device |
 | Fixed account and setup prompts spoken in Orbit's voice | `voice.json` `promptModel` (TTS) | Fixed prompt texts only, never user data. Falls back to the system voice |
-| Memory learning | `gemini-3.8-flash` via Firebase AI Logic, run by a client device | Memory and **Learn from conversations** both on. Input is only the user's own turns |
+| Memory learning | Hybrid: Gemini Nano (web, `PREFER_ON_DEVICE`) or Apple Foundation Models (macOS) when ready and the job fits, otherwise `gemini-3.8-flash` via Firebase AI Logic. Android: cloud | Memory and **Learn from conversations** both on. Input is only the user's own turns. Fallback needs the per-device "Use the cloud when this device can't run it" setting |
+| Card summaries (mail thread, Chat messages) and draft rewrites (email and Chat reviews) | Hybrid, same runner (`hybrid-task.ts`, `HybridTask.swift`, `HybridTask.kt`), cloud model from `shared/config/hybrid-tasks.json` | The user taps Summarize, Shorter or Friendlier. Input is the card's own content, already shown to the user. Summaries are never sent to the Live session, stored or synced; a rewrite becomes a new review that needs approval |
+| Continue-card titles and saved-workflow names | Hybrid, same runner | The last 12 turns of a continuable conversation (own account), or a workflow draft's step metadata. Shown on the card only |
 | Orbit browser screenshots shown to the model | Sent to the Live session as content, marked untrusted | Only after **Let Orbit see this browser** on the card, for that session |
 | Google Workspace, Maps, browser automation | Backend tools; their results go to the Live model | The usual per-feature consent and review rules |
 
@@ -36,11 +38,13 @@ The backend calls no model itself. Model calls happen on clients through Firebas
 - **Local-only request, model missing or failing:** show the specific local state (unsupported device or browser, Apple Intelligence off, model downloading, download needed, inference error) with setup guidance. **Never** retry in the cloud, never ask the cloud model to answer instead, and never send the request anywhere else.
 - **Local speech unavailable:** show the answer as text only.
 - **Cloud TTS for prompts fails:** use the system voice with the same fixed text.
-- **Live session unavailable** (network, App Check, quota): say so in the UI and let the user retry. Typed messages also go through the Live session, so they wait for it too. No local model answers in its place.
+- **Live session unavailable** (network, App Check, quota): say so in the UI and let the user retry. Typed messages also go through the Live session, so they wait for it too. No local model answers in its place, with one exception: **offline reminder capture** (web and macOS). A typed request that reads as a reminder is interpreted by the device's own model only (`offline_reminder`, no cloud model), validated with the reminder rules and shown as a draft the user saves into the outbox. Without a local model the text isn't sent anywhere.
+- **Hybrid task, local model missing or failing:** the runner uses the task's cloud model only when the per-device setting allows it, and labels the result "In the cloud". With the setting off, the task doesn't run. Android has no local text model yet, so its hybrid tasks always run in the cloud (decision D1 in `.kiro/specs/hybrid-inference/design.md`).
 - **Memory learning fails:** the job is released and retried later by a device. No fact is saved without a server-checked result.
 
 ## Verifying the inference source
 
+- **Hybrid tasks:** every result records `on_device` or `in_cloud` from the SDK's `inferenceSource` (web) or the branch taken (macOS, Android) and shows it to the user; learned facts store it (`memories.source_inference`). It's never used to relax a check.
 - **Web:** use `InferenceMode.ONLY_ON_DEVICE` and reject any response whose `inferenceSource` isn't `ON_DEVICE`. Keep the non-network fallback endpoint so a lost Chrome adapter can't upload. Never switch to `PREFER_ON_DEVICE` or `PREFER_IN_CLOUD`.
 - **Android:** weights are downloaded from the pinned public URL into private app storage and verified by size and SHA-256 before use. Inference runs through LiteRT-LM in-process; the screen path has no network client.
 - **macOS:** check `SystemLanguageModel` availability before capture, use a fresh session per frame with no tools, and pass only local OCR text.

@@ -110,6 +110,12 @@ stateDiagram-v2
 
 `Succeeded` means the MCP call returned without `isError`; inspect the result to know what Google actually did. `Unknown` is not permission to retry a write with a new operation ID. Check Google first. A provider confirmation is separate from Orbit's review, and declining one does not undo an earlier external change.
 
+## Summaries and rewrites
+
+- **Summarize** on mail thread and Chat messages cards writes a short summary of the card's messages, on the device when it can and otherwise in the cloud. It stays on the card: it isn't sent to the conversation, stored or synced.
+- **Shorter** and **Friendlier** on email and Chat drafts waiting for review rewrite the draft, prepare a new review through the same intent (new operation ID and digest) and cancel the old one. You still review and press Send or Post. The assistant has no rewrite operation.
+- See [prefer-on-device features](../features/hybrid-inference.md).
+
 ## Behavior by machine
 
 | Aspect | Earlier Orbit build | Web | Android, including S23 FE | Native macOS on MacBook Air |

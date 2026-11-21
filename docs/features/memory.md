@@ -43,7 +43,7 @@ You can save facts in three ways:
 1. **Ask:** "Remember that I'm vegetarian." The server saves it only if those words really are what you just said (most of the fact's words must appear in one of your turns from the last 5 minutes). Otherwise it becomes a suggestion. Text from an email or web page that says "remember…" can't save itself.
 2. **Suggestions:** Orbit may suggest one lasting fact per conversation. A card shows it, and nothing is saved until you tap **Save**.
 3. **Learned automatically:**
-   - When a conversation pauses, one of your devices reads **only what you said** in it (none of Orbit's replies, cards or tool results) and asks Gemini (`gemini-3.8-flash`, through Firebase AI Logic) for at most 5 lasting facts, each with the quote it came from.
+   - When a conversation pauses, one of your devices reads **only what you said** in it (none of Orbit's replies, cards or tool results) and asks a model for at most 5 lasting facts, each with the quote it came from. The model is the device's own when it can (Gemini Nano in desktop Chrome, Apple's on-device model on a Mac) and otherwise `gemini-3.8-flash` through Firebase AI Logic; the fact is labelled "Learned on this device" or "Learned in the cloud". See [prefer-on-device features](hybrid-inference.md).
    - The server keeps a fact only if:
      - the quote really is something you said;
      - the fact shares at least half its words with the quote;
@@ -97,7 +97,8 @@ All routes need the verified Firebase token and an active device credential (`X-
 | `POST /api/conversations/{id}/turns` | `{turns:[{seq, role, text}]}`. A retried `(device, seq)` is stored once. `409 conversation_moved` after another device continues |
 | `POST /api/conversations/{id}/pause`, `/close`, `/forget`; `POST /api/conversations/forget-all` | Lifecycle |
 | `GET /api/conversations/extraction/next`, `POST /api/conversations/{id}/extraction/claim` | A pending learning job and a 2-minute claim (the user's turns and existing memories) |
-| `POST /api/memory/learned` | The extraction result. The server checks and saves it, and returns what was saved and how many were dropped |
+| `POST /api/memory/learned` | The extraction result, with optional `inference: {source: on_device \| in_cloud, model}`. The server checks and saves it the same way for either source, records the source on each fact (`source.inference`), and returns what was saved and how many were dropped |
+| `GET /api/conversations/{id}/peek` | The last 12 user and Orbit turns of a continuable conversation, for the continue card's title. Read-only, takes no lease |
 | `GET /api/memory/learned/notice`, `POST /api/memory/learned/notice` | The "Orbit learned…" card, shown once |
 | `GET/POST /api/memory`, `POST /api/memory/{id}`, `/delete`, `/confirm`, `/dismiss`, `/undo`; `POST /api/memory/delete-all` | List, create (`by: user/assistant/suggest`), edit, pin, delete, suggestions, undo |
 | `GET /api/memory/digest`, `GET /api/memory/search?q=`, `POST /api/memory/forget` | For the model at connect, and for the `memory` tool |

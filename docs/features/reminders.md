@@ -82,6 +82,10 @@ Operations have stable UUIDs, so retrying after a lost response does not duplica
 
 Closing the app preserves the outbox. Signing out warns if any pending changes would be discarded. Synced records stay in the account. Local caches are private files/app storage, not an encrypted offline vault; do not use a shared OS/browser profile for private reminders. Use one active browser tab for reminder editing in this version; simultaneous tab edits share browser storage and are not yet coordinated by a cross-tab transactional store.
 
+## Offline capture
+
+While Orbit can't connect, typing a reminder request ("remind me to call Mum at 6") on web or macOS is read by the device's own model only, checked with the usual time rules, and shown as a **Reminder draft** card. **Save** queues it in the outbox; the card says it will sync when Orbit reconnects. Without an on-device model nothing is sent. Android doesn't offer this yet. See [prefer-on-device features](hybrid-inference.md).
+
 ## Backend and configuration
 
 The backend verifies Firebase ID-token signatures, project, identity, time claims, and verified email. Every SQL query and operation is scoped to that verified UID. No reminder request can supply an owner. Titles are plain data, never executable instructions. Live tools get structured results and must not claim a successful server write or enabled alerts without that result.

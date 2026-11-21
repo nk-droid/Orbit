@@ -30,6 +30,8 @@ Rules the backend enforces on assistant edits:
 - Private values can't flow into cards, device steps or assistant steps.
 - A URL template keeps its scheme and host. Only a placeholder at the very start of the URL can supply a site, and it must be one of the workflow's sites. All other values are percent-encoded.
 
+The draft card also offers **Suggest a name**: a name and one-line description written from the step descriptions, on the device when it can and otherwise in the cloud. You edit them before **Use this name**, which applies them as a card edit. See [prefer-on-device features](hybrid-inference.md).
+
 ## Running
 
 Say "run <name>". The run card shows what it is waiting for:
