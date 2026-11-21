@@ -8,9 +8,9 @@
       "matcher": "(backend/(src|tests)/.*\\.py|backend/pyproject\\.toml|frontends/web/(src|scripts|public)/.*\\.(ts|tsx|mjs|js|css)|shared/(config|fixtures|schemas)/.*\\.json)$",
       "action": {
         "type": "command",
-        "command": "python3 scripts/regression.py --hook-save",
-        "timeout": 300
-      }
+        "command": "python3 scripts/regression.py --hook-save"
+      },
+      "timeout": 300
     }
   ]
 }

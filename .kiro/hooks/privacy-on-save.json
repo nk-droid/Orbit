@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Screen privacy checks on save",
+      "trigger": "PostFileSave",
+      "description": "After saving screen-awareness code (or code that could carry screen data to the cloud or memory), runs the static screen boundary check for all clients plus the saved client's screen checks: web test:screen, test:nano and the screen canary check; Android ScreenPolicyTest; macOS check-screen-policy and the real on-device check-local-vision. Records evidence in .cache/regression-evidence/.",
+      "matcher": "(frontends/web/src/lib/(screen-[\\w-]+|nano-vision|local-speaker|live-voice|conversation|memory)\\.ts|frontends/web/src/app/ScreenAwareness\\.tsx|frontends/web/scripts/check-(screen|nano)[\\w-]*\\.mjs|frontends/android/app/src/main/kotlin/com/orbit/app/(Screen\\w*|LocalScreenModel|LocalSpeaker)\\.kt|frontends/android/app/src/test/kotlin/com/orbit/app/ScreenPolicyTest\\.kt|frontends/macos/Orbit/Features/Screen/\\w+\\.swift|scripts/check-(screen-policy|local-vision)\\.swift|scripts/check-screen-boundary\\.py|shared/config/screen-awareness\\.json|shared/fixtures/screen-consent\\.json)$",
+      "action": {
+        "type": "command",
+        "command": "python3 scripts/regression.py --privacy"
+      },
+      "timeout": 900
+    }
+  ]
+}

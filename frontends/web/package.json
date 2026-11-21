@@ -21,6 +21,7 @@
     "test:screen": "node scripts/check-screen.mjs",
     "test:charts": "node scripts/check-chart-render.mjs",
     "test:nano": "node scripts/check-nano.mjs",
+    "test:screen-canary": "node scripts/check-screen-canary.mjs",
     "test:browser-session": "node scripts/check-browser-session.mjs",
     "test:workflows": "node scripts/check-workflows.mjs",
     "test:card-controls": "node scripts/check-card-controls.mjs",

@@ -21,7 +21,10 @@ frontends/web/src/
                      live-audio, reminders, workspace, setup, task-cards, chart-data, device-time,
                      browser-actions, screen-awareness, screen-policy, nano-vision, account
 frontends/web/public/orbit-capture.js   AudioWorklet that produces 16 kHz PCM
-frontends/web/scripts/check-*.mjs       Node + jsdom checks, one per feature
+frontends/web/scripts/check-*.mjs       Node + jsdom checks, one per feature (check-screen-canary.mjs: screen data never leaves the device)
+scripts/regression.py                   Affected suites, --privacy, evidence reports in .cache/regression-evidence/
+scripts/check-tool-parity.py            Web/Kotlin/Swift tool declaration parity
+scripts/check-screen-boundary.py        Static screen privacy boundary on all three clients
 
 frontends/android/app/src/main/kotlin/com/orbit/app/
   OrbitRuntime.kt    Process-wide coordinator (voice, wake, background service, screen, Chrome)

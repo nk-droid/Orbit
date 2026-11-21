@@ -174,7 +174,9 @@ swiftc -parse-as-library frontends/macos/Orbit/Features/Screen/ScreenPolicy.swif
 .cache/check-local-vision
 ```
 
-Web checks: `cd frontends/web && npm run test:nano && npm run test:screen && npm run test:assistant`. The Nano adapter check uses no real screen, accounts, or network inference. Android policy checks run through the existing Gradle `testDebugUnitTest` task.
+Web checks: `cd frontends/web && npm run test:nano && npm run test:screen && npm run test:screen-canary && npm run test:assistant`. The Nano adapter check uses no real screen, accounts, or network inference. Android policy checks run through the existing Gradle `testDebugUnitTest` task.
+
+The screen canary check (`test:screen-canary`) and the static boundary check (`python3 scripts/check-screen-boundary.py`, all three clients) show that a synthetic question, image and answer never reach the cloud conversation, a log, browser storage or synced memory. `python3 scripts/regression.py --privacy` runs every screen check, and the `privacy-on-save` hook runs it when screen code changes. See [regression checks](../getting-started/running.md#screen-privacy-checks) for what each one covers and its limits.
 
 ## Primary references and model revisions
 

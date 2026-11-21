@@ -156,7 +156,8 @@ Use one backend process. A native app's browser callback must reach the same bac
 
 | Suite | What it runs |
 | --- | --- |
-| backend | pytest, plus the real Playwright test when browser automation files changed |
+| backend | pytest with fakes (`-m "not playwright"`), then the real Playwright tests (`-m playwright`) with `--real` or when browser automation files changed |
+| contracts | `scripts/check-tool-parity.py` and `scripts/check-screen-boundary.py`: static checks across all three clients, under a second |
 | web | TypeScript, then every `test:*` script. `test:auth` runs only when `VITE_FIREBASE_AUTH_EMULATOR_URL` is set |
 | android | Gradle unit tests and Kotlin compile |
 | macos | `swift build` and the Swift check scripts |
@@ -165,12 +166,36 @@ Use one backend process. A native app's browser callback must reach the same bac
 python3 scripts/regression.py            # suites whose files changed since their last passing run
 python3 scripts/regression.py --all      # everything
 python3 scripts/regression.py --suite web
-python3 scripts/regression.py --real     # include the real Playwright MCP test
+python3 scripts/regression.py --real     # include the real Playwright and real-backend checks
+python3 scripts/regression.py --privacy  # screen privacy checks on every client (see below)
 ```
 
-A suite that passed is skipped until its files change again. The state is kept in `.cache/regression-state.json`. Two Kiro hooks in `.kiro/hooks/` run the script automatically:
+A suite that passed is skipped until its files change again. The state is kept in `.cache/regression-state.json`. Four Kiro hooks in `.kiro/hooks/` run checks automatically:
 
 | Hook | When it runs | What it runs |
 | --- | --- | --- |
 | `regression-on-save` | After saving a backend, web or shared contract file | A fast, targeted run: the backend suite, or TypeScript plus the matching web checks |
-| `regression-on-stop` | When an agent run finishes | Every affected suite, including the native builds |
+| `privacy-on-save` | After saving screen-awareness code, or web code that could carry screen data to the cloud or memory (`live-voice`, `conversation`, `memory`) | `regression.py --privacy` for the saved client: the static screen boundary for all clients, then web `test:screen`, `test:nano` and `test:screen-canary`; Android `ScreenPolicyTest`; macOS `check-screen-policy` and the real on-device `check-local-vision` (recorded as skipped when Apple Intelligence isn't ready) |
+| `tool-contract-parity` | After saving a shared tool config or a file that declares a Live tool or its enums | `check-tool-parity.py` |
+| `regression-on-stop` | When an agent run finishes | Every affected suite, including the native builds, with an evidence report |
+
+### Screen privacy checks
+
+- **`test:screen-canary`** (web) runs the real `LiveVoice`, `ScreenAwareness`, `NanoVision` with the Firebase AI browser SDK, `ConversationLog` and `MemoryStore` together, with a fake Live socket, Prompt API, picker and backend. It plants unique tokens in the question typed on the screen card, the image and the local answer, then scans every sink: Live messages and tool responses, `fetch`, XHR, WebSocket, beacons, console output, browser storage, the conversation log, cards, memory uploads and the learning model's input. Tokens are searched raw, URL-encoded, JSON-escaped and inside base64. Positive controls fail the check if a sink isn't actually wired (ordinary typed text must reach memory) or if the tokens never reached the local model.
+- **`check-screen-boundary.py`** (all clients, static) fails when screen code uses a network client (other than the pinned Android model download), a logger, a cloud or memory client, or storage for private values; when the screen tool's result references the answer, question or frame; or when code outside the screen modules reads a screen member that isn't on its reviewed list.
+- Both checks were verified by planting leaks (a status result carrying the answer, a `console.info` of the answer, an Android `Log.d`, a Swift `print`, a tool result `put("last", answer)`, `screen.answer` read from `MainActivity` and `live-voice.ts`); each one was caught.
+- **Limits:** the canary check is web-only, because the native screen classes need Android and macOS frameworks that don't run in a unit test. Native clients get the static boundary check, `ScreenPolicyTest` and `check-screen-policy`.
+
+### Tool contract parity
+
+`check-tool-parity.py` parses the declarations in `firebase.ts`, `VoiceViewModel.kt` and the Swift tool files, resolves each tool name and enum to its real values (a literal, a constant in the client's source, or a field in `shared/config`) and compares tools, parameter names, types, nesting, nullability, required fields and enum values, plus the `browse_web` and `workflows` model-field allowlists. An expression it can't resolve fails the check with the entry to add in the script, so nothing is skipped silently. `--dump` prints the parsed declarations.
+
+### Evidence reports
+
+Every run except `--hook-save` writes `.cache/regression-evidence/<time>-<mode>-<commit>.json` (the last 50 are kept); full runs, including the Stop hook, also write `latest.json` and `latest.md`. A report records:
+
+- the commit, branch, the uncommitted files and a fingerprint of their contents, so results are tied to the exact tree;
+- each command with its exit code, duration, the lines that show success or failure, and test counts where the runner reports them (pytest counts and skip reasons, Gradle JUnit totals, or a note when Gradle reused an earlier result instead of running the tests);
+- every skipped check and why (unchanged since its last pass, not requested, no Auth emulator, not on macOS, local model unavailable);
+- the kind of each check: **static**, **mocked** (fakes at the edges), **real** (a real external component on this machine, named in the note) or **build**;
+- what no automated run covers, such as real Gemini Live, real Firebase Auth, real Google APIs and physical devices.

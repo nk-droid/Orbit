@@ -4,12 +4,12 @@
     {
       "name": "Regression suites when the agent finishes",
       "trigger": "Stop",
-      "description": "When an agent run completes, runs every suite (backend, web, Android, macOS) whose files changed since that suite's last passing run, and reports failures.",
+      "description": "When an agent run completes, runs every suite (backend, contracts, web, Android, macOS) whose files changed since that suite's last passing run, and reports failures. Writes an evidence report to .cache/regression-evidence/latest.md and latest.json: the commit and working-tree fingerprint, every command with its result, duration and test counts, every skipped check with its reason, whether each check was mocked, a real integration, a build or static, and what no automated run covers.",
       "action": {
         "type": "command",
-        "command": "python3 scripts/regression.py",
-        "timeout": 1800
-      }
+        "command": "python3 scripts/regression.py"
+      },
+      "timeout": 1800
     }
   ]
 }

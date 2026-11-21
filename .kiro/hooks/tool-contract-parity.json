@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Tool contract parity on save",
+      "trigger": "PostFileSave",
+      "description": "After saving a shared tool config or a file that declares a Live tool (web firebase.ts, Android VoiceViewModel.kt and models, Swift tool and model files), parses the web, Kotlin and Swift declarations, resolves enums from shared/config and reports any difference in tools, parameter names, types, nullability, required fields, enum values or model-field allowlists.",
+      "matcher": "(shared/config/[\\w-]+\\.json|frontends/web/src/lib/(firebase|browser-session|workflows)\\.ts|frontends/android/app/src/main/kotlin/com/orbit/app/(VoiceViewModel|\\w+Model|ChromeRequest|TaskCardStore|DeviceCommands|SetupStore)\\.kt|frontends/macos/Orbit/Features/[\\w/]+/(\\w+(Store|Tool|Model)|ChromeActions|ChromeRequest|ScreenAwareness)\\.swift|scripts/check-tool-parity\\.py)$",
+      "action": {
+        "type": "command",
+        "command": "python3 scripts/check-tool-parity.py"
+      },
+      "timeout": 60
+    }
+  ]
+}
