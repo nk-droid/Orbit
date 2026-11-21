@@ -114,7 +114,7 @@ struct WorkflowRunCardView: View {
             let min = waiting["min"] as? Int ?? 0, max = waiting["max"] as? Int ?? items.count
             Button("Continue with \(form.picked.count)") { store.choose(runId, waiting["path"] as? String ?? "", form.picked.sorted()); form.picked = [] }.controlSize(.small).disabled(store.busy || form.picked.count < min || form.picked.count > max)
         } else if reason == "needs_guidance" {
-            Text("Orbit couldn’t find exactly one \(waiting["role"] ?? "") named “\(waiting["name"] ?? "")” (\(waiting["candidates"] ?? 0) found). Tell Orbit which one to use, or skip.").font(OrbitTypography.body(12))
+            Text(verbatim: "Orbit couldn’t find exactly one \(waiting["role"] as? String ?? "") named “\(waiting["name"] as? String ?? "")” (\((waiting["candidates"] as? NSNumber)?.intValue ?? 0) found). Tell Orbit which one to use, or skip.").font(OrbitTypography.body(12))
         }
     }
 }

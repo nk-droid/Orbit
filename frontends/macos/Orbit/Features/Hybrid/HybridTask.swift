@@ -67,7 +67,7 @@ import SwiftUI
     private static func inCloud(_ model: HybridTaskModel, _ name: String, prompt: String, instruction: String, cloud: String, tokens: Int, schema: Schema?, validate: @escaping (Any) -> Bool) async throws -> Result {
         try VoiceSession.configureFirebase()
         let generator = FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).generativeModel(modelName: cloud,
-            generationConfig: GenerationConfig(temperature: 0, maxOutputTokens: tokens, responseMIMEType: schema == nil ? nil : "application/json", responseSchema: schema),
+            generationConfig: GenerationConfig(maxOutputTokens: tokens, responseMIMEType: schema == nil ? nil : "application/json", responseSchema: schema),
             systemInstruction: ModelContent(role: "system", parts: [TextPart(instruction)]))
         let response = try await generator.generateContent(prompt)
         guard let value = model.check(name, response.text ?? "", validate: validate) else {

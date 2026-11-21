@@ -37,7 +37,7 @@ object HybridTask {
         val modelName = cloudModel ?: configured?.takeIf { it != "job" } ?: throw Failure("unsupported", "No cloud model is set for this task.")
         val tokens = task["maxOutputTokens"]?.jsonPrimitive?.intOrNull ?: 256
         val model = FirebaseAI.getInstance(FirebaseApp.getInstance(), GenerativeBackend.googleAI(), true).generativeModel(modelName,
-            generationConfig = generationConfig { temperature = 0f; maxOutputTokens = tokens; if (schema != null) { responseMimeType = "application/json"; responseSchema = schema } },
+            generationConfig = generationConfig { maxOutputTokens = tokens; if (schema != null) { responseMimeType = "application/json"; responseSchema = schema } },
             systemInstruction = content { text(instruction ?: task["instruction"]?.jsonPrimitive?.contentOrNull.orEmpty()) })
         val reply = try { model.generateContent(prompt) } catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled } catch (failure: Exception) { throw Failure("failed", failure.message ?: "The model couldn’t finish this. Try again.") }
         val value = HybridTaskModel.check(name, reply.text.orEmpty(), validate) ?: throw Failure("invalid_output", "The model’s answer wasn’t usable. Nothing was changed.")

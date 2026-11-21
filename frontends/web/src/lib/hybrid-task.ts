@@ -78,7 +78,7 @@ async function firebaseGenerate(mode: HybridMode, prompt: string, params: Genera
   const model = getGenerativeModel(getAI(hybridApp(), { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), {
     mode: mode === 'prefer_on_device' ? InferenceMode.PREFER_ON_DEVICE : mode === 'only_on_device' ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD,
     inCloudParams: { model: params.cloudModel, systemInstruction: params.instruction,
-      generationConfig: { temperature: 0, maxOutputTokens: params.maxOutputTokens, ...(json ? { responseMimeType: 'application/json', responseSchema: params.schema } : {}) } },
+      generationConfig: { maxOutputTokens: params.maxOutputTokens, ...(json ? { responseMimeType: 'application/json', responseSchema: params.schema } : {}) } },
     onDeviceParams: {
       createOptions: { ...textOnly, initialPrompts: [{ role: 'system', content: [{ type: 'text', value: params.instruction }] }] },
       // Chrome's Prompt API takes a plain JSON Schema object.
