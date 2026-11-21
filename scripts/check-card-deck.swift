@@ -22,7 +22,7 @@ import Foundation
         default: return deck.expireUndo()
         }
     }
-    static func expected(_ value: [String: Any]) -> DeckResult { DeckResult(result: value["result"] as! String, evicted: value["evicted"] as? [String] ?? [], closed: value["closed"] as? Int ?? 0, remaining: value["remaining"] as? Int ?? 0) }
+    static func expected(_ value: [String: Any]) -> DeckResult { DeckResult(result: value["result"] as! String, closed: value["closed"] as? Int ?? 0, remaining: value["remaining"] as? Int ?? 0) }
     static func check(_ label: String, _ deck: CardDeck, _ state: [String: Any]) {
         let cards = state["cards"] as! [[String: Any]]
         precondition(cards.map { $0["id"] as! String } == deck.items.map(\.id), "\(label) cards")
@@ -50,7 +50,7 @@ import Foundation
         for vector in fixture["attention"] as! [[String: Any]] {
             precondition(CardRules.needsAttention(rules, kind: vector["kind"] as! String, status: vector["status"] as? String, submitted: vector["submitted"] as? Bool ?? false) == vector["expect"] as! Bool, "\(vector)")
         }
-        // Seeded random property: one maximized card at most, attention cards never evicted or model-closed, exact undo, bounded deck.
+        // Seeded random property: one maximized card at most, no card closed by an add, attention cards never model-closed, exact undo, generated cards capped.
         var generator = SplitMix(seed: 20261119)
         for _ in 0..<300 {
             var deck = CardDeck()
@@ -75,9 +75,9 @@ import Foundation
                 case 8: result = deck.undo(by: who)
                 default: result = Bool.random(using: &generator) ? deck.minimizeAll() : deck.restoreAll()
                 }
-                precondition(result.evicted.allSatisfy { !attention.contains($0) }, "attention cards are never evicted")
+                if op < 4 { precondition(before.allSatisfy { b in deck.items.contains { $0.id == b.id } }, "adding a card never closes another") }
                 precondition(deck.maximized == nil || deck.items.contains { $0.id == deck.maximized })
-                precondition(deck.items.count <= 16 || deck.items.allSatisfy { $0.attention || $0.trusted }, "the deck stays bounded")
+                precondition(deck.items.filter { !$0.trusted }.count <= 16, "generated cards stop at the hard cap")
             }
         }
         print("ORBIT_CARD_DECK_CHECK success: Swift replay of \(sequences.count) shared deck sequences, attention vectors and 300 seeded random runs passed.")

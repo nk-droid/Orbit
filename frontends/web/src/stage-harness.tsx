@@ -1,5 +1,5 @@
 // Development harness for scripts/check-card-layout-browser.mjs: the real stage, orb and cards without sign-in.
-// Query: ?cards=N&attention=2,5 . It writes measured boxes to document.documentElement.dataset.result.
+// Query: ?cards=N&attention=2,5&drag=1 (drag=1 drags the oldest card's header 200 px toward the center and 60 px down). It writes measured boxes to document.documentElement.dataset.result.
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react'
 import { createRoot } from 'react-dom/client'
 import TaskCards from './app/TaskCards'
@@ -30,9 +30,23 @@ function Harness() {
     }
     const timer = setTimeout(() => {
       const box = (el: Element) => { const r = el.getBoundingClientRect(), s = element.getBoundingClientRect(); return { x: Math.round(r.left - s.left), y: Math.round(r.top - s.top), w: Math.round(r.width), h: Math.round(r.height) } }
-      const slots = [...document.querySelectorAll('.task-card-slot')].filter(el => !(el as HTMLElement).hidden).map(el => ({ title: el.querySelector('h2')?.textContent ?? '', covered: el.classList.contains('is-covered'), z: Number((el as HTMLElement).style.zIndex), rect: box(el) }))
+      const slots = [...document.querySelectorAll('.task-card-slot')].filter(el => !(el as HTMLElement).hidden).map(el => ({ title: el.querySelector('h2')?.textContent ?? '', z: Number((el as HTMLElement).style.zIndex), rect: box(el) }))
       const orb = box(document.querySelector('.orbit-orb-anchor')!)
-      document.documentElement.dataset.result = JSON.stringify({ stage: { w: element.clientWidth, h: element.clientHeight }, orb, slots, count: store.snapshot().length, scrollW: document.documentElement.scrollWidth, viewW: innerWidth })
+      const result: Record<string, unknown> = { stage: { w: element.clientWidth, h: element.clientHeight }, orb, slots, count: store.snapshot().length, scrollW: document.documentElement.scrollWidth, viewW: innerWidth }
+      const first = document.querySelector<HTMLElement>(`[data-slot-for="${CSS.escape(store.snapshot()[0]?.id ?? '')}"]`)
+      if (params.has('drag') && first) {
+        const handle = first.querySelector('header h2')!, start = handle.getBoundingClientRect(), before = box(first)
+        const dx = before.x + before.w / 2 < element.clientWidth / 2 ? 200 : -200, dy = 60
+        const fire = (type: string, x: number, y: number) => handle.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y }))
+        fire('pointerdown', start.left + 4, start.top + 4)
+        for (let n = 1; n <= 5; n++) fire('pointermove', start.left + 4 + dx * n / 5, start.top + 4 + dy * n / 5)
+        fire('pointerup', start.left + 4 + dx, start.top + 4 + dy)
+        setTimeout(() => {
+          const moved = store.layoutState().placements.find(p => p.id === store.snapshot()[0].id)
+          result.drag = { before, after: box(first), expected: { x: before.x + dx, y: before.y + dy }, moved: moved?.moved, top: moved?.z === Math.max(...store.layoutState().placements.map(p => p.z)) }
+          document.documentElement.dataset.result = JSON.stringify(result)
+        }, 300)
+      } else document.documentElement.dataset.result = JSON.stringify(result)
     }, 1400)
     return () => { observer.disconnect(); clearTimeout(timer) }
   }, [store])

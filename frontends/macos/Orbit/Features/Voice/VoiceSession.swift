@@ -104,6 +104,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                         let ids = cancellation.ids ?? []; cancelled.formUnion(ids)
                         if let browserCallID, ids.contains(browserCallID) { ChromeActions.shared.cancelQueued() }
                     case .toolCall(let request):
+                        #if DEBUG
+                        if ProcessInfo.processInfo.environment["ORBIT_DEBUG_TOOLS"] != nil { print("ORBIT_TOOL_BATCH \(request.functionCalls?.count ?? 0) call(s)") }
+                        #endif
                         self.waiting = true; self.refresh()
                         var responses: [FunctionResponsePart] = []
                         var images: [(Data, String)] = []
@@ -139,6 +142,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                                 if let mime = image["mimeType"] as? String, mime.hasPrefix("image/"), let data = (image["data"] as? String).flatMap({ Data(base64Encoded: $0) }) { images.append((data, mime)) }
                             }
                             if current == self.generation { self.onToolResult?(call.name, args, output) }
+                            #if DEBUG
+                            if ProcessInfo.processInfo.environment["ORBIT_DEBUG_TOOLS"] != nil { print("ORBIT_TOOL \(call.name) status=\(output["status"] ?? "-") error=\(output["error"] ?? "-")") }
+                            #endif
                             if current == self.generation, ["google_maps", "google_workspace"].contains(call.name) { let shown = (output["kind"] as? String) ?? ((output["card"] as? [String: Any])?["kind"] as? String) ?? ((output["action"] as? [String: Any])?["tool"] as? String) ?? ""; if !shown.isEmpty { self.onCardShown?(shown.replacingOccurrences(of: "_", with: " ")) } }
                             let json = try JSONDecoder().decode(JSONObject.self, from: JSONSerialization.data(withJSONObject: output))
                             let result = FunctionResponsePart(name: call.name, response: json, functionId: call.functionId)
@@ -169,7 +175,6 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                     case .goingAwayNotice:
                         // With memory on, reconnect with the resumption handle so the conversation carries on (design §5.7).
                         if self.memoryOn?() == true { self.reconnect(current) } else { self.fail("The session ended. Type or tap Orbit to continue.", expected: current) }
-                    default: break
                     }
                 }
                 self?.fail("The connection ended. Type or tap Orbit to reconnect.", expected: current)
@@ -340,23 +345,26 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     }
 
     #if DEBUG
-    static func checkTypedInput(showCard: Bool = false, showChart: Bool = false, sustained: Bool = false) async throws -> Int {
+    static func checkTypedInput(showCard: Bool = false, showChart: Bool = false, sustained: Bool = false, manyCharts: Int = 0) async throws -> Int {
         let controller = VoiceSession(); controller.mutePlayback = true
         defer { controller.stop() }
         let cards = TaskCardStore()
-        let prompt = showChart ? "Generate an illustrative bar chart of daily steps for Monday, Tuesday, and Wednesday using values 3200, 4800, and 4100. Use show_task_card kind=chart with dataKind=illustrative and unit=steps, then briefly confirm. Do not use any other tools." : sustained ? "Count slowly and clearly from one to twenty. Say every number. End by saying the single word finished. Do not use any tools." : showCard ? "Show a checklist card for preparing a short presentation, with exactly two steps. Use show_task_card, then briefly confirm." : "What is two plus two? Answer in one short sentence."
-        controller.sendText(prompt, cards: showCard || showChart ? cards : nil)
-        for _ in 0..<(sustained ? 800 : 400) {
+        let prompt = manyCharts > 0 ? "Show me \(manyCharts) different illustrative graphs at once about my week: steps, sleep, water, coffee, screen time, focus hours, mood, workouts, reading minutes and commute time. Show them all now."
+            : showChart ? "Generate an illustrative bar chart of daily steps for Monday, Tuesday, and Wednesday using values 3200, 4800, and 4100. Use show_task_card kind=chart with dataKind=illustrative and unit=steps, then briefly confirm. Do not use any other tools." : sustained ? "Count slowly and clearly from one to twenty. Say every number. End by saying the single word finished. Do not use any tools." : showCard ? "Show a checklist card for preparing a short presentation, with exactly two steps. Use show_task_card, then briefly confirm." : "What is two plus two? Answer in one short sentence."
+        controller.sendText(prompt, cards: showCard || showChart || manyCharts > 0 ? cards : nil)
+        for _ in 0..<(sustained ? 800 : manyCharts > 0 ? 1500 : 400) {
             try await Task.sleep(for: .milliseconds(100))
             if let error = controller.error { throw SetupError.message(error) }
             guard !controller.micOn, controller.audio?.capturesMicrophone != true else { throw SetupError.message("Typed input unexpectedly started microphone capture.") }
             if controller.phase == "standby", controller.receivedBytes > 0, !controller.reply.isEmpty {
                 if showCard && !cards.cards.contains(where: { $0.kind == "checklist" && $0.items.count == 2 }) { throw SetupError.message("No valid checklist card was displayed.") }
                 if showChart && !cards.cards.contains(where: { $0.kind == "chart" && $0.chart?.type == "bar" && $0.chart?.dataKind == "illustrative" && $0.chart?.series.first?.values == [3200, 4800, 4100] }) { throw SetupError.message("The generated chart was not displayed with the requested data.") }
+                if manyCharts > 0 && cards.cards.filter({ $0.kind == "chart" }).count != manyCharts { if cards.cards.isEmpty { continue }; throw SetupError.message("\(cards.cards.filter { $0.kind == "chart" }.count) charts were shown for \(manyCharts) requested. Reply: \(controller.reply)") }
                 if sustained && (!controller.reply.lowercased().contains("finished") || controller.receivedBytes < 48_000) { throw SetupError.message("The sustained reply ended before its expected final word.") }
                 return controller.receivedBytes
             }
         }
+        if manyCharts > 0 { throw SetupError.message("Timed out with \(cards.cards.filter { $0.kind == "chart" }.count) of \(manyCharts) charts; phase \(controller.phase); reply: \(controller.reply)") }
         throw SetupError.message("Typed input did not finish with transcript and audio.")
     }
 

@@ -26,7 +26,7 @@ flowchart TD
     Validate -->|"Invalid or forged fields"| Reject["Reject the payload"]
     Reminders["Authenticated reminder result and local saved reminder"] --> ReminderCard["Project a trusted reminder card with owned ID and revision"]
     Google["Authenticated Google connection or action result"] --> GoogleCard["Project a trusted account/task card and registered UI controls"]
-    Presentation --> Deck["Current workspace deck; at most eight cards"]
+    Presentation --> Deck["Current workspace deck; no automatic closing"]
     ReminderCard --> Deck
     GoogleCard --> Deck
     Deck --> Visible["Visible cards"]
@@ -67,7 +67,7 @@ Every card header has **Maximize**, **Minimize** and **Close**. Spec: `.kiro/spe
 
 **Cards that need you.** A card needs attention when its task waits on you: a pending Google review, a browser approval, an unsaved workflow draft, a workflow run waiting for you or paused, a reminder conflict, or (web only) an unopened Chrome request. These cards are never evicted when the deck is full and are never closed by Close all or by the assistant. They show **Needs you** in the header and count on the shelf.
 
-**Deck size.** Eight cards are kept. A new card closes the oldest card that doesn't need you ("Older cards were closed"). At sixteen, new generated notes, checklists and charts are refused until some cards are closed; trusted cards still appear.
+**Deck size.** No card is ever closed automatically. Older cards stay open behind newer ones until you close them, or you ask Orbit to close them. At sixteen cards, new generated notes, checklists and charts are refused until some cards are closed. Trusted cards, such as reminders, Google results and approvals, still appear.
 
 **Voice and text.** The `manage_cards` tool (`shared/config/card-tool.json`) lets Orbit list, minimize, restore, maximize, unmaximize, close, minimize all, restore all, close all and undo. It sees only opaque card IDs, kinds, titles, views and the needs-attention flag, never card contents. It can minimize a card that needs you but can't close it (`needs_user`), and `undo` reverses only closes the assistant made. Say "close the checklist", "make the chart bigger", "minimize everything" or "clear all cards".
 
@@ -81,13 +81,24 @@ Cards are presentation in the current account's workspace. The deck is not a sav
 Cards share one stage with the orb (spec: `.kiro/specs/card-layout/`). New cards pop out of the Orbit logo into a slot, and minimized or closed cards shrink back into it. Slots come from `shared/config/card-layout.json`; the reference model is `scripts/generate-card-layout-fixture.py`, replayed by `card-layout.ts`, `CardLayout.kt` and `CardLayout.swift`.
 | Class | Window | Orb | Slots (fill order) |
 | --- | --- | --- | --- |
-| XL3 | width 1280+ and height 760+ | Centered, never shrinks | right-middle, left-middle, right-upper, left-upper, right-lower, left-lower |
+| XL3 | width 1280+ and height 760+ | Centered, never shrinks | right-upper, left-upper, right-lower, left-lower (two big cards per side) |
 | L2 | width 900+ | Centered; 180 in a window narrower than 960 | right-upper, left-upper, right-lower, left-lower |
 | L1 | height under 520 and room for two cards beside the orb | Centered | right, left |
 | M | width 600–899, including a portrait tablet | Horizontally centered near the top | Two columns below the orb |
 | S | width under 600 | Docked at the top, 76 size; reply on one line beside it | One full-width slot |
-Cards are never placed over the orb zone. When all slots are taken, a new card lands on the stack whose top card is oldest and does not need the user, and the cards under it show as header strips (up to 3, 4 on S). Selecting a strip raises that card. The newest card is always on top. While a card is maximized, the orb docks at the top center. Reduced motion replaces the pop with a short fade. The deck still holds at most 8 cards, so at most 8 are placed. Layout is session-only and cards cannot be dragged.
-Web keeps covered cards mounted. Android and macOS render covered cards as strips, so a covered card's local view state (such as a scroll position) resets when it is raised.
+Cards pop out of the orb's center and travel to the far left and right edges of the screen: on XL3, L2 and L1 the left column starts 24 px from the left edge and the right column ends 24 px from the right edge, leaving the space around the orb clear. Every card is an independent, full card; cards never attach to each other or collapse into header strips.
+
+- **Full screen:** when every slot is taken, a new card goes to the slot whose front card is calmest (doesn't need the user), then oldest. It is offset 40 px per level toward the orb and down (up near the bottom), and is never placed over the orb zone. On S (phones), where there is no room beside the card, each later card starts 40 px lower and is that much shorter (at most half the slot), so every earlier card's header stays visible.
+- **Front card:** pressing anywhere on a card brings it to the front without moving it. The newest card is on top until another card is pressed or dragged.
+- **Dragging:** on web and macOS, drag a card by its header (not its buttons) to put it anywhere on the stage. On release it stays at that spot, comes to the front and gives up its slot, so the next new card can use the slot. A dragged card is kept inside the stage when the window shrinks, and keeps its spot across layout classes. It may be dropped over the orb, since the user chose that spot. Positions are session-only, and minimizing or closing a card forgets them.
+- **Maximize:** while a card is maximized, the orb docks at the top center and dragging is off. Reduced motion replaces the pop with a short fade.
+
+Cards are sized so that exactly four (two per side) fit on XL3 and L2 without overlapping: width is 34% of the window, up to 560, and limited by the space beside the orb; height is 45% of the window on XL3 (up to 560) and 44% on L2 (up to 520). The fifth card is the first to overlay an older one. Every placed card stays open.
+
+Platform gaps:
+- Android uses the same layout model (cascade, press to raise) but has no drag gesture yet. `TaskCardStore.move` exists so the store stays in step with the other clients.
+- There is no keyboard alternative for dragging on any client. Cards are always placed automatically, so dragging is optional.
+
 ## Presentation contract and extension points
 
 `shared/config/card-tool.json` defines `show_task_card`. Its request contract is in `shared/schemas/task-card.schema.json`: `kind` (`note`, `checklist`, or `chart`), a plain-text `title` up to 120 Unicode code points, a `body` up to 1,200, and up to twelve checklist strings of at most 200 code points each. A checklist requires items; notes and graphs have no checklist items. A chart requires the bounded declarative `chart` object described in [graphs](graphs.md). Whitespace-only text, extra fields, and malformed types are rejected before a card is added. Successful tool results say `displayed`, `localOnly: true`, and `externalActionExecuted: false`.

@@ -2,7 +2,6 @@ package com.orbit.app
 
 /** Pure card-deck rules (spec: .kiro/specs/card-controls/design.md §6), replayed from shared/fixtures/card-deck.json. */
 object CardRules {
-    const val SOFT_MAX = 8
     const val HARD_MAX = 16
     const val UNDO_SECONDS = 8L
 
@@ -19,12 +18,12 @@ object CardRules {
 }
 
 enum class CloseBy { User, Model }
-data class DeckResult(val result: String, val evicted: List<String> = emptyList(), val closed: Int = 0, val remaining: Int = 0)
+data class DeckResult(val result: String, val closed: Int = 0, val remaining: Int = 0)
 data class DeckCard(val id: String, val attention: Boolean, val trusted: Boolean, val minimized: Boolean = false)
 data class DeckUndo(val by: CloseBy, val entries: List<Pair<DeckCard, Int>>, val maximized: String?)
 
 /** The deck order and views; [T] payloads live in the store and are looked up by id. */
-class CardDeck(val softMax: Int = CardRules.SOFT_MAX, val hardMax: Int = CardRules.HARD_MAX) {
+class CardDeck(val hardMax: Int = CardRules.HARD_MAX) {
     var items: List<DeckCard> = emptyList(); private set
     var maximized: String? = null; private set
     val suppressed = mutableSetOf<String>()
@@ -43,12 +42,8 @@ class CardDeck(val softMax: Int = CardRules.SOFT_MAX, val hardMax: Int = CardRul
         suppressed.remove(next.id)
         undoEntry = null // a new card changes positions, so an older close can't be undone
         items = items + next.copy(minimized = false)
-        val evicted = mutableListOf<String>()
-        while (items.size > softMax) {
-            val victim = items.dropLast(1).firstOrNull { !it.attention && it.id != maximized } ?: break
-            items = items - victim; evicted += victim.id
-        }
-        return DeckResult("added", evicted)
+        // No card is ever closed automatically: older cards stay on the stage behind newer ones until the user closes them.
+        return DeckResult("added")
     }
     fun minimize(id: String): DeckResult {
         val at = index(id); if (at < 0) return DeckResult("not_found")

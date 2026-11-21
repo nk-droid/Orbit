@@ -3,7 +3,7 @@ import definition from '../../../../shared/config/card-tool.json'
 /** Pure card-deck rules (spec: .kiro/specs/card-controls/design.md §6), replayed from shared/fixtures/card-deck.json. */
 const settings = definition.manageCards
 export type CloseBy = 'user' | 'model'
-export interface DeckResult { result: string; evicted?: string[]; closed?: number; remaining?: number }
+export interface DeckResult { result: string; closed?: number; remaining?: number }
 export interface DeckAdapter<T> { id(card: T): string; attention(card: T): boolean; trusted(card: T): boolean; minimized(card: T): boolean; withMinimized(card: T, value: boolean): T }
 
 /** Whether a card's underlying task waits on the user. Computed from trusted client state only. */
@@ -20,7 +20,7 @@ export class CardDeck<T> {
   maximized: string | null = null
   suppressed = new Set<string>()
   undoEntry: { by: CloseBy; entries: { card: T; index: number }[]; maximized: string | null } | null = null
-  constructor(private card: DeckAdapter<T>, readonly softMax = settings.softMax, readonly hardMax = settings.hardMax) {}
+  constructor(private card: DeckAdapter<T>, readonly hardMax = settings.hardMax) {}
   private index(id: string) { return this.items.findIndex(item => this.card.id(item) === id) }
 
   add(next: T, explicit = false): DeckResult {
@@ -35,13 +35,8 @@ export class CardDeck<T> {
     this.suppressed.delete(id)
     this.undoEntry = null // a new card changes positions, so an older close can't be undone
     this.items.push(this.card.withMinimized(next, false))
-    const evicted: string[] = []
-    while (this.items.length > this.softMax) {
-      const victim = this.items.slice(0, -1).find(item => !this.card.attention(item) && this.card.id(item) !== this.maximized)
-      if (!victim) break
-      this.items = this.items.filter(item => item !== victim); evicted.push(this.card.id(victim))
-    }
-    return { result: 'added', evicted }
+    // No card is ever closed automatically: older cards stay on the stage behind newer ones until the user closes them.
+    return { result: 'added' }
   }
   minimize(id: string): DeckResult {
     const at = this.index(id); if (at < 0) return { result: 'not_found' }

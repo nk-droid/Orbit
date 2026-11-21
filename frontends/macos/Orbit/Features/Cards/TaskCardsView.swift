@@ -1,7 +1,11 @@
 import Combine
 import SwiftUI
 
-@MainActor private final class CardViewState: ObservableObject { @Published var error: String? }
+@MainActor private final class CardViewState: ObservableObject {
+    @Published var error: String?
+    /// The card being dragged by its header and how far it has moved (points).
+    @Published var drag: (id: String, offset: CGSize)?
+}
 /// Entry and exit: grows out of, and shrinks into, the Orbit logo.
 private struct PopFromLogo: ViewModifier {
     var dx: Double, dy: Double, active: Bool
@@ -38,7 +42,8 @@ struct TaskCardsView: View {
             }
         }.frame(maxWidth: 520)
     }
-    /// Cards pop out of the logo and sit in their stage slots; covered cards show as header strips (spec: card-layout).
+    /// Cards pop out of the logo and travel to slots at the screen edges (spec: card-layout). Each card is independent:
+    /// pressing it brings it to the front and dragging its header moves it anywhere on the stage.
     private var stageBody: some View {
         let layout = store.layoutState, orb = layout.orb
         return ZStack(alignment: .topLeading) {
@@ -46,11 +51,13 @@ struct TaskCardsView: View {
             ForEach(layout.placements.filter { !$0.hidden && $0.rect != nil }) { place in
                 if let rect = place.rect, let card = store.cards.first(where: { $0.id == place.id }) {
                     let dx = Double(orb.x) - Double(rect.x + rect.w / 2), dy = Double(orb.y) - Double(rect.y + rect.h / 2)
-                    Group {
-                        if place.covered { strip(card) } else { cardView(card, box: rect) }
-                    }
+                    let offset = state.drag?.id == place.id ? state.drag!.offset : .zero
+                    cardView(card, box: rect)
                     .frame(width: CGFloat(rect.w), height: CGFloat(rect.h))
                     .position(x: CGFloat(rect.x) + CGFloat(rect.w) / 2, y: CGFloat(rect.y) + CGFloat(rect.h) / 2)
+                    .offset(offset)
+                    .shadow(color: .black.opacity(offset == .zero ? 0 : 0.4), radius: 18, y: 10)
+                    .simultaneousGesture(DragGesture(minimumDistance: 0).onChanged { _ in store.raise(card.id) })
                     .zIndex(Double(place.z))
                     .transition(reduceMotion ? .opacity : .modifier(active: PopFromLogo(dx: dx, dy: dy, active: true), identity: PopFromLogo(dx: dx, dy: dy, active: false)))
                 }
@@ -59,12 +66,22 @@ struct TaskCardsView: View {
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.28), value: layout)
     }
-    private func strip(_ card: OrbitTaskCard) -> some View {
-        let attention = store.needsAttention(card)
-        return Button { store.raise(card.id) } label: {
-            HStack { Text((attention ? "● " : "") + card.title).font(OrbitTypography.body(11)).lineLimit(1); Spacer(); Image(systemName: "chevron.up").font(.system(size: 9)) }
-                .padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity).modifier(OrbitGlassPanel())
-        }.buttonStyle(.plain).accessibilityLabel("Bring \(card.title) to front" + (attention ? ", needs you" : ""))
+    /// Dragging a card's header moves it; on release the card stays where it was dropped (the layout clamps it to the stage).
+    private func headerDrag(_ card: OrbitTaskCard, box: StageBox?) -> some Gesture {
+        DragGesture(minimumDistance: LayoutSettings.shared.num("animation", "dragThreshold"))
+            .onChanged { value in
+                guard box != nil, store.maximizedId == nil else { return }
+                var still = Transaction(); still.disablesAnimations = true
+                withTransaction(still) { state.drag = (card.id, value.translation) }
+            }
+            .onEnded { value in
+                guard let box, store.maximizedId == nil else { state.drag = nil; return }
+                var still = Transaction(); still.disablesAnimations = true
+                withTransaction(still) {
+                    store.move(card.id, x: Double(box.x) + value.translation.width, y: Double(box.y) + value.translation.height)
+                    state.drag = nil
+                }
+            }
     }
     @ViewBuilder private func cardView(_ card: OrbitTaskCard, box: StageBox?) -> some View {
         let tone = cardTone(card)
@@ -83,6 +100,8 @@ struct TaskCardsView: View {
                 Button { store.minimize(card.id) } label: { Image(systemName: "minus").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Minimize \(card.title) card")
                 Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(OrbitTypography.body(12)).frame(width: 28, height: 28) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Close \(card.title) card").help("Close card")
             }.padding(.horizontal, 15).padding(.vertical, 12).overlay(alignment: .bottom) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
+            .contentShape(Rectangle()).gesture(headerDrag(card, box: box), including: stage && fixed && !big ? .all : .subviews)
+            .onHover { inside in guard stage, fixed, !big else { return }; if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
             let inner = VStack(alignment: .leading, spacing: 12) {
             if card.kind == "browser_session", let browse { BrowserSessionCardView(store: browse) }
             if card.kind == "workflow_draft", let workflows, let ref = card.workflowRef { WorkflowDraftCardView(store: workflows, draftId: ref) }

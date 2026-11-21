@@ -62,8 +62,10 @@ class TaskCardStore {
     }
     /** Called by the stage when its size changes (dp). */
     fun setStage(width: Int, height: Int) { if (width == layout.w && height == layout.h) return; layout.resize(width, height); layoutState = layout.state() }
-    /** Selecting a covered card's strip brings it to the front of its stack. */
-    fun raise(id: String) { layout.raise(id); layoutState = layout.state() }
+    /** Pressing a card brings it to the front (no-op when it already is). */
+    fun raise(id: String) { if (!layout.has(id) || layoutState.placements.lastOrNull()?.id == id) return; layout.raise(id); layoutState = layout.state() }
+    /** A card dropped at stage position (x, y) in dp stays there and comes to the front. The Android stage has no drag gesture yet; this keeps the store in step with web and macOS. */
+    fun move(id: String, x: Double, y: Double) { if (!layout.has(id)) return; layout.move(id, x, y); layoutState = layout.state() }
     private fun publish(text: String = notice.text) {
         cards = deck.items.mapNotNull { item -> payloads[item.id]?.copy(minimized = item.minimized) }
         syncLayout()
@@ -76,9 +78,8 @@ class TaskCardStore {
         val known = deck.items.any { it.id == card.id }
         val result = deck.add(entry(card), explicit)
         if (known && explicit && layout.has(card.id)) layout.raise(card.id) // an explicit show brings a visible card forward
-        result.evicted.forEach { payloads.remove(it) }
         if (result.result == "full" || result.result == "suppressed") payloads.remove(card.id)
-        publish(if (result.evicted.isNotEmpty()) "Older cards were closed to make room." else notice.text)
+        publish(notice.text)
         return result
     }
     private fun armUndo() {
@@ -130,7 +131,7 @@ class TaskCardStore {
         check(kind == "chart" || !args.has("chart")) { "Only chart cards can include chart data." }
         val chart = if (kind == "chart") OrbitChart.parse(Json.parseToJsonElement(args.getJSONObject("chart").toString())) else null
         val id = UUID.randomUUID().toString()
-        check(upsert(OrbitTaskCard(id, kind!!, title, body, items, chart = chart)).result != "full") { "The screen has too many cards. Close some cards first (manage_cards close_all)." }
+        check(upsert(OrbitTaskCard(id, kind!!, title, body, items, chart = chart)).result != "full") { "The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks." }
         JSONObject().put("status", "displayed").put("cardId", id).put("localOnly", true).put("externalActionExecuted", false)
     } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Invalid card.") }
     fun recordWorkspace(result: JSONObject, explicit: Boolean = true) {

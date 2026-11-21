@@ -36,6 +36,8 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 **User story:** As a user, I don't want a pending approval or a waiting workflow to disappear from my screen.
 
 4.1 THE system SHALL compute a needs-attention flag for each card only from trusted client state, using the rules in design §6.
+> Superseded (card-layout revision 3): no card is closed automatically. 4.2 and the eviction part of 4.4 no longer apply; the 16-card refusal of generated cards remains.
+
 4.2 WHEN adding a card would exceed 8 cards, THE system SHALL close the oldest card that neither needs attention nor is maximized, and SHALL say that older cards were closed.
 4.3 THE system SHALL NOT evict a card that needs attention.
 4.4 IF the deck holds 16 cards, THEN THE system SHALL refuse new generated note, checklist and chart cards with a tool error. It SHALL still show trusted cards by closing the oldest card that doesn't need attention.

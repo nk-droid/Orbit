@@ -16,9 +16,9 @@ def main():
         return 1
     audio_only = "--audio" in sys.argv[1:]
     auth_only = "--auth" in sys.argv[1:]
-    kind = "chart" if "--chart" in sys.argv[1:] else "sustained" if "--sustained" in sys.argv[1:] else "cards" if "--cards" in sys.argv[1:] else "typed" if "--typed" in sys.argv[1:] else "auth" if auth_only else "audio" if audio_only else "voice"
-    marker = f"ORBIT_{kind.upper()}_CHECK "
-    timeout_seconds = 100 if kind == "sustained" else 45
+    kind = "many-charts" if "--many-charts" in sys.argv[1:] else "chart" if "--chart" in sys.argv[1:] else "sustained" if "--sustained" in sys.argv[1:] else "cards" if "--cards" in sys.argv[1:] else "typed" if "--typed" in sys.argv[1:] else "auth" if auth_only else "audio" if audio_only else "voice"
+    marker = f"ORBIT_{kind.upper().replace('-', '_')}_CHECK "
+    timeout_seconds = 180 if kind == "many-charts" else 100 if kind == "sustained" else 45
     try:
         result = subprocess.run(
             [str(BINARY), f"--check-{kind}"],

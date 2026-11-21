@@ -47,7 +47,7 @@ All clients support line, grouped bar, unstacked area, pie, and donut charts. Up
 
 X categories are ordered text labels. They are not a continuous numeric/time axis; mathematical functions should use evenly spaced samples. There is no scatter plot, logarithmic axis, stacking control, chart editor, image export, or arbitrary code execution in this version.
 
-Cards support the existing minimize, restore, dismiss, and clear controls. Their data stays in the current workspace, with the same eight-card limit. Signing out or recreating the workspace clears them. Stopping/reconnecting voice alone does not clear graph cards. Graphs are not saved history and are not synchronized across devices.
+Cards support the existing minimize, restore, dismiss, and clear controls. Their data stays in the current workspace, and are never closed automatically (see [task cards](task-cards.md)). Asking for several graphs at once ("show me 10 graphs") makes one `show_task_card` call per graph in the same turn, up to the 16-card cap. `./scripts/run-macos.sh --check-many-charts` checks this against real Gemini Live: on 22 November 2026, with the current instruction, 6 of 6 runs showed exactly 10 charts in one batch. Before the instruction asked for multiple cards, the model refused and offered to go one by one. A looser version of the instruction once produced 20 calls (16 shown, 4 refused at the cap). Signing out or recreating the workspace clears them. Stopping/reconnecting voice alone does not clear graph cards. Graphs are not saved history and are not synchronized across devices.
 
 ## Data generation and origin
 

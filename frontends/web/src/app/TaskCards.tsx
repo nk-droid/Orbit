@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 const ChartCard = lazy(() => import('./ChartCard'))
 import { GoogleAccountsCard, WorkspaceActionCard } from './WorkspaceCard'
 import BrowserSessionCard from './BrowserSessionCard'
@@ -21,9 +21,12 @@ import animation from '../../../../shared/config/card-layout.json'
 const motion = animation.animation
 const batch = { at: 0, count: 0 }
 
-/** A card's place on the stage. It pops out from behind the orb when it mounts, then glides between places. */
-function StageSlot({ rect, z, orb, covered, title, onRaise, children }: { rect: Box | null; z: number; orb: Orb; covered: boolean; title: string; onRaise: () => void; children: ReactNode }) {
+/** A card's place on the stage. It pops out from behind the orb when it mounts, then glides between places.
+ * Each card is independent: pressing it brings it to the front, and dragging its header moves it anywhere on the stage. */
+function StageSlot({ id, rect, z, orb, draggable, onRaise, onMove, children }: { id: string; rect: Box | null; z: number; orb: Orb; draggable: boolean; onRaise: () => void; onMove: (x: number, y: number) => void; children: ReactNode }) {
   const [entered, setEntered] = useState(false), [settled, setSettled] = useState(false)
+  const [drag, setDrag] = useState<{ dx: number; dy: number } | null>(null)
+  const pointer = useRef<{ id: number; x: number; y: number; dx: number; dy: number; moving: boolean } | null>(null)
   const delay = useRef(0)
   if (batch.at === 0 || Date.now() - batch.at > 80) batch.count = 0
   if (!entered && delay.current === 0) { delay.current = Math.min(batch.count, motion.staggerMax - 1) * motion.staggerMs; batch.count++; batch.at = Date.now() }
@@ -34,12 +37,33 @@ function StageSlot({ rect, z, orb, covered, title, onRaise, children }: { rect: 
   }, [])
   if (!rect) return <div className="task-card-slot" hidden>{children}</div>
   const scale = motion.startScale, start = !entered
+  const x = rect.x + (drag?.dx ?? 0), y = rect.y + (drag?.dy ?? 0)
   const style: CSSProperties = { width: rect.w, height: rect.h, zIndex: z, opacity: start ? 0 : 1,
-    transform: start ? `translate(${orb.x - rect.w * scale / 2}px, ${orb.y - rect.h * scale / 2}px) scale(${scale})` : `translate(${rect.x}px, ${rect.y}px)`,
-    transitionDuration: settled ? `${motion.shiftMs}ms` : `${motion.popMs}ms`, transitionDelay: settled ? '0ms' : `${delay.current}ms` }
-  return <div className={`task-card-slot${covered ? ' is-covered' : ''}`} style={style}>
+    transform: start ? `translate(${orb.x - rect.w * scale / 2}px, ${orb.y - rect.h * scale / 2}px) scale(${scale})` : `translate(${x}px, ${y}px)`,
+    transitionDuration: drag ? '0ms' : settled ? `${motion.shiftMs}ms` : `${motion.popMs}ms`, transitionDelay: settled || drag ? '0ms' : `${delay.current}ms` }
+  function down(event: ReactPointerEvent<HTMLDivElement>) {
+    onRaise()
+    const target = event.target as Element
+    if (!draggable || event.button !== 0 || !target.closest('.task-card > header') || target.closest('button, a, input, select, textarea, label')) return
+    pointer.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, moving: false }
+    try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* a synthetic pointer has no capture; moves still reach the card */ }
+  }
+  function moveTo(event: ReactPointerEvent<HTMLDivElement>) {
+    const p = pointer.current
+    if (!p || p.id !== event.pointerId) return
+    const dx = event.clientX - p.x, dy = event.clientY - p.y
+    if (!p.moving && Math.hypot(dx, dy) < motion.dragThreshold) return
+    p.moving = true; p.dx = dx; p.dy = dy; event.preventDefault(); setDrag({ dx, dy })
+  }
+  function up(event: ReactPointerEvent<HTMLDivElement>) {
+    const p = pointer.current
+    if (!p || p.id !== event.pointerId) return
+    pointer.current = null
+    if (p.moving && event.type === 'pointerup') onMove(rect!.x + p.dx, rect!.y + p.dy)
+    setDrag(null)
+  }
+  return <div className={`task-card-slot${draggable ? ' is-draggable' : ''}${drag ? ' is-dragging' : ''}`} data-slot-for={id} style={style} onPointerDown={down} onPointerMove={moveTo} onPointerUp={up} onPointerCancel={up}>
     {children}
-    {covered && <button className="task-card-raise" aria-label={`Bring ${title} to front`} onClick={onRaise} />}
   </div>
 }
 
@@ -117,8 +141,8 @@ export default function TaskCards({ cards, store, reminders, workspace, browse, 
       const status = card.workspace?.status || card.status
       const tone = card.kind === 'task' ? (['awaiting_approval', 'needs_attention'].includes(status || '') ? 'warm' : status === 'completed' ? 'ok' : ['expired', 'cancelled'].includes(status || '') ? 'alert' : 'accent') : ['pending', 'confirmation_required'].includes(status || '') && (card.kind === 'workspace' || card.kind === 'browser_session') ? 'warm' : card.kind.startsWith('workflow') && ['waiting_user', 'waiting_approval', 'needs_review', 'paused'].includes(status || '') ? 'warm' : ['error', 'conflict', 'failed', 'unknown'].includes(status || '') ? 'alert' : ['succeeded', 'synced', 'completed', 'saved'].includes(status || '') ? 'ok' : 'accent'
       const big = card.id === view.maximized
-      const place = placed.get(card.id), covered = place?.covered === true
-      const article = <article className={`task-card${big ? ' is-maximized' : ''}${covered ? ' is-covered' : ''}`} data-tone={tone} data-card-id={card.id} key={card.id} aria-label={big ? `${card.title}, maximized` : card.title} role={big ? 'region' : undefined}>
+      const place = placed.get(card.id)
+      const article = <article className={`task-card${big ? ' is-maximized' : ''}`} data-tone={tone} data-card-id={card.id} key={card.id} aria-label={big ? `${card.title}, maximized` : card.title} role={big ? 'region' : undefined}>
         <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : card.kind === 'browser_session' ? '◎' : card.kind.startsWith('workflow') ? '↻' : card.kind === 'task' ? '☑' : card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? '⌖' : card.kind.startsWith('mail') ? '✉' : card.kind === 'chat_messages' ? '✎' : card.kind === 'memory' ? '◎' : '≡'}</span><div><p className="task-card-eyebrow">{card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? 'Google Maps' : card.kind === 'mail_list' || card.kind === 'mail_thread' ? 'Gmail · untrusted content' : card.kind === 'memory' ? 'Memory · all your devices' : card.kind === 'chat_messages' ? 'Google Chat · untrusted content' : card.kind === 'task' ? 'Task · continues on any of your devices' : card.kind === 'workflow_draft' ? 'Workflow draft · review before saving' : card.kind === 'workflow_run' ? 'Workflow run' : card.kind === 'workflows' ? 'Saved workflows' : card.kind === 'browser_session' ? 'Orbit browser · signed out, on Orbit’s server' : card.kind === 'workspace' || card.kind === 'google_accounts' ? 'Google Workspace' : card.kind === 'chart' ? 'Graph · this session' : card.kind === 'checklist' ? 'Suggested checklist · this session' : card.kind === 'note' ? 'Note · this session' : card.kind === 'browser' ? 'Browser request · this device' : card.kind === 'result' ? 'Action result' : 'Reminders'}</p><h2>{card.title}</h2></div>{cardNeedsAttention(card) && <span className="task-card-badge card-attention">Needs you</span>}<button className="task-card-dismiss task-card-size" aria-label={big ? `Restore ${card.title} to normal size` : `Maximize ${card.title}`} title={big ? 'Restore size (Esc)' : 'Maximize'} onClick={() => big ? unmaximize(card.id) : store.maximize(card.id)}>{big ? '⤡' : '⤢'}</button><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Close ${card.title} card`} title="Close card" onClick={() => store.dismiss(card.id)}>×</button></header>
         <div className="task-card-body" tabIndex={big ? -1 : undefined}>
         {card.browser && <>
@@ -157,7 +181,7 @@ export default function TaskCards({ cards, store, reminders, workspace, browse, 
         </>}
         </div>
       </article>
-      return stage ? <StageSlot key={card.id} rect={place?.hidden ? null : place?.rect ?? null} z={place?.z ?? 1} orb={layout.orb} covered={covered} title={card.title} onRaise={() => store.raise(card.id)}>{article}</StageSlot> : article
+      return stage ? <StageSlot key={card.id} id={card.id} rect={place?.hidden ? null : place?.rect ?? null} z={place?.z ?? 1} orb={layout.orb} draggable={layout.maximized === null} onRaise={() => store.raise(card.id)} onMove={(x, y) => store.move(card.id, x, y)}>{article}</StageSlot> : article
     })}
   </section>
 }

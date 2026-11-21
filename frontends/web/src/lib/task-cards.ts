@@ -17,7 +17,7 @@ export interface TaskCard {
   chart?: OrbitChart
   browser?: BrowserCard
 }
-/** What the deck UI needs besides the cards: the maximized card, the pending undo and the last eviction note. */
+/** What the deck UI needs besides the cards: the maximized card, the pending undo and the last notice. */
 export interface DeckView { maximized: string | null; undo: { title: string; count: number } | null; notice: string }
 
 const GENERATED = new Set(['note', 'checklist', 'chart'])
@@ -57,8 +57,17 @@ export class TaskCardStore {
     if (width === this.layout.w && height === this.layout.h) return
     this.layout.resize(width, height); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener())
   }
-  /** Selecting a covered card's strip brings it to the front of its stack. */
-  raise(id: string) { this.layout.raise(id); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener()) }
+  /** Pressing anywhere on a card brings it to the front (no-op when it already is). */
+  raise(id: string) {
+    const top = this.layoutSnap.placements.at(-1)
+    if (top?.id === id || !this.layout.has(id)) return
+    this.layout.raise(id); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener())
+  }
+  /** The user dropped a card dragged by its header at stage position (x, y): it stays there and comes to the front. */
+  move(id: string, x: number, y: number) {
+    if (!this.layout.has(id)) return
+    this.layout.move(id, x, y); this.layoutSnap = this.layout.state(); this.listeners.forEach(listener => listener())
+  }
   private publish(notice = this.view.notice) {
     this.cards = [...this.deck.items]
     this.syncLayout()
@@ -70,7 +79,7 @@ export class TaskCardStore {
     const known = this.deck.items.some(item => item.id === card.id)
     const result = this.deck.add(card, explicit)
     if (known && explicit && this.layout.has(card.id)) this.layout.raise(card.id) // an explicit show brings a visible card forward
-    this.publish(result.evicted?.length ? 'Older cards were closed to make room.' : this.view.notice)
+    this.publish(this.view.notice)
     return result
   }
   private armUndo() {
@@ -120,7 +129,7 @@ export class TaskCardStore {
       if (args.kind !== 'chart' && args.chart !== undefined) throw Error('Only chart cards can include chart data.')
       const chart = args.kind === 'chart' ? chartData(args.chart) : undefined
       const id = crypto.randomUUID()
-      if (this.upsert({ id, kind: args.kind as TaskCard['kind'], title, body, items, checked: [], reminderIds: [], chart }).result === 'full') throw Error('The screen has too many cards. Close some cards first (manage_cards close_all).')
+      if (this.upsert({ id, kind: args.kind as TaskCard['kind'], title, body, items, checked: [], reminderIds: [], chart }).result === 'full') throw Error('The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks.')
       return { status: 'displayed', cardId: id, localOnly: true, externalActionExecuted: false }
     } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Invalid card.' } }
   }

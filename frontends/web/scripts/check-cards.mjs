@@ -50,7 +50,7 @@ try {
  assert.equal(reminder.status,'pending','Minimizing/restoring is presentation only')
  cards.dismiss('reminder:owned-reminder'); assert.equal(reminder.status,'pending','Dismissing a card never cancels a reminder')
  for(let i=0;i<20;i++) cards.present({kind:'note',title:`Note ${i}`,body:'Session only.'})
- assert.equal(cards.snapshot().length,8,'The deck is bounded')
+ assert.equal(cards.snapshot().length,16,'No card closes automatically; generated cards stop at the hard cap')
  cards.clear(); assert.equal(cards.snapshot().length,0); assert.equal(reminder.status,'pending')
  // Shared deck rules (spec: .kiro/specs/card-controls) replayed from the reference fixture.
  const { CardDeck, needsAttention } = await server.ssrLoadModule('/src/lib/card-deck.ts')
@@ -66,7 +66,7 @@ try {
   })
  }
  for (const vector of deckFixture.attention) assert.equal(needsAttention(vector.kind, vector.status, vector.submitted === true), vector.expect, JSON.stringify(vector))
- // Seeded random property: one maximized card at most, attention cards never evicted or model-closed, undo exact, bounded deck.
+ // Seeded random property: one maximized card at most, no card closed by an add, attention cards never model-closed, undo exact, generated cards capped.
  let seed = 20261119; const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n }
  for (let run = 0; run < 300; run++) {
   const deck = new CardDeck(adapter)
@@ -75,14 +75,15 @@ try {
    const before = JSON.stringify(deck.state()), attention = new Set(deck.items.filter(c=>c.attention).map(c=>c.id))
    const op = random(10), target = pick()
    let result
+   const kept = deck.items.map(c=>c.id)
    if (op < 4) result = deck.add({ id:`k${random(30)}`, kind:'note', title:'x', attention: random(4) === 0, trusted: random(2) === 0 }, random(3) === 0)
    else if (op === 4) result = deck.minimize(target); else if (op === 5) result = deck.maximize(target)
    else if (op === 6) { result = deck.close(target, by); if (result.result === 'closed') { assert.notEqual(by === 'model' && attention.has(target), true); const undone = deck.undo('user'); assert.equal(undone.result, 'restored'); assert.equal(JSON.stringify({...deck.state(), undo:null}), JSON.stringify({...JSON.parse(before), undo:null}), 'undo restores the exact deck'); deck.close(target, by) } }
    else if (op === 7) result = deck.closeAll(by); else if (op === 8) result = deck.undo(by); else result = random(2) ? deck.minimizeAll() : deck.restoreAll()
-   for (const id of result?.evicted ?? []) assert.equal(attention.has(id), false, 'attention cards are never evicted')
+   if (op < 4) for (const id of kept) assert.ok(deck.items.some(c=>c.id===id), 'adding a card never closes another')
    if (op === 7) for (const id of attention) assert.ok(deck.items.some(c=>c.id===id), 'close all keeps cards that need the user')
    assert.ok(deck.maximized === null || deck.items.some(c=>c.id===deck.maximized))
-   assert.ok(deck.items.length <= 16 || deck.items.every(c=>c.attention || c.trusted), 'the deck stays bounded')
+   assert.ok(deck.items.filter(c=>!c.trusted).length <= 16, 'generated cards stop at the hard cap')
   }
  }
  // The assistant's manage_cards: opaque IDs, no card bodies, can't close what needs the user.

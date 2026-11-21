@@ -24,7 +24,7 @@ class CardDeckTest {
             else -> error(op)
         }
     }
-    private fun expected(result: JsonObject) = DeckResult(result.getValue("result").jsonPrimitive.content, (result["evicted"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList(),
+    private fun expected(result: JsonObject) = DeckResult(result.getValue("result").jsonPrimitive.content,
         result["closed"]?.jsonPrimitive?.int ?: 0, result["remaining"]?.jsonPrimitive?.int ?: 0)
     private fun assertState(label: String, deck: CardDeck, state: JsonObject) {
         val cards = state.getValue("cards").jsonArray.map { it.jsonObject }
@@ -57,7 +57,7 @@ class CardDeckTest {
         }
     }
 
-    /** Seeded random property: one maximized card at most, attention cards never evicted or model-closed, exact undo, bounded deck. */
+    /** Seeded random property: one maximized card at most, no card closed by an add, attention cards never model-closed, exact undo, generated cards capped. */
     @Test fun randomOperationSequencesKeepTheInvariants() {
         val random = Random(20261119)
         repeat(300) {
@@ -81,9 +81,9 @@ class CardDeckTest {
                     op == 8 -> deck.undo(who)
                     else -> if (random.nextBoolean()) deck.minimizeAll() else deck.restoreAll()
                 }
-                result.evicted.forEach { assertFalse("attention cards are never evicted", it in attention) }
+                if (op < 4) assertTrue("adding a card never closes another", before.first.all { b -> deck.items.any { it.id == b.id } })
                 assertTrue(deck.maximized == null || deck.items.any { it.id == deck.maximized })
-                assertTrue(deck.items.size <= 16 || deck.items.all { it.attention || it.trusted })
+                assertTrue("generated cards stop at the hard cap", deck.items.count { !it.trusted } <= 16)
             }
         }
     }

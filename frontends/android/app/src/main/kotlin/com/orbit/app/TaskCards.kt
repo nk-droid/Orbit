@@ -1,5 +1,10 @@
 package com.orbit.app
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
@@ -61,8 +66,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                 val status = card.workspace?.optString("status") ?: card.status
                 val tone = if (card.kind == "task") (if (status in listOf("awaiting_approval", "needs_attention")) glass.warm else if (status == "completed") glass.ok else if (status in listOf("expired", "cancelled")) glass.alert else glass.accent) else if ((card.kind == "workspace" || card.kind == "browser_session") && status in listOf("pending", "confirmation_required")) glass.warm else if (card.kind.startsWith("workflow") && status in listOf("waiting_user", "waiting_approval", "needs_review", "paused")) glass.warm else if (status in listOf("error", "conflict", "failed", "unknown")) glass.alert else if (status in listOf("succeeded", "synced", "completed", "saved")) glass.ok else glass.accent
                 if (stage && (place?.rect == null || place.hidden)) { /* not on the stage */ } else
-                if (stage && place?.covered == true) { StageBox(place, layout.orb) { CoveredStrip(card, attention, { store.raise(card.id) }, { store.maximize(card.id) }, { store.dismiss(card.id) }) } } else
-                StageBox(if (stage) place else null, layout.orb) {
+                StageBox(if (stage) place else null, layout.orb, onPress = { store.raise(card.id) }) {
                 Column(Modifier.fillMaxWidth().then(if (stage) Modifier.fillMaxHeight() else if (big) Modifier.heightIn(min = 420.dp) else Modifier).orbitGlassSurface(glass, 8.dp).orbitCardCorners(tone.copy(alpha = 0.7f))
                     .semantics { customActions = listOf(
                         CustomAccessibilityAction(if (big) "Restore ${card.title} to normal size" else "Maximize ${card.title}") { if (big) store.unmaximize() else store.maximize(card.id); true },
@@ -134,9 +138,10 @@ private var batchAt = 0L
 private var batchCount = 0
 
 /** A card's place on the stage. It pops out from behind the orb when first composed, then glides between places. */
-@Composable private fun StageBox(place: Placement?, orb: OrbPlace, content: @Composable () -> Unit) {
+@Composable private fun StageBox(place: Placement?, orb: OrbPlace, onPress: () -> Unit = {}, content: @Composable () -> Unit) {
     val rect = place?.rect
     if (place == null || rect == null) { content(); return }
+    val press = rememberUpdatedState(onPress)
     val density = LocalDensity.current
     val reduced = reducedMotion(LocalContext.current)
     val entry = remember { Animatable(if (reduced) 1f else 0f) }
@@ -152,18 +157,9 @@ private var batchCount = 0
     val scale = if (reduced) 1f else start + (1f - start) * t
     val ox = orb.x - w * start / 2f; val oy = orb.y - h * start / 2f
     Box(Modifier.offset { with(density) { IntOffset((if (reduced) x.toFloat() else ox + (x - ox) * t).dp.roundToPx(), (if (reduced) y.toFloat() else oy + (y - oy) * t).dp.roundToPx()) } }
-        .size(w.dp, h.dp).zIndex(place.z.toFloat()).graphicsLayer { scaleX = scale; scaleY = scale; alpha = t; transformOrigin = TransformOrigin(0f, 0f) }) { content() }
-}
-
-/** The header strip of a card that another card covers. Selecting it brings the card to the front. */
-@Composable private fun CoveredStrip(card: OrbitTaskCard, attention: Boolean, raise: () -> Unit, maximize: () -> Unit, close: () -> Unit) {
-    val glass = orbitGlassPalette()
-    Row(Modifier.fillMaxSize().orbitGlassSurface(glass, 6.dp).clipToBounds().clickable(onClickLabel = "Bring ${card.title} to front", onClick = raise).semantics(mergeDescendants = true) { contentDescription = "Bring ${card.title} to front" + if (attention) ", needs you" else "" }.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(card.title, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        if (attention) Text("NEEDS YOU", fontFamily = orbitMono, fontSize = 8.sp, color = glass.warm, modifier = Modifier.padding(end = 6.dp))
-        TextButton(onClick = maximize, modifier = Modifier.semantics { contentDescription = "Maximize ${card.title}" }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("⤢", fontSize = 13.sp) }
-        TextButton(onClick = close, modifier = Modifier.semantics { contentDescription = "Close ${card.title} card" }, contentPadding = PaddingValues(horizontal = 6.dp)) { Text("×", fontSize = 15.sp) }
-    }
+        .size(w.dp, h.dp).zIndex(place.z.toFloat()).graphicsLayer { scaleX = scale; scaleY = scale; alpha = t; transformOrigin = TransformOrigin(0f, 0f) }
+        // Each card is independent: any touch on it brings it to the front without consuming the touch.
+        .pointerInput(Unit) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial); press.value() } }) { content() }
 }
 
 /** The ghost of a card that left the stage: it shrinks into the orb and fades. */

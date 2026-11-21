@@ -2,7 +2,7 @@ import Foundation
 
 /// Pure card-deck rules (spec: .kiro/specs/card-controls/design.md §6), replayed from shared/fixtures/card-deck.json by scripts/check-card-deck.swift.
 enum CardRules {
-    static let softMax = 8, hardMax = 16
+    static let hardMax = 16
     static let undoSeconds = 8.0
 
     /// `manageCards.attention` in card-tool.json: either a list of statuses, "unsaved" or "unsubmitted".
@@ -26,7 +26,7 @@ enum CardRules {
 }
 
 enum CloseBy: String, Sendable { case user, model }
-struct DeckResult: Equatable { var result: String; var evicted: [String] = []; var closed = 0; var remaining = 0 }
+struct DeckResult: Equatable { var result: String; var closed = 0; var remaining = 0 }
 struct DeckCard: Equatable { var id: String; var attention: Bool; var trusted: Bool; var minimized = false }
 struct DeckUndo { var by: CloseBy; var entries: [(card: DeckCard, index: Int)]; var maximized: String? }
 
@@ -36,7 +36,7 @@ struct CardDeck {
     private(set) var maximized: String?
     private(set) var suppressed: Set<String> = []
     private(set) var undoEntry: DeckUndo?
-    var softMax = CardRules.softMax, hardMax = CardRules.hardMax
+    var hardMax = CardRules.hardMax
     private func index(_ id: String) -> Int? { items.firstIndex { $0.id == id } }
 
     mutating func add(_ next: DeckCard, explicit: Bool = false) -> DeckResult {
@@ -50,11 +50,8 @@ struct CardDeck {
         suppressed.remove(next.id)
         undoEntry = nil // a new card changes positions, so an older close can't be undone
         var added = next; added.minimized = false; items.append(added)
-        var evicted: [String] = []
-        while items.count > softMax, let victim = items.dropLast().first(where: { !$0.attention && $0.id != maximized }) {
-            items.removeAll { $0.id == victim.id }; evicted.append(victim.id)
-        }
-        return DeckResult(result: "added", evicted: evicted)
+        // No card is ever closed automatically: older cards stay on the stage behind newer ones until the user closes them.
+        return DeckResult(result: "added")
     }
     mutating func minimize(_ id: String) -> DeckResult {
         guard let at = index(id) else { return DeckResult(result: "not_found") }

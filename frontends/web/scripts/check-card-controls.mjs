@@ -61,7 +61,7 @@ try {
   assert.equal(store.snapshot().length, 3)
   await act(async () => { store.minimizeAll() }); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 0)
   await act(async () => button('Restore all').click()); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 3)
-  // Stage mode (spec: card-layout): positions from the layout model, newest on top, covered cards reachable by a strip button, opened announcement.
+  // Stage mode (spec: card-layout): positions from the layout model, newest on top, every card a full independent card, press to raise, header drag to move, opened announcement.
   const staged = new TaskCardStore()
   const renderStage = () => act(async () => root.render(createElement(TaskCards, { stage: true, cards: staged.snapshot().filter(card => !card.minimized), store: staged, reminders, stopVoice: () => {} })))
   await act(async () => { staged.setStage(1440, 800); for (let i = 1; i <= 8; i++) staged.present({ kind: 'note', title: `Note ${i}`, body: 'Body' }) })
@@ -69,18 +69,34 @@ try {
   const slots = [...document.querySelectorAll('.task-card-slot')]
   assert.equal(slots.length, 8)
   const placed = staged.layoutState().placements
-  assert.equal(placed.filter(p => p.covered && !p.hidden).length, 2, 'cards seven and eight overlap earlier cards')
+  assert.equal(placed.filter(p => p.level > 0 && !p.hidden && p.rect).length, 4, 'four slots: cards five to eight cascade as full cards over earlier ones, which stay open')
+  assert.equal(document.querySelectorAll('.task-card-raise, .is-covered').length, 0, 'no card is reduced to a header strip')
   const newest = slots.find(slot => slot.querySelector('h2')?.textContent === 'Note 8')
   assert.equal(Number(newest.style.zIndex), 8, 'the newest card has the highest z-order')
   assert.equal(newest.style.transform, `translate(${placed.find(p => p.z === 8).rect.x}px, ${placed.find(p => p.z === 8).rect.y}px)`, 'position comes from the layout model')
   assert.match(document.querySelector('.task-card-stage [role=status]').textContent, /opened/, 'new cards are announced')
   assert.equal([...document.querySelectorAll('article')].map(a => a.getAttribute('aria-label'))[0], 'Note 8', 'reading order is newest first')
-  const raise = document.querySelector('button.task-card-raise')
-  assert.match(raise.getAttribute('aria-label'), /^Bring Note \d to front$/)
-  const raisedTitle = raise.getAttribute('aria-label').slice(6, -9)
-  await act(async () => raise.click())
-  const after = staged.layoutState().placements, raised = after.find(p => !p.covered && p.slot === placed.find(q => q.covered && !q.hidden).slot)
-  assert.equal(document.querySelector(`[data-card-id="${staged.snapshot().find(c => c.title === raisedTitle).id}"]`).closest('.task-card-slot').classList.contains('is-covered'), false, 'a raised card is no longer covered')
-  assert.ok(raised, 'the stack has a top card')
-  console.log('ORBIT_CARD_CONTROLS_CHECK success: maximize with count and Esc focus return, shelf with attention count and maximize, close with undo, close all keeping cards that need the user, minimize all and restore all passed in the DOM.')
+  const pointer = (type, target, x, y) => { const event = new dom.window.MouseEvent(type, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY: y }); Object.defineProperty(event, 'pointerId', { value: 3 }); target.dispatchEvent(event) }
+  const slotOf = title => [...document.querySelectorAll('.task-card-slot')].find(slot => slot.querySelector('h2')?.textContent === title)
+  const idOf = title => staged.snapshot().find(c => c.title === title).id
+  // Pressing an older card's body brings it to the front without moving it.
+  const before1 = staged.layoutState().placements.find(p => p.id === idOf('Note 1')).rect
+  await act(async () => pointer('pointerdown', slotOf('Note 1').querySelector('.task-card-body'), 10, 10))
+  await act(async () => pointer('pointerup', slotOf('Note 1').querySelector('.task-card-body'), 10, 10))
+  const raised = staged.layoutState().placements.at(-1)
+  assert.equal(raised.id, idOf('Note 1'), 'pressing a card brings it to the front'); assert.deepEqual(raised.rect, before1, 'raising does not move the card')
+  assert.equal(Number(slotOf('Note 1').style.zIndex), 8)
+  // Dragging the header moves the card; dragging from a header button does not.
+  const title2 = slotOf('Note 2').querySelector('header h2'), from = staged.layoutState().placements.find(p => p.id === idOf('Note 2')).rect
+  await act(async () => { pointer('pointerdown', title2, 100, 100); pointer('pointermove', title2, 150, 120); pointer('pointermove', title2, 300, 160) })
+  assert.ok(slotOf('Note 2').classList.contains('is-dragging'), 'the card follows the pointer while dragging')
+  assert.equal(slotOf('Note 2').style.transform, `translate(${from.x + 200}px, ${from.y + 60}px)`)
+  await act(async () => pointer('pointerup', title2, 300, 160))
+  const dropped = staged.layoutState().placements.find(p => p.id === idOf('Note 2'))
+  assert.deepEqual([dropped.rect.x, dropped.rect.y, dropped.moved, dropped.slot, dropped.z], [from.x + 200, from.y + 60, true, -1, 8], 'a dropped card stays where it was put, leaves its slot and is on top')
+  assert.equal(slotOf('Note 2').style.transform, `translate(${from.x + 200}px, ${from.y + 60}px)`)
+  const close = slotOf('Note 3').querySelector('header button[aria-label^="Close"]'), from3 = staged.layoutState().placements.find(p => p.id === idOf('Note 3')).rect
+  await act(async () => { pointer('pointerdown', close, 10, 10); pointer('pointermove', close, 200, 200); pointer('pointerup', close, 200, 200) })
+  assert.deepEqual(staged.layoutState().placements.find(p => p.id === idOf('Note 3')).rect, from3, 'a drag that starts on a header button does not move the card')
+  console.log('ORBIT_CARD_CONTROLS_CHECK success: maximize with count and Esc focus return, shelf with attention count and maximize, close with undo, close all keeping cards that need the user, minimize all and restore all, stage raise on press and header drag passed in the DOM.')
 } finally { await act(async () => root.unmount()); await server.close(); dom.window.close() }

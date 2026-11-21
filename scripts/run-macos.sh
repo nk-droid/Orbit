@@ -53,7 +53,9 @@ LSREGISTER="/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
 if [[ -x "$LSREGISTER" ]]; then "$LSREGISTER" -f "$APP_DIR"; fi
 
 printf 'Built %s\n' "$APP_DIR"
-if [[ "${1:-}" == "--check-chart" ]]; then
+if [[ "${1:-}" == "--check-many-charts" ]]; then
+    python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --many-charts
+elif [[ "${1:-}" == "--check-chart" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --chart
 elif [[ "${1:-}" == "--check-sustained" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --sustained

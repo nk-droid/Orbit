@@ -22,23 +22,25 @@ struct StageBox: Equatable {
     func intersects(_ o: StageBox) -> Bool { x < o.x + o.w && o.x < x + w && y < o.y + o.h && o.y < y + h }
 }
 struct OrbPlace: Equatable { var x: Int, y: Int, size: Int, mode: String }
-struct CardPlacement: Equatable, Identifiable { var id: String; var slot: Int; var z: Int; var covered: Bool; var hidden: Bool; var rect: StageBox? }
+struct CardPlacement: Equatable, Identifiable { var id: String; var slot: Int; var z: Int; var level: Int; var moved: Bool; var hidden: Bool; var rect: StageBox? }
 struct LayoutState: Equatable { var cls: String; var orb: OrbPlace; var zone: StageBox; var contentHeight: Int; var maximized: String?; var placements: [CardPlacement] }
-
+/// Independent cards: each card is a full card. Cards pop out of the orb into slots at the far left and right edges; when every slot is taken a new card is cascaded from a slot; a card dragged by its header keeps its dropped position and gives up its slot.
 struct CardLayout {
-    private struct Entry { var attention: Bool; var recency: Int; var slot: Int }
+    private struct Entry { var attention: Bool; var recency: Int; var slot: Int; var level: Int; var pos: (x: Int, y: Int)? }
+    /// Where a cascaded card may sit; direction +1 shifts right.
+    private struct Lane { var xmin: Int, xmax: Int, ymin: Int, ymax: Int, direction: Int }
     private var cards: [String: Entry] = [:]
     private var counter = 0
     private var maxId: String?
     private(set) var w: Int, h: Int
     private(set) var cls: String
     let config: LayoutSettings
-
     init(width: Int = 360, height: Int = 640, config: LayoutSettings = .shared) {
         w = width; h = height; self.config = config; cls = Self.classify(width, height, config)
     }
     private static func rnd(_ v: Double) -> Int { Int(floor(v + 0.5)) }
     private static func clamp(_ low: Double, _ v: Double, _ high: Double) -> Double { max(low, min(high, v)) }
+    private static func clampInt(_ low: Int, _ v: Int, _ high: Int) -> Int { max(low, min(high, v)) }
     private static func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> StageBox { StageBox(x: rnd(x), y: rnd(y), w: rnd(w), h: rnd(h)) }
     private static func orbSize(_ h: Int, _ c: LayoutSettings) -> Double { clamp(c.num("orb", "min"), c.num("orb", "fraction") * Double(h), c.num("orb", "max")) }
     private static func fits(_ w: Int, _ h: Int, _ name: String, _ c: LayoutSettings) -> Bool {
@@ -52,41 +54,47 @@ struct CardLayout {
         if Double(w) < c.num("classes", "lWidth") { return "M" }
         return Double(w) >= c.num("classes", "xlWidth") && Double(h) >= c.num("classes", "xlHeight") ? "XL3" : "L2"
     }
-
     private func slotCount() -> Int { config.slots(cls).count }
-    private func peekMax() -> Int { Int(cls == "S" ? config.num("peek", "sMax") : config.num("peek", "max")) }
-    private func stack(_ slot: Int) -> [String] { cards.filter { $0.value.slot == slot }.sorted { $0.value.recency < $1.value.recency }.map(\.key) }
-    private func chooseSlot() -> Int {
+    private func stack(_ slot: Int) -> [String] { cards.filter { $0.value.pos == nil && $0.value.slot == slot }.sorted { $0.value.recency < $1.value.recency }.map(\.key) }
+    /// A free slot first. Otherwise the slot whose front card is calmest, then oldest, at its lowest free cascade level.
+    private func choosePlace() -> (slot: Int, level: Int) {
         let count = slotCount()
-        for slot in 0..<count where stack(slot).isEmpty { return slot }
-        let stacks = (0..<count).map { (slot: $0, ids: stack($0)) }
-        let calm = stacks.filter { entry in entry.ids.filter { cards[$0]!.attention }.count < peekMax() }
-        let pool = calm.isEmpty ? stacks : calm
-        func key(_ entry: (slot: Int, ids: [String])) -> [Int] { let top = cards[entry.ids.last!]!; return [top.attention ? 1 : 0, top.recency, entry.slot] }
-        return pool.min { a, b in key(a).lexicographicallyPrecedes(key(b)) }!.slot
+        for slot in 0..<count where stack(slot).isEmpty { return (slot, 0) }
+        func key(_ slot: Int) -> [Int] { let top = cards[stack(slot).last!]!; return [top.attention ? 1 : 0, top.recency, slot] }
+        let slot = (0..<count).min { key($0).lexicographicallyPrecedes(key($1)) }!
+        let used = Set(stack(slot).map { cards[$0]!.level })
+        var level = 0
+        while used.contains(level) { level += 1 }
+        return (slot, level)
     }
+    private mutating func place(_ id: String) { let (slot, level) = choosePlace(); cards[id]!.slot = slot; cards[id]!.level = level }
     mutating func add(_ id: String, attention: Bool, explicit: Bool = false) {
         if cards[id] != nil { cards[id]!.attention = attention; if explicit { raise(id) }; return }
         counter += 1
-        cards[id] = Entry(attention: attention, recency: counter, slot: -1)
-        cards[id]!.slot = chooseSlot()
+        cards[id] = Entry(attention: attention, recency: counter, slot: -1, level: 0, pos: nil)
+        place(id)
     }
     func has(_ id: String) -> Bool { cards[id] != nil }
     func ids() -> [String] { Array(cards.keys) }
     mutating func remove(_ id: String) { cards[id] = nil; if maxId == id { maxId = nil } }
     mutating func raise(_ id: String) { if cards[id] != nil { counter += 1; cards[id]!.recency = counter } }
+    /// The user dropped a card dragged by its header: it keeps that top-left corner, leaves its slot and comes to the front.
+    mutating func move(_ id: String, x: Double, y: Double) {
+        guard cards[id] != nil else { return }
+        cards[id]!.pos = (Self.rnd(x), Self.rnd(y)); cards[id]!.slot = -1; cards[id]!.level = 0
+        raise(id)
+    }
     mutating func setAttention(_ id: String, _ attention: Bool) { if cards[id] != nil { cards[id]!.attention = attention } }
     mutating func maximize(_ id: String?) { maxId = id.flatMap { cards[$0] != nil ? $0 : nil } }
     mutating func resize(_ width: Int, _ height: Int) {
         w = width; h = height
         let next = Self.classify(width, height, config)
         if next == cls { return }
-        cls = next // a new class reassigns every card by recency, oldest first
-        let order = cards.keys.sorted { cards[$0]!.recency < cards[$1]!.recency }
+        cls = next // a new class reassigns every slotted card by recency, oldest first; dragged cards keep their place
+        let order = cards.keys.filter { cards[$0]!.pos == nil }.sorted { cards[$0]!.recency < cards[$1]!.recency }
         for id in order { cards[id]!.slot = -1 }
-        for id in order { cards[id]!.slot = chooseSlot() }
+        for id in order { place(id) }
     }
-
     private func orb() -> OrbPlace {
         let dockedTop = config.num("orb", "dockedTop"), docked = config.num("orb", "docked")
         if maxId != nil || (cls == "S" && !cards.isEmpty) { return OrbPlace(x: Self.rnd(Double(w) / 2), y: Self.rnd(dockedTop + docked / 2), size: Int(docked), mode: "docked") }
@@ -101,70 +109,78 @@ struct CardLayout {
         let text = orb.mode == "upper" ? config.num("zone", "mTextHeight") : config.num("zone", "textHeight")
         return StageBox(x: Self.rnd(Double(w) / 2 - d / 2 - side), y: Self.rnd(Double(orb.y) - d / 2), w: Self.rnd(d + 2 * side), h: Self.rnd(d + text))
     }
-    private func boxes(_ zone: StageBox) -> (boxes: [StageBox], content: Int) {
+    private func slots(_ zone: StageBox) -> (slots: [(box: StageBox, lane: Lane)], content: Int) {
         let width = Double(w), height = Double(h), names = config.slots(cls)
         func k(_ key: String) -> Double { config.num("card", key) }
         if cls == "S" {
             let top = config.num("orb", "dockedTop") + config.num("orb", "docked") + config.num("s", "gapBelowOrb"), m = config.num("s", "margin")
-            return ([Self.rect(m, top, width - 2 * m, max(0, height - top - m))], h)
+            let box = Self.rect(m, top, width - 2 * m, max(0, height - top - m))
+            return ([(box, Lane(xmin: box.x, xmax: box.x, ymin: box.y, ymax: box.y, direction: 1))], h)
         }
         if cls == "M" {
             let m = config.num("m", "margin"), gap = config.num("m", "columnGap"), cw = (width - 2 * m - gap) / 2
             let ch = Self.clamp(config.num("rows", "M", "min"), config.num("rows", "M", "fraction") * height, config.num("rows", "M", "max"))
             let y0 = Double(zone.y + zone.h) + k("rowGap")
-            let list = names.map { name -> StageBox in
-                let col = name.hasPrefix("col1") ? 0.0 : 1.0, row = name.hasSuffix("row1") ? 0.0 : 1.0
-                return Self.rect(m + col * (cw + gap), y0 + row * (ch + k("rowGap")), cw, ch)
+            let content = max(h, Self.rnd(y0 + 2 * ch + k("rowGap") + m)), mi = Int(m)
+            let list = names.map { name -> (box: StageBox, lane: Lane) in
+                let col = name.hasPrefix("col1") ? 0 : 1, row = name.hasSuffix("row1") ? 0.0 : 1.0
+                let box = Self.rect(m + Double(col) * (cw + gap), y0 + row * (ch + k("rowGap")), cw, ch)
+                let ymin = Self.rnd(y0), ymax = max(box.y, content - mi - box.h)
+                let lane = col == 0 ? Lane(xmin: box.x, xmax: max(box.x, w - mi - box.w), ymin: ymin, ymax: ymax, direction: 1) : Lane(xmin: min(box.x, mi), xmax: box.x, ymin: ymin, ymax: ymax, direction: -1)
+                return (box, lane)
             }
-            return (list, max(h, Self.rnd(y0 + 2 * ch + k("rowGap") + m)))
+            return (list, content)
         }
         let half = Double(zone.w) / 2, avail = width / 2 - half - k("gap") - k("margin")
-        let cw = min(Self.clamp(config.num("card", "minWidth", cls), k("fraction") * width, k("maxWidth")), avail)
-        let left = width / 2 - half - k("gap") - cw, right = width / 2 + half + k("gap")
+        let cw = Double(Self.rnd(min(Self.clamp(config.num("card", "minWidth", cls), k("fraction") * width, k("maxWidth")), avail))) // whole units, so both edge margins are exact
+        let left = k("margin"), right = width - k("margin") - cw // the far edges of the screen
         let ch: Double; let ys: [String: Double]
         switch cls {
-        case "XL3":
-            ch = Self.clamp(config.num("rows", "XL3", "min"), config.num("rows", "XL3", "fraction") * height, config.num("rows", "XL3", "max"))
-            let top = (height - (3 * ch + 2 * k("rowGap"))) / 2
-            ys = ["upper": top, "middle": top + ch + k("rowGap"), "lower": top + 2 * (ch + k("rowGap"))]
-        case "L2":
-            ch = min(config.num("rows", "L2", "fraction") * height, config.num("rows", "L2", "max"))
+        case "XL3", "L2": // two big cards per side, upper and lower
+            ch = min(config.num("rows", cls, "fraction") * height, config.num("rows", cls, "max"))
             let top = (height - (2 * ch + k("rowGap"))) / 2
             ys = ["upper": top, "lower": top + ch + k("rowGap")]
         default:
             ch = config.num("rows", "L1", "fraction") * height; ys = ["row": (height - ch) / 2]
         }
+        let margin = Int(k("margin")), gap = Int(k("gap"))
         return (names.map { name in
             let parts = name.split(separator: "-").map(String.init)
-            return Self.rect(parts[0] == "left" ? left : right, ys[parts.count > 1 ? parts[1] : "row"]!, cw, ch)
+            let box = Self.rect(parts[0] == "left" ? left : right, ys[parts.count > 1 ? parts[1] : "row"]!, cw, ch)
+            let ymin = min(box.y, margin), ymax = max(box.y, h - margin - box.h)
+            let lane = parts[0] == "left" ? Lane(xmin: box.x, xmax: max(box.x, zone.x - gap - box.w), ymin: ymin, ymax: ymax, direction: 1) : Lane(xmin: min(box.x, zone.x + zone.w + gap), xmax: box.x, ymin: ymin, ymax: ymax, direction: -1)
+            return (box, lane)
         }, h)
     }
-
+    /// Level n is offset n steps toward the orb and down (up when there is no room below), clamped to the lane.
+    private func cascade(_ box: StageBox, _ lane: Lane, _ level: Int) -> StageBox {
+        if level == 0 { return box }
+        if cls == "S" { let off = min(Int(config.num("cascade", "step")) * level, box.h / 2); return StageBox(x: box.x, y: box.y + off, w: box.w, h: box.h - off) } // a phone: later cards start lower, every header stays visible
+        let step = Int(config.num("cascade", "step")) * level
+        var y = box.y + step
+        if y > lane.ymax { y = box.y - step }
+        return StageBox(x: Self.clampInt(lane.xmin, box.x + lane.direction * step, lane.xmax), y: Self.clampInt(lane.ymin, y, lane.ymax), w: box.w, h: box.h)
+    }
     func state() -> LayoutState {
-        let orb = orb(), zone = zone(orb), (boxes, content) = boxes(zone)
+        let orb = orb(), zone = zone(orb), (slots, content) = slots(zone)
         let order = cards.keys.sorted { cards[$0]!.recency < cards[$1]!.recency }
         var z: [String: Int] = [:]; for (n, id) in order.enumerated() { z[id] = n + 1 }
-        var placements: [CardPlacement] = []
+        func entry(_ id: String, _ hidden: Bool, _ rect: StageBox?) -> CardPlacement { let c = cards[id]!; return CardPlacement(id: id, slot: c.slot, z: z[id]!, level: c.level, moved: c.pos != nil, hidden: hidden, rect: rect) }
+        var placements: [CardPlacement]
         if let maxId {
             let top = config.num("orb", "dockedTop") + config.num("orb", "docked") + config.num("s", "gapBelowOrb")
             let m = cls == "S" ? config.num("s", "margin") : config.num("card", "margin")
             let full = Self.rect(m, top, Double(w) - 2 * m, max(0, Double(h) - top - m))
-            for id in order { let shown = id == maxId; placements.append(CardPlacement(id: id, slot: cards[id]!.slot, z: z[id]!, covered: false, hidden: !shown, rect: shown ? full : nil)) }
+            placements = order.map { entry($0, $0 != maxId, $0 == maxId ? full : nil) }
         } else {
-            let strip = Int(cls == "S" ? config.num("peek", "sStrip") : config.num("peek", "strip"))
-            for (slot, box) in boxes.enumerated() {
-                let ids = stack(slot); if ids.isEmpty { continue }
-                let covered = Array(ids.dropLast())
-                let attention = covered.filter { cards[$0]!.attention }.sorted { cards[$0]!.recency > cards[$1]!.recency }
-                let others = covered.filter { !cards[$0]!.attention }.sorted { cards[$0]!.recency > cards[$1]!.recency }
-                let chosen = Array((attention + others).prefix(peekMax()))
-                let shown = chosen.sorted { cards[$0]!.recency < cards[$1]!.recency }
-                for (n, id) in shown.enumerated() { placements.append(CardPlacement(id: id, slot: slot, z: z[id]!, covered: true, hidden: false, rect: StageBox(x: box.x, y: box.y + strip * n, w: box.w, h: strip))) }
-                for id in covered where !chosen.contains(id) { placements.append(CardPlacement(id: id, slot: slot, z: z[id]!, covered: true, hidden: true, rect: nil)) }
-                let top = ids.last!, p = shown.count
-                placements.append(CardPlacement(id: top, slot: slot, z: z[top]!, covered: false, hidden: false, rect: StageBox(x: box.x, y: box.y + strip * p, w: box.w, h: max(0, box.h - strip * p))))
+            let size = slots[0].box
+            placements = order.map { id in
+                let c = cards[id]!
+                if let pos = c.pos { return entry(id, false, StageBox(x: Self.clampInt(0, pos.x, max(0, w - size.w)), y: Self.clampInt(0, pos.y, max(0, content - size.h)), w: size.w, h: size.h)) }
+                let slot = slots[c.slot]
+                return entry(id, false, cascade(slot.box, slot.lane, c.level))
             }
         }
-        return LayoutState(cls: cls, orb: orb, zone: zone, contentHeight: content, maximized: maxId, placements: placements.sorted { $0.z < $1.z })
+        return LayoutState(cls: cls, orb: orb, zone: zone, contentHeight: content, maximized: maxId, placements: placements)
     }
 }

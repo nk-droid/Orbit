@@ -67,8 +67,10 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
     }
     /// Called by the stage when its size changes (points).
     func setStage(width: Int, height: Int) { guard width != layout.w || height != layout.h else { return }; layout.resize(width, height); layoutState = layout.state() }
-    /// Selecting a covered card's strip brings it to the front of its stack.
-    func raise(_ id: String) { layout.raise(id); layoutState = layout.state() }
+    /// Pressing a card brings it to the front (no-op when it already is).
+    func raise(_ id: String) { guard layout.has(id), layoutState.placements.last?.id != id else { return }; layout.raise(id); layoutState = layout.state() }
+    /// The user dropped a card dragged by its header at stage position (x, y): it stays there and comes to the front.
+    func move(_ id: String, x: Double, y: Double) { guard layout.has(id) else { return }; layout.move(id, x: x, y: y); layoutState = layout.state() }
     private func publish(_ text: String? = nil) {
         cards = deck.items.compactMap { item in payloads[item.id].map { var card = $0; card.minimized = item.minimized; return card } }
         syncLayout()
@@ -81,9 +83,8 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
         let known = deck.items.contains { $0.id == card.id }
         let result = deck.add(entry(card), explicit: explicit)
         if known, explicit, layout.has(card.id) { layout.raise(card.id) } // an explicit show brings a visible card forward
-        for id in result.evicted { payloads[id] = nil }
         if result.result == "full" || result.result == "suppressed" { payloads[card.id] = nil }
-        publish(result.evicted.isEmpty ? nil : "Older cards were closed to make room.")
+        publish()
         return result
     }
     private func armUndo() {
@@ -134,7 +135,7 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
             guard kind == "chart" || args["chart"] == nil else { throw failure("Only chart cards can include chart data.") }
             let chart = kind == "chart" ? try OrbitChart.parse(args["chart"]) : nil
             let id = UUID().uuidString.lowercased()
-            guard upsert(OrbitTaskCard(id: id, kind: kind, title: title, body: body, items: items, chart: chart)).result != "full" else { throw failure("The screen has too many cards. Close some cards first (manage_cards close_all).") }
+            guard upsert(OrbitTaskCard(id: id, kind: kind, title: title, body: body, items: items, chart: chart)).result != "full" else { throw failure("The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks.") }
             return ["status": "displayed", "cardId": id, "localOnly": true, "externalActionExecuted": false]
         } catch { return ["status": "error", "error": error.localizedDescription] }
     }

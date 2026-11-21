@@ -231,3 +231,21 @@ The shipped model differs from the text above in these ways. `shared/config/card
 - The deck evicts at 8 cards, so at most 8 are placed.
 - Android and macOS render covered and hidden cards as strips or not at all, so their local view state is lost. Web keeps them mounted.
 - On S, the docked orb shows the reply on one line beside it.
+
+## Revision 2: independent cards at the screen edges (supersedes the stack and strip rules)
+
+The user asked for cards that pop out of the orb's center and travel to the very left or right of the screen, that never attach to each other, and that can be dragged by the header. This revision replaces §4.4, §4.5, D2, D5 and the strip notes above. Requirements 3.2–3.7 and 5.2 are superseded by the rules below.
+
+- **Edge slots.** On XL3, L2 and L1, left slots start at `card.margin` from the left edge and right slots end at `card.margin` from the right edge. Slot order, rows and card sizes are unchanged. M and S keep their column and full-width boxes.
+- **No strips.** There is no `covered` state. Every placed card is a full card with a rect. Placements carry `level` (cascade level within a slot) and `moved` (dragged by the user).
+- **Cascade.** When every slot holds a card, a new card picks the slot whose front card does not need the user, then the oldest front card, then the lowest slot index. It takes the lowest free level there. Level n shifts n × `cascade.step` (40) toward the orb and down (up when the slot is at the bottom), clamped to the slot's lane, which never reaches the orb zone. On S, level n starts n × step lower and is that much shorter, at most half the box, so each earlier header stays visible.
+- **Raise.** Pressing anywhere on a card raises it (z-order only; it does not move).
+- **Move.** `move(id, x, y)` records a user drop. The card keeps that top-left corner, leaves its slot (`slot: -1`, `level: 0`), and becomes the most recent card. Its rect is clamped to the stage at render time. A class change reassigns only slotted cards; dragged cards keep their position. Dragged cards may overlap the orb zone because the user put them there. Drag starts after `animation.dragThreshold` (4) px from the header, never from header buttons, and is off while a card is maximized.
+- **Platforms.** Web (pointer events on the header) and macOS (`DragGesture` on the header) implement drag. Android shares the model and press-to-raise but has no drag gesture yet.
+- **Tests.** The fixture adds `move` steps. The random property checks on all three platforms now assert: cards are full and the same size (on S, at most half a box shorter); slotted cards stay out of the orb zone; dragged cards stay at the drop point clamped to the stage; edge slots touch the margins. The DOM check covers press to raise and header drag. The real-Chrome check also drags a card at 1440×900 and 1024×700.
+
+## Revision 3: four big cards, no automatic closing
+
+- XL3 uses the same four slots as L2 (right-upper, left-upper, right-lower, left-lower). Card width is 34% of the window, up to 560, limited by the space beside the orb and rounded to whole units, so both edge margins are exact. Height is 45% of the window on XL3 (up to 560) and 44% on L2 (up to 520). Four cards fit without overlapping, and the fifth is the first to cascade.
+- The deck has no soft limit. `softMax` is removed from `card-tool.json`, and `add` never closes a card. Older cards stay open behind newer ones until the user closes them (or asks Orbit to). The hard cap of 16 still refuses new generated notes, checklists and charts. This supersedes card-controls requirements 4.2 and 4.4 (the eviction part).
+- Checks on all three platforms assert that four cards don't overlap on 1920×1000, 1440×800, 1280×760, 1024×700 and 900×600, and that an add never removes a card.

@@ -11,6 +11,20 @@ enum OrbitLauncher {
             catch { print("ORBIT_BROWSER_NATIVE_CHECK failure: \(error.localizedDescription)"); exit(1) }
             return
         }
+        if CommandLine.arguments.contains("--check-stage") {
+            // Renders the real card stage offscreen at 1440×800 with N notes (default 5) and reports each placed card.
+            OrbitTypography.register()
+            let cards = TaskCardStore(), count = Int(ProcessInfo.processInfo.environment["ORBIT_STAGE_CARDS"] ?? "") ?? 5
+            cards.setStage(width: 1440, height: 800)
+            for i in 1...count { _ = cards.present(["kind": "note", "title": "Card \(i)", "body": "Body of card \(i)"]) }
+            let view = ZStack { Color.black; TaskCardsView(store: cards, reminders: ReminderStore(), workspace: WorkspaceStore(), stopVoice: {}, stage: true) }.frame(width: 1440, height: 800)
+            let renderer = ImageRenderer(content: view)
+            let path = ProcessInfo.processInfo.environment["ORBIT_STAGE_PNG"] ?? "/tmp/orbit-stage.png"
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)) }
+            let placed = cards.layoutState.placements.filter { $0.rect != nil }
+            print("ORBIT_STAGE_CHECK \(placed.count == count && cards.cards.count == count ? "success" : "failure"): \(cards.cards.count) cards, \(placed.count) placed, class \(cards.layoutState.cls); " + placed.map { "\($0.id.prefix(8)) \($0.rect!.x),\($0.rect!.y) \($0.rect!.w)x\($0.rect!.h)" }.joined(separator: "; ") + "; image \(path)")
+            exit(placed.count == count ? 0 : 1)
+        }
         if CommandLine.arguments.contains("--preview-design") { OrbitTypography.register(); OrbitDesignPreviewApp.main(); return }
         if CommandLine.arguments.contains("--check-chart") {
             do { let bytes = try await VoiceSession.checkTypedInput(showChart: true); print("ORBIT_CHART_CHECK success: real Gemini Live generated a validated chart with the requested numbers and \(bytes) PCM bytes; microphone off, playback muted, no external actions.") }
@@ -20,6 +34,11 @@ enum OrbitLauncher {
         if CommandLine.arguments.contains("--check-cards") {
             do { let bytes = try await VoiceSession.checkTypedInput(showCard: true); print("ORBIT_CARDS_CHECK success: the native Live controller displayed a validated checklist and received \(bytes) PCM bytes with capture off and playback muted.") }
             catch { print("ORBIT_CARDS_CHECK failure: \(error.localizedDescription)"); exit(1) }
+            return
+        }
+        if CommandLine.arguments.contains("--check-many-charts") {
+            do { let bytes = try await VoiceSession.checkTypedInput(manyCharts: 10); print("ORBIT_MANY_CHARTS_CHECK success: real Gemini Live showed 10 chart cards from one typed request and \(bytes) PCM bytes; microphone off, playback muted.") }
+            catch { print("ORBIT_MANY_CHARTS_CHECK failure: \(error.localizedDescription)"); exit(1) }
             return
         }
         if CommandLine.arguments.contains("--check-sustained") {
