@@ -61,6 +61,8 @@ Browse the [documentation index](docs/README.md) for getting started, architectu
 
 Chrome profile/Guest/tab/window behavior and web handoff setup: [Browser actions](docs/integrations/browser-actions.md).
 
+Notion and GitHub connect through their MCP servers, with a review card before any change: [Notion](docs/integrations/notion.md), [GitHub](docs/integrations/github.md) (needs a GitHub App on the server).
+
 Orbit can also browse public websites for you in a separate, signed-out browser on the Orbit server (Playwright MCP). Reads run immediately; clicks, typing and key presses need approval on the Orbit browser card. Available from web, Android and macOS: [browser automation](docs/integrations/browser-automation.md).
 
 Repeat tasks with **saved workflows**: do something once (browse, fill a form, set reminders, show cards, open Chrome), ask Orbit to save it, review the draft card, then say “run <name>” next time. Runs pause for choices, private values and approvals on cards, and resume from any device: [saved workflows](docs/features/workflows.md).

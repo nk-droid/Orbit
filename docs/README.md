@@ -42,6 +42,8 @@ All shell commands in these guides run from the repository root unless a guide s
 | --- | --- |
 | [Google Workspace](integrations/google-workspace.md) | Gmail, Chat, Calendar, Docs, Sheets, multiple accounts, OAuth, and write reviews |
 | [Google Maps](integrations/google-maps.md) | Places, routes, weather, API configuration, and device location |
+| [Notion](integrations/notion.md) | Notion workspaces through Notion's hosted MCP server, OAuth, review cards, and the shared-location guard |
+| [GitHub](integrations/github.md) | GitHub App setup, the remote MCP server, risk tiers, typed confirmation for merges, and the private-to-public guard |
 | [Chrome actions](integrations/browser-actions.md) | Opening local Chrome, profiles, Guest, tabs, windows, and web handoff |
 | [Browser automation](integrations/browser-automation.md) | The separate server browser, Playwright MCP, interaction approvals, and setup |
 

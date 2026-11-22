@@ -15,6 +15,8 @@ backend/src/orbit/
                      store.py (tables), screening.py (prompt-injection filter), config.py (env, Fernet)
   notion/            Notion hosted MCP: oauth.py (discovery, DCR, rotating refresh), policy.py (tiers, guard),
                      gateway.py (reviews, typed confirmation, run once), intents.py, transport.py, api.py
+  github/            GitHub remote MCP: oauth.py (GitHub App, rotating refresh, installations), policy.py (tiers per
+                     tool and method, private-to-public guard), gateway.py (reviews, head/blob binding, typed owner/name), intents.py, api.py
 backend/tests/       pytest suites for accounts, api, reminders, workspace
 
 frontends/web/src/
