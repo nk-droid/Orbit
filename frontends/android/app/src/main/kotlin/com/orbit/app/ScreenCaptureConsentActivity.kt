@@ -46,7 +46,7 @@ class ScreenCaptureConsentActivity : ComponentActivity() {
                     Text("Preparing on-device screen analysis", style = MaterialTheme.typography.titleLarge)
                     Spacer(Modifier.height(16.dp)); CircularProgressIndicator()
                     Spacer(Modifier.height(16.dp)); Text("The local model is loading. No screen has been captured. Android will ask you to choose a source next.")
-                    TextButton(onClick = { cancel() }) { Text("Cancel") }
+                    OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { cancel() }) { Text("Cancel") }
                 } }
             }
         }

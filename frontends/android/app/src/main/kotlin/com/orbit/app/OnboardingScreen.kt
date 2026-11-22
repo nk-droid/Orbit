@@ -13,20 +13,20 @@ import androidx.compose.ui.unit.dp
     WelcomeLayout(phase = if (privateMode) "approval" else voice.phase, caption = if (store.stepId == "welcome" && name.isNotBlank()) "Good to have you, ${name.substringBefore(' ')}." else null,
         orbitEnabled = canTalk, orbitLabel = if (voice.micOn) "Stop listening" else "Talk with Orbit", onOrbit = onVoice, assistantActions = {
             // Orbit says its reply aloud, so the transcript isn't repeated here.
-            OutlinedButton(onClick = onVoice, enabled = canTalk) { Text(if (voice.micOn) "Stop listening" else "Talk with Orbit") }
+            OrbitButton(onClick = onVoice, enabled = canTalk) { Text(if (voice.micOn) "Stop listening" else "Talk with Orbit") }
             voice.error?.let { Text(it, color = glass.alert) }
         }) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${store.progress.index + 1} / ${store.steps.size}", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = glass.muted)
-                TextButton(onClick = onSignOut) { Text("Sign out") }; TextButton(onClick = onLater) { Text("Set up later") }
+                OrbitButton(kind = OrbitButtonKind.Destructive, onClick = onSignOut) { Text("Sign out") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = onLater) { Text("Set up later") }
             }
             LinearProgressIndicator(progress = { (store.progress.index + 1f) / store.steps.size }, modifier = Modifier.fillMaxWidth())
             content()
             if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall, color = glass.muted)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = { if (it.length <= 2000) onInput(it) }, placeholder = { Text("Or tell Orbit…") }, modifier = Modifier.weight(1f), enabled = !privateMode, singleLine = true)
-                Button(onClick = onSend, enabled = !privateMode && input.isNotBlank() && !voice.busy) { Text("Send") }
+                OrbitButton(kind = OrbitButtonKind.Primary, onClick = onSend, enabled = !privateMode && input.isNotBlank() && !voice.busy) { Text("Send") }
             }
         }
     }

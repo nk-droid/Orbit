@@ -135,13 +135,13 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
 }
 @Composable fun ConversationDialog(record: SessionRecord, memory: MemoryStore? = null, onClose: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    AlertDialog(onDismissRequest = onClose, title = { Text("Conversation") }, confirmButton = { TextButton(onClick = onClose) { Text("Close") } }, text = {
+    AlertDialog(onDismissRequest = onClose, title = { Text("Conversation") }, confirmButton = { OrbitButton(onClick = onClose) { Text("Close") } }, text = {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(if (memory?.on == true) "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." else "This session only, kept in memory. It is cleared when the conversation ends or you sign out.", style = MaterialTheme.typography.labelSmall)
             if (memory?.notice?.isNotEmpty() == true) Text(memory.notice, style = MaterialTheme.typography.labelSmall)
             if (memory?.on == true) Row {
-                TextButton(onClick = { scope.launch { runCatching { memory.forgetConversation() } } }, enabled = memory.recording) { Text("Don’t remember this") }
-                TextButton(onClick = { scope.launch { runCatching { memory.startFresh() } } }) { Text("Start fresh") }
+                OrbitButton(onClick = { scope.launch { runCatching { memory.forgetConversation() } } }, enabled = memory.recording) { Text("Don’t remember this") }
+                OrbitButton(onClick = { scope.launch { runCatching { memory.startFresh() } } }) { Text("Start fresh") }
             }
             if (record.entries.isEmpty()) Text("Nothing said yet.")
             record.entries.forEach {
@@ -151,4 +151,4 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         }
     })
 }
-@Composable fun AboutGoogleDialog(onClose: () -> Unit) { AlertDialog(onDismissRequest = onClose, title = { Text("About Google content") }, text = { Text(GoogleModel.aboutText) }, confirmButton = { TextButton(onClick = onClose) { Text("Close") } }) }
+@Composable fun AboutGoogleDialog(onClose: () -> Unit) { AlertDialog(onDismissRequest = onClose, title = { Text("About Google content") }, text = { Text(GoogleModel.aboutText) }, confirmButton = { OrbitButton(onClick = onClose) { Text("Close") } }) }

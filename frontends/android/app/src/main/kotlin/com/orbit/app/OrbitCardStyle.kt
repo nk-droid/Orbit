@@ -162,6 +162,22 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
     }
 }
 
+/** Round icon-only button with arbitrary [content] (glyph, avatar, mic). The touch target stays at least 48dp; [size] is the visible circle. */
+@Composable fun OrbitIconButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier, enabled: Boolean = true, kind: OrbitButtonKind = OrbitButtonKind.Quiet,
+                                size: Dp = 40.dp, content: @Composable BoxScope.() -> Unit) {
+    val glass = orbitGlassPalette()
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val primary = kind == OrbitButtonKind.Primary
+    val foreground = if (primary) glass.canvas else glass.ink
+    Box(modifier.minimumInteractiveComponentSize().graphicsLayer { alpha = if (enabled) 1f else 0.42f }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(size).clip(CircleShape)
+            .then(if (primary) Modifier.background(Brush.verticalGradient(listOf(glass.accent, glass.accent.copy(alpha = 0.78f)))).border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape) else Modifier.background(Color.White.copy(alpha = if (pressed) 0.14f else 0f)))
+            .clickable(source, null, enabled = enabled, role = Role.Button, onClickLabel = description, onClick = onClick), contentAlignment = Alignment.Center) {
+            CompositionLocalProvider(LocalContentColor provides foreground) { content() }
+        }
+    }
+}
 // MARK: - Checkboxes and fields
 
 /** Rounded 18dp box: accent fill with a dark check when on, white 5% fill and 22% border when off. The label is the caller's sibling text. */

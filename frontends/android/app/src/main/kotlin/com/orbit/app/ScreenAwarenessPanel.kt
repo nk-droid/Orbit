@@ -41,14 +41,14 @@ import androidx.compose.ui.unit.dp
             OutlinedTextField(value = screen.question, onValueChange = { screen.question = it.take(1000) }, enabled = !busy, label = { Text("Question for the local model") }, modifier = Modifier.fillMaxWidth())
             if (screen.modelSelected) Text("Local vision model installed · verified again before use.")
             else {
-                Button(enabled = !screen.importing, onClick = screen::downloadModel) { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Download local vision model (1.2 GB)") }
-                TextButton(enabled = !screen.importing, onClick = { model.launch(arrayOf("*/*")) }) { Text("Import an existing model file") }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !screen.importing, onClick = screen::downloadModel) { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Download local vision model (1.2 GB)") }
+                OrbitButton(enabled = !screen.importing, onClick = { model.launch(arrayOf("*/*")) }) { Text("Import an existing model file") }
                 Text("FastVLM-0.5B.litertlm installs in Orbit’s private storage. An in-app download stores one copy.", style = MaterialTheme.typography.bodySmall)
             }
             if (pending != null) {
-                TextButton(onClick = screen::finish) { Text("Cancel") }
-                if (!pending.valid(pending.id, screen.owner, android.os.SystemClock.elapsedRealtime())) TextButton(onClick = { val question = screen.question; screen.request(org.json.JSONObject().put("action", pending.mode).put("question", question)) }) { Text("Request fresh confirmation") }
-                Button(enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }) { Text("Allow screen access for this session") }
+                OrbitButton(kind = OrbitButtonKind.Quiet, onClick = screen::finish) { Text("Cancel") }
+                if (!pending.valid(pending.id, screen.owner, android.os.SystemClock.elapsedRealtime())) OrbitButton(onClick = { val question = screen.question; screen.request(org.json.JSONObject().put("action", pending.mode).put("question", question)) }) { Text("Request fresh confirmation") }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }) { Text("Allow screen access for this session") }
             } else {
                 if (screen.answer.isNotEmpty()) Text(screen.answer)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -58,13 +58,13 @@ import androidx.compose.ui.unit.dp
                 if (screen.speechNote.isNotEmpty()) Text(screen.speechNote, style = MaterialTheme.typography.bodySmall)
                 if (screen.sourceReady) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Button(enabled = !busy, onClick = { screen.startAnalysis("snapshot") }) { Text("Analyze screen") }
-                        TextButton(enabled = !busy, onClick = { screen.startAnalysis("stream") }) { Text("Watch screen") }
+                        OrbitButton(kind = OrbitButtonKind.Primary, enabled = !busy, onClick = { screen.startAnalysis("snapshot") }) { Text("Analyze screen") }
+                        OrbitButton(enabled = !busy, onClick = { screen.startAnalysis("stream") }) { Text("Watch screen") }
                     }
-                } else if (screen.sessionApproved && !busy) Button(enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", screen.sourceRequestId)) }) { Text("Choose screen source") }
+                } else if (screen.sessionApproved && !busy) OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", screen.sourceRequestId)) }) { Text("Choose screen source") }
                 Text("Local models can miss small text. Analysis cannot execute actions. The visible sharing notification stays on until you stop access.", style = MaterialTheme.typography.bodySmall)
-                Button(onClick = screen::finish) { Text("Done · keep screen access") }
-                TextButton(onClick = screen::stop) { Text("Stop screen access") }
+                OrbitButton(kind = OrbitButtonKind.Primary, onClick = screen::finish) { Text("Done · keep screen access") }
+                OrbitButton(kind = OrbitButtonKind.Destructive, onClick = screen::stop) { Text("Stop screen access") }
             }
             if (screen.error.isNotEmpty()) Text(screen.error, color = MaterialTheme.colorScheme.error)
         }

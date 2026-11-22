@@ -178,27 +178,27 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     if (panel == "settings") androidx.compose.ui.window.Dialog(onDismissRequest = { panel = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Settings", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); TextButton(onClick = { panel = null }) { Text("Done") } }
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Settings", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { panel = null }) { Text("Done") } }
                 SettingsGroup("Account")
                 Text("Signed in as ${account.email}", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") }
+                OrbitButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") }
                 runtime.memory?.let { store -> SettingsGroup("Memory"); MemorySettingsSection(store, memoryFilter) }
                 SettingsGroup("Voice")
                 SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
                 SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
                 SettingsSwitch("Hey Orbit · local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
                 SettingsGroup("Notifications and sync")
-                TextButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
-                TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
-                if (!ReminderNotifications.precise(context)) TextButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
-                TextButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
+                OrbitButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
+                OrbitButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
+                if (!ReminderNotifications.precise(context)) OrbitButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
+                OrbitButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
                 SettingsGroup("Privacy")
                 val hybridContext = androidx.compose.ui.platform.LocalContext.current
                 var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
                 SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + if (hybridFallback) " This phone has no on-device model for these yet, so they run in the cloud and say so." else " Off: these features don’t run on this phone.", hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
                 SettingsGroup("Screen")
                 Text(if (screen.sessionApproved) "Screen access: on for this session" else "Screen access: off", style = MaterialTheme.typography.bodyMedium)
-                if (screen.sessionApproved) TextButton(onClick = { screen.stop() }) { Text("Stop screen access") }
+                if (screen.sessionApproved) OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { screen.stop() }) { Text("Stop screen access") }
                 SettingsGroup("Google content")
                 Text(GoogleModel.aboutText, style = MaterialTheme.typography.bodySmall)
             }
@@ -206,8 +206,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
-        confirmButton = { TextButton(onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
-        dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Keep working") } })
+        confirmButton = { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
+        dismissButton = { OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirmSignOut = false }) { Text("Keep working") } })
     if (setup.progress.active) {
         OnboardingScreen(account.name, setup, voice, input, { input = it }, ::send, ::talkThroughSetup,
             onLater = { screen.stop(); runtime.endConversation(); setup.choose("dismiss") },
@@ -230,9 +230,9 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                     if (wide) Text("VOICE · ${stateLabel.uppercase()}", fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     if (showDate) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")).uppercase(), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
-                    IconButton(onClick = { workspace.showAccounts() }, modifier = Modifier.size(36.dp).semantics { contentDescription = "Google accounts and tasks" }) { OrbitSettingsGlyph(glass.muted) }
+                    OrbitIconButton(onClick = { workspace.showAccounts() }, description = "Google accounts and tasks", size = 36.dp, modifier = Modifier.semantics { contentDescription = "Google accounts and tasks" }) { OrbitSettingsGlyph(glass.muted) }
                     Box {
-                        TextButton(onClick = { menu = true }, modifier = Modifier.size(36.dp).semantics { contentDescription = "Account and controls" }, contentPadding = PaddingValues(0.dp)) {
+                        OrbitIconButton(onClick = { menu = true }, description = "Account and controls", size = 36.dp, modifier = Modifier.semantics { contentDescription = "Account and controls" }) {
                             Text(account.email.take(1).uppercase(), fontFamily = orbitMono, fontSize = 10.sp, modifier = Modifier.size(28.dp).border(1.dp, glass.accent.copy(alpha = 0.5f), CircleShape).wrapContentSize())
                         }
                         DropdownMenu(menu, { menu = false }) {
@@ -281,8 +281,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                                 textStyle = TextStyle(fontFamily = orbitBody, fontSize = 14.sp, color = glass.ink), cursorBrush = SolidColor(glass.accent),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
                                 decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(vertical = 14.dp)) { if (input.isEmpty()) Text("Type to Orbit…", fontFamily = orbitBody, fontSize = 14.sp, color = glass.muted); inner() } })
-                            IconButton(onClick = { toggleVoice() }, modifier = Modifier.size(44.dp).semantics { contentDescription = if (running) "End conversation" else "Use microphone" }) { MicGlyph(voice.micOn || runtime.wakeState == "armed", if (voice.micOn || runtime.wakeState == "armed") glass.warm else glass.accent) }
-                            FilledIconButton(onClick = { send() }, enabled = !screen.privateMode && input.isNotBlank() && !voice.busy, shape = RoundedCornerShape(4.dp), modifier = Modifier.size(40.dp).semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
+                            OrbitIconButton(onClick = { toggleVoice() }, description = if (running) "End conversation" else "Use microphone", size = 44.dp, modifier = Modifier.semantics { contentDescription = if (running) "End conversation" else "Use microphone" }) { MicGlyph(voice.micOn || runtime.wakeState == "armed", if (voice.micOn || runtime.wakeState == "armed") glass.warm else glass.accent) }
+                            OrbitIconButton(onClick = { send() }, description = "Send message", kind = OrbitButtonKind.Primary, enabled = !screen.privateMode && input.isNotBlank() && !voice.busy, size = 40.dp, modifier = Modifier.semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
                         }
                     }
                     if (!wide) Text(runtime.microphoneLabel, Modifier.padding(top = 8.dp), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)

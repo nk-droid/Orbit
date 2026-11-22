@@ -94,7 +94,7 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
     WelcomeLayout(phase = if (speech.status.startsWith("Listening")) "listening" else if (speech.speaking) "speaking" else "idle", orbitEnabled = !account.busy,
         onOrbit = { speech.speak(if (account.userId != null) prompts.getString("verify") else prompt) }, assistantActions = {
             if (!account.restoring && account.userId == null && step != "password") {
-                TextButton(onClick = { pendingVoice = step; permission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !account.busy) { Text("Use voice") }
+                OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { pendingVoice = step; permission.launch(Manifest.permission.RECORD_AUDIO) }, enabled = !account.busy) { Text("Use voice") }
                 if (speech.status.isNotEmpty()) Text(speech.status, style = MaterialTheme.typography.bodySmall, color = palette.muted)
             }
         }) {
@@ -104,9 +104,9 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
                     Text("ONE MORE STEP", style = MaterialTheme.typography.labelSmall, color = palette.accent)
                     Text("Check your inbox.", style = MaterialTheme.typography.headlineMedium, fontFamily = orbitDisplay, modifier = Modifier.semantics { heading(); contentDescription = "Check your inbox. " + prompts.getString("verify") })
                     Text(account.email, style = MaterialTheme.typography.bodySmall, color = palette.muted)
-                    Button(onClick = account::refreshVerification, enabled = !account.busy, modifier = Modifier.fillMaxWidth()) { Text("I’ve verified my email") }
-                    TextButton(onClick = account::resendVerification, enabled = !account.busy) { Text("Resend verification email") }
-                    TextButton(onClick = account::signOut, enabled = !account.busy) { Text("Sign out / use another account") }
+                    OrbitButton(kind = OrbitButtonKind.Primary, onClick = account::refreshVerification, enabled = !account.busy, modifier = Modifier.fillMaxWidth()) { Text("I’ve verified my email") }
+                    OrbitButton(onClick = account::resendVerification, enabled = !account.busy) { Text("Resend verification email") }
+                    OrbitButton(kind = OrbitButtonKind.Destructive, onClick = account::signOut, enabled = !account.busy) { Text("Sign out / use another account") }
                 } else {
                     Text(if (mode == "reset") "RECOVER YOUR ACCOUNT" else "$number / ${if (mode == "signup") 3 else 2}", style = MaterialTheme.typography.labelSmall, color = palette.accent,
                         modifier = Modifier.semantics { heading(); contentDescription = (if (mode == "reset") "Recover your account. " else "Step $number of ${if (mode == "signup") 3 else 2}. ") + (if (step == "name") prompts.getString("greeting") + " " else "") + prompt })
@@ -114,16 +114,16 @@ fun AccountGate(account: AccountViewModel, content: @Composable () -> Unit) {
                         "name" -> OutlinedTextField(name, { name = it.take(80) }, label = { Text("Your name") }, singleLine = true, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { advance() }), enabled = !account.busy, shape = shape, colors = colors, modifier = Modifier.fillMaxWidth())
                         "email" -> OutlinedTextField(email, { email = it }, label = { Text("Email") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next), keyboardActions = KeyboardActions(onNext = { advance() }), enabled = !account.busy, shape = shape, colors = colors, modifier = Modifier.fillMaxWidth())
                         else -> {
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(email.trim(), Modifier.weight(1f), color = palette.muted, style = MaterialTheme.typography.bodySmall); TextButton(onClick = ::back, enabled = !account.busy) { Text("Edit email") } }
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(email.trim(), Modifier.weight(1f), color = palette.muted, style = MaterialTheme.typography.bodySmall); OrbitButton(kind = OrbitButtonKind.Quiet, onClick = ::back, enabled = !account.busy) { Text("Edit email") } }
                             OutlinedTextField(password, { password = it }, label = { Text("Password") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { advance() }), visualTransformation = PasswordVisualTransformation(), enabled = !account.busy, shape = shape, colors = colors, modifier = Modifier.fillMaxWidth())
                             Text("Typed only. Your password stays out of voice and AI.", style = MaterialTheme.typography.bodySmall, color = palette.muted)
                         }
                     }
-                    Button(onClick = ::advance, enabled = !account.busy && (if (step == "name") name.isNotBlank() else if (step == "email") email.isNotBlank() else password.isNotEmpty()), modifier = Modifier.fillMaxWidth()) { Text(if (account.busy) "Please wait…" else if (step != "password") if (mode == "reset") "Send reset link" else "Continue" else if (mode == "signup") "Create account" else "Sign in") }
-                    if (step != "name" && mode == "signup") TextButton(onClick = ::back, enabled = !account.busy) { Text("Back") }
-                    if (step == "name") TextButton(onClick = { speech.stop(); name = ""; step = "email" }, enabled = !account.busy) { Text("Skip name") }
-                    if (mode == "signin") TextButton(onClick = { changeMode("reset") }, enabled = !account.busy) { Text("Forgot password?") }
-                    TextButton(onClick = { changeMode(if (mode == "signin") "signup" else "signin") }, enabled = !account.busy) { Text(if (mode == "signin") "New to Orbit? Create an account" else "Already use Orbit? Sign in") }
+                    OrbitButton(kind = OrbitButtonKind.Primary, onClick = ::advance, enabled = !account.busy && (if (step == "name") name.isNotBlank() else if (step == "email") email.isNotBlank() else password.isNotEmpty()), modifier = Modifier.fillMaxWidth()) { Text(if (account.busy) "Please wait…" else if (step != "password") if (mode == "reset") "Send reset link" else "Continue" else if (mode == "signup") "Create account" else "Sign in") }
+                    if (step != "name" && mode == "signup") OrbitButton(kind = OrbitButtonKind.Quiet, onClick = ::back, enabled = !account.busy) { Text("Back") }
+                    if (step == "name") OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { speech.stop(); name = ""; step = "email" }, enabled = !account.busy) { Text("Skip name") }
+                    if (mode == "signin") OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { changeMode("reset") }, enabled = !account.busy) { Text("Forgot password?") }
+                    OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { changeMode(if (mode == "signin") "signup" else "signin") }, enabled = !account.busy) { Text(if (mode == "signin") "New to Orbit? Create an account" else "Already use Orbit? Sign in") }
                 }
                 if (fieldError.isNotBlank()) Text(fieldError, color = palette.alert)
                 account.error?.let { Text(it, color = palette.alert) }
