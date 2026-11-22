@@ -137,9 +137,9 @@ struct OrbitApp: App {
                                     else { try browser.launch(request) }
                                 } catch { browserAlerts.error = error.localizedDescription }
                                 browserAlerts.request = nil
-                            }.keyboardShortcut(.defaultAction) }
+                            }.keyboardShortcut(.defaultAction).orbitPrimary() }
                         }
-                    }.padding(28).frame(width: 470)
+                    }.padding(28).frame(width: 470).orbitButtons()
                 }
                 .alert("Chrome request", isPresented: Binding(get: { !browserAlerts.error.isEmpty }, set: { if !$0 { browserAlerts.error = "" } })) { Button("OK") { browserAlerts.error = "" } } message: { Text(browserAlerts.error) }
                 .onChange(of: browserAlerts.profileListRequested) { NotificationCenter.default.post(name: .init("OrbitShowChromeProfiles"), object: nil) }
@@ -148,6 +148,7 @@ struct OrbitApp: App {
                 .font(OrbitTypography.body())
                 .foregroundStyle(OrbitGlassDesign.color("ink"))
                 .tint(OrbitGlassDesign.color("accent"))
+                .orbitButtons()
                 .task(id: "\(account.restoring)-\(account.user?.id ?? "")-\(account.user?.emailVerified ?? false)") { screen.activate(account.user?.emailVerified == true ? account.user?.id : nil); await reminders.activate(account) }
                 .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in reminders.refreshDeviceTime() }
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in reminders.refreshDeviceTime() }
@@ -315,11 +316,13 @@ struct OrbitApp: App {
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in if note.object as? String == "settings" { memory.filter = "" }; google.panel = note.object as? String }
         .sheet(isPresented: Binding(get: { google.panel != nil }, set: { if !$0 { google.panel = nil } })) {
+            Group {
             if google.panel == "conversation" { ConversationPanelView(record: google.record, memory: memory) { google.panel = nil } }
             else if google.panel == "settings" {
                 OrbitSettingsView(email: account.user?.email ?? "", voice: voice, reminders: reminders, screen: screen, browser: browser,
                     setUp: { google.panel = nil; setup.restart() }, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
             } else { AboutGoogleView { google.panel = nil } }
+            }.orbitButtons()
         }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitCardCommand"))) { note in
             // Cards menu: single-card commands act on the maximized card, otherwise the newest visible card.

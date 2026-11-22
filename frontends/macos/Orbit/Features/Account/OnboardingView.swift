@@ -19,7 +19,7 @@ struct OnboardingView: View {
     var body: some View {
         WelcomeLayout(phase: screen.privateMode ? "approval" : voice.phase, caption: store.step?.id == "welcome" && !name.isEmpty ? "Good to have you, \(name.split(separator: " ").first.map(String.init) ?? name)." : nil, actionLabel: voice.micOn ? "Stop listening" : "Talk with Orbit", orbitEnabled: canTalk, onOrbit: onVoice) {
             // Orbit says its reply aloud, so the transcript isn't repeated here.
-            Button(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).buttonStyle(.bordered).disabled(!canTalk)
+            Button(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).disabled(!canTalk)
             if let error = voice.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")) }
         } content: {
             VStack(alignment: .leading, spacing: 18) {

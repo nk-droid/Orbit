@@ -59,12 +59,13 @@ private struct OrbitButtonBody: View {
     @Environment(\.controlSize) private var size
     @StateObject private var hovering = OrbitHover()
     private var compact: Bool { size == .small || size == .mini }
+    private var large: Bool { size == .large || size == .extraLarge }
     var body: some View {
         let shape = Capsule(style: .continuous)
         configuration.label
-            .font(OrbitTypography.body(compact ? 12 : 13).weight(kind == .primary ? .semibold : .medium))
+            .font(OrbitTypography.body(compact ? 12 : large ? 14 : 13).weight(kind == .primary ? .semibold : .medium))
             .lineLimit(1)
-            .padding(.horizontal, compact ? 12 : 15).padding(.vertical, compact ? 5 : 7)
+            .padding(.horizontal, compact ? 12 : large ? 20 : 15).padding(.vertical, compact ? 5 : large ? 10 : 7)
             .foregroundStyle(foreground)
             .background { fill(shape) }
             .overlay(shape.strokeBorder(stroke, lineWidth: 1))
@@ -167,6 +168,8 @@ struct OrbitInset: ViewModifier {
 }
 extension View {
     func orbitInset(tone: Color? = nil) -> some View { modifier(OrbitInset(tone: tone)) }
+    /// Every button in the app uses the card button style (applied at the window root and on sheets).
+    func orbitButtons() -> some View { buttonStyle(OrbitButtonStyle()) }
     /// Every control in a card body uses the card design system.
     func orbitCardControls() -> some View {
         buttonStyle(OrbitButtonStyle()).toggleStyle(OrbitCheckboxStyle()).textFieldStyle(OrbitFieldStyle()).tint(Color.orbitAccent)

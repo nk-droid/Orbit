@@ -32,7 +32,7 @@ struct AccountGate<Content: View>: View {
                 // Spoken prompts aren't repeated on screen; VoiceOver still reads them from the step labels.
                 WelcomeLayout(phase: speech.listening ? "listening" : speech.speaking ? "speaking" : "idle", onOrbit: { speech.speak(account.user != nil ? prompts.verify : prompt) }) {
                     if account.user == nil, !account.restoring, form.step != "password" {
-                        Button(speech.listening ? "Finish dictation" : "Use voice", action: dictate).buttonStyle(.bordered).disabled(account.busy)
+                        Button(speech.listening ? "Finish dictation" : "Use voice", action: dictate).disabled(account.busy)
                         if !speech.status.isEmpty { Text(speech.status).font(.caption) }
                     }
                 } content: {

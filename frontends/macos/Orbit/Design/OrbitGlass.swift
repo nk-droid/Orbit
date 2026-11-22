@@ -71,7 +71,7 @@ struct OrbitGlassPanel: ViewModifier {
     }
 }
 struct OrbitGlassAction: ViewModifier {
-    func body(content: Content) -> some View { content.buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: 6)).controlSize(.large) }
+    func body(content: Content) -> some View { content.buttonStyle(OrbitButtonStyle(.primary)).controlSize(.large) }
 }
 struct OrbitLogo: View {
     var body: some View {

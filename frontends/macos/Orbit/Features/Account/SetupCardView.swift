@@ -43,7 +43,7 @@ struct SetupCardView: View {
                 if store.actionRequested { Text("Use the button above to finish. Google consent and OS permissions need your interaction.").font(.caption) }
                 HStack {
                     if store.progress.index > 0 { Button("Back") { store.choose("back") } }
-                    if store.canContinue() { Button(step.id == "done" ? "Start using Orbit" : step.id == "welcome" ? "Connect my apps" : "Continue") { store.choose("next") }.buttonStyle(.borderedProminent) }
+                    if store.canContinue() { Button(step.id == "done" ? "Start using Orbit" : step.id == "welcome" ? "Connect my apps" : "Continue") { store.choose("next") }.orbitPrimary() }
                     if step.id != "done" { Button("Skip for now") { store.choose("skip") } }
                 }
                 if !store.error.isEmpty { Text(store.error).font(.caption).foregroundStyle(.orange) }
