@@ -43,6 +43,10 @@
         "awaiting_approval",
         "needs_attention"
       ],
+      "notion_review": [
+        "pending",
+        "unknown"
+      ],
       "reminder_draft": [
         "draft"
       ]

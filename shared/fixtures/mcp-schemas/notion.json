@@ -1,0 +1,589 @@
+{
+ "recorded": false,
+ "source": "Notion published MCP tool reference (developers.notion.com/guides/mcp), checked 22 Nov 2026; not a live tools/list recording",
+ "endpoint": "https://mcp.notion.com/mcp",
+ "tools": [
+  {
+   "name": "notion-search",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     },
+     "query_type": {
+      "enum": [
+       "internal",
+       "user"
+      ]
+     },
+     "filters": {
+      "type": "object"
+     },
+     "sort": {
+      "type": "object"
+     },
+     "page_url": {
+      "type": "string"
+     },
+     "data_source_url": {
+      "type": "string"
+     },
+     "teamspace_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "66cc9eaac5c3665b80b8891dbcc0617d023cb0c59d1cda4cc54b176f6721fd1b"
+  },
+  {
+   "name": "notion-connector-search",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string"
+     },
+     "keywords": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "lookback": {
+      "type": "string"
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "2244bbbed4530818719bd3972d2afaefbcb7d6e78ae156d7815f7d3252e237bf"
+  },
+  {
+   "name": "notion-fetch",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "include_file_urls": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "523e50f650c687a89955df3ebe0864ff1a787e4abfe6cc7377f054b10d5ce968"
+  },
+  {
+   "name": "notion-get-self",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "d746974fa9afd5e951f76f9af38954b0ad7f436f2120dc974da65e5ee39f856f"
+  },
+  {
+   "name": "notion-list-recent-pages",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "56621b8f95a1c5d46388ca72498ca2a3c390c77a715f97c36259d4dc34088c80"
+  },
+  {
+   "name": "notion-list-private-pages",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 200
+     },
+     "cursor": {
+      "type": "string"
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   },
+   "schemaHash": "56621b8f95a1c5d46388ca72498ca2a3c390c77a715f97c36259d4dc34088c80"
+  },
+  {
+   "name": "notion-get-comments",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_id": {
+      "type": "string"
+     },
+     "include_resolved": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "page_id"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "b6f700137de028c5b5df38570eda3d0d76c75ef38a965dce3141a67315e14a1e"
+  },
+  {
+   "name": "notion-query-data-sources",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "enum": [
+       "rows",
+       "view",
+       "sql"
+      ]
+     },
+     "data_source_url": {
+      "type": "string"
+     },
+     "view_url": {
+      "type": "string"
+     },
+     "query": {
+      "type": "string"
+     },
+     "filter": {
+      "type": "object"
+     },
+     "sort": {
+      "type": "array"
+     },
+     "limit": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "083731d27d9e6255dc2ec07c030ffa21e61743985b0f6c76d3f2db0d3e2075fc"
+  },
+  {
+   "name": "notion-create-pages",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "pages": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+       "type": "object",
+       "properties": {
+        "properties": {
+         "type": "object"
+        },
+        "content": {
+         "type": "string"
+        },
+        "icon": {
+         "type": "string"
+        },
+        "cover": {
+         "type": "string"
+        },
+        "template_id": {
+         "type": "string"
+        }
+       },
+       "required": [
+        "properties"
+       ],
+       "additionalProperties": true
+      }
+     },
+     "parent": {
+      "type": "object"
+     },
+     "creation_mode": {
+      "enum": [
+       "draft"
+      ]
+     },
+     "allow_async": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "pages"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "8bc28a8c7bc5c1bba1abf153ce420808cdfd3cb24aa19e4274e5c22942a38980"
+  },
+  {
+   "name": "notion-update-page",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_id": {
+      "type": "string"
+     },
+     "command": {
+      "enum": [
+       "update_properties",
+       "update_content",
+       "replace_content",
+       "apply_template"
+      ]
+     },
+     "properties": {
+      "type": "object"
+     },
+     "content_updates": {
+      "type": "array"
+     },
+     "new_str": {
+      "type": "string"
+     },
+     "icon": {
+      "type": "string"
+     },
+     "cover": {
+      "type": "string"
+     },
+     "allow_async": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "page_id",
+     "command"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "12a45c005f9a737b9a8db7eb87c20c83e43052966d8e2f9853de5ddc00f20795"
+  },
+  {
+   "name": "notion-create-comment",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_id": {
+      "type": "string"
+     },
+     "markdown": {
+      "type": "string"
+     },
+     "discussion_id": {
+      "type": "string"
+     },
+     "selection_with_ellipsis": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "page_id",
+     "markdown"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "4e7cb277e7655b4712d9eadc9dcbc2eeb5e2303cc1236902f2e97d3199cfd9ee"
+  },
+  {
+   "name": "notion-move-pages",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_or_database_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 100
+     },
+     "new_parent": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "page_or_database_ids",
+     "new_parent"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "307a10d09f7fe8f5e0d65573713adb67ff50de70afb9ff1d050e95bc15e4e80d"
+  },
+  {
+   "name": "notion-delete-pages",
+   "readOnly": false,
+   "destructive": true,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page_ids": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1,
+      "maxItems": 20
+     },
+     "user_confirmed": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "page_ids",
+     "user_confirmed"
+    ],
+    "additionalProperties": false
+   },
+   "schemaHash": "963757bdbc77e7ee62457e65fd951e22364d32fb0b6b2c28f722735fa52fb9e5"
+  },
+  {
+   "name": "notion-calendar-create-events",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "events": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     }
+    },
+    "required": [
+     "events"
+    ],
+    "additionalProperties": true
+   },
+   "schemaHash": "3f26eec25eb8401542b7d4c5409a48ec6100d86f9e18a0b6e23d9c92b651adfb"
+  },
+  {
+   "name": "notion-get-users",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-get-teams",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-list-shared-pages",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-list-favorite-pages",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-query-meeting-notes",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-get-tool-access",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-memory-search",
+   "readOnly": true,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-duplicate-page",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-update-comment",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-create-database",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-restore-pages",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-create-meeting-note",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-create-file-upload",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-spawn-session",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-upload-skill",
+   "readOnly": false,
+   "destructive": false,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-delete-databases",
+   "readOnly": false,
+   "destructive": true,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  },
+  {
+   "name": "notion-calendar-cancel-events",
+   "readOnly": false,
+   "destructive": true,
+   "inputSchema": {
+    "type": "object",
+    "additionalProperties": true
+   },
+   "schemaHash": "82ef96cebaf5fbe16269fd18b0240d78f5b9b90a4155a17eb797115b09148ecf"
+  }
+ ]
+}

@@ -214,6 +214,8 @@ ATTENTION_VECTORS = [
     {"kind": "chart", "expect": False}, {"kind": "reminder", "status": "pending", "expect": False}, {"kind": "workflows", "status": "ready", "expect": False},
     {"kind": "task", "status": "awaiting_approval", "expect": True}, {"kind": "task", "status": "needs_attention", "expect": True},
     {"kind": "task", "status": "in_progress", "expect": False}, {"kind": "task", "status": "completed", "expect": False},
+    {"kind": "notion_review", "status": "pending", "expect": True}, {"kind": "notion_review", "status": "unknown", "expect": True},
+    {"kind": "notion_review", "status": "succeeded", "expect": False}, {"kind": "notion_page", "status": "succeeded", "expect": False},
 ]
 
 

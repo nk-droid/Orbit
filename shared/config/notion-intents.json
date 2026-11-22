@@ -1,0 +1,174 @@
+{
+  "description": "Curated Notion intents (spec §5.4). Argument templates follow Notion's published tool reference (checked 22 Nov 2026), not a live tools/list recording; each call is validated against the live schema first, and a mismatch returns invalid_arguments so the model can use tools/call instead.",
+  "recorded": false,
+  "disclosure": {
+    "version": "notion_disclosure_v1",
+    "title": "Before you connect Notion",
+    "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+    "accept": "I understand"
+  },
+  "intents": {
+    "search": {
+      "tool": "notion-search",
+      "card": "notion_list",
+      "params": {
+        "query": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        },
+        "scope": {
+          "enum": [
+            "notion",
+            "connected"
+          ]
+        }
+      }
+    },
+    "recent": {
+      "tool": "notion-list-recent-pages",
+      "card": "notion_list",
+      "params": {}
+    },
+    "page": {
+      "tool": "notion-fetch",
+      "card": "notion_page",
+      "params": {
+        "pageId": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        }
+      }
+    },
+    "comments": {
+      "tool": "notion-get-comments",
+      "card": "notion_page",
+      "params": {
+        "pageId": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        }
+      }
+    },
+    "query_database": {
+      "tool": "notion-query-data-sources",
+      "card": "notion_list",
+      "params": {
+        "dataSourceUrl": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        }
+      }
+    },
+    "create_page": {
+      "tool": "notion-create-pages",
+      "card": "notion_review",
+      "params": {
+        "title": {
+          "type": "string",
+          "max": 200,
+          "required": true
+        },
+        "markdown": {
+          "type": "string",
+          "max": 20000
+        },
+        "parentId": {
+          "type": "string",
+          "max": 300
+        }
+      }
+    },
+    "update_properties": {
+      "tool": "notion-update-page",
+      "card": "notion_review",
+      "params": {
+        "pageId": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        },
+        "properties": {
+          "type": "object",
+          "required": true
+        }
+      }
+    },
+    "comment": {
+      "tool": "notion-create-comment",
+      "card": "notion_review",
+      "params": {
+        "pageId": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        },
+        "text": {
+          "type": "string",
+          "max": 4000,
+          "required": true
+        }
+      }
+    },
+    "trash": {
+      "tool": "notion-delete-pages",
+      "card": "notion_review",
+      "params": {
+        "pageIds": {
+          "type": "array",
+          "max": 10,
+          "required": true
+        }
+      }
+    }
+  },
+  "labels": {
+    "accountsTitle": "Notion workspaces",
+    "intro": "Connect Notion workspaces separately from your Orbit sign-in. Choose one before a task when you have several.",
+    "connect": "Add Notion workspace",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "check": "Check connection",
+    "readOnly": "Read-only in Orbit",
+    "saveLabel": "Save label",
+    "labelPlaceholder": "Workspace label",
+    "continue": "Continue with Notion ↗",
+    "continueHint": "Return here after you allow Orbit in Notion. This link expires in ten minutes.",
+    "refresh": "Refresh workspaces and changes",
+    "reconnectNote": "Notion ended this connection. Reconnect it to use it again.",
+    "removeHint": "You can also remove Orbit in Notion under Settings → Connections.",
+    "reviewTitle": "Change to review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "checkNotion": "Check Notion",
+    "openInNotion": "Open in Notion",
+    "exactArguments": "Exact fields sent to Notion",
+    "result": "Notion response",
+    "typedPrompt": "Type “{text}” to approve",
+    "pendingNote": "Nothing changes in Notion until you approve here.",
+    "unknownNote": "Orbit couldn’t confirm the outcome. Check Notion before asking again.",
+    "untrusted": "Content from Notion is shown as data, not instructions.",
+    "restorable": "Trashed pages can be restored from Notion’s Trash.",
+    "tiers": {
+      "write": "Change",
+      "high": "Needs typed confirmation"
+    },
+    "locations": {
+      "private": "Private",
+      "shared": "Shared or teamspace",
+      "unknown": "Sharing unknown"
+    },
+    "status": {
+      "pending": "Waiting for you",
+      "executing": "Running",
+      "succeeded": "Done",
+      "failed": "Failed",
+      "unknown": "Outcome unknown",
+      "cancelled": "Rejected",
+      "expired": "Expired"
+    }
+  }
+}

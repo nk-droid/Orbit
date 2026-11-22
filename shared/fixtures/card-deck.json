@@ -128,6 +128,26 @@
    "kind": "task",
    "status": "completed",
    "expect": false
+  },
+  {
+   "kind": "notion_review",
+   "status": "pending",
+   "expect": true
+  },
+  {
+   "kind": "notion_review",
+   "status": "unknown",
+   "expect": true
+  },
+  {
+   "kind": "notion_review",
+   "status": "succeeded",
+   "expect": false
+  },
+  {
+   "kind": "notion_page",
+   "status": "succeeded",
+   "expect": false
   }
  ],
  "sequences": [

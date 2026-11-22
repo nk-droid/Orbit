@@ -1,0 +1,1120 @@
+{
+ "description": "Recorded by backend/tests/test_notion_contract.py from the real /api/notion routes against the fake Notion in tests/notion_fake.py (tool schemas from Notion's published reference, not a live recording).",
+ "steps": [
+  {
+   "name": "status before notice",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/status"
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "notion_disclosure_v1",
+     "title": "Before you connect Notion",
+     "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+     "accept": "I understand",
+     "accepted": false
+    },
+    "connections": [],
+    "message": "Choose a Notion workspace for the task."
+   }
+  },
+  {
+   "name": "connect needs the notice",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/connect",
+    "body": {}
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "disclosure_required",
+     "message": "Read and accept the Notion content notice before connecting a workspace."
+    }
+   }
+  },
+  {
+   "name": "accept notice",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/disclosure",
+    "body": {
+     "version": "notion_disclosure_v1"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "notion_disclosure_v1",
+     "title": "Before you connect Notion",
+     "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [],
+    "message": "Choose a Notion workspace for the task."
+   }
+  },
+  {
+   "name": "connect",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/connect",
+    "body": {
+     "label": "Work"
+    }
+   },
+   "status": 200,
+   "response": {
+    "authorizationUrl": "https://mcp.notion.test/authorize?response_type=code&client_id=client-1&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fapi%2Fnotion%2Foauth%2Fcallback&state=normalised&code_challenge=normalised&code_challenge_method=S256&resource=https%3A%2F%2Fmcp.notion.test%2Fmcp&scope=default",
+    "expiresIn": 600
+   }
+  },
+  {
+   "name": "status connected",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/status"
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "notion_disclosure_v1",
+     "title": "Before you connect Notion",
+     "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "workspaceId": "ws-1",
+      "workspaceName": "Acme",
+      "userName": "Ada",
+      "userType": "person",
+      "label": "Work",
+      "readOnly": false,
+      "status": "connected",
+      "revision": 1
+     }
+    ],
+    "message": "Choose a Notion workspace for the task."
+   }
+  },
+  {
+   "name": "search",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "search",
+     "connectionId": "id-1",
+     "params": {
+      "query": "plan"
+     },
+     "operationId": "id-2"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-3",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-search",
+     "intent": "search",
+     "tier": "read",
+     "arguments": {
+      "query": "plan"
+     },
+     "preview": {
+      "summary": "Search Notion for “plan”.",
+      "tier": "read"
+     },
+     "digest": "digest-1",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"results\": [{\"id\": \"id-4\", \"title\": \"Launch plan\", \"url\": \"https://www.notion.so/11111111222243338444555555555555\", \"path\": [\"Engineering\"]}]}"
+       }
+      ],
+      "structuredContent": {
+       "results": [
+        {
+         "id": "id-4",
+         "title": "Launch plan",
+         "url": "https://www.notion.so/11111111222243338444555555555555",
+         "path": [
+          "Engineering"
+         ]
+        }
+       ]
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "card": {
+     "kind": "notion_list",
+     "intent": "search",
+     "items": [
+      {
+       "id": "id-4",
+       "title": "Launch plan",
+       "url": "https://www.notion.so/11111111222243338444555555555555",
+       "type": null,
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": null
+      }
+     ],
+     "untrustedData": true
+    },
+    "cardKind": "notion_list"
+   }
+  },
+  {
+   "name": "page",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "page",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-4"
+     },
+     "operationId": "id-5"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-6",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-fetch",
+     "intent": "page",
+     "tier": "read",
+     "arguments": {
+      "id": "id-4"
+     },
+     "preview": {
+      "summary": "Read a Notion page.",
+      "tier": "read"
+     },
+     "digest": "digest-2",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": \"id-4\", \"title\": \"Launch plan\", \"path\": [\"Engineering\"], \"page_last_edited_at\": \"2026-11-20T10:00:00Z\", \"url\": \"https://www.notion.so/11111111222243338444555555555555\", \"in_trash\": false}"
+       }
+      ],
+      "structuredContent": {
+       "id": "id-4",
+       "title": "Launch plan",
+       "path": [
+        "Engineering"
+       ],
+       "page_last_edited_at": "2026-11-20T10:00:00Z",
+       "url": "https://www.notion.so/11111111222243338444555555555555",
+       "in_trash": false
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "card": {
+     "kind": "notion_page",
+     "title": "Launch plan",
+     "url": "https://www.notion.so/11111111222243338444555555555555",
+     "path": [
+      "Engineering"
+     ],
+     "lastEdited": "2026-11-20T10:00:00Z",
+     "markdown": "{\"id\": \"id-4\", \"title\": \"Launch plan\", \"path\": [\"Engineering\"], \"page_last_edited_at\": \"2026-11-20T10:00:00Z\", \"url\": \"https://www.notion.so/11111111222243338444555555555555\", \"in_trash\": false}",
+     "untrustedData": true
+    },
+    "cardKind": "notion_page"
+   }
+  },
+  {
+   "name": "page without access",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "page",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "missing"
+     },
+     "operationId": "id-7"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-8",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-fetch",
+     "intent": "page",
+     "tier": "read",
+     "arguments": {
+      "id": "missing"
+     },
+     "preview": {
+      "summary": "Read a Notion page.",
+      "tier": "read"
+     },
+     "digest": "digest-3",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "failed",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "page_not_found"
+       }
+      ],
+      "structuredContent": {
+       "error": {
+        "code": "page_not_found"
+       }
+      },
+      "isError": true,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": [],
+      "code": "no_access",
+      "message": "Orbit can only see pages you can see in Notion. Ask for access in Notion, or check the link."
+     }
+    },
+    "code": "no_access",
+    "message": "Orbit can only see pages you can see in Notion. Ask for access in Notion, or check the link.",
+    "cardKind": "notion_page"
+   }
+  },
+  {
+   "name": "recent rate limited",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "recent",
+     "connectionId": "id-1",
+     "params": {},
+     "operationId": "id-9"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-10",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-list-recent-pages",
+     "intent": "recent",
+     "tier": "read",
+     "arguments": {
+      "limit": 20
+     },
+     "preview": {
+      "summary": "List recently viewed Notion pages.",
+      "tier": "read"
+     },
+     "digest": "digest-4",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "failed",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "rate limited"
+       }
+      ],
+      "structuredContent": {
+       "error": {
+        "code": "rate_limited",
+        "retry_after_seconds": 12
+       }
+      },
+      "isError": true,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": [],
+      "code": "rate_limited",
+      "message": "Notion is limiting requests; try again in 12 seconds."
+     }
+    },
+    "code": "rate_limited",
+    "message": "Notion is limiting requests; try again in 12 seconds.",
+    "cardKind": "notion_list"
+   }
+  },
+  {
+   "name": "invalid params",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "search",
+     "connectionId": "id-1",
+     "params": {
+      "query": "x",
+      "secret": "y"
+     },
+     "operationId": "id-11"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_params",
+     "message": "Unsupported fields for search: secret."
+    }
+   }
+  },
+  {
+   "name": "comment review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-4",
+      "text": "Copy is final"
+     },
+     "operationId": "id-12"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-13",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-20T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "confirmationText": null,
+      "body": "Copy is final"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "approve with a wrong digest",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-13/approve",
+    "body": {
+     "digest": "digest-6"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "review_changed",
+     "message": "This review doesn’t match the saved action."
+    }
+   }
+  },
+  {
+   "name": "approve comment",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-13/approve",
+    "body": {
+     "digest": "digest-5"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-13",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-20T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "confirmationText": null,
+      "body": "Copy is final"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "comment done",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/actions/id-13"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-13",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-20T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "confirmationText": null,
+      "body": "Copy is final"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": \"comment-1\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": "comment-1"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "trash review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "trash",
+     "connectionId": "id-1",
+     "params": {
+      "pageIds": [
+       "id-14"
+      ]
+     },
+     "operationId": "id-15"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-delete-pages",
+     "intent": "trash",
+     "tier": "high",
+     "arguments": {
+      "page_ids": [
+       "id-14"
+      ]
+     },
+     "preview": {
+      "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
+      "targets": [
+       {
+        "id": "id-14",
+        "title": "Old spec",
+        "url": "https://www.notion.so/66666666777748889999000000000000",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-19T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "high",
+      "warnings": [],
+      "confirmationText": "Old spec"
+     },
+     "digest": "digest-7",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "Old spec",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "trash needs the typed title",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-16/approve",
+    "body": {
+     "digest": "digest-7",
+     "typedConfirmation": "old spec"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "typed_confirmation_required",
+     "message": "Type “Old spec” exactly on the card to approve this."
+    }
+   }
+  },
+  {
+   "name": "approve trash",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-16/approve",
+    "body": {
+     "digest": "digest-7",
+     "typedConfirmation": "Old spec"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-delete-pages",
+     "intent": "trash",
+     "tier": "high",
+     "arguments": {
+      "page_ids": [
+       "id-14"
+      ]
+     },
+     "preview": {
+      "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
+      "targets": [
+       {
+        "id": "id-14",
+        "title": "Old spec",
+        "url": "https://www.notion.so/66666666777748889999000000000000",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-19T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "high",
+      "warnings": [],
+      "confirmationText": "Old spec"
+     },
+     "digest": "digest-7",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "Old spec",
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "stale review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-4",
+      "text": "Later"
+     },
+     "operationId": "id-17"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-18",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Later"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-22T12:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "confirmationText": null,
+      "body": "Later"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "page changed after review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-18/approve",
+    "body": {
+     "digest": "digest-8"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "review_changed",
+     "message": "This page changed in Notion after the review was prepared. Nothing ran. Prepare a new review."
+    }
+   }
+  },
+  {
+   "name": "blocked tool",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "call",
+     "connectionId": "id-1",
+     "toolName": "notion-create-file-upload",
+     "arguments": {},
+     "operationId": "id-19"
+    }
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "unsupported_in_orbit",
+     "message": "Orbit doesn’t run this Notion tool (file uploads, Custom Agent sessions and Skill changes stay in Notion)."
+    }
+   }
+  },
+  {
+   "name": "backend-only field",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "call",
+     "connectionId": "id-1",
+     "toolName": "notion-delete-pages",
+     "arguments": {
+      "page_ids": [
+       "id-14"
+      ],
+      "user_confirmed": true
+     },
+     "operationId": "id-20"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "backend_only_argument",
+     "message": "Confirmation fields are set by Orbit after the user approves on the card. Leave them out."
+    }
+   }
+  },
+  {
+   "name": "pending actions",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/actions"
+   },
+   "status": 200,
+   "response": {
+    "actions": [
+     {
+      "id": "id-18",
+      "connectionId": "id-1",
+      "workspace": "Acme",
+      "label": "Work",
+      "tool": "notion-create-comment",
+      "intent": "comment",
+      "tier": "write",
+      "arguments": {
+       "page_id": "id-4",
+       "markdown": "Later"
+      },
+      "preview": {
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        {
+         "id": "id-4",
+         "title": "Launch plan",
+         "url": "https://www.notion.so/11111111222243338444555555555555",
+         "path": [
+          "Engineering"
+         ],
+         "lastEdited": "2026-11-22T12:00:00Z",
+         "teamspace": null,
+         "shared": null,
+         "public": null,
+         "inTrash": false,
+         "location": "shared"
+        }
+       ],
+       "count": 1,
+       "tier": "write",
+       "warnings": [],
+       "confirmationText": null,
+       "body": "Later"
+      },
+      "digest": "digest-8",
+      "readOnly": false,
+      "requiresTypedConfirmation": false,
+      "confirmationText": null,
+      "status": "pending",
+      "createdAt": 1700000000.0,
+      "updatedAt": 1700000000.0,
+      "expiresAt": 1700000000.0,
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "read-only on",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/connections/id-1/read-only",
+    "body": {
+     "readOnly": true
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "notion_disclosure_v1",
+     "title": "Before you connect Notion",
+     "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "workspaceId": "ws-1",
+      "workspaceName": "Acme",
+      "userName": "Ada",
+      "userType": "person",
+      "label": "Work",
+      "readOnly": true,
+      "status": "connected",
+      "revision": 2
+     }
+    ],
+    "message": "Choose a Notion workspace for the task."
+   }
+  },
+  {
+   "name": "read-only refuses changes",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-4",
+      "text": "x"
+     },
+     "operationId": "id-21"
+    }
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "read_only_connection",
+     "message": "This Notion workspace is connected read-only in Orbit. Change it on the Notion workspaces card to allow changes."
+    }
+   }
+  },
+  {
+   "name": "read-only off",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/connections/id-1/read-only",
+    "body": {
+     "readOnly": false
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "disclosure": {
+     "version": "notion_disclosure_v1",
+     "title": "Before you connect Notion",
+     "text": "Notion pages, comments and synced content from other tools can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about your Notion pages, that content is sent to the cloud voice model. Orbit never changes anything in Notion without showing you a review card and waiting for you to approve it there. You can remove Orbit from Notion at any time under Settings → Connections.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "workspaceId": "ws-1",
+      "workspaceName": "Acme",
+      "userName": "Ada",
+      "userType": "person",
+      "label": "Work",
+      "readOnly": false,
+      "status": "connected",
+      "revision": 3
+     }
+    ],
+    "message": "Choose a Notion workspace for the task."
+   }
+  },
+  {
+   "name": "two workspaces need a choice",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "recent",
+     "params": {},
+     "operationId": "id-22"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "account_selection_required",
+     "message": "Choose which connected Notion workspace to use."
+    }
+   }
+  },
+  {
+   "name": "disconnect",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/connections/id-1/disconnect"
+   },
+   "status": 200,
+   "response": {
+    "status": "disconnected",
+    "revoked": true,
+    "message": "This Notion workspace is disconnected from Orbit."
+   }
+  }
+ ]
+}
