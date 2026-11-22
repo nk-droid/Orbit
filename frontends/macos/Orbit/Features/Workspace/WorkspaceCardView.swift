@@ -19,44 +19,46 @@ struct GoogleAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notice["title"] as? String ?? "About Google content").font(OrbitTypography.body(13)).fontWeight(.medium)
                     Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
-                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.controlSize(.small).disabled(store.busy)
-                }.padding(12).background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                }.orbitInset(tone: OrbitGlassDesign.color("accent"))
             }
-            Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.").font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+            Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            VStack(alignment: .leading, spacing: 12) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
                 ForEach(googleServiceLabels.keys.sorted(), id: \.self) { id in
-                    Toggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { form.services.contains(id) }, set: { if $0 { form.services.insert(id) } else { form.services.remove(id) } })).toggleStyle(.checkbox).font(OrbitTypography.body(12))
+                    Toggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { form.services.contains(id) }, set: { if $0 { form.services.insert(id) } else { form.services.remove(id) } }))
                 }
             }
+            HStack(spacing: 8) {
+                Button("Add Google account") { store.connect(Array(form.services)) }.orbitPrimary().disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
+                Button("Refresh") { Task { await store.refresh(show: true) } }.disabled(store.busy)
+            }.controlSize(.small)
+            }.orbitInset()
             ForEach(store.connections.compactMap { $0["id"] as? String }, id: \.self) { id in
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
-            HStack {
-                Button("Add Google account") { store.connect(Array(form.services)) }.disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
-                Button("Refresh") { Task { await store.refresh(show: true) } }.disabled(store.busy)
-            }.controlSize(.small)
             if let url = store.authorizationURL {
-                Button("Continue with Google ↗") { stopVoice(); NSWorkspace.shared.open(url) }
-                Text("Return here after consent and refresh. This link expires in ten minutes.").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                Button("Continue with Google ↗") { stopVoice(); NSWorkspace.shared.open(url) }.orbitPrimary()
+                Text("Return here after consent and refresh. This link expires in ten minutes.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
         }
     }
     private func account(_ row: [String: Any], _ id: String) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Divider()
-            Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.selected = id } })) { Text(row["label"] as? String ?? "Google account").fontWeight(.medium) }.toggleStyle(.checkbox)
+        VStack(alignment: .leading, spacing: 11) {
+            Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.selected = id } })) { Text(row["label"] as? String ?? "Google account").font(OrbitTypography.title(14)) }
             Text(row["email"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
-            Text((row["services"] as? [String] ?? []).map { googleServiceLabels[$0] ?? $0 }.joined(separator: " · ")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text((row["services"] as? [String] ?? []).map { googleServiceLabels[$0] ?? $0 }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             HStack {
-                TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) })).textFieldStyle(.roundedBorder)
+                TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) }))
                 Button("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
             }.controlSize(.small)
             HStack {
                 Button("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
-                Button("Disconnect") { store.disconnect(id) }.disabled(store.busy)
+                Spacer(minLength: 0)
+                Button("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
             }.controlSize(.small)
-        }
+        }.orbitInset(tone: store.selected == id ? OrbitGlassDesign.color("accent") : nil)
     }
 }
 struct WorkspaceActionCardView: View {
@@ -73,14 +75,14 @@ struct WorkspaceActionCardView: View {
     }
     private var generic: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(10)).foregroundStyle(.secondary).textSelection(.enabled)
+            Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
             Text(row["tool"] as? String ?? "Google task").font(OrbitTypography.body(13)).fontWeight(.medium)
-            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if status == "pending" {
                 Text("Review this exact change. It runs only after you approve here.").font(OrbitTypography.body(12))
-                if let expiry = row["expiresAt"] as? Double { Text("Review expires \(Date(timeIntervalSince1970: expiry).formatted(date: .omitted, time: .shortened))").font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+                if let expiry = row["expiresAt"] as? Double { Text("Review expires \(Date(timeIntervalSince1970: expiry).formatted(date: .omitted, time: .shortened))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             }
-            if status == "unknown" { Text("The outcome is unknown. Check Google before requesting another change.").font(OrbitTypography.body(12)).foregroundStyle(.red) }
+            if status == "unknown" { Text("The outcome is unknown. Check Google before requesting another change.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if row["readOnly"] as? Bool != true {
                 Text("Change to review").font(OrbitTypography.body(12)).fontWeight(.medium)
                 if let preview = row["preview"] as? [String: Any], !preview.isEmpty { dataBlock(preview) }
@@ -88,11 +90,11 @@ struct WorkspaceActionCardView: View {
             }
             if let result = row["result"], !(result is NSNull) { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
             if status == "pending" {
-                HStack { Button("Approve change") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                HStack { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
             }
             if status == "confirmation_required", let confirmation { confirmationView(confirmation) }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
-            Text("Content from Google is shown as data. Dismissing this card does not cancel the task.").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
+            Text("Content from Google is shown as data. Dismissing this card does not cancel the task.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
     }
     private func dataBlock(_ value: Any) -> some View {
@@ -106,7 +108,7 @@ struct WorkspaceActionCardView: View {
             Text(value["message"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
             if value["mode"] as? String == "url" {
                 if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { Button("Open Google confirmation ↗") { stopVoice(); NSWorkspace.shared.open(url) } }
-                Text("Finish on Google, then continue here.").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                Text("Finish on Google, then continue here.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             } else {
                 ForEach(fields.keys.sorted(), id: \.self) { key in
                     if let field = fields[key] { fieldView(key, field) }
@@ -124,15 +126,15 @@ struct WorkspaceActionCardView: View {
                 }
                 Button("Decline") { store.confirm(row, choice: "decline") }
             }.controlSize(.small).disabled(store.busy)
-        }.padding(12).background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+        }.orbitInset(tone: OrbitGlassDesign.color("accent"))
     }
     @ViewBuilder private func fieldView(_ key: String, _ field: [String: Any]) -> some View {
         let title = field["title"] as? String ?? key
         if field["type"] as? String == "boolean" {
-            Toggle(title, isOn: Binding(get: { form.flags[key] ?? false }, set: { form.flags[key] = $0 })).toggleStyle(.checkbox).font(OrbitTypography.body(12))
+            Toggle(title, isOn: Binding(get: { form.flags[key] ?? false }, set: { form.flags[key] = $0 })).font(OrbitTypography.body(12))
         } else if let choices = field["enum"] as? [String] {
             Picker(title, selection: Binding(get: { form.values[key] ?? "" }, set: { form.values[key] = $0 })) { Text("Choose…").tag(""); ForEach(choices, id: \.self) { Text($0).tag($0) } }.font(OrbitTypography.body(12))
-        } else { TextField(title, text: Binding(get: { form.values[key] ?? "" }, set: { form.values[key] = String($0.prefix(4000)) })).textFieldStyle(.roundedBorder).font(OrbitTypography.body(12)) }
-        if let description = field["description"] as? String { Text(description).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+        } else { TextField(title, text: Binding(get: { form.values[key] ?? "" }, set: { form.values[key] = String($0.prefix(4000)) })).font(OrbitTypography.body(12)) }
+        if let description = field["description"] as? String { Text(description).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
     }
 }

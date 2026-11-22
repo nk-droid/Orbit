@@ -26,7 +26,7 @@ import SwiftUI
         }
     }
 }
-private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).fixedSize(horizontal: false, vertical: true) }
 
 /// The body of a memory card: offer, continue, saved, suggestion, learned or forgotten. Buttons call the store; the model has no path to them.
 struct MemoryCardView: View {
@@ -67,7 +67,7 @@ struct MemoryCardView: View {
                 caption("Learned from what you said. Health, money, beliefs, credentials and exact addresses are never learned.")
                 Button("Review", action: onReview).controlSize(.small)
             }
-            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(.red) }
+            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
     }
 }
@@ -97,7 +97,7 @@ struct MemorySettingsView: View {
                 if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }; Button("Keep them") { form.confirm = "" } } else { Button("Delete all memories…") { form.confirm = "memories" } }
                 if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }; Button("Keep it") { form.confirm = "" } } else { Button("Delete conversation history…") { form.confirm = "conversations" } }
             }.controlSize(.small)
-            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(.red) }
+            if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
     }
     @ViewBuilder private func row(_ item: [String: Any]) -> some View {

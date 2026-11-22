@@ -15,7 +15,7 @@ struct TaskPlanView: View {
     @StateObject private var state = TaskCardState()
     var body: some View {
         if let task = store.tasks.first(where: { $0["id"] as? String == taskId }), let model = store.model { content(task, model) }
-        else { Text("This task is no longer on this device.").font(OrbitTypography.body(12)).foregroundStyle(.secondary) }
+        else { Text("This task is no longer on this device.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
     }
     private func act(_ run: () throws -> Void) { do { try run(); state.error = "" } catch { state.error = error.localizedDescription } }
     private func verb(_ command: TaskCommand) -> String { command.type == "approve" ? "Approval" : command.type == "reject" ? "Rejection" : command.type == "cancel" ? "Cancel" : command.type == "focus" ? "Continue here" : "Your change" }
@@ -29,38 +29,38 @@ struct TaskPlanView: View {
         let focusCurrent = (task["focusDevice"] as? [String: Any])?["current"] as? Bool == true
         VStack(alignment: .leading, spacing: 8) {
             Text(lines.label + ((task["summary"] as? String).flatMap { $0.isEmpty ? nil : " · " + $0 } ?? "")).font(OrbitTypography.body(13))
-            Text(lines.origin).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
-            if let focus = lines.focus { Text(focus).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
-            if let line = lines.approval { Text(line + ((approval?["decidedAt"] as? String).map { " · " + whenText($0) } ?? "")).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
-            if waiting, let by = approval?["requestedByDevice"] as? [String: Any] { Text("Requested on \(TaskModel.deviceLabel(by)) · expires \(whenText(approval?["expiresAt"] as? String))").font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+            Text(lines.origin).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            if let focus = lines.focus { Text(focus).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if let line = lines.approval { Text(line + ((approval?["decidedAt"] as? String).map { " · " + whenText($0) } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if waiting, let by = approval?["requestedByDevice"] as? [String: Any] { Text("Requested on \(TaskModel.deviceLabel(by)) · expires \(whenText(approval?["expiresAt"] as? String))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index], id = step["id"] as? String ?? "", stepStatus = step["status"] as? String ?? "", title = step["title"] as? String ?? ""
                 if step["kind"] as? String == "checklist" {
                     Toggle(isOn: Binding(get: { stepStatus == "done" }, set: { done in act { try store.setStep(taskId, id, done: done) } })) {
                         Text(title).font(OrbitTypography.body(13)).strikethrough(stepStatus == "done").foregroundStyle(stepStatus == "done" ? .secondary : .primary)
-                    }.toggleStyle(.checkbox).disabled(!open || !queued.isEmpty)
+                    }.disabled(!open || !queued.isEmpty)
                 } else {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).font(OrbitTypography.body(13))
-                        Text(TaskModel.stepTime(step)).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                        Text(TaskModel.stepTime(step)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                         let result = (step["result"] as? [String: Any])?["error"] as? String
-                        Text((stepWords[stepStatus] ?? stepStatus) + (result.map { " — " + $0 } ?? "")).font(OrbitTypography.body(10)).foregroundStyle(stepStatus == "failed" ? .red : .secondary)
-                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { Button("Show reminder") { showReminder(reminderId) }.buttonStyle(.link).font(OrbitTypography.body(10)) }
+                        Text((stepWords[stepStatus] ?? stepStatus) + (result.map { " — " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(stepStatus == "failed" ? .red : .secondary)
+                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { Button("Show reminder") { showReminder(reminderId) }.buttonStyle(.link).font(OrbitTypography.body(11)) }
                     }
                 }
             }
             if waiting, toCreate > 0 { Text("Approving creates \(toCreate) reminder\(toCreate == 1 ? "" : "s") on your account.").font(OrbitTypography.body(12)) }
             if let first = queued.first, failed == nil {
-                Text(store.online ? "\(verb(first)) is sending from this device…" : "\(verb(first)) is saved on this device and will send when Orbit is online.").font(OrbitTypography.body(10)).foregroundStyle(.secondary).accessibilityLabel("Pending change")
+                Text(store.online ? "\(verb(first)) is sending from this device…" : "\(verb(first)) is saved on this device and will send when Orbit is online.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Pending change")
             }
-            if let failed { Text(failed.errorMessage ?? "").font(OrbitTypography.body(12)).foregroundStyle(.red); Button("Discard my change") { store.discard(taskId) }.controlSize(.small) }
-            if !store.online { Text("Last confirmed \(store.lastConfirmed.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never").").font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
-            if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(12)).foregroundStyle(.red) }
+            if let failed { Text(failed.errorMessage ?? "").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")); Button("Discard my change") { store.discard(taskId) }.controlSize(.small) }
+            if !store.online { Text("Last confirmed \(store.lastConfirmed.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never").").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             HStack {
-                if waiting { Button("Approve") { act { try store.approve(taskId) } }.disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); Button("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
+                if waiting { Button("Approve") { act { try store.approve(taskId) } }.orbitPrimary().disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); Button("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
                 if open && !focusCurrent { Button("Continue here") { act { try store.continueHere(taskId) } }.disabled(!queued.isEmpty) }
                 if open { Button("Cancel task") { act { try store.cancel(taskId) } }.disabled(!queued.isEmpty) }
-            }.buttonStyle(.bordered).controlSize(.small)
+            }.controlSize(.small)
         }
     }
 }

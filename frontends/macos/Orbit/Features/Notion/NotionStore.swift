@@ -21,6 +21,10 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
 /// or an account switch, allowlist checks before any request, and approval only as a card control.
 @MainActor final class NotionStore: ObservableObject {
     @Published private(set) var status: [String: Any] = [:]
+    #if DEBUG
+    /// Debug renders only (`--check-stage` with ORBIT_STAGE_SAMPLE): a fixed status, no network.
+    func previewStatus(_ value: [String: Any]) { status = value }
+    #endif
     @Published private(set) var actions: [[String: Any]] = []
     @Published private(set) var busy = false
     @Published private(set) var error = ""

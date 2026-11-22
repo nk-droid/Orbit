@@ -42,6 +42,10 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
 }
 @MainActor final class WorkspaceStore: ObservableObject {
     @Published private(set) var status: [String: Any] = [:]
+    #if DEBUG
+    /// Debug renders only (`--check-stage` with ORBIT_STAGE_SAMPLE): a fixed status, no network.
+    func previewStatus(_ value: [String: Any]) { status = value }
+    #endif
     @Published private(set) var busy = false
     @Published private(set) var error = ""
     @Published var selected = ""

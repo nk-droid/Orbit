@@ -13,7 +13,7 @@ private func who(_ person: Any?) -> String {
     if let name = p["name"] as? String, !name.isEmpty { return "\(name) <\(email)>" }
     return email
 }
-private func note(_ text: String) -> some View { Text(text).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+private func note(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
 /// Google Maps results. Links are opened only after GoogleModel.mapsUrl accepts them.
 struct MapsResultCardView: View {
     let data: [String: Any]
@@ -30,7 +30,7 @@ struct MapsResultCardView: View {
                 if let url = open(source["url"] as? String) { Text("·"); Link(title, destination: url) } else { Text("· \(title)") }
             }
             Text("·"); Button("Sources", action: onSources).buttonStyle(.link)
-        }.font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+        }.font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -81,7 +81,7 @@ struct MapsResultCardView: View {
                 if let url = open(place["reviewsUrl"] as? String) { Link("Reviews", destination: url) }
             }.font(OrbitTypography.body(11))
             if let title = attribution?["title"] as? String {
-                if let url = open(attribution?["url"] as? String) { Link(title, destination: url).font(OrbitTypography.body(10)) } else { note(title) }
+                if let url = open(attribution?["url"] as? String) { Link(title, destination: url).font(OrbitTypography.body(11)) } else { note(title) }
             }
         }
     }
@@ -160,7 +160,7 @@ struct EmailReviewView: View {
         let recipients = ((email["to"] as? String ?? "") + ", " + (email["cc"] as? String ?? "")).components(separatedBy: ", ").filter { !$0.isEmpty }
         return VStack(alignment: .leading, spacing: 10) {
             note("Gmail · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").textSelection(.enabled)
-            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 3) {
                 GridRow { note("From"); Text(email["from"] as? String ?? row["account"] as? String ?? "").font(OrbitTypography.body(12)) }
                 GridRow { note("To"); Text(email["to"] as? String ?? "").font(OrbitTypography.body(12)) }
@@ -172,7 +172,7 @@ struct EmailReviewView: View {
             if live.canSend {
                 let seconds = preview["undoSeconds"] as? Int ?? 10
                 note("Nothing is \(draftOnly ? "created" : "sent") until you press \(draftOnly ? "Create draft" : "Send"). After Send you have \(seconds) seconds to undo.")
-                HStack { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                HStack { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
                 HybridRewriteView(row: row, store: store)
             }
             if status == "sending_scheduled" {
@@ -181,7 +181,7 @@ struct EmailReviewView: View {
             if !live.message.isEmpty { Text(live.message).font(OrbitTypography.body(12)).foregroundStyle(["failed", "unknown"].contains(status) ? Color.red : Color.primary) }
             if live.canCheck { Button("Check Gmail") { store.checkSend(row) }.controlSize(.small).disabled(store.busy) }
             if let url = live.openUrl { Button(status == "failed" ? "Open Gmail ↗" : "Open in Gmail ↗") { NSWorkspace.shared.open(url) }.controlSize(.small) }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             note("Dismissing this card does not cancel the email.")
         }
     }
@@ -194,16 +194,16 @@ struct ChatReviewView: View {
         let status = row["status"] as? String ?? ""
         VStack(alignment: .leading, spacing: 10) {
             note("Google Chat · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").textSelection(.enabled)
-            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+            Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-            if status == "pending" { HStack { Button("Post") { store.action(row, "approve") }; Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
+            if status == "pending" { HStack { Button("Post") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
             if status == "executing" { Text("Posting…").font(OrbitTypography.body(12)) }
             if status == "succeeded" { Text("Posted.").font(OrbitTypography.body(12)) }
-            if status == "failed" { Text(result["message"] as? String ?? "This message wasn’t posted.").font(OrbitTypography.body(12)).foregroundStyle(.red) }
-            if status == "unknown" { Text("Orbit isn’t sure this was posted. Check the conversation before trying again.").font(OrbitTypography.body(12)).foregroundStyle(.red) }
+            if status == "failed" { Text(result["message"] as? String ?? "This message wasn’t posted.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
+            if status == "unknown" { Text("Orbit isn’t sure this was posted. Check the conversation before trying again.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if status == "confirmation_required" { Text("Google needs an extra confirmation. Open the Google accounts card to answer it.").font(OrbitTypography.body(12)) }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
         }
     }
 }
@@ -225,8 +225,8 @@ struct ConversationPanelView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(record.entries) { entry in
                         if entry.role == "divider" { Divider(); note(entry.text) }
-                        else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { " · \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(.secondary) }
-                        else if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(.secondary) }
+                        else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { " · \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+                        else if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(OrbitGlassDesign.color("muted")) }
                         else { (Text(entry.role == "user" ? "You  " : "Orbit  ").fontWeight(.semibold) + Text(entry.text)).font(OrbitTypography.body(12)) }
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)

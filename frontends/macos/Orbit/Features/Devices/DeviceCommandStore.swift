@@ -127,7 +127,7 @@ struct DeviceRequestView: View {
     var body: some View {
         let state = data["state"] as? String ?? "waiting", id = data["commandId"] as? String ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            Text("From \(data["from"] as? String ?? "another device")").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text("From \(data["from"] as? String ?? "another device")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text(data["url"] as? String ?? "").font(OrbitTypography.mono(12)).textSelection(.enabled)
             if state == "waiting" {
                 Text("Opens in Chrome on this Mac only if you tap Open.").font(OrbitTypography.body(12))

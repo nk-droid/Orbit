@@ -16,14 +16,28 @@ enum OrbitLauncher {
             OrbitTypography.register()
             let cards = TaskCardStore(), count = Int(ProcessInfo.processInfo.environment["ORBIT_STAGE_CARDS"] ?? "") ?? 5
             cards.setStage(width: 1440, height: 800)
-            for i in 1...count { _ = cards.present(["kind": "note", "title": "Card \(i)", "body": "Body of card \(i)"]) }
-            let view = ZStack { Color.black; TaskCardsView(store: cards, reminders: ReminderStore(), workspace: WorkspaceStore(), stopVoice: {}, stage: true) }.frame(width: 1440, height: 800)
+            let notion = NotionStore(), github = GitHubStore(), workspace = WorkspaceStore()
+            if ProcessInfo.processInfo.environment["ORBIT_STAGE_SAMPLE"] == "accounts" {
+                #if DEBUG
+                // The account cards from the design review, with fixed sample state (no network).
+                notion.previewStatus(["configured": true, "message": "Choose a Notion workspace for the task.", "connections": [["id": "n1", "label": "Test Space", "workspaceName": "Nihal Kumar’s Space", "userName": "Nihal Kumar", "status": "connected", "readOnly": false]]])
+                notion.select("n1")
+                github.previewStatus(["configured": false, "message": "GitHub isn’t set up on this Orbit server yet. Add the GitHub App settings to connect accounts.", "connections": []])
+                workspace.previewStatus(["configured": false, "message": "Google services aren’t set up for this Orbit installation yet. Add the server configuration to connect accounts.", "connections": []])
+                #endif
+                cards.recordNotion(["connections": []]); cards.recordGitHub(["connections": []]); cards.recordWorkspace(["connections": []])
+                _ = cards.present(["kind": "checklist", "title": "Launch prep", "body": "Before Friday's release.", "items": ["Freeze the API", "Record the demo", "Write release notes"]])
+            } else {
+                for i in 1...count { _ = cards.present(["kind": "note", "title": "Card \(i)", "body": "Body of card \(i)"]) }
+            }
+            let shown = cards.cards.count
+            let view = ZStack { OrbitGlassBackdrop(); TaskCardsView(store: cards, reminders: ReminderStore(), workspace: workspace, stopVoice: {}, notion: notion, github: github, stage: true, scrolls: false) }.frame(width: 1440, height: 800).environment(\.colorScheme, .dark)
             let renderer = ImageRenderer(content: view)
             let path = ProcessInfo.processInfo.environment["ORBIT_STAGE_PNG"] ?? "/tmp/orbit-stage.png"
             if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)) }
             let placed = cards.layoutState.placements.filter { $0.rect != nil }
-            print("ORBIT_STAGE_CHECK \(placed.count == count && cards.cards.count == count ? "success" : "failure"): \(cards.cards.count) cards, \(placed.count) placed, class \(cards.layoutState.cls); " + placed.map { "\($0.id.prefix(8)) \($0.rect!.x),\($0.rect!.y) \($0.rect!.w)x\($0.rect!.h)" }.joined(separator: "; ") + "; image \(path)")
-            exit(placed.count == count ? 0 : 1)
+            print("ORBIT_STAGE_CHECK \(placed.count == shown ? "success" : "failure"): \(cards.cards.count) cards, \(placed.count) placed, class \(cards.layoutState.cls); " + placed.map { "\($0.id.prefix(8)) \($0.rect!.x),\($0.rect!.y) \($0.rect!.w)x\($0.rect!.h)" }.joined(separator: "; ") + "; image \(path)")
+            exit(placed.count == shown ? 0 : 1)
         }
         if CommandLine.arguments.contains("--preview-design") { OrbitTypography.register(); OrbitDesignPreviewApp.main(); return }
         if CommandLine.arguments.contains("--check-chart") {

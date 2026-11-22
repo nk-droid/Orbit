@@ -36,7 +36,7 @@ struct ReminderDraftCardView: View {
                     Button("Save") { form.save(card: card, draft: draft, store: store, reminders: reminders) }.disabled(form.busy || (form.title ?? draft["title"] as? String ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
                     Button("Discard") { store.settleReminderDraft(card.id, status: "discarded") }.disabled(form.busy)
                 }.controlSize(.small)
-                if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(.red) }
+                if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             }
         }
     }

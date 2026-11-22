@@ -6,7 +6,7 @@ import SwiftUI
 private let githubModel = try? GitHubModel.bundled()
 private func L(_ key: String) -> String { githubModel?.label(key) ?? key }
 private func githubBadge(_ text: String) -> some View {
-    Text(text).font(OrbitTypography.mono(8)).padding(.horizontal, 6).padding(.vertical, 2).background(.primary.opacity(0.07), in: Capsule())
+    OrbitBadge(text: text, tone: OrbitGlassDesign.color("muted"))
 }
 /// Open in GitHub: only for URLs that pass `safeGitHubURL`.
 private struct OpenInGitHubButton: View {
@@ -34,24 +34,26 @@ struct GitHubAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notice["title"] as? String ?? "").font(OrbitTypography.body(13)).fontWeight(.medium)
                     Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
-                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.controlSize(.small).disabled(store.busy)
-                }.padding(12).background(.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12))
+                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                }.orbitInset(tone: OrbitGlassDesign.color("accent"))
             }
-            Text(L("intro")).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
+            Text(L("intro")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             ForEach(store.connections.compactMap { $0["id"] as? String }, id: \.self) { id in
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
-            Toggle(L("readOnly"), isOn: $form.readOnly).toggleStyle(.checkbox).font(OrbitTypography.body(12))
-            HStack {
-                Button(L("connect")) { store.connect(readOnly: form.readOnly) }.disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
+            VStack(alignment: .leading, spacing: 12) {
+            Toggle(L("readOnly"), isOn: $form.readOnly)
+            HStack(spacing: 8) {
+                Button(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
                 Button(L("refresh")) { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
+            }.orbitInset()
             OpenInGitHubButton(url: store.status["installUrl"], stopVoice: stopVoice, title: L("installMore"))
             if let url = store.authorizationURL {
-                Button(L("continue")) { stopVoice(); NSWorkspace.shared.open(url) }
-                Text(L("continueHint")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                Button(L("continue")) { stopVoice(); NSWorkspace.shared.open(url) }.orbitPrimary()
+                Text(L("continueHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
         }
     }
     private func installationsLine(_ items: [[String: Any]]) -> String {
@@ -61,22 +63,22 @@ struct GitHubAccountsCardView: View {
     private func account(_ row: [String: Any], _ id: String) -> some View {
         let connected = row["status"] as? String == "connected"
         let current = form.labels[id] ?? row["label"] as? String ?? ""
-        return VStack(alignment: .leading, spacing: 10) {
-            Divider()
-            Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.select(id) } })) { Text(row["label"] as? String ?? "GitHub").fontWeight(.medium) }.toggleStyle(.checkbox).disabled(!connected)
+        return VStack(alignment: .leading, spacing: 11) {
+            Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.select(id) } })) { Text(row["label"] as? String ?? "GitHub").font(OrbitTypography.title(14)) }.disabled(!connected)
             Text("@" + (row["login"] as? String ?? "")).font(OrbitTypography.body(12)).textSelection(.enabled)
-            if row["status"] as? String == "reconnect_required" { Text(L("reconnectNote")).font(OrbitTypography.body(12)).foregroundStyle(.red) }
-            if let items = row["installations"] as? [[String: Any]] { Text(installationsLine(items)).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
-            Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).toggleStyle(.checkbox).font(OrbitTypography.body(12)).disabled(store.busy)
+            if row["status"] as? String == "reconnect_required" { Text(L("reconnectNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
+            if let items = row["installations"] as? [[String: Any]] { Text(installationsLine(items)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
             HStack {
-                TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) })).textFieldStyle(.roundedBorder)
+                TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
                 Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
             }.controlSize(.small)
             HStack {
                 Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
-                Button(L("disconnect")) { store.disconnect(id) }.disabled(store.busy)
+                Spacer(minLength: 0)
+                Button(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
             }.controlSize(.small)
-        }
+        }.orbitInset(tone: store.selected == id ? OrbitGlassDesign.color("accent") : nil)
     }
 }
 @MainActor private final class GitHubTypedState: ObservableObject { @Published var typed = "" }
@@ -94,7 +96,7 @@ struct GitHubReviewCardView: View {
         let ready = GitHubModel.typedConfirmationMatches(row, typed: form.typed)
         let repo = (preview["repo"] as? String) ?? (row["repo"] as? String) ?? "GitHub"
         VStack(alignment: .leading, spacing: 10) {
-            Text(GitHubModel.reviewSource(row)).font(OrbitTypography.mono(9)).foregroundStyle(.secondary)
+            Text(GitHubModel.reviewSource(row)).font(OrbitTypography.mono(9)).foregroundStyle(OrbitGlassDesign.color("muted"))
             HStack(spacing: 6) { Text(repo).font(OrbitTypography.body(13)).fontWeight(.semibold); githubBadge(githubModel?.visibilityLabel(preview["visibility"] as? String) ?? "") }
             HStack(spacing: 6) {
                 Text(preview["summary"] as? String ?? "").font(OrbitTypography.body(13)).fontWeight(.semibold)
@@ -109,11 +111,11 @@ struct GitHubReviewCardView: View {
             if let pull = preview["pull"] as? [String: Any] {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("#\((pull["number"] as? NSNumber)?.intValue ?? 0) \(pull["title"] as? String ?? "") · \(GitHubModel.pullLine(pull))").font(OrbitTypography.body(12))
-                    Text(githubModel?.checksLine(pull["checks"] as? [String: Any]) ?? "").font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                    Text(githubModel?.checksLine(pull["checks"] as? [String: Any]) ?? "").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                     OpenInGitHubButton(url: pull["url"], stopVoice: stopVoice)
                 }
             }
-            ForEach(preview["warnings"] as? [String] ?? [], id: \.self) { Text($0).font(OrbitTypography.body(12)).foregroundStyle(.red) }
+            ForEach(preview["warnings"] as? [String] ?? [], id: \.self) { Text($0).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if let body = preview["body"] as? String, !body.isEmpty { Text(body).font(OrbitTypography.mono(10)).textSelection(.enabled) }
             if let diff = preview["diff"] as? String, !diff.isEmpty {
                 DisclosureGroup(L("diff"), isExpanded: .constant(true)) { Text(diff).font(.system(size: 10, design: .monospaced)).textSelection(.enabled) }.font(OrbitTypography.body(12))
@@ -122,15 +124,15 @@ struct GitHubReviewCardView: View {
                 Text(L("pendingNote") + expiry).font(OrbitTypography.body(12))
                 if typedRequired {
                     Text(githubModel?.typedPrompt(confirmation) ?? confirmation).font(OrbitTypography.body(12))
-                    TextField(githubModel?.typedPrompt(confirmation) ?? "", text: $form.typed).textFieldStyle(.roundedBorder).autocorrectionDisabled()
+                    TextField(githubModel?.typedPrompt(confirmation) ?? "", text: $form.typed).autocorrectionDisabled()
                 }
                 HStack {
-                    Button(L("approve")) { store.approve(row, typed: form.typed) }.disabled(store.busy || !ready)
+                    Button(L("approve")) { store.approve(row, typed: form.typed) }.orbitPrimary().disabled(store.busy || !ready)
                     Button(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
             }
             if status == "unknown" {
-                Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(.red)
+                Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
                 Button(L("checkGithub")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
             if let result = row["result"] as? [String: Any] { OpenInGitHubButton(url: result["url"], stopVoice: stopVoice) }
@@ -138,8 +140,8 @@ struct GitHubReviewCardView: View {
             if let result = row["result"], !(result is NSNull) {
                 DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { Text(workspaceJSON(result)).font(OrbitTypography.mono(10)).textSelection(.enabled) }.font(OrbitTypography.body(12))
             }
-            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(.red).textSelection(.enabled) }
-            Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
+            Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
     }
     private var expiry: String {
@@ -157,11 +159,11 @@ struct GitHubListCardView: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item["title"] as? String ?? "Untitled").font(OrbitTypography.body(13)).fontWeight(.medium)
-                    Text(meta(item)).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                    Text(meta(item)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                     OpenInGitHubButton(url: item["url"], stopVoice: stopVoice)
                 }
             }
-            Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
     }
     private func meta(_ item: [String: Any]) -> String {
@@ -184,13 +186,13 @@ struct GitHubItemCardView: View {
         let head = [data["repo"] as? String, data["state"] as? String, (data["author"] as? String).flatMap { $0.isEmpty ? nil : "@" + $0 }, data["visibility"] is String ? githubModel?.visibilityLabel(data["visibility"] as? String) : nil]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         VStack(alignment: .leading, spacing: 10) {
-            if !head.isEmpty { Text(head).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+            if !head.isEmpty { Text(head).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if data["itemKind"] as? String == "pr" {
-                Text("\(data["head"] as? String ?? "") → \(data["base"] as? String ?? "") · \(data["mergeableState"] as? String ?? "") · " + (githubModel?.checksLine(data["checks"] as? [String: Any]) ?? "")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+                Text("\(data["head"] as? String ?? "") → \(data["base"] as? String ?? "") · \(data["mergeableState"] as? String ?? "") · " + (githubModel?.checksLine(data["checks"] as? [String: Any]) ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
-            if !labels.isEmpty { Text(labels.joined(separator: " · ")).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+            if !labels.isEmpty { Text(labels.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if let body = data["body"] as? String, !body.isEmpty { Text(body).font(OrbitTypography.mono(10)).textSelection(.enabled) }
-            if !reviews.isEmpty { Text("Reviews: " + reviews.map { "@\($0["author"] as? String ?? "") \(($0["state"] as? String ?? "").lowercased())" }.joined(separator: " · ")).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+            if !reviews.isEmpty { Text("Reviews: " + reviews.map { "@\($0["author"] as? String ?? "") \(($0["state"] as? String ?? "").lowercased())" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if let runs {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                     VStack(alignment: .leading, spacing: 2) {
@@ -202,7 +204,7 @@ struct GitHubItemCardView: View {
             ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in Text("@\(comment["author"] as? String ?? ""): \(comment["body"] as? String ?? "")").font(OrbitTypography.body(12)) }
             if let extra = data["extra"] as? String, !extra.isEmpty { Text(extra).font(.system(size: 10, design: .monospaced)).textSelection(.enabled) }
             OpenInGitHubButton(url: data["url"], stopVoice: stopVoice)
-            Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
     }
 }
@@ -212,10 +214,10 @@ struct GitHubCodeCardView: View {
     var body: some View {
         let head = ([data["repo"], data["path"], data["ref"]] as [Any?]).compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " · ") + (data["truncated"] as? Bool == true ? " · clipped" : "")
         VStack(alignment: .leading, spacing: 10) {
-            Text(head).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text(head).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text(data["text"] as? String ?? "").font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
             OpenInGitHubButton(url: data["url"], stopVoice: stopVoice)
-            Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+            Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
     }
 }

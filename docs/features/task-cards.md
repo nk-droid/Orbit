@@ -103,6 +103,13 @@ Platform gaps:
 
 ## Presentation contract and extension points
 
+**macOS look.** Cards use one design system, `frontends/macos/Orbit/Design/OrbitCardStyle.swift`, built on the `shared/design/glass.json` tokens:
+- **Shell:** an 18 pt continuous-corner shell, drawn with Liquid Glass (`glassEffect`) on macOS 26 and later and a material fallback on earlier versions. The shell has a lit top edge tinted by the card's state.
+- **Controls:** capsule glass buttons, with `.orbitPrimary()` for a card's main action and `.orbitDestructive()` for Disconnect. Checkboxes and fields use the same system. `TaskCardsView` applies these styles to every card body, so feature views shouldn't set system button, toggle or field styles.
+- **Grouping:** each account, notice or change sits in its own inset group (`orbitInset`), and status labels are `OrbitBadge`s.
+- **Preview:** `ORBIT_STAGE_SAMPLE=accounts Orbit.app/Contents/MacOS/Orbit --check-stage` renders sample account cards to `/tmp/orbit-stage.png`. The offscreen render can't draw glass, scroll views or text fields.
+
+
 `shared/config/card-tool.json` defines `show_task_card`. Its request contract is in `shared/schemas/task-card.schema.json`: `kind` (`note`, `checklist`, or `chart`), a plain-text `title` up to 120 Unicode code points, a `body` up to 1,200, and up to twelve checklist strings of at most 200 code points each. A checklist requires items; notes and graphs have no checklist items. A chart requires the bounded declarative `chart` object described in [graphs](graphs.md). Whitespace-only text, extra fields, and malformed types are rejected before a card is added. Successful tool results say `displayed`, `localOnly: true`, and `externalActionExecuted: false`.
 
 The model cannot provide reminder/Google action IDs, action handlers, trusted status badges, raw HTML, executable links, or arbitrary buttons in a presentation request. All strings are rendered as text. Reminder cards are projected by client code from actual owned tool results, not from generated card payloads. Successful tool-call IDs are deduplicated by the Live controller, so replaying a call does not append duplicate cards. Updates to one reminder reuse its card.
