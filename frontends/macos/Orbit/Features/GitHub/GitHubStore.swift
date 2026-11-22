@@ -33,6 +33,20 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private var watcher: Task<Void, Never>?
     private var watched: Set<String> = []
     private var refreshing = false
+    /// Reviews this store returned to the model, by ID, so a group decision sends the digest the card shows.
+    private var reviews: [String: [String: Any]] = [:]
+    /// The shared approval group (spec: parallel-tools §4.5), set by the app.
+    var group: ApprovalGroup?
+    /// Card-free decisions for the group. GitHub never takes a spoken answer; a high-tier change stays on its card.
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, _ in
+            guard let self, let row = self.reviews[member.id] else { throw GitHubModel.failure("This review is no longer on this device.") }
+            self.receive(try await self.request("/actions/\(member.id)/approve", try GitHubModel.groupApprovalBody(row)))
+        },
+        reject: { [weak self] member in
+            guard let self else { return }
+            self.receive(try await self.request("/actions/\(member.id)/cancel", [:]))
+        })
     private let network = URLSession(configuration: .ephemeral, delegate: GitHubNetworkDelegate(), delegateQueue: nil)
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
     var configured: Bool { status["configured"] as? Bool == true }
@@ -46,7 +60,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             }
         }
     }
-    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; authorizationURL = nil }
+    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; reviews = [:]; authorizationURL = nil }
     private func current(_ stamp: Int) throws {
         guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw GitHubModel.failure("The Orbit account changed. Open the task again after signing in.") }
         try Task.checkCancellation()
@@ -92,6 +106,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
             if row["status"] as? String == "executing" { watched.insert(id) } else { watched.remove(id) }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group?.settle(.github, id, status: row["status"] as? String ?? "") }
         }
         cards?.recordGitHub(result, explicit: explicit)
     }
@@ -103,6 +118,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             var value = try await self.request("/tool", GitHubModel.toolBody(request, selected: selected, operationId: UUID().uuidString.lowercased()))
             if value["connections"] != nil { status = value; value["selectedConnectionId"] = selected }
             receive(value)
+            if let action = value["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(GitHubModel.groupMember(action)) }
             return GitHubModel.modelResult(value)
         } catch { return GitHubModel.errorResult(error) }
     }

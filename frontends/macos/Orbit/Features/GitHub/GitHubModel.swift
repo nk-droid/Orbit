@@ -164,6 +164,22 @@ struct GitHubModel: @unchecked Sendable {
         if row["requiresTypedConfirmation"] as? Bool == true { body["typedConfirmation"] = typed ?? "" }
         return body
     }
+    /// A GitHub review as an approval-group member: never a spoken answer; high tier needs its own typed confirmation.
+    static func groupMember(_ row: [String: Any]) -> GroupMember {
+        let preview = row["preview"] as? [String: Any], repo = row["repo"] as? String ?? ""
+        var targets: [String] = []
+        if let target = preview?["target"] as? [String: Any] {
+            let number = (target["number"] as? NSNumber)?.stringValue ?? "", title = target["title"] as? String ?? ""
+            targets = ["\(repo)#\(number) \(title)".trimmingCharacters(in: .whitespacesAndNewlines)]
+        } else if !repo.isEmpty { targets = [repo] }
+        let summary = (preview?["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Change on GitHub."
+        return GroupMember(source: .github, id: row["id"] as? String ?? "", summary: summary, targets: targets, voice: false, tap: row["requiresTypedConfirmation"] as? Bool != true, expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
+    }
+    /// The body of a group approval: the digest only. A review that needs its typed owner/name is approved on its own card.
+    static func groupApprovalBody(_ row: [String: Any]) throws -> [String: Any] {
+        if row["requiresTypedConfirmation"] as? Bool == true { throw failure("Approve this change on its own card.") }
+        return approvalBody(row, typed: nil)
+    }
     /// High tier: Approve stays disabled until the typed text equals the confirmation text (surrounding whitespace ignored, case and everything else exact).
     static func typedConfirmationMatches(_ row: [String: Any], typed: String) -> Bool {
         guard row["requiresTypedConfirmation"] as? Bool == true else { return true }

@@ -29,6 +29,14 @@ func safeGoogleURL(_ raw: String, authorization: Bool = false) -> URL? {
           (authorization ? ["accounts.google.com"] : ["accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com"]).contains(url.host ?? "") else { return nil }
     return url
 }
+/// A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card.
+func googleGroupMember(_ row: [String: Any]) -> GroupMember {
+    let preview = row["preview"] as? [String: Any] ?? [:]
+    let target = (preview["emailPreview"] as? [String: Any])?["subject"] as? String ?? (preview["chatPreview"] as? [String: Any])?["space"] as? String ?? preview["title"] as? String
+    let tool = row["tool"] as? String ?? "", service = row["service"] as? String ?? ""
+    let summary = (preview["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "\(googleServiceLabels[service] ?? "Google") change (\(tool.replacingOccurrences(of: "_", with: " ")))"
+    return GroupMember(source: .google, id: row["id"] as? String ?? "", summary: summary, targets: target.map { [$0] } ?? [], voice: false, tap: tool != "gmail.send" && !(row["confirmation"] is [String: Any]), expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
+}
 private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
 }
@@ -46,6 +54,21 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     private var watcher: Task<Void, Never>?
     private var watched: Set<String> = []
     private var refreshing = false
+    /// Reviews this store returned to the model, by ID, so a group decision sends the digest the card shows.
+    private var reviews: [String: [String: Any]] = [:]
+    /// The shared approval group (spec: parallel-tools §4.5), set by the app.
+    var group: ApprovalGroup?
+    /// Card-free decisions for the group. Google never takes a spoken answer; a Gmail send or a confirmation stays on its card.
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, _ in
+            guard let self else { return }
+            guard let row = self.reviews[member.id], row["tool"] as? String != "gmail.send" else { throw self.failure("Approve this change on its own card.") }
+            self.receive(try await self.request("/workspace/actions/\(member.id)/approve", ["digest": row["digest"] as? String ?? ""]))
+        },
+        reject: { [weak self] member in
+            guard let self else { return }
+            self.receive(try await self.request("/workspace/actions/\(member.id)/cancel", [:]))
+        })
     private let network = URLSession(configuration: .ephemeral, delegate: WorkspaceNetworkDelegate(), delegateQueue: nil)
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
     var configured: Bool { status["configured"] as? Bool == true }
@@ -58,7 +81,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
         }
     }
-    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; authorizationURL = nil }
+    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; reviews = [:]; authorizationURL = nil }
     private func current(_ stamp: Int) throws {
         guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw failure("The Orbit account changed. Open the task again after signing in.") }
         try Task.checkCancellation()
@@ -101,6 +124,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
             if ["executing", "confirmation_required", "sending_scheduled", "sending"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group?.settle(.google, id, status: row["status"] as? String ?? "") }
         }
         cards?.recordWorkspace(result, explicit: explicit)
         if explicit, let card = result["card"] as? [String: Any], let kind = card["kind"] as? String {
@@ -131,6 +155,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
             var result = try await request("/workspace/tool", body)
             if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
+            if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(googleGroupMember(action)) }
             receive(result); return result
         } catch { return ["status": "error", "error": error.localizedDescription] }
     }

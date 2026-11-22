@@ -77,7 +77,7 @@ export function NotionListCard({ data, stopVoice }: { data: Record<string, any>;
   return <div className="workspace-content notion-list">
     {items.length === 0 && <p>{data.text || 'Nothing found.'}</p>}
     <ul>{items.map((item, index) => <li key={item.id || index}>
-      <strong>{item.title || 'Untitled'}</strong>{path(item.path) && <span className="task-card-meta"> · {path(item.path)}</span>}
+      <strong>{item.title || 'Untitled'}</strong>{item.section && <span className="task-card-meta"> · {item.section}</span>}{path(item.path) && <span className="task-card-meta"> · {path(item.path)}</span>}
       {item.properties && <span className="task-card-meta"> · {Object.entries(item.properties).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(' · ')}</span>}
       {item.url && <> · <OpenInNotion url={item.url} stopVoice={stopVoice} /></>}
     </li>)}</ul>
@@ -91,6 +91,21 @@ export function NotionPageCard({ data, stopVoice }: { data: Record<string, any>;
     {data.markdown && <pre className="notion-body">{data.markdown}</pre>}
     {comments.length > 0 && <ul>{comments.map((comment, index) => <li key={index}><strong>{comment.byYou ? 'You' : comment.author || 'Someone'}</strong>: {comment.text}</li>)}</ul>}
     <OpenInNotion url={data.url} stopVoice={stopVoice} />
+    <p className="task-card-meta">{L.untrusted}</p>
+  </div>
+}
+/** intent=pages: one section per page, read in parallel (spec: parallel-tools §4.4). Failed pages show their message. */
+export function NotionPagesCard({ data, stopVoice }: { data: Record<string, any>; stopVoice: () => void }) {
+  const items: any[] = Array.isArray(data.items) ? data.items : []
+  return <div className="workspace-content notion-pages">
+    {items.map((item, index) => <section key={item.id || index} className="notion-page">
+      <h3>{item.title || item.id || 'Notion page'}</h3>
+      {item.status === 'succeeded' ? <>
+        {(path(item.path) || item.lastEdited) && <p className="task-card-meta">{path(item.path)}{item.lastEdited ? ` · edited ${item.lastEdited}` : ''}</p>}
+        {item.markdown && <pre className="notion-body">{item.markdown}</pre>}
+      </> : <p className="orbit-error">{L.pageFailed}{item.message ? `: ${item.message}` : '.'}</p>}
+      <OpenInNotion url={item.url} stopVoice={stopVoice} />
+    </section>)}
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
 }

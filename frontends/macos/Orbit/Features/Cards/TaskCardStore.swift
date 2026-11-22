@@ -189,6 +189,15 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
             upsert(OrbitTaskCard(id: "github-card:\(githubCards)", kind: shown.kind, title: shown.title, data: shown.data), explicit: true)
         }
     }
+    /// The Pending changes card for an approval group of two or more (spec: parallel-tools §4.5). Never created by the model.
+    /// It needs the user while any member is pending, so the assistant can't close it and it is never evicted.
+    func recordGroup(_ view: GroupView) {
+        let id = "group:\(view.id)", known = cards.contains { $0.id == id }
+        if view.entries.count < 2 && !known { return }
+        if !known && deck.suppressed.contains(id) { return }
+        let status = view.entries.contains { $0.state == .pending } ? "pending" : "done"
+        upsert(OrbitTaskCard(id: id, kind: "pending_changes", title: ParallelRules.shared.groupTitle, status: status), explicit: !known)
+    }
     /// Projected only from authenticated /api/browser state; show_task_card can't create this kind.
     func recordBrowserSession(title: String, status: String, explicit: Bool = false) {
         let id = "browser-session"

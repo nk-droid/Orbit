@@ -5,6 +5,7 @@ import githubTool from '../../../../shared/config/github-tool.json'
 import githubIntents from '../../../../shared/config/github-intents.json'
 import githubPolicy from '../../../../shared/config/github-tools.json'
 import type { TaskCardStore } from './task-cards'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
 
 /** GitHub through Orbit's backend (spec: .kiro/specs/github-integration). The model can only prepare; approval is a card control. */
 export interface GitHubInstallation { account: string; type: string; repositorySelection: string }
@@ -59,6 +60,11 @@ export function carryInstallations(previous: GitHubStatus | null, fresh: GitHubS
   return { ...fresh, connections: fresh.connections.map(row => row.installations === undefined && old.get(row.id) !== undefined ? { ...row, installations: old.get(row.id) } : row) }
 }
 const active = new Set(['executing'])
+/** A GitHub review as an approval-group member: never a spoken answer; high tier needs its own typed confirmation. */
+export function githubMember(row: GitHubAction): GroupMember {
+  const target = row.preview?.target, targets = [target ? `${row.repo ?? ''}#${target.number} ${target.title}`.trim() : row.repo].filter((value): value is string => !!value)
+  return { source: 'github', id: row.id, summary: row.preview?.summary || 'Change on GitHub.', targets, voice: false, tap: !row.requiresTypedConfirmation, expiresAt: row.expiresAt }
+}
 
 export class GitHubStore {
   private state = { busy: false, error: '', selected: '', authorizationUrl: '', status: null as GitHubStatus | null, actions: [] as GitHubAction[] }
@@ -67,6 +73,13 @@ export class GitHubStore {
   private generation = 0
   private refreshing = false
   private watched = new Set<string>()
+  private reviews = new Map<string, GitHubAction>()
+  /** The shared approval group (spec: parallel-tools §4.5), set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async member => { const row = this.reviews.get(member.id); if (!row || row.requiresTypedConfirmation) throw Error('Approve this change on its own card.'); this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest })) },
+    reject: async member => { this.receive(await this.request('/actions/' + member.id + '/cancel', {})) },
+  }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   constructor(private user: User, private cards: TaskCardStore, private fetcher: typeof fetch = (...args) => fetch(...args)) {}
@@ -87,7 +100,7 @@ export class GitHubStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
-  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.emit({ authorizationUrl: '' }) }
+  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
   async refresh(show = false) {
@@ -112,6 +125,7 @@ export class GitHubStore {
   private receive(result: any, explicit = true) {
     const row: GitHubAction | undefined = result?.action
     if (row) { if (active.has(row.status)) this.watched.add(row.id); else this.watched.delete(row.id) }
+    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group?.settle('github', row.id, row.status) }
     this.cards.recordGitHub(result, explicit)
     return result
   }
@@ -126,6 +140,7 @@ export class GitHubStore {
       this.receive(value)
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: GitHubAction | undefined = value.action
+      if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(githubMember(action)) }
       if (action && !action.readOnly) return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary, message: action.status === 'pending' ? 'A review card is on screen. Nothing changes in GitHub until the user approves it there.' : undefined }
       return value
     } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: error instanceof Error ? error.message : 'GitHub task failed. Check its status before retrying.' } }

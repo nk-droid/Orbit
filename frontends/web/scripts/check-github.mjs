@@ -92,6 +92,20 @@ try {
   queue = ['approve comment']
   await act(async () => { await github.approve(reviewCard.github) })
   assert.ok(requests.at(-1).url.endsWith(`/github/actions/${reviewCard.github.id}/approve`) && requests.at(-1).body.digest === reviewCard.github.digest && !('typedConfirmation' in requests.at(-1).body))
+  // ---- parallel-tools: two comment reviews from one turn, approved together with Approve all (never by voice) ----
+  const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+  github.group = new ApprovalGroup({ notion: undefined, github: github.groupActions, google: undefined })
+  for (const name of ['parallel issue read 3', 'parallel issue read 5']) { queue = [name]; assert.equal((await github.tool({ operation: 'intent', intent: 'issue', paramsJson: '{}' })).action.status, 'succeeded') }
+  const groupReviews = []
+  for (const name of ['group review 1', 'group review 2']) { queue = [name]; groupReviews.push(await github.tool({ operation: 'intent', intent: 'comment', paramsJson: '{}' })) }
+  assert.equal(github.group.size(), 2); assert.match(github.group.prompt(), /2 need a tap on their cards\.$/)
+  let before = requests.length
+  assert.equal(await github.group.hear('yes', 'voice'), null); assert.equal(requests.length, before, 'a spoken yes never approves GitHub changes')
+  queue = ['group approve 1', 'group approve 2']
+  before = requests.length
+  await github.group.approveAll()  // the answer sealed the group; its card's Approve all still works
+  assert.deepEqual(requests.slice(before).map(row => row.url.split('/github')[1]).sort(), groupReviews.map(review => `/actions/${review.taskId}/approve`).sort())
+  github.group = undefined
   // ---- G6: a merge with failing checks needs the typed owner/name ----
   let merge; queue = ['merge review']
   await act(async () => { merge = await github.tool({ operation: 'intent', intent: 'merge_pr', paramsJson: JSON.stringify({ repo: 'ada/site', number: 4, method: 'squash' }) }) })

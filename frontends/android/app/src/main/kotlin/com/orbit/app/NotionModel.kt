@@ -66,11 +66,15 @@ object NotionModel {
         }
         val card = obj(result, "card") ?: return null
         val kind = text(card, "kind")
-        if (!explicit || (kind != "notion_list" && kind != "notion_page")) return null
-        val title = if (kind == "notion_page") text(card, "title") ?: "Notion page" else when (text(card, "intent")) { "recent" -> "Recent Notion pages"; "query_database" -> "Notion database"; else -> "Notion search" }
+        if (!explicit || (kind != "notion_list" && kind != "notion_page" && kind != "notion_pages")) return null
+        val title = if (kind == "notion_pages") "${label("pagesTitle")} (${list(card, "items").size})" else if (kind == "notion_page") text(card, "title") ?: "Notion page" else when (text(card, "intent")) { "recent" -> "Recent Notion pages"; "all_pages" -> label("allPagesTitle"); "query_database" -> "Notion database"; else -> "Notion search" }
         val data = JsonObject(card + (("workspace" to (row?.get("workspace") ?: JsonNull))))
         return NotionCardPlan(kind!!, null, title.take(120), null, null, data)
     }
+    /** A Notion review as an approval-group member: a spoken yes or no and a tap both work for every tier. */
+    fun member(row: JsonObject): GroupMember = GroupMember(
+        "notion", text(row, "id") ?: "", text(obj(row, "preview"), "summary")?.takeIf { it.isNotEmpty() } ?: "Change in Notion.",
+        list(obj(row, "preview"), "targets").mapNotNull { text(it, "title") }, voice = true, tap = true, expiresAt = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull)
     /** The model hears enough to talk about a prepared change, never a success and never the review itself. */
     fun modelView(value: JsonObject): JsonObject {
         val action = obj(value, "action")

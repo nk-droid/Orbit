@@ -54,8 +54,18 @@ class NotionStore(
     private var watcher: Job? = null
     private var refreshing = false
     private val watched = mutableSetOf<String>()
-    /** The review the assistant just asked about. Only the user's next own answer can decide it (spec §7.5). */
-    private var asked: JsonObject? = null
+    /** Reviews this store returned to the model, by ID, so a group decision sends the digest the card shows. */
+    private val reviews = mutableMapOf<String, JsonObject>()
+    /** Card-free decisions for an approval group (spec: parallel-tools §4.5). Errors are thrown so one member fails alone. */
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) {
+            val row = reviews[member.id] ?: error("This review is no longer on this device.")
+            receive(request("/actions/${member.id}/approve", NotionModel.approveBody(row, via)))
+        }
+        override suspend fun reject(member: GroupMember) { receive(request("/actions/${member.id}/cancel", JsonObject(emptyMap()))) }
+    }
+    /** The reviews the assistant prepared in one turn. The runtime shares one group across integrations; alone, Notion keeps its own. */
+    var group = ApprovalGroup(mapOf("notion" to groupActions))
     /** Late responses after sign-out or an account switch are dropped (generation and owner checks). */
     private fun current(stamp: Int = generation) { check(stamp == generation && session.valid(owner)) { "The Orbit account changed. Open the task again after signing in." } }
     private suspend fun request(path: String, body: JsonObject? = null, retry: Boolean = true): JsonObject {
@@ -71,7 +81,7 @@ class NotionStore(
     }
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); watched.clear(); asked = null; authorizationUrl = "" }
+    fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); group.clear(); authorizationUrl = "" }
     /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
     suspend fun refresh(show: Boolean = false) {
         if (show) cards.recordNotion(buildJsonObject { put("connections", JsonArray(connections)) }, true)
@@ -99,7 +109,7 @@ class NotionStore(
     fun showAccounts() { scope.launch { refresh(true) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
         NotionModel.obj(result, "action")?.let { row -> NotionModel.text(row, "id")?.let { id -> if (NotionModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
-        NotionModel.obj(result, "action")?.let { row -> if (asked != null && NotionModel.text(asked, "id") == NotionModel.text(row, "id") && NotionModel.text(row, "status") != "pending") asked = null } // decided elsewhere (card, another device, expiry)
+        NotionModel.obj(result, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group.settle("notion", id, NotionModel.text(row, "status") ?: "") } } // decided elsewhere (card, another device, expiry)
         cards.recordNotion(result, explicit)
         return result
     }
@@ -115,7 +125,7 @@ class NotionStore(
         var value = request("/tool", body)
         if (value.containsKey("connections")) { status = value; value = JsonObject(value + ("selectedConnectionId" to JsonPrimitive(selected))) }
         receive(value)
-        NotionModel.obj(value, "action")?.let { row -> if (!NotionModel.flag(row, "readOnly") && NotionModel.text(row, "status") == "pending") asked = row }
+        NotionModel.obj(value, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly") && NotionModel.text(row, "status") == "pending") { reviews[id] = row; group.add(NotionModel.member(row)) } }
         // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
         NotionModel.modelView(value)
     } catch (cancelled: CancellationException) { throw cancelled }
@@ -144,22 +154,14 @@ class NotionStore(
     fun rename(id: String, label: String) = perform { status = request("/connections/$id/label", buildJsonObject { put("label", label) }) }
     fun setReadOnly(id: String, readOnly: Boolean) = perform { status = request("/connections/$id/read-only", buildJsonObject { put("readOnly", readOnly) }) }
     fun checkConnection(id: String) = perform { request("/connections/$id/check", JsonObject(emptyMap())); refresh() }
-    private fun settle(row: JsonObject) { if (NotionModel.text(asked, "id") == NotionModel.text(row, "id")) asked = null }
     /** Approve sends the digest the card displayed and how the user answered: "card" (button), "voice" or "typed". */
-    fun approve(row: JsonObject, via: String = "card"): Job { settle(row); return perform { receive(request("/actions/${NotionModel.text(row, "id")}/approve", NotionModel.approveBody(row, via))) } }
-    fun cancel(row: JsonObject): Job { settle(row); return perform { receive(request("/actions/${NotionModel.text(row, "id")}/cancel", JsonObject(emptyMap()))) } }
+    fun approve(row: JsonObject, via: String = "card"): Job = perform { receive(request("/actions/${NotionModel.text(row, "id")}/approve", NotionModel.approveBody(row, via))) }
+    fun cancel(row: JsonObject): Job = perform { receive(request("/actions/${NotionModel.text(row, "id")}/cancel", JsonObject(emptyMap()))) }
     /**
-     * The user's own words after the assistant asked about a review: their speech transcript or typed message, never model
-     * output. A short yes approves and a short no rejects that one review; anything else decides nothing (the card stays).
-     * The request runs in the store's scope; this returns the decision without waiting for it.
+     * The user's own words after the assistant asked: their speech transcript or typed message, never model output. A short
+     * yes approves and a short no rejects the pending Notion reviews of the current group; anything else decides nothing.
+     * Returns once the decisions have been sent.
      */
-    fun hearUser(text: String, via: String): String? {
-        val row = asked ?: return null
-        val expires = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
-        if (expires * 1000 < System.currentTimeMillis()) { asked = null; return null }
-        val decision = VoiceApproval.decide(text)
-        if (decision == "yes") approve(row, via) else if (decision == "no") cancel(row)
-        return decision
-    }
+    suspend fun hearUser(text: String, via: String): String? = group.hear(text, via)
     fun check(row: JsonObject) = perform { receive(request("/actions/${NotionModel.text(row, "id")}/check", JsonObject(emptyMap()))) }
 }

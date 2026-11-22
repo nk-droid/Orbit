@@ -127,13 +127,23 @@ struct NotionModel: @unchecked Sendable {
         guard let row = reviewRow(result), row["status"] as? String == "pending" else { return nil }
         return row
     }
-    /// A read result's card (notion_list or notion_page) with the workspace name, or nil.
-    static func cardPresentation(_ result: [String: Any]) -> (kind: String, title: String, data: [String: Any])? {
-        guard let card = result["card"] as? [String: Any], let kind = card["kind"] as? String, kind == "notion_list" || kind == "notion_page" else { return nil }
-        let title = kind == "notion_page" ? (card["title"] as? String ?? "Notion page") : card["intent"] as? String == "recent" ? "Recent Notion pages" : card["intent"] as? String == "query_database" ? "Notion database" : "Notion search"
+    /// A read result's card (notion_list, notion_page or notion_pages) with the workspace name, or nil.
+    /// `pagesTitle` is labels.pagesTitle (read from the bundle when nil).
+    static func cardPresentation(_ result: [String: Any], pagesTitle: String? = nil) -> (kind: String, title: String, data: [String: Any])? {
+        guard let card = result["card"] as? [String: Any], let kind = card["kind"] as? String, ["notion_list", "notion_page", "notion_pages"].contains(kind) else { return nil }
+        let title: String
+        if kind == "notion_pages" { title = "\(pagesTitle ?? (try? bundled())?.label("pagesTitle") ?? "Notion pages") (\((card["items"] as? [Any])?.count ?? 0))" }
+        else { title = kind == "notion_page" ? (card["title"] as? String ?? "Notion page") : card["intent"] as? String == "recent" ? "Recent Notion pages" : card["intent"] as? String == "all_pages" ? "All your Notion pages" : card["intent"] as? String == "query_database" ? "Notion database" : "Notion search" }
         var data = card
         if let workspace = (result["action"] as? [String: Any])?["workspace"] { data["workspace"] = workspace }
         return (kind, String(title.prefix(120)), data)
+    }
+    /// A Notion review as an approval-group member: a spoken yes or no and a tap both work for every tier.
+    static func groupMember(_ row: [String: Any]) -> GroupMember {
+        let preview = row["preview"] as? [String: Any]
+        let targets = (preview?["targets"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }.filter { !$0.isEmpty }
+        let summary = (preview?["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Change in Notion."
+        return GroupMember(source: .notion, id: row["id"] as? String ?? "", summary: summary, targets: targets, voice: true, tap: true, expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
     }
     /// "Notion · <label> · <workspace>", the first line of a review card.
     static func reviewSource(_ row: [String: Any]) -> String { "Notion · \(row["label"] as? String ?? "") · \(row["workspace"] as? String ?? "")" }
@@ -180,25 +190,4 @@ struct VoiceApproval {
     func flush() { if let text = take() { Task { await hear(text, "voice") } } }
     func typed(_ text: String) async { heard = ""; await hear(text, "typed") }
     func reset() { heard = "" }
-}
-/// The review the assistant just asked about, and the one place a spoken or typed answer can decide it (web: NotionStore.asked / hearUser).
-/// Cleared when that review is decided anywhere (card, another device, expiry), on approve, cancel and stop.
-@MainActor final class NotionAnswerGate {
-    private(set) var asked: [String: Any]?
-    private let rules: () -> VoiceApproval
-    private let approve: @MainActor ([String: Any], String) async -> Void
-    private let cancel: @MainActor ([String: Any]) async -> Void
-    init(rules: @escaping () -> VoiceApproval, approve: @escaping @MainActor ([String: Any], String) async -> Void, cancel: @escaping @MainActor ([String: Any]) async -> Void) { self.rules = rules; self.approve = approve; self.cancel = cancel }
-    func ask(_ row: [String: Any]) { asked = row }
-    func clear() { asked = nil }
-    func clear(ifId id: String) { if asked?["id"] as? String == id { asked = nil } }
-    /// A decided (non-pending) action clears `asked` when it is that review.
-    func received(_ row: [String: Any]) { if row["status"] as? String != "pending", let id = row["id"] as? String { clear(ifId: id) } }
-    @discardableResult func hearUser(_ text: String, via: String, now: Date = Date()) async -> String? {
-        guard let row = asked else { return nil }
-        if ((row["expiresAt"] as? NSNumber)?.doubleValue ?? 0) * 1000 < now.timeIntervalSince1970 * 1000 { asked = nil; return nil }
-        let decision = rules().decide(text)
-        if decision == "yes" { asked = nil; await approve(row, via) } else if decision == "no" { asked = nil; await cancel(row) }
-        return decision
-    }
 }

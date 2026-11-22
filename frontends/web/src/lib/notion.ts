@@ -5,7 +5,7 @@ import notionTool from '../../../../shared/config/notion-tool.json'
 import notionIntents from '../../../../shared/config/notion-intents.json'
 import notionPolicy from '../../../../shared/config/notion-tools.json'
 import type { TaskCardStore } from './task-cards'
-import { decideApproval } from './voice-approval'
+import { ApprovalGroup, type GroupMember, type MemberActions } from './approval-group'
 
 /** Notion through Orbit's backend (spec: .kiro/specs/notion-integration). The model can only prepare; approval is a card control. */
 export interface NotionConnection { id: string; workspaceId: string; workspaceName: string; userName: string; userType: string; label: string; readOnly: boolean; status: string; revision: number }
@@ -53,6 +53,11 @@ export function checkModelArgs(args: Record<string, unknown>): { operation: stri
   return { operation, connectionId: args.connectionId as string | undefined, intent: args.intent as string | undefined, params: json(args.paramsJson, 'paramsJson', 160000), toolName: args.toolName as string | undefined, arguments: json(args.argumentsJson, 'argumentsJson', 64000), taskId: args.taskId as string | undefined }
 }
 const active = new Set(['executing'])
+/** A Notion review as an approval-group member: a spoken yes or no and a tap both work for every tier. */
+export function notionMember(row: NotionAction): GroupMember {
+  const targets = (row.preview?.targets ?? []).map(target => target.title).filter((title): title is string => !!title)
+  return { source: 'notion', id: row.id, summary: row.preview?.summary || 'Change in Notion.', targets, voice: true, tap: true, expiresAt: row.expiresAt }
+}
 
 export class NotionStore {
   private state = { busy: false, error: '', selected: '', authorizationUrl: '', status: null as NotionStatus | null, actions: [] as NotionAction[] }
@@ -61,8 +66,15 @@ export class NotionStore {
   private generation = 0
   private refreshing = false
   private watched = new Set<string>()
-  /** The review the assistant just asked about. Only the user's next own answer can decide it (spec §7.5). */
-  private asked: NotionAction | null = null
+  /** Reviews this store returned to the model, by ID, so a group decision sends the digest the card shows. */
+  private reviews = new Map<string, NotionAction>()
+  /** Card-free decisions for an approval group (spec: parallel-tools §4.5). Errors are thrown so one member fails alone. */
+  readonly groupActions: MemberActions = {
+    approve: async (member, via) => { const row = this.reviews.get(member.id); if (!row) throw Error('This review is no longer on this device.'); this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via })) },
+    reject: async member => { this.receive(await this.request('/actions/' + member.id + '/cancel', {})) },
+  }
+  /** The reviews the assistant prepared in one turn. App shares one group across integrations; alone, Notion keeps its own. */
+  group = new ApprovalGroup({ notion: this.groupActions, github: undefined, google: undefined })
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   constructor(private user: User, private cards: TaskCardStore, private fetcher: typeof fetch = (...args) => fetch(...args)) {}
@@ -83,7 +95,7 @@ export class NotionStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
-  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.asked = null; this.emit({ authorizationUrl: '' }) }
+  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.group.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
   async refresh(show = false) {
@@ -107,7 +119,7 @@ export class NotionStore {
   private receive(result: any, explicit = true) {
     const row: NotionAction | undefined = result?.action
     if (row) { if (active.has(row.status)) this.watched.add(row.id); else this.watched.delete(row.id) }
-    if (row && this.asked?.id === row.id && row.status !== 'pending') this.asked = null // decided elsewhere (card, another device, expiry)
+    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group.settle('notion', row.id, row.status) } // decided elsewhere (card, another device, expiry)
     this.cards.recordNotion(result, explicit)
     return result
   }
@@ -123,7 +135,7 @@ export class NotionStore {
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: NotionAction | undefined = value.action
       if (action && !action.readOnly) {
-        if (action.status === 'pending') this.asked = action
+        if (action.status === 'pending') { this.reviews.set(action.id, action); this.group.add(notionMember(action)) }
         return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary,
           ...(action.status === 'pending' ? { approvalPrompt: action.approvalPrompt, message: 'Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.' } : {}) }
       }
@@ -148,19 +160,12 @@ export class NotionStore {
   setReadOnly(id: string, readOnly: boolean) { return this.perform(async () => { this.emit({ status: await this.request('/connections/' + id + '/read-only', { readOnly }) }) }) }
   checkConnection(id: string) { return this.perform(async () => { await this.request('/connections/' + id + '/check', {}); await this.refresh() }) }
   /** Card controls only. Approve sends the digest the card displayed and, for high-tier actions, what the user typed. */
-  approve(row: NotionAction, via: 'card' | 'voice' | 'typed' = 'card') { if (this.asked?.id === row.id) this.asked = null; return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via })) }) }
-  cancel(row: NotionAction) { if (this.asked?.id === row.id) this.asked = null; return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', {})) }) }
+  approve(row: NotionAction, via: 'card' | 'voice' | 'typed' = 'card') { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via })) }) }
+  cancel(row: NotionAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', {})) }) }
   /**
-   * The user's own words after the assistant asked about a review: their speech transcript or typed message, never model
-   * output. A short yes approves and a short no rejects that one review; anything else decides nothing (the card stays).
+   * The user's own words after the assistant asked: their speech transcript or typed message, never model output. A short
+   * yes approves and a short no rejects the pending Notion reviews of the current group; anything else decides nothing.
    */
-  async hearUser(text: string, via: 'voice' | 'typed'): Promise<'yes' | 'no' | null> {
-    const row = this.asked
-    if (!row || row.expiresAt * 1000 < Date.now()) { this.asked = null; return null }
-    const decision = decideApproval(text)
-    if (decision === 'yes') await this.approve(row, via)
-    else if (decision === 'no') await this.cancel(row)
-    return decision
-  }
+  hearUser(text: string, via: 'voice' | 'typed'): Promise<'yes' | 'no' | null> { return this.group.hear(text, via) }
   check(row: NotionAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/check', {})) }) }
 }

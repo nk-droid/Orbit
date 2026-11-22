@@ -24,7 +24,7 @@ import androidx.compose.ui.zIndex
  */
 @Composable
 fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: WorkspaceStore, stopVoice: () -> Unit, browse: BrowserSessionStore?, workflows: WorkflowStore?, tasks: TaskStore?, onSources: () -> Unit,
-               notion: NotionStore?, github: GitHubStore?, phase: String, label: String, reply: String, error: String?, notice: String, running: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier) {
+               notion: NotionStore?, github: GitHubStore?, phase: String, label: String, reply: String, error: String?, notice: String, running: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier, group: ApprovalGroup? = null) {
     val glass = orbitGlassPalette()
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val stageW = maxWidth.value.toInt(); val stageH = maxHeight.value.toInt()
@@ -64,7 +64,7 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
                         TextButton(onClick = { reminders.perform { reminders.discard(conflict.getString("id")) } }) { Text("Use latest saved version") }
                     }
                 }
-                TaskCards(cards, reminders, workspace, stopVoice, browse, workflows, tasks, onSources, stage = true, notion = notion, github = github)
+                TaskCards(cards, reminders, workspace, stopVoice, browse, workflows, tasks, onSources, stage = true, notion = notion, github = github, group = group)
             }
         }
     }

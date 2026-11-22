@@ -69,7 +69,7 @@ class NotionContractTest {
         assertEquals(shared.getValue("operations").jsonArray.map { it.jsonPrimitive.content }, NotionModel.operations)
         assertEquals(listOf("operation", "connectionId", "intent", "paramsJson", "toolName", "argumentsJson", "taskId"), NotionModel.modelFields)
         for (forbidden in listOf("approve", "digest", "typedConfirmation", "confirm", "tier", "token")) assertFalse("no $forbidden field for the model", forbidden in NotionModel.modelFields)
-        assertEquals(listOf("search", "recent", "page", "comments", "query_database", "create_page", "update_properties", "comment", "trash"), NotionModel.intentNames)
+        assertEquals(listOf("search", "recent", "all_pages", "page", "pages", "comments", "query_database", "create_page", "update_properties", "comment", "trash"), NotionModel.intentNames)
         assertTrue(NotionModel.name == "notion" && NotionModel.instruction.isNotBlank())
     }
 
@@ -160,6 +160,51 @@ class NotionContractTest {
         r.queue.add("page changed after review"); r.store.approve(card).join()
         assertEquals("card", text(r.sent.last().body, "via")); assertTrue("the backend refusal is shown on the card, not retried", r.store.error.isNotBlank())
         assertEquals(listOf("pending", "unknown"), CardTool.attentionRules["notion_review"])
+    }
+    @Test fun severalPagesAreOneCardAndSeveralChangesAreDecidedByOneYes() = runBlocking {
+        val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
+        // all_pages: "all my pages" browses every section with no query; every item has an ID and its section
+        r.queue.add("all pages")
+        val everything = r.store.tool(obj("""{"operation":"intent","intent":"all_pages"}"""))
+        assertEquals("all_pages", text(r.sent.last().body, "intent"))
+        assertTrue(NotionModel.list(everything["card"], "items").let { items -> items.size >= 2 && items.all { text(it, "id") != null && text(it, "section") != null } })
+        assertEquals(NotionModel.label("allPagesTitle"), r.deck.plans.first { it.kind == "notion_list" && text(it.data, "intent") == "all_pages" }.title)
+        // pages: one call reads several pages; the failed one carries its code and message
+        r.queue.add("pages in parallel")
+        val pages = r.store.tool(obj("""{"operation":"intent","intent":"pages","paramsJson":"{\"pageIds\":[\"a\",\"b\",\"c\"]}"}"""))
+        assertEquals("notion_pages", text(pages["card"], "kind"))
+        assertEquals(listOf("succeeded", "succeeded", "failed"), NotionModel.list(pages["card"], "items").map { text(it, "status") })
+        assertEquals("the intent's params reach the backend as sent", listOf("a", "b", "c"), NotionModel.list(r.sent.last().body!!["params"], "pageIds").map { (it as JsonPrimitive).content })
+        val pagesCard = r.deck.plans.first { it.kind == "notion_pages" }
+        assertEquals("${labels.getValue("pagesTitle").jsonPrimitive.content} (3)", pagesCard.title)
+        assertEquals("no_access", text(NotionModel.list(pagesCard.data, "items")[2], "code"))
+        assertTrue(NotionModel.label("pageFailed").isNotBlank() && NotionModel.label("pageFailed") != "pageFailed" && NotionModel.label("pagesTitle") != "pagesTitle")
+        assertEquals("a read never needs the user", false, r.deck.deck.items.first { it.id == pagesCard.id }.attention)
+        r.queue.add("pages over the limit")
+        assertEquals("invalid_params", text(r.store.tool(obj("""{"operation":"intent","intent":"pages","paramsJson":"{\"pageIds\":[\"p0\"]}"}""")), "code"))
+        // group: three reviews in one turn, one spoken yes
+        assertNull(r.store.hearUser("show me the comments", "voice"))  // the user's next turn seals the older group
+        val grouped = mutableListOf<JsonObject>()
+        for (name in listOf("group review 1", "group review 2", "group review 3")) { r.queue.add(name); grouped.add(r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"pageId\":\"x\",\"text\":\"Shipped\"}"}"""))) }
+        assertTrue(grouped.all { text(it, "status") == "review_required" })
+        assertEquals(3, r.store.group.size())
+        assertTrue(r.store.group.prompt()!!.matches(Regex("^3 changes are ready: .*“Launch plan”.*“Old spec”.*“Roadmap”\\. Should I go ahead with all 3\\? Say yes or no\\.$")))
+        val attention = CardRules.needsAttention(CardTool.attentionRules, "pending_changes", "pending", false)
+        assertTrue("the Pending changes card needs the user", attention)
+        val deck = CardDeck(); deck.add(DeckCard("group:1", attention, true), true)
+        assertEquals("the assistant can't close it", "needs_user", deck.close("group:1", CloseBy.Model).result)
+        for (name in listOf("group approve 1", "group approve 2", "group approve 3")) r.queue.add(name)
+        val before = r.sent.size
+        assertEquals("yes", r.store.hearUser("yes", "voice"))
+        val approvals = r.sent.drop(before)
+        assertEquals("one yes approves all three", grouped.map { "/actions/${text(it, "taskId")}/approve" }.sorted(), approvals.map { it.path }.sorted())
+        assertTrue("each with via=voice", approvals.all { text(it.body, "via") == "voice" })
+        val digests = approvals.map { text(it.body, "digest")!! }
+        assertEquals("each with its own digest", 3, digests.toSet().size); assertTrue(digests.all { Regex("^[0-9a-z-]+$").matches(it) })
+        assertTrue(r.store.group.view.entries.none { it.state == "pending" })
+        assertEquals(listOf("approved", "approved", "approved"), r.store.group.view.entries.map { it.state })
+        // the next spoken yes finds nothing left to decide
+        val after = r.sent.size; assertNull(r.store.hearUser("yes", "voice")); assertEquals(after, r.sent.size)
     }
     @Test fun refusalsAreSurfacedWithTheirCodeAndNeverRetried() = runBlocking {
         val r = rig()

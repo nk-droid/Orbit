@@ -214,7 +214,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             onSignOut = { if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
-            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion, github = runtime.github) }
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion, github = runtime.github, group = runtime.group) }
         }
         return
     }
@@ -266,7 +266,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
                 else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, runtime.notion, runtime.github, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
-                    notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f))
+                    notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f), group = runtime.group)
                 CardUndo(cards)
                 TaskCardShelf(cards)
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))

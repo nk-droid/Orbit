@@ -138,8 +138,27 @@ fun NotionListCard(data: JsonObject, stopVoice: () -> Unit) {
             val properties = (item as? JsonObject)?.get("properties") as? JsonObject
             Column {
                 Text(text(item, "title") ?: "Untitled", style = MaterialTheme.typography.titleSmall)
-                if (path.isNotEmpty()) Text(path, style = MaterialTheme.typography.labelSmall)
+                val place = listOfNotNull(text(item, "section"), path.ifEmpty { null }).joinToString(" · ")
+                if (place.isNotEmpty()) Text(place, style = MaterialTheme.typography.labelSmall)
                 properties?.let { p -> Text(p.entries.take(4).joinToString(" · ") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }, style = MaterialTheme.typography.labelSmall) }
+                OpenInNotion(text(item, "url"), stopVoice)
+            }
+        }
+        Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
+    }
+}
+/** intent=pages: one section per page, read in parallel (spec: parallel-tools §4.4). Failed pages show their message. */
+@Composable
+fun NotionPagesCard(data: JsonObject, stopVoice: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        NotionModel.list(data, "items").forEach { item ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(text(item, "title") ?: text(item, "id") ?: "Notion page", style = MaterialTheme.typography.titleSmall)
+                if (text(item, "status") == "succeeded") {
+                    val path = NotionModel.pathText((item as? JsonObject)?.get("path")); val edited = text(item, "lastEdited")
+                    if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    text(item, "markdown")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+                } else Text(L("pageFailed") + (text(item, "message")?.let { ": $it" } ?: "."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OpenInNotion(text(item, "url"), stopVoice)
             }
         }

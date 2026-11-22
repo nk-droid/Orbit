@@ -50,6 +50,41 @@ class GitHubContractTest {
         assertEquals(intents, GitHubModel.intentNames); assertEquals(15, GitHubModel.intentNames.size)
         assertTrue(GitHubModel.name == "github" && GitHubModel.instruction.isNotBlank())
     }
+    @Test fun twoChangesFromOneTurnAreNeverApprovedByVoiceAndApproveAllApprovesBoth() = runBlocking {
+        val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
+        val group = ApprovalGroup(mapOf("github" to r.store.groupActions)); r.store.group = group
+        for (name in listOf("parallel issue read 3", "parallel issue read 5")) {
+            r.queue.add(name)
+            val read = r.store.tool(obj("""{"operation":"intent","intent":"issue","paramsJson":"{\"repo\":\"ada/site\",\"number\":3}"}"""))
+            assertEquals("succeeded", text(read["action"], "status"))
+        }
+        assertEquals("reads never join a group", 0, group.size())
+        val reviews = mutableListOf<JsonObject>()
+        for (name in listOf("group review 1", "group review 2")) { r.queue.add(name); reviews.add(r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"repo\":\"ada/site\",\"number\":3,\"body\":\"Shipped\"}"}"""))) }
+        assertTrue(reviews.all { text(it, "status") == "review_required" })
+        assertEquals(2, group.size()); assertTrue(group.prompt()!!.endsWith("2 need a tap on their cards."))
+        assertFalse("no spoken question for changes that need a tap", group.prompt()!!.contains("Say yes or no"))
+        var before = r.sent.size
+        assertNull("a spoken yes never approves GitHub changes", group.hear("yes", "voice")); assertEquals(before, r.sent.size)
+        r.queue.addAll(listOf("group approve 1", "group approve 2")); before = r.sent.size
+        group.approveAll()  // the answer sealed the group; its card's Approve all still works
+        val approvals = r.sent.drop(before)
+        assertEquals(reviews.map { "/actions/${text(it, "taskId")}/approve" }.sorted(), approvals.map { it.path }.sorted())
+        assertTrue("digest only, no typed confirmation", approvals.all { it.body!!.keys == setOf("digest") })
+        assertEquals(listOf("approved", "approved"), group.view.entries.map { it.state })
+    }
+    @Test fun aHighTierChangeInTheGroupKeepsItsOwnConfirmation() = runBlocking {
+        val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
+        val group = ApprovalGroup(mapOf("github" to r.store.groupActions)); r.store.group = group
+        r.queue.add("merge review")
+        r.store.tool(obj("""{"operation":"intent","intent":"merge_pr","paramsJson":"{\"repo\":\"ada/site\",\"number\":4,\"method\":\"squash\"}"}"""))
+        val member = group.members().single()
+        assertFalse("merges need the typed owner/name, not Approve all", member.tap); assertFalse(member.voice)
+        val before = r.sent.size; group.approveAll(); assertEquals("Approve all skips it", before, r.sent.size)
+        assertEquals("pending", group.view.entries.single().state)
+        assertThrows(IllegalStateException::class.java) { runBlocking { r.store.groupActions.approve(member, "card") } }
+        Unit
+    }
     @Test fun unknownFieldsOperationsAndIntentsAreRefusedBeforeAnyRequest() = runBlocking {
         val r = rig()
         for (bad in listOf("""{"operation":"approve"}""", """{"operation":"intent","intent":"comment","typedConfirmation":"ada/site"}""", """{"operation":"intent","intent":"merge_everything"}""", """{"operation":"call","toolName":"merge_pull_request","digest":"x"}""")) {

@@ -27,6 +27,9 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     var workspace by mutableStateOf<WorkspaceStore?>(null); private set
     var notion by mutableStateOf<NotionStore?>(null); private set
     var github by mutableStateOf<GitHubStore?>(null); private set
+    /** One approval group across Notion, GitHub and Google (spec: parallel-tools §4.5): reviews prepared in one turn, decided together. */
+    var group by mutableStateOf<ApprovalGroup?>(null); private set
+    private var groupSubscription: (() -> Unit)? = null
     var browse by mutableStateOf<BrowserSessionStore?>(null); private set
     var workflows by mutableStateOf<WorkflowStore?>(null); private set
     var tasks by mutableStateOf<TaskStore?>(null); private set
@@ -87,6 +90,11 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             // A different account must never see the previous account's tasks, outbox or device credential.
             if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; notion = next?.let { NotionStore(it, cards) }; github = next?.let { GitHubStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
+            groupSubscription?.invoke(); groupSubscription = null
+            group = if (notion != null && github != null && workspace != null) ApprovalGroup(mapOf("notion" to notion!!.groupActions, "github" to github!!.groupActions, "google" to workspace!!.groupActions)).also { shared ->
+                notion!!.group = shared; github!!.group = shared; workspace!!.group = shared
+                groupSubscription = shared.subscribe { cards.recordGroup(shared.view) }
+            } else null
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
             devices = tasks?.let { DeviceCommandStore(it, cards) }; deviceWatching = null
@@ -115,7 +123,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
         voice.notionAvailable = { notion != null }
-        voice.notionHear = { text, via -> notion?.hearUser(text, via) }
+        voice.notionHear = { text, via -> (group ?: notion?.group)?.hear(text, via) }
+        voice.approvalGroup = { group }
         voice.notionTool = { args -> notion?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use Notion.") }
         voice.githubAvailable = { github != null }
         voice.githubTool = { args -> github?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use GitHub.") }

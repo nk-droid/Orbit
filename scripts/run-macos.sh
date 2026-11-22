@@ -39,6 +39,7 @@ cp "$ORBIT_ROOT/shared/config/github-tool.json" "$APP_DIR/Contents/Resources/Git
 cp "$ORBIT_ROOT/shared/config/github-intents.json" "$APP_DIR/Contents/Resources/GitHubIntents.json"
 cp "$ORBIT_ROOT/shared/config/github-tools.json" "$APP_DIR/Contents/Resources/GitHubTools.json"
 cp "$ORBIT_ROOT/shared/config/account-journey.json" "$APP_DIR/Contents/Resources/AccountJourney.json"
+cp "$ORBIT_ROOT/shared/config/parallel.json" "$APP_DIR/Contents/Resources/Parallel.json"
 mkdir -p "$APP_DIR/Contents/Resources/Fonts"
 cp "$ORBIT_ROOT/shared/design/fonts/"* "$APP_DIR/Contents/Resources/Fonts/"
 # macOS ties Screen Recording, Microphone and keychain grants to the signature. An ad-hoc signature ("-") changes

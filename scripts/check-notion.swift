@@ -1,5 +1,5 @@
 // Replays shared/fixtures/notion-contract.json through the macOS Notion model and the shared card rules. From the repo root:
-// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/Notion/NotionModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift scripts/check-notion.swift -o .cache/kiro-checks/check-notion
+// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/Notion/NotionModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift scripts/check-notion.swift -o .cache/kiro-checks/check-notion
 import Foundation
 @main struct CheckNotion {
     static func load(_ path: String) -> [String: Any] { (try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path)))) as! [String: Any] }
@@ -40,7 +40,7 @@ import Foundation
         precondition(model.name == "notion" && Set(model.modelFields) == ["operation", "connectionId", "intent", "paramsJson", "toolName", "argumentsJson", "taskId"])
         for forbidden in ["approve", "digest", "typedConfirmation", "confirm", "tier", "token"] { precondition(!model.modelFields.contains(forbidden), forbidden) }
         precondition(model.operations == ["status", "connections", "intent", "tools", "call", "task"])
-        precondition(Set(model.intentNames) == ["search", "recent", "page", "comments", "query_database", "create_page", "update_properties", "comment", "trash"])
+        precondition(Set(model.intentNames) == ["search", "recent", "all_pages", "page", "pages", "comments", "query_database", "create_page", "update_properties", "comment", "trash"], "the declaration enum includes all_pages and pages")
         // ---- unknown fields, operations and intents are refused before any request ----
         let bad: [[String: Any]] = [["operation": "approve"], ["operation": "intent", "intent": "search", "digest": "x"], ["operation": "intent", "intent": "approve_all"],
                                     ["operation": "call", "toolName": "notion-delete-pages", "typedConfirmation": "x"], ["operation": "intent", "intent": "comment", "via": "voice"], ["intent": "search"], ["operation": "intent"],
@@ -118,28 +118,83 @@ import Foundation
         precondition(heardCalls.count == 1 && heardCalls[0] == ("yes", "voice"), "a turn of speech is heard once, when it is complete")
         answer.speech("no"); answer.reset(); await answer.boundary(); await answer.typed("ok")
         precondition(heardCalls.count == 2 && heardCalls[1] == ("ok", "typed"), "a stopped session forgets half-heard speech")
-        // ---- the gate: only the review the assistant asked about, only a short yes or no, only once ----
+        // ---- the approval group as NotionStore uses it: only reviews the assistant prepared, only a short yes or no, only once ----
         var sent: [String] = []
-        let gate = NotionAnswerGate(rules: { voiceRules }, approve: { row, via in sent.append("approve \(row["id"] as! String) \(NotionModel.approvalBody(row, via: via)["via"] as! String)") }, cancel: { row in sent.append("cancel \(row["id"] as! String)") })
-        let heard1 = await gate.hearUser("yes", via: "voice"); precondition(heard1 == nil && sent.isEmpty, "nothing asked, nothing decided")
+        var reviews: [String: [String: Any]] = [:]
+        let parallel = ParallelRules(load("shared/config/parallel.json"))
+        let notionActions = MemberActions(approve: { member, via in
+            guard let row = reviews[member.id] else { throw NotionModel.failure("This review is no longer on this device.") }
+            let body = NotionModel.approvalBody(row, via: via); sent.append("approve \(member.id) \(body["via"] as! String) \(body["digest"] as! String)")
+        }, reject: { member in sent.append("cancel \(member.id)") })
+        let gate = ApprovalGroup(actions: [.notion: notionActions], parallel: parallel, rules: { voiceRules })
+        func ask(_ row: [String: Any]) { reviews[row["id"] as! String] = row; gate.add(NotionModel.groupMember(row)) }
+        let heard1 = await gate.hear("yes", via: "voice"); precondition(heard1 == nil && sent.isEmpty, "nothing asked, nothing decided")
         let askedReview = NotionModel.pendingReview(response("comment review"))!
-        gate.ask(askedReview)
-        let heard2 = await gate.hearUser("what does it change?", via: "voice"); precondition(heard2 == nil && sent.isEmpty, "a question decides nothing and sends no request")
-        let heard3 = await gate.hearUser("yes but put it under projects instead please", via: "voice"); precondition(heard3 == nil && sent.isEmpty, "a long answer decides nothing")
-        let heard4 = await gate.hearUser("Yes, go ahead.", via: "typed"); precondition(heard4 == "yes" && sent == ["approve \(askedReview["id"] as! String) typed"], "a typed yes approves with via typed")
-        let heard5 = await gate.hearUser("yes", via: "voice"); precondition(heard5 == nil && sent.count == 1, "a second yes decides nothing")
-        gate.ask(NotionModel.pendingReview(response("trash review"))!)
-        let askedPrompt = gate.asked?["approvalPrompt"] as? String ?? ""; precondition(askedPrompt.contains("“Old spec”"))
-        let heard6 = await gate.hearUser("yeah", via: "voice"); precondition(heard6 == "yes" && sent.last?.hasSuffix(" voice") == true && !sent.last!.contains("typedConfirmation"), "a spoken yeah approves by voice")
+        let askedMember = NotionModel.groupMember(askedReview)
+        precondition(askedMember.voice && askedMember.tap && askedMember.summary == (askedReview["preview"] as! [String: Any])["summary"] as? String && askedMember.source == .notion, "a Notion review accepts a spoken answer and a tap")
+        ask(askedReview)
+        let heard2 = await gate.hear("what does it change?", via: "voice"); precondition(heard2 == nil && sent.isEmpty, "a question decides nothing and sends no request")
+        let heard3 = await gate.hear("yes but put it under projects instead please", via: "voice"); precondition(heard3 == nil && sent.isEmpty, "a long answer decides nothing")
+        let heard4 = await gate.hear("Yes, go ahead.", via: "typed"); precondition(heard4 == "yes" && sent == ["approve \(askedReview["id"] as! String) typed \(askedReview["digest"] as! String)"], "a typed yes approves with via typed and the card's digest")
+        let heard5 = await gate.hear("yes", via: "voice"); precondition(heard5 == nil && sent.count == 1, "a second yes decides nothing")
+        let trashReview = NotionModel.pendingReview(response("trash review"))!
+        ask(trashReview)
+        precondition((trashReview["approvalPrompt"] as? String ?? "").contains("“Old spec”") && gate.prompt() == nil, "one review keeps its own question")
+        let heard6 = await gate.hear("yeah", via: "voice"); precondition(heard6 == "yes" && sent.last?.contains(" voice ") == true && !sent.last!.contains("typedConfirmation"), "a spoken yeah approves by voice")
         let stale = NotionModel.pendingReview(response("comment review"))!
-        gate.ask(stale)
-        let heard7 = await gate.hearUser("no, don't", via: "voice"); precondition(heard7 == "no" && sent.last == "cancel \(stale["id"] as! String)", "no, don't cancels")
-        gate.ask(stale); var decided = stale; decided["status"] = "cancelled"; gate.received(decided)
-        let heardX = await gate.hearUser("yes", via: "voice"); precondition(gate.asked == nil && heardX == nil, "a review decided elsewhere is no longer asked about")
-        gate.ask(stale); gate.clear(ifId: "other"); precondition(gate.asked != nil); gate.clear(); precondition(gate.asked == nil)
-        var expired = stale; expired["expiresAt"] = 1700000000; gate.ask(expired)
+        gate.clear(); ask(stale)
+        let heard7 = await gate.hear("no, don't", via: "voice"); precondition(heard7 == "no" && sent.last == "cancel \(stale["id"] as! String)", "no, don't cancels")
+        gate.clear(); ask(stale); gate.settle(.notion, stale["id"] as! String, status: "cancelled")
         let before = sent.count
-        let heard8 = await gate.hearUser("yes", via: "voice"); precondition(heard8 == nil && sent.count == before && gate.asked == nil, "an expired review is not approved")
+        let heardX = await gate.hear("yes", via: "voice"); precondition(heardX == nil && sent.count == before, "a review decided elsewhere is no longer asked about")
+        var expired = stale; expired["expiresAt"] = 1700000000; gate.clear(); ask(expired)
+        let heard8 = await gate.hear("yes", via: "voice"); precondition(heard8 == nil && sent.count == before, "an expired review is not approved")
+        // ---- several pages in one call (spec: parallel-tools §4.4) ----
+        replay.queue = ["all pages"]
+        let everything = replay.tool(["operation": "intent", "intent": "all_pages"])
+        let everyItem = (everything["card"] as? [String: Any])?["items"] as? [[String: Any]] ?? []
+        precondition(replay.requests.last?["intent"] as? String == "all_pages" && everyItem.count >= 2 && everyItem.allSatisfy { ($0["id"] as? String)?.isEmpty == false && $0["section"] is String }, "all_pages: every page with an ID and its section, no query")
+        precondition(NotionModel.cardPresentation(response("all pages"))?.title == "All your Notion pages" && L["allPagesTitle"] as? String == "All your Notion pages", "the all-pages card title")
+        replay.queue = ["pages in parallel"]
+        let pages = replay.tool(["operation": "intent", "intent": "pages", "paramsJson": "{\"pageIds\":[\"a\",\"b\",\"c\"]}"])
+        let pagesCard = pages["card"] as! [String: Any], pageItems = pagesCard["items"] as! [[String: Any]]
+        precondition(pagesCard["kind"] as? String == "notion_pages" && pageItems.map { $0["status"] as? String ?? "" } == ["succeeded", "succeeded", "failed"], "three pages, the missing one failed")
+        precondition((replay.requests.last?["params"] as? [String: Any])?["pageIds"] as? [String] == ["a", "b", "c"] && replay.requests.last?["intent"] as? String == "pages")
+        let shownPages = NotionModel.cardPresentation(response("pages in parallel"), pagesTitle: model.label("pagesTitle"))!
+        precondition(shownPages.kind == "notion_pages" && shownPages.title == "\(L["pagesTitle"] as! String) (3)" && (shownPages.data["items"] as! [[String: Any]]).map { $0["title"] as? String ?? "" }.prefix(2) == ["Launch plan", "Roadmap"], "Notion pages (3), one section per page")
+        precondition(!(L["pageFailed"] as? String ?? "").isEmpty && model.label("pageFailed") == L["pageFailed"] as? String, "the failed section's label")
+        for item in pageItems where item["status"] as? String == "succeeded" { precondition(model.safeNotionURL(item["url"]) != nil, "Open in Notion for each page") }
+        replay.queue = ["pages over the limit"]
+        let over = replay.tool(["operation": "intent", "intent": "pages", "paramsJson": "{\"pageIds\":[" + (0..<11).map { "\"p\($0)\"" }.joined(separator: ",") + "]}"])
+        precondition(over["status"] as? String == "error" && over["code"] as? String == "invalid_params", "more than 10 pages is refused")
+        // ---- three changes prepared in one turn, decided by one spoken yes, each with its own digest ----
+        _ = await gate.hear("show me the comments", via: "voice") // the user's next turn seals the old group
+        gate.clear(); sent = []
+        var grouped: [[String: Any]] = []
+        for name in ["group review 1", "group review 2", "group review 3"] {
+            replay.queue = [name]
+            let result = replay.tool(["operation": "intent", "intent": "comment", "paramsJson": "{\"pageId\":\"x\",\"text\":\"Shipped\"}"])
+            precondition(result["status"] as? String == "review_required", name)
+            ask(NotionModel.pendingReview(response(name))!); grouped.append(result)
+        }
+        let groupQuestion = gate.prompt() ?? ""
+        precondition(groupQuestion.hasPrefix("3 changes are ready: ") && groupQuestion.contains("“Launch plan”") && groupQuestion.contains("“Old spec”") && groupQuestion.contains("“Roadmap”") && groupQuestion.hasSuffix(". Should I go ahead with all 3? Say yes or no."), groupQuestion)
+        var modelCopy = grouped.map { (name: "notion", output: $0) }; gate.annotate(&modelCopy)
+        precondition(modelCopy.last?.output["groupPrompt"] as? String == groupQuestion && modelCopy.allSatisfy { $0.output["approvalPrompt"] == nil && $0.output["groupSize"] as? Int == 3 }, "the last change carries the group's question")
+        // The Pending changes card needs the user while any member is pending; the assistant can't close it.
+        precondition(CardRules.needsAttention(rules, kind: "pending_changes", status: "pending", submitted: false) && !CardRules.needsAttention(rules, kind: "pending_changes", status: "done", submitted: false))
+        var groupDeck = CardDeck(); _ = groupDeck.add(DeckCard(id: "group:\(gate.view().id)", attention: true, trusted: true), explicit: true)
+        precondition(groupDeck.close("group:\(gate.view().id)", by: .model).result == "needs_user", "the assistant cannot close the Pending changes card")
+        let yes = await gate.hear("yes", via: "voice")
+        let recordedApprovals = ["group approve 1", "group approve 2", "group approve 3"].map { replay.step($0)["request"] as! [String: Any] }
+        let expectedSent = recordedApprovals.map { request -> String in
+            let id = (request["path"] as! String).components(separatedBy: "/")[4], body = request["body"] as! [String: Any]
+            return "approve \(id) \(body["via"] as! String) \(body["digest"] as! String)"
+        }
+        precondition(yes == "yes" && sent.sorted() == expectedSent.sorted() && Set(sent).count == 3, "one yes approves all three, each with its own digest, via voice: \(sent)")
+        precondition(Set(grouped.map { $0["taskId"] as! String }) == Set(recordedApprovals.map { ($0["path"] as! String).components(separatedBy: "/")[4] }))
+        precondition(gate.view().entries.allSatisfy { $0.state == .approved })
+        for name in ["group done 1", "group done 2", "group done 3"] { precondition(action(name)["status"] as? String == "succeeded", name) }
         // The backend still checks the digest.
         precondition(((replay.step("approve with a wrong digest")["response"] as! [String: Any])["detail"] as! [String: Any])["code"] as? String == "review_changed")
         precondition(action("approve trash by voice")["status"] as? String == "executing" && action("comment done")["status"] as? String == "succeeded")
@@ -169,6 +224,6 @@ import Foundation
         precondition(model.locationLabel("shared") == "Shared or teamspace" && model.locationLabel(nil) == "Sharing unknown")
         let notice = status["disclosure"] as! [String: Any], disclosure = load("shared/config/notion-intents.json")["disclosure"] as! [String: Any]
         precondition(notice["version"] as? String == disclosure["version"] as? String && notice["accepted"] as? Bool == true)
-        print("ORBIT_NOTION_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, read cards, review_required for writes, pending reviews that need the user, digest-bound approval body, the user\'s own yes/no by voice or typing (shared vectors), refusal codes, safe Notion URLs, shared labels).")
+        print("ORBIT_NOTION_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, read cards, review_required for writes, pending reviews that need the user, digest-bound approval body, the user\'s own yes/no by voice or typing (shared vectors), pages read in parallel, one yes approving a group of three with their own digests, refusal codes, safe Notion URLs, shared labels).")
     }
 }

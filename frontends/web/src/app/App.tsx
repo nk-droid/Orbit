@@ -13,6 +13,7 @@ import { ReminderStore } from '../lib/reminders'
 import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
 import { NotionStore } from '../lib/notion'
+import { ApprovalGroup } from '../lib/approval-group'
 import { GitHubStore } from '../lib/github'
 import { BrowserSessionStore } from '../lib/browser-session'
 import { WorkflowStore } from '../lib/workflows'
@@ -51,6 +52,13 @@ function OrbitWorkspace({ user }: { user: User }) {
   useEffect(() => { notion.start(); return () => notion.stop() }, [notion])
   const github = useMemo(() => new GitHubStore(user, cards), [user.uid])
   useEffect(() => { github.start(); return () => github.stop() }, [github])
+  // One approval group across integrations (spec: parallel-tools §4.5): reviews prepared in one turn, decided together.
+  const group = useMemo(() => {
+    const value = new ApprovalGroup({ notion: notion.groupActions, github: github.groupActions, google: workspace.groupActions })
+    notion.group = value; github.group = value; workspace.group = value
+    return value
+  }, [notion, github, workspace])
+  useEffect(() => group.subscribe(() => cards.recordGroup(group.view())), [group, cards])
   const browse = useMemo(() => new BrowserSessionStore(user, cards), [user.uid])
   useEffect(() => { browse.start(); void browse.refresh(); return () => browse.stop() }, [browse])
   const workflowDevice = useMemo(() => new BrowserActions(cards), [cards])
@@ -83,7 +91,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
   const memoryActions = { onContinue: (yes: boolean) => { void memory.choose(yes).then(plan => voice.applyReplay(plan)).catch(error => setNotice(error.message)) }, onReview: () => { setMemoryFilter('learned'); setPanel('settings') } }
-  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github)
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
@@ -143,7 +151,7 @@ function OrbitWorkspace({ user }: { user: User }) {
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
         onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
         onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
-      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
       <CardUndo store={cards} />
     </>}
@@ -196,7 +204,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           </div>
         </section>
         {localMode && <div className="orbit-local-panel"><ScreenAwarenessPanel store={screen} state={screenState} /></div>}
-        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       </div>
       </div>
       <CardUndo store={cards} />

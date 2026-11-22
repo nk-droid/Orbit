@@ -17,6 +17,15 @@ fun safeGoogleURL(raw: String, authorization: Boolean = false): String? = runCat
     val hosts = if (authorization) listOf("accounts.google.com") else listOf("accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com")
     raw.takeIf { url.scheme == "https" && url.port in listOf(-1, 443) && url.userInfo == null && url.host in hosts }
 }.getOrNull()
+/** A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card. */
+fun googleMember(row: JSONObject): GroupMember {
+    fun JSONObject?.str(key: String): String? = if (this == null || isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
+    val preview = row.optJSONObject("preview") ?: JSONObject()
+    val target = preview.optJSONObject("emailPreview").str("subject") ?: preview.optJSONObject("chatPreview").str("space") ?: preview.str("title")
+    val summary = preview.str("summary") ?: "${googleServiceLabels[row.optString("service")] ?: "Google"} change (${row.optString("tool").replace('_', ' ')})"
+    return GroupMember("google", row.optString("id"), summary, listOfNotNull(target), voice = false, tap = row.optString("tool") != "gmail.send" && row.optJSONObject("confirmation") == null,
+        expiresAt = row.optDouble("expiresAt").takeIf { !it.isNaN() })
+}
 class WorkspaceStore(private val owner: String, private val cards: TaskCardStore) {
     var status by mutableStateOf(JSONObject()); private set
     var busy by mutableStateOf(false); private set
@@ -31,6 +40,18 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     private var watcher: Job? = null
     private var refreshing = false
     private val watched = mutableSetOf<String>()
+    private val reviews = mutableMapOf<String, JSONObject>()
+    /** The shared approval group (spec: parallel-tools §4.5), set by the runtime. */
+    var group: ApprovalGroup? = null
+    /** Card-free decisions for the group. A Gmail send (10 s undo) stays on its own card. Errors are thrown so one member fails alone. */
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) {
+            val row = reviews[member.id]
+            if (row == null || row.optString("tool") == "gmail.send") error("Approve this change on its own card.")
+            receive(request("/workspace/actions/${member.id}/approve", JSONObject().put("digest", row.getString("digest"))))
+        }
+        override suspend fun reject(member: GroupMember) { receive(request("/workspace/actions/${member.id}/cancel", JSONObject())) }
+    }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Open the task again after signing in." } }
     private suspend fun request(path: String, body: JSONObject? = null, retry: Boolean = true): JSONObject {
         val stamp = generation; current(stamp)
@@ -58,7 +79,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     }
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); watched.clear(); authorizationUrl = "" }
+    fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); authorizationUrl = "" }
     suspend fun refresh(show: Boolean = false, reportErrors: Boolean = show) {
         if (show) cards.recordWorkspace(if (status.has("connections")) status else JSONObject().put("connections", org.json.JSONArray()))
         if (refreshing) { if (show && status.has("connections")) cards.recordWorkspace(status); return }
@@ -82,6 +103,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun refreshSetup() { scope.launch { refresh(false, true) } }
     private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
         value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required", "sending_scheduled", "sending")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
+        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("google", id, row.optString("status")) } }
         cards.recordWorkspace(value, explicit)
         val card = value.optJSONObject("card")
         if (card != null && explicit) {
@@ -108,6 +130,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         }
         val value = request("/workspace/tool", body)
         if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
+        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending") { reviews[id] = row; group?.add(googleMember(row)) } }
         receive(value)
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Google task failed. Check its status before retrying.") }

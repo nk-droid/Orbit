@@ -157,6 +157,13 @@ class TaskCardStore : NotionCards, GitHubCards {
         if (plan.kind == "notion_review" && !explicit && id in deck.suppressed) return
         upsert(OrbitTaskCard(id, plan.kind, plan.title, status = plan.status, notion = plan.notion, data = plan.data), explicit)
     }
+    /** The Pending changes card for an approval group of two or more (spec: parallel-tools §4.5). Projected by the runtime from the group; the assistant can't create or close it. */
+    fun recordGroup(view: GroupView) {
+        val id = "group:${view.id}"; val known = cards.any { it.id == id }
+        if (view.entries.size < 2 && !known) return
+        if (!known && id in deck.suppressed) return
+        upsert(OrbitTaskCard(id, "pending_changes", "Pending changes", status = if (view.entries.any { it.state == "pending" }) "pending" else "done"), !known)
+    }
     private var githubCards = 0
     /** GitHub cards, projected only from authenticated /api/github responses; the model can't create these kinds (spec §9). Pending and unknown reviews need attention (card-tool.json). */
     override fun recordGitHub(result: JsonObject, explicit: Boolean) {

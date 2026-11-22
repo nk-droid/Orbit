@@ -54,6 +54,18 @@ class GitHubStore(
     private var watcher: Job? = null
     private var refreshing = false
     private val watched = mutableSetOf<String>()
+    private val reviews = mutableMapOf<String, JsonObject>()
+    /** The shared approval group (spec: parallel-tools §4.5), set by the runtime. */
+    var group: ApprovalGroup? = null
+    /** Card-free decisions for the group. A change that needs its own typed confirmation is never decided here. Errors are thrown so one member fails alone. */
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) {
+            val row = reviews[member.id]
+            if (row == null || GitHubModel.flag(row, "requiresTypedConfirmation")) error("Approve this change on its own card.")
+            receive(request("/actions/${member.id}/approve", buildJsonObject { put("digest", GitHubModel.text(row, "digest") ?: "") }))
+        }
+        override suspend fun reject(member: GroupMember) { receive(request("/actions/${member.id}/cancel", JsonObject(emptyMap()))) }
+    }
     /** Late responses after sign-out or an account switch are dropped (generation and owner checks). */
     private fun current(stamp: Int = generation) { check(stamp == generation && session.valid(owner)) { "The Orbit account changed. Open the task again after signing in." } }
     private suspend fun request(path: String, body: JsonObject? = null, retry: Boolean = true): JsonObject {
@@ -69,7 +81,7 @@ class GitHubStore(
     }
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); watched.clear(); authorizationUrl = "" }
+    fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); authorizationUrl = "" }
     /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
     suspend fun refresh(show: Boolean = false) {
         if (show) cards.recordGitHub(buildJsonObject { put("connections", JsonArray(connections)) }, true)
@@ -98,6 +110,7 @@ class GitHubStore(
     fun showAccounts() { scope.launch { refresh(true) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
         GitHubModel.obj(result, "action")?.let { row -> GitHubModel.text(row, "id")?.let { id -> if (GitHubModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
+        GitHubModel.obj(result, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("github", id, GitHubModel.text(row, "status") ?: "") } }
         cards.recordGitHub(result, explicit)
         return result
     }
@@ -113,6 +126,7 @@ class GitHubStore(
         var value = request("/tool", body)
         if (value.containsKey("connections")) { status = value; value = JsonObject(value + ("selectedConnectionId" to JsonPrimitive(selected))) }
         receive(value)
+        GitHubModel.obj(value, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly") && GitHubModel.text(row, "status") == "pending") { reviews[id] = row; group?.add(GitHubModel.member(row)) } }
         // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
         GitHubModel.modelView(value)
     } catch (cancelled: CancellationException) { throw cancelled }

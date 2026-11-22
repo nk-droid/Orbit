@@ -138,7 +138,7 @@ struct NotionListCardView: View {
             if items.isEmpty { Text(data["text"] as? String ?? "Nothing found.").font(OrbitTypography.body(13)) }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text((item["title"] as? String ?? "Untitled") + (NotionModel.pathText(item["path"]).isEmpty ? "" : " · " + NotionModel.pathText(item["path"]))).font(OrbitTypography.body(13)).fontWeight(.medium)
+                    Text((item["title"] as? String ?? "Untitled") + ((item["section"] as? String).map { " · " + $0 } ?? "") + (NotionModel.pathText(item["path"]).isEmpty ? "" : " · " + NotionModel.pathText(item["path"]))).font(OrbitTypography.body(13)).fontWeight(.medium)
                     if let properties = item["properties"] as? [String: Any], !properties.isEmpty {
                         Text(properties.sorted { $0.key < $1.key }.prefix(4).map { "\($0.key): \($0.value)" }.joined(separator: " · ")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
                     }
@@ -162,6 +162,31 @@ struct NotionPageCardView: View {
                 Text("\(comment["byYou"] as? Bool == true ? "You" : comment["author"] as? String ?? "Someone"): \(comment["text"] as? String ?? "")").font(OrbitTypography.body(12))
             }
             OpenInNotionButton(url: data["url"], stopVoice: stopVoice)
+            Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
+        }
+    }
+}
+/// intent=pages: one section per page, read in parallel (spec: parallel-tools §4.4). Failed pages show their message. Same order as web `NotionPagesCard`.
+struct NotionPagesCardView: View {
+    let data: [String: Any]
+    let stopVoice: () -> Void
+    var body: some View {
+        let items = data["items"] as? [[String: Any]] ?? []
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                let path = NotionModel.pathText(item["path"]), edited = item["lastEdited"] as? String ?? ""
+                VStack(alignment: .leading, spacing: 4) {
+                    if index > 0 { Divider() }
+                    Text((item["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (item["id"] as? String) ?? "Notion page").font(OrbitTypography.body(13)).fontWeight(.semibold)
+                    if item["status"] as? String == "succeeded" {
+                        if !path.isEmpty || !edited.isEmpty { Text(path + (edited.isEmpty ? "" : " · edited \(edited)")).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
+                        if let markdown = item["markdown"] as? String, !markdown.isEmpty { Text(markdown).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+                    } else {
+                        Text(L("pageFailed") + ((item["message"] as? String).flatMap { $0.isEmpty ? nil : ": \($0)" } ?? ".")).font(OrbitTypography.body(12)).foregroundStyle(.red)
+                    }
+                    OpenInNotionButton(url: item["url"], stopVoice: stopVoice)
+                }
+            }
             Text(L("untrusted")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
         }
     }

@@ -35,6 +35,7 @@ val notionPolicy = JsonSlurper().parse(rootProject.file("../../shared/config/not
 val githubTool = JsonSlurper().parse(rootProject.file("../../shared/config/github-tool.json"))
 val githubIntents = JsonSlurper().parse(rootProject.file("../../shared/config/github-intents.json"))
 val githubPolicy = JsonSlurper().parse(rootProject.file("../../shared/config/github-tools.json"))
+val parallelTools = JsonSlurper().parse(rootProject.file("../../shared/config/parallel.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -85,6 +86,7 @@ android {
         buildConfigField("String", "GITHUB_TOOL", JsonOutput.toJson(JsonOutput.toJson(githubTool)))
         buildConfigField("String", "GITHUB_INTENTS", JsonOutput.toJson(JsonOutput.toJson(githubIntents)))
         buildConfigField("String", "GITHUB_TOOLS", JsonOutput.toJson(JsonOutput.toJson(githubPolicy)))
+        buildConfigField("String", "PARALLEL", JsonOutput.toJson(JsonOutput.toJson(parallelTools)))
     }
 
     buildTypes {
@@ -193,6 +195,9 @@ tasks.withType<Test>().configureEach {
     val githubContract = rootProject.file("../../shared/fixtures/github-contract.json")
     inputs.file(githubContract)
     systemProperty("orbit.githubContract", githubContract.absolutePath)
+    val toolScheduler = rootProject.file("../../shared/fixtures/tool-scheduler.json")
+    inputs.file(toolScheduler)
+    systemProperty("orbit.toolScheduler", toolScheduler.absolutePath)
     val taskContract = rootProject.file("../../shared/fixtures/task-contract.json")
     val taskTransitions = rootProject.file("../../shared/fixtures/task-transitions.json")
     inputs.files(taskContract, taskTransitions)

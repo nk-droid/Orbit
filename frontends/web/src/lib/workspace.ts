@@ -2,6 +2,7 @@ import type { User } from 'firebase/auth'
 import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import type { TaskCardStore } from './task-cards'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
 import intents from '../../../../shared/config/workspace-intents.json'
 
 export interface GoogleConnection { id: string; email: string; label: string; services: string[]; revision: number }
@@ -15,6 +16,13 @@ export interface GoogleDisclosure { version: string; title: string; text: string
 export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[]; disclosure?: GoogleDisclosure }
 const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
 export const intentNames = Object.keys(intents.intents)
+/** A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card. */
+export function googleMember(row: WorkspaceAction): GroupMember {
+  const preview = (row.preview ?? {}) as Record<string, any>
+  const target = preview.emailPreview?.subject ?? preview.chatPreview?.space ?? preview.title
+  return { source: 'google', id: row.id, summary: typeof preview.summary === 'string' && preview.summary ? preview.summary : `${(googleServices as Record<string, string>)[row.service] ?? 'Google'} change (${row.tool.replaceAll('_', ' ')})`, targets: typeof target === 'string' ? [target] : [],
+    voice: false, tap: row.tool !== 'gmail.send' && !row.confirmation, expiresAt: row.expiresAt }
+}
 export const safeMailURL = (raw: unknown) => { try { const url = new URL(String(raw)); return url.protocol === 'https:' && url.hostname === 'mail.google.com' && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null } }
 /** Which intent rebuilds a pending draft with new text, and the draft's current text. Email and Chat drafts only. */
 export function rewriteTarget(row: WorkspaceAction): { intent: string; text: string; params: (text: string) => Record<string, unknown> } | null {
@@ -37,6 +45,13 @@ export class WorkspaceStore {
   private generation = 0
   private refreshing = false
   private watched = new Set<string>()
+  private reviews = new Map<string, WorkspaceAction>()
+  /** The shared approval group (spec: parallel-tools §4.5), set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async member => { const row = this.reviews.get(member.id); if (!row || row.tool === 'gmail.send') throw Error('Approve this change on its own card.'); this.receive(await this.request('/workspace/actions/' + row.id + '/approve', { digest: row.digest })) },
+    reject: async member => { this.receive(await this.request('/workspace/actions/' + member.id + '/cancel', {})) },
+  }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   constructor(private user: User, private cards: TaskCardStore) {}
@@ -57,7 +72,7 @@ export class WorkspaceStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
-  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.emit({ authorizationUrl: '' }) }
+  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   async refresh(show = false, reportErrors = show) {
     if (show) this.cards.recordWorkspace(this.state.status || { connections: [] }, true)
@@ -80,6 +95,7 @@ export class WorkspaceStore {
   }
   private receive(result: any, explicit = true) {
     if (result.action) { if (active.has(result.action.status)) this.watched.add(result.action.id); else this.watched.delete(result.action.id) }
+    if (result.action && !result.action.readOnly) { if (this.reviews.has(result.action.id)) this.reviews.set(result.action.id, result.action); this.group?.settle('google', result.action.id, result.action.status) }
     this.cards.recordWorkspace(result, explicit)
     const card = result.card
     if (card && explicit && typeof card.kind === 'string') {
@@ -110,6 +126,8 @@ export class WorkspaceStore {
       const connectionId = args.connectionId || this.state.selected || undefined
       const value = await this.request('/workspace/tool', { operation: args.operation, service: args.service, connectionId, toolName: args.toolName, taskId: args.taskId, arguments: argumentsValue, operationId: crypto.randomUUID(), ...(args.operation === 'intent' ? { intent: args.intent, params: { ...(connectionId ? { connectionId } : {}), ...params } } : {}) })
       if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
+      const action: WorkspaceAction | undefined = value.action
+      if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
       return this.receive(value)
     } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google task failed. Check its status before retrying.' } }
   }

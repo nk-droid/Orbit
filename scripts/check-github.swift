@@ -1,5 +1,5 @@
 // Replays shared/fixtures/github-contract.json through the macOS GitHub model and the shared card rules. From the repo root:
-// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/GitHub/GitHubModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift scripts/check-github.swift -o .cache/kiro-checks/check-github
+// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/GitHub/GitHubModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift frontends/macos/Orbit/Features/Notion/NotionModel.swift scripts/check-github.swift -o .cache/kiro-checks/check-github
 import Foundation
 @main struct CheckGitHub {
     static func load(_ path: String) -> [String: Any] { (try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path)))) as! [String: Any] }
@@ -20,7 +20,7 @@ import Foundation
             } catch { return GitHubModel.errorResult(error) }
         }
     }
-    static func main() throws {
+    @MainActor static func main() async throws {
         let model = try GitHubModel(toolURL: URL(fileURLWithPath: "shared/config/github-tool.json"), intentsURL: URL(fileURLWithPath: "shared/config/github-intents.json"), policyURL: URL(fileURLWithPath: "shared/config/github-tools.json"))
         let steps = load("shared/fixtures/github-contract.json")["steps"] as! [[String: Any]]
         let replay = Replay(steps: steps, model: model)
@@ -99,6 +99,38 @@ import Foundation
         let plain = GitHubModel.approvalBody(review, typed: "ignored")
         precondition(plain["digest"] as? String == review["digest"] as? String && plain["typedConfirmation"] == nil && plain.count == 1, "write tier sends only the digest")
         precondition(Set(((replay.step("approve comment")["request"] as! [String: Any])["body"] as! [String: Any]).keys) == Set(plain.keys))
+        // ---- parallel-tools: reads run together; two comment reviews from one turn are approved with Approve all, never by voice ----
+        for name in ["parallel issue read 3", "parallel issue read 5"] {
+            replay.queue = [name]
+            let read = replay.tool(["operation": "intent", "intent": "issue", "paramsJson": "{}"])
+            precondition((read["action"] as? [String: Any])?["status"] as? String == "succeeded" && GitHubModel.reviewRow(response(name)) == nil, "\(name): a read is not a review")
+        }
+        var groupSent: [String] = [], groupRows: [String: [String: Any]] = [:]
+        let githubActions = MemberActions(approve: { member, _ in
+            guard let row = groupRows[member.id] else { throw GitHubModel.failure("This review is no longer on this device.") }
+            let body = try GitHubModel.groupApprovalBody(row); groupSent.append("/actions/\(member.id)/approve \(body["digest"] as! String) \(body.count)")
+        }, reject: { member in groupSent.append("/actions/\(member.id)/cancel") })
+        let voiceRules = VoiceApproval(load("shared/config/notion-intents.json")["voiceApproval"] as! [String: Any])
+        let group = ApprovalGroup(actions: [.github: githubActions], parallel: ParallelRules(load("shared/config/parallel.json")), rules: { voiceRules })
+        var groupReviews: [[String: Any]] = []
+        for name in ["group review 1", "group review 2"] {
+            replay.queue = [name]
+            let prepared = replay.tool(["operation": "intent", "intent": "comment", "paramsJson": "{}"])
+            precondition(prepared["status"] as? String == "review_required", name)
+            let row = GitHubModel.reviewRow(response(name))!, member = GitHubModel.groupMember(row)
+            precondition(!member.voice && member.tap && member.targets.first?.hasPrefix("ada/site#") == true, "\(name): GitHub never takes a spoken answer; a write-tier change takes a tap")
+            groupRows[row["id"] as! String] = row; group.add(member); groupReviews.append(prepared)
+        }
+        precondition(group.size == 2 && (group.prompt() ?? "").hasSuffix("2 need a tap on their cards."), group.prompt() ?? "nil")
+        precondition(!GitHubModel.groupMember(GitHubModel.reviewRow(response("merge review"))!).tap, "a high-tier change needs its own typed confirmation")
+        do { _ = try GitHubModel.groupApprovalBody(GitHubModel.reviewRow(response("merge review"))!); preconditionFailure("group-approved a typed review") } catch {}
+        let spoken = await group.hear("yes", via: "voice")
+        precondition(spoken == nil && groupSent.isEmpty, "a spoken yes never approves GitHub changes")
+        await group.approveAll() // the answer sealed the group; its card's Approve all still works
+        let recordedGroup = ["group approve 1", "group approve 2"].map { replay.step($0)["request"] as! [String: Any] }
+        precondition(groupSent.sorted() == recordedGroup.map { "\(($0["path"] as! String).replacingOccurrences(of: "/api/github", with: "")) \(($0["body"] as! [String: Any])["digest"] as! String) \(($0["body"] as! [String: Any]).count)" }.sorted(), "Approve all approves both with their digests: \(groupSent)")
+        precondition(Set(groupReviews.map { $0["taskId"] as! String }) == Set(groupRows.keys) && group.view().entries.allSatisfy { $0.state == .approved })
+        for name in ["group done 1", "group done 2"] { precondition(action(name)["status"] as? String == "succeeded", name) }
         // ---- merge with failing checks needs the typed owner/name ----
         replay.queue = ["merge review"]
         let merge = replay.tool(["operation": "intent", "intent": "merge_pr", "paramsJson": "{\"repo\":\"ada/site\",\"number\":4,\"method\":\"squash\"}"])
@@ -169,6 +201,6 @@ import Foundation
         let carried = GitHubModel.carryInstallations(["connections": [["id": "c1", "installations": [["account": "ada"]]], ["id": "c2"]]], ["configured": true, "connections": [["id": "c1"], ["id": "c2"]]])
         let carriedRows = carried["connections"] as? [[String: Any]] ?? []
         precondition(((carriedRows.first?["installations"] as? [[String: Any]])?.first?["account"] as? String) == "ada" && carriedRows.last?["installations"] == nil && carried["configured"] as? Bool == true, "polling keeps the last installations")
-        print("ORBIT_GITHUB_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, inbox/PR/file cards, review_required for writes, pending reviews that need the user, digest-only write approval, exact typed owner/name for merges, push diff, private-to-public guard, Check GitHub reconcile, refusal codes, github.com-only links, shared labels).")
+        print("ORBIT_GITHUB_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, inbox/PR/file cards, review_required for writes, pending reviews that need the user, digest-only write approval, a group of two approved with Approve all and never by voice, exact typed owner/name for merges, push diff, private-to-public guard, Check GitHub reconcile, refusal codes, github.com-only links, shared labels).")
     }
 }

@@ -1,7 +1,9 @@
 import type { NotionAction } from './notion'
 import type { GitHubAction } from './github'
+import type { GroupView } from './approval-group'
 import { chartData, type OrbitChart } from './chart-data'
 import definition from '../../../../shared/config/card-tool.json'
+import config from '../../../../shared/config/notion-intents.json'
 import type { WorkspaceAction } from './workspace'
 import type { ReminderStore } from './reminders'
 import type { Task } from './tasks'
@@ -12,7 +14,7 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory' | 'notion_accounts' | 'notion_list' | 'notion_page' | 'notion_review' | 'github_accounts' | 'github_list' | 'github_item' | 'github_code' | 'github_review'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory' | 'notion_accounts' | 'notion_list' | 'notion_page' | 'notion_pages' | 'notion_review' | 'github_accounts' | 'github_list' | 'github_item' | 'github_code' | 'github_review' | 'pending_changes'
   workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
   minimized?: boolean; workspace?: WorkspaceAction; notion?: NotionAction; github?: GitHubAction; status?: string; nextOffset?: number; includeHistory?: boolean
@@ -162,8 +164,8 @@ export class TaskCardStore {
       return
     }
     const card = result?.card
-    if (explicit && card && (card.kind === 'notion_list' || card.kind === 'notion_page')) {
-      const title = card.kind === 'notion_page' ? String(card.title || 'Notion page') : card.intent === 'recent' ? 'Recent Notion pages' : card.intent === 'query_database' ? 'Notion database' : 'Notion search'
+    if (explicit && card && (card.kind === 'notion_list' || card.kind === 'notion_page' || card.kind === 'notion_pages')) {
+      const title = card.kind === 'notion_pages' ? `${config.labels.pagesTitle} (${Array.isArray(card.items) ? card.items.length : 0})` : card.kind === 'notion_page' ? String(card.title || 'Notion page') : card.intent === 'recent' ? 'Recent Notion pages' : card.intent === 'all_pages' ? config.labels.allPagesTitle : card.intent === 'query_database' ? 'Notion database' : 'Notion search'
       this.upsert({ id: `notion-card:${++this.notionCards}`, kind: card.kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, workspace: row?.workspace } }, true)
     }
   }
@@ -190,6 +192,14 @@ export class TaskCardStore {
     }
   }
   private githubCards = 0
+  /** The Pending changes card for an approval group of two or more (spec: parallel-tools §4.5). Never created by the model. */
+  recordGroup(view: GroupView) {
+    const id = `group:${view.id}`, known = this.cards.some(card => card.id === id)
+    if (view.entries.length < 2 && !known) return
+    if (!known && this.deck.suppressed.has(id)) return
+    const status = view.entries.some(entry => entry.state === 'pending') ? 'pending' : 'done'
+    this.upsert({ id, kind: 'pending_changes', title: 'Pending changes', body: '', items: [], checked: [], reminderIds: [], status, data: view as unknown as Record<string, any> }, !known)
+  }
   /** Projected only from authenticated /api/browser state; the model can't create this kind. */
   recordBrowserSession(state: { session: { status: string; title: string } | null; actions: { status: string }[] }, explicit = false) {
     const id = 'browser-session'

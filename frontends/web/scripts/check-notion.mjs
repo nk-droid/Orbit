@@ -120,6 +120,42 @@ try {
   queue = ['comment done']  // any recorded action reply; the request itself is what's checked
   assert.equal(await notion.hearUser("no, don't", 'voice'), 'no')
   assert.ok(requests.at(-1).url.endsWith(`/notion/actions/${stale.taskId}/cancel`), 'a no rejects the review')
+  // ---- several pages in one call, several changes decided by one yes (spec: parallel-tools) ----
+  // ---- "all my pages": browse every section, no query needed ----
+  queue = ['all pages']
+  const everything = await notion.tool({ operation: 'intent', intent: 'all_pages' })
+  assert.equal(requests.at(-1).body.intent, 'all_pages'); assert.deepEqual(requests.at(-1).body.params, {})
+  assert.ok(everything.card.items.length >= 2 && everything.card.items.every(item => item.id && item.section), 'every page has an ID and its section')
+  const allCard = cards.snapshot().find(card => card.kind === 'notion_list' && card.data.intent === 'all_pages')
+  assert.equal(allCard?.title, L.allPagesTitle)
+  assert.match(toolConfig.instruction, /intent=all_pages/); assert.match(toolConfig.instruction, /never ask the user for a search query/)
+  queue = ['pages in parallel']
+  const pages = await notion.tool({ operation: 'intent', intent: 'pages', paramsJson: JSON.stringify({ pageIds: ['a', 'b', 'c'] }) })
+  assert.equal(pages.card.kind, 'notion_pages'); assert.deepEqual(pages.card.items.map(item => item.status), ['succeeded', 'succeeded', 'failed'])
+  const pagesCard = cards.snapshot().find(card => card.kind === 'notion_pages')
+  assert.ok(pagesCard && pagesCard.title.startsWith(L.pagesTitle))
+  const { NotionPagesCard } = await server.ssrLoadModule('/src/app/NotionCards.tsx')
+  await render(createElement(NotionPagesCard, { data: pagesCard.data, stopVoice: () => {} }))
+  assert.ok(container.textContent.includes('Launch plan') && container.textContent.includes('Roadmap') && container.textContent.includes(L.pageFailed), 'one section per page, the failed one says so')
+  await act(async () => root.render(null))
+  queue = ['pages over the limit']
+  assert.equal((await notion.tool({ operation: 'intent', intent: 'pages', paramsJson: JSON.stringify({ pageIds: Array.from({ length: 11 }, (_, index) => `p${index}`) }) })).code, 'invalid_params')
+  await notion.hearUser('show me the comments', 'voice')  // the user's next turn
+  notion.group.subscribe(() => cards.recordGroup(notion.group.view()))
+  const grouped = []
+  for (const name of ['group review 1', 'group review 2', 'group review 3']) { queue = [name]; grouped.push(await notion.tool({ operation: 'intent', intent: 'comment', paramsJson: JSON.stringify({ pageId: 'x', text: 'Shipped' }) })) }
+  assert.ok(grouped.every(result => result.status === 'review_required'))
+  assert.match(notion.group.prompt(), /^3 changes are ready: .*“Launch plan”.*“Old spec”.*“Roadmap”\. Should I go ahead with all 3\? Say yes or no\.$/)
+  const groupCard = cards.snapshot().find(card => card.kind === 'pending_changes')
+  assert.ok(groupCard && cardNeedsAttention(groupCard), 'the Pending changes card needs the user')
+  assert.notEqual(cards.manage({ action: 'close', cardId: groupCard.id }).status, 'ok', 'the assistant cannot close it')
+  queue = ['group approve 1', 'group approve 2', 'group approve 3']
+  before = requests.length
+  assert.equal(await notion.hearUser('yes', 'voice'), 'yes')
+  const groupApprovals = requests.slice(before)
+  assert.deepEqual(groupApprovals.map(row => row.url.split('/notion')[1]).sort(), grouped.map(result => `/actions/${result.taskId}/approve`).sort(), 'one yes approves all three')
+  assert.ok(groupApprovals.every(row => row.body.via === 'voice' && /^[0-9a-z-]+$/.test(row.body.digest)), 'each with its own digest')
+  assert.ok(notion.group.view().entries.every(entry => entry.state !== 'pending'))
   // ---- refusals are surfaced, not retried ----
   for (const [name, args, code] of [['blocked tool', { operation: 'call', toolName: 'notion-create-file-upload', argumentsJson: '{}' }, 'unsupported_in_orbit'],
     ['backend-only field', { operation: 'call', toolName: 'notion-delete-pages', argumentsJson: JSON.stringify({ page_ids: ['x'], user_confirmed: true }) }, 'backend_only_argument'],
