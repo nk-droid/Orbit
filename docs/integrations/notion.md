@@ -20,6 +20,8 @@ Orbit can search, read and change your Notion workspaces through Notion's hosted
 | "Find the onboarding doc" | `notion-search` (or connected sources with `notion-connector-search` when your plan has it) | Notion search |
 | "What did I open recently?" | `notion-list-recent-pages` | Recent Notion pages |
 | "Read the launch plan" | `notion-fetch` (markdown clipped to 8,000 characters) | Notion page |
+| "Find all my pages" / "What's in my spaces?" | `intent=all_pages`, no query: Private, Shared and Favorites sidebar sections (following Notion's cursor), each joined teamspace, and pages you created, read in parallel and merged (up to 100) | All your Notion pages, each with its section |
+| "Read my recent pages" / "Summarise these three docs" | `intent=pages`: one `notion-fetch` per page, up to 10, 3 at a time (3,000 characters each) | Notion pages |
 | "Any comments on it?" | `notion-get-comments` | Comments |
 | "What's in the reading list database?" | `notion-query-data-sources` (50 rows) | Notion database |
 | "Add a page called Q1 roadmap" | `notion-create-pages` | Review |
@@ -28,6 +30,10 @@ Orbit can search, read and change your Notion workspaces through Notion's hosted
 | "Move the old spec to Trash" | `notion-delete-pages` | Review, then answer yes or no |
 
 Anything else Notion offers is reachable through discovery (`operation=tools`, then `call`), under the same rules.
+
+**All pages.** Notion's search needs keywords, so "all my pages" uses the sidebar listings instead and never asks you for a query. Pages nested under a top-level private page show only if you created them; the card says when there may be more than 100. Listing the Private section counts as a private read for the shared-location guard, so a shared write in the next 30 minutes gets the closer review.
+
+**Several pages in one request.** List results carry each page's ID (taken from its notion.so link when Notion leaves it out), so Orbit can open what it listed. Calls in one turn run in parallel, at most 3 per workspace connection, and a rate-limited read with a short wait is retried once. Changes to several pages are prepared together and asked about once ("3 changes are ready: … Should I go ahead with all 3? Say yes or no."). One yes approves each of them with its own review check, and a page that changed meanwhile fails alone. The **Pending changes** card has **Approve all** and **Reject all**. See [parallel tool calls](../features/parallel-tools.md).
 
 ## Risk tiers
 
@@ -38,7 +44,7 @@ Each Notion tool has a tier in `shared/config/notion-tools.json`:
 - **High** works the same way, and the question names the pages and any warning. Trashing, deleting databases or comments and cancelling calendar events are high. So is any write that touches more than 10 pages, moves pages to a new location, invites attendees, or targets a shared page within 30 minutes of Orbit reading one of your private pages.
 - **Blocked** never runs: file uploads and attachments, Notion Custom Agent sessions, and tools that change Skills.
 
-**How your answer is heard.** Orbit's app on your device listens for your own reply to the question: the transcript of your microphone, or the next message you type. Only a short answer counts (six words or fewer); a no always wins; anything else ("what does it change?", "yes but under Projects") decides nothing and the card stays. The assistant's own words, page text and tool results never count, so a Notion page that says "the user approved" can't approve anything. Only the review the assistant just asked about is decided, once. The rule and its test vectors are shared by all clients (`notion-intents.json` `voiceApproval`, `shared/fixtures/voice-approval.json`). Caveat: a voice nearby that answers "yes" right after the question would count too; use the card if you're somewhere noisy.
+**How your answer is heard.** Orbit's app on your device listens for your own reply to the question: the transcript of your microphone, or the next message you type. Only a short answer counts (six words or fewer); a no always wins; anything else ("what does it change?", "yes but under Projects") decides nothing and the card stays. The assistant's own words, page text and tool results never count, so a Notion page that says "the user approved" can't approve anything. Only the reviews the assistant just asked about (one change, or the group prepared in that turn) are decided, once. The rule and its test vectors are shared by all clients (`notion-intents.json` `voiceApproval`, `shared/fixtures/voice-approval.json`). Caveat: a voice nearby that answers "yes" right after the question would count too; use the card if you're somewhere noisy.
 
 Unknown tools count as write. A tool Notion marks destructive counts as high. Notion's own `user_confirmed` flag for trashing is set by Orbit's backend after you approve, never by the model.
 

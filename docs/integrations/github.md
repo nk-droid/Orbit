@@ -62,6 +62,8 @@ Tokens are encrypted with `ORBIT_GOOGLE_TOKEN_KEY`, which Google and Notion alre
 
 Anything else GitHub's server offers is reachable through discovery (`operation=tools`, then `call`), under the same rules.
 
+**Several items in one request.** Reads in one turn run in parallel, at most 3 per connection, and approved changes run one at a time (GitHub's secondary limits). Changes prepared together appear on a **Pending changes** card. **Approve all** covers the ones a tap can approve; changes that need the typed `owner/name` stay on their own card. A spoken yes never approves a GitHub change. The private-to-public guard is checked again at approval, so a public write prepared in the same turn as a private read gets the higher tier. See [parallel tool calls](../features/parallel-tools.md).
+
 ## Risk tiers
 
 Every tool, and every `method` of the multi-purpose tools, has a tier in `shared/config/github-tools.json`:

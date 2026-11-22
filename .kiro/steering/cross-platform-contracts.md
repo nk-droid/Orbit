@@ -15,10 +15,16 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 ## Approval behaviour
 
 - The model can only **prepare**. Approve, reject, grant, allow, confirm, save, choose and private values exist only as card controls and backend routes the model can't call. No tool has an approve-like operation or field.
-- A spoken or typed "yes" is never an approval, with one exception: a pending **Notion** review the assistant just asked about can be approved or rejected by the user's own short yes or no. The client matches it against the user's speech transcript or typed message only (never model output or tool arguments), with the shared rule in `notion-intents.json` `voiceApproval` and the vectors in `shared/fixtures/voice-approval.json`, and sends the approval itself (`via: voice | typed`). Every other integration still needs the card.
+- A spoken or typed "yes" is never an approval, with one exception: a pending **Notion** review the assistant just asked about can be approved or rejected by the user's own short yes or no. The client matches it against the user's speech transcript or typed message only (never model output or tool arguments), with the shared rule in `notion-intents.json` `voiceApproval` and the vectors in `shared/fixtures/voice-approval.json`, and sends the approval itself (`via: voice | typed`). Every other integration still needs the card. When the assistant prepared several reviews in one turn (an approval group, `docs/features/parallel-tools.md`), one such yes or no decides the group's pending Notion members, each with its own digest; **Approve all** on the Pending changes card is a card control and skips changes that need their own confirmation (GitHub typed `owner/name`, Gmail send).
 - Approval requests carry the digest the card displayed. The backend checks it, runs the action once even if several devices approve together, and returns `review_changed` (or the feature's equivalent) when what was reviewed changed.
 - Card wording and buttons match across clients: same labels (for example Approve/Reject, Accept/Dismiss), same warnings, same order of information. Cards that need the user are never auto-closed or evicted.
 - Pending approvals are visible and actionable from every signed-in device of the account.
+
+## Parallel tool calls
+
+- `shared/config/parallel.json` classifies every model tool as `parallel` or `ordered` (missing means ordered). Only a tool whose operations all read or return a review may be `parallel`; `check-tool-parity.py` enforces it and requires the shared multi-item instruction.
+- Each client runs a turn's calls through its tool scheduler (`tool-scheduler.ts`, `ToolScheduler.kt`, `ToolScheduler.swift`): ordered calls in request order, parallel calls at most `clientCalls` at a time, responses in request order, late results dropped. `shared/fixtures/tool-scheduler.json` is replayed on all three.
+- The backend caps calls per provider, account and connection (`orbit/limiter.py`) and retries only reads, once, when the provider gives a short wait.
 
 ## Idempotency and retries
 
@@ -40,6 +46,7 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 | `task-contract.json` | `tests/test_task_contract.py` | `test:tasks`, `TaskContractTest.kt`, `check-tasks.swift` |
 | `notion-contract.json` | `tests/test_notion_contract.py` | `test:notion`, `NotionContractTest.kt`, `check-notion.swift` |
 | `github-contract.json` | `tests/test_github_contract.py` | `test:github`, `GitHubContractTest.kt`, `check-github.swift` |
+| `tool-scheduler.json`, `voice-approval.json` (`group`) | hand-maintained vectors | `test:tool-scheduler`, `ToolSchedulerTest.kt`, `check-tool-scheduler.swift` |
 | `card-deck.json`, `card-layout.json` | `scripts/generate-card-*-fixture.py` | card checks on all clients |
 | `setup.json`, `screen-consent.json`, `charts.json`, `timezones.json`, `browser-requests.json` | hand-maintained vectors | the matching check on each client |
 

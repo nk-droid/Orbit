@@ -50,6 +50,8 @@ Closing a card does not delete a reminder or cancel an already executing Google 
 | Reminder list | Authenticated list result and pagination metadata | Scroll results, mark done/reopen, and fetch the next page |
 | Google accounts | Authenticated connection status | Add/select/label/reconnect/disconnect several accounts; unavailable until backend configuration |
 | Google task/result | Authenticated MCP action bound to exact account/arguments | Review and approve a write, cancel a pending review, answer Google confirmation, and read the actual result |
+| Pending changes | Reviews the assistant prepared in one turn, from any integration ([parallel tool calls](parallel-tools.md)) | Lists every change; **Approve all** (changes a tap can approve) and **Reject all**; each change keeps its own card. Needs the user while any change is pending, so it's never evicted or closed by the assistant |
+| Notion pages | Authenticated `notion` `intent=pages` result | One section per page (3,000 characters), failed pages say so, Open in Notion |
 | Action result | A real reminder error or revision conflict | Shows the reason; an inline conflict offers **Use latest saved version** |
 
 Reminder titles, due dates, timezones, status, and pending changes are rendered from the current reminder store. They update as the reminder syncs or changes on another device. An item with a pending local operation stays visibly pending; an offline copy is labeled as a device copy. Notification delivery remains subject to the device's settings and [reminder limits](reminders.md). Card buttons use the displayed reminder ID and revision and the same authenticated operation pipeline as voice/text tools. A stale revision cannot silently overwrite another device.
