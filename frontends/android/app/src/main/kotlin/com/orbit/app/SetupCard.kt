@@ -22,32 +22,32 @@ import kotlinx.serialization.json.*
         Text(step.getValue("prompt").jsonPrimitive.content, style = MaterialTheme.typography.bodyMedium)
         if (id == "google") {
             googleServiceLabels.forEach { (service, label) -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(service in state.services, { chosen ->
+                OrbitCheckbox(service in state.services, { chosen ->
                     store.tool(buildJsonObject { put("action", "services"); put("step", "google"); put("services", JsonArray((if (chosen) state.services + service else state.services - service).map(::JsonPrimitive))) })
                 })
                 Text(label)
             } }
             Text(if (!workspace.status.has("configured")) "Google availability is not known yet. Keep the shared backend running, refresh, or skip for now." else if (!workspace.configured) "Google is not configured yet. You can skip this step." else "${workspace.connections.size} Google account(s) connected. You can add more.", color = glass.muted)
-            Button(onClick = { store.choose("prepare"); workspace.connect(state.services) }, enabled = workspace.configured && !workspace.busy && state.services.isNotEmpty()) { Text("Connect Google account") }
-            if (workspace.authorizationUrl.isNotEmpty() && workspace.authorizationServices.toSet() == state.services.toSet()) TextButton(onClick = { safeGoogleURL(workspace.authorizationUrl, true)?.let { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) { Text("Continue with Google ↗") }
-            TextButton(onClick = workspace::refreshSetup, enabled = !workspace.busy) { Text("Refresh Google status") }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); workspace.connect(state.services) }, enabled = workspace.configured && !workspace.busy && state.services.isNotEmpty()) { Text("Connect Google account") }
+            if (workspace.authorizationUrl.isNotEmpty() && workspace.authorizationServices.toSet() == state.services.toSet()) OrbitButton(onClick = { safeGoogleURL(workspace.authorizationUrl, true)?.let { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) { Text("Continue with Google ↗") }
+            OrbitButton(onClick = workspace::refreshSetup, enabled = !workspace.busy) { Text("Refresh Google status") }
             if (workspace.error.isNotEmpty()) Text(workspace.error, color = glass.alert)
         }
-        if (id == "notifications") { Text("Reminder times follow this device’s timezone.", color = glass.muted); Button(onClick = { store.choose("prepare"); onNotifications() }) { Text("Enable notifications") }; Text(notificationStatus, style = MaterialTheme.typography.bodySmall, color = glass.muted) }
+        if (id == "notifications") { Text("Reminder times follow this device’s timezone.", color = glass.muted); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); onNotifications() }) { Text("Enable notifications") }; Text(notificationStatus, style = MaterialTheme.typography.bodySmall, color = glass.muted) }
         if (id == "voice") {
             Text("Voice uses cloud AI. The microphone starts when you choose it.", color = glass.muted)
-            Button(onClick = onVoice) { Text("Use voice") }
-            onWake?.let { TextButton(onClick = it) { Text("Enable Hey Orbit (optional)") } }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = onVoice) { Text("Use voice") }
+            onWake?.let { OrbitButton(onClick = it) { Text("Enable Hey Orbit (optional)") } }
         }
-        if (id == "location") { Text("Asked only now, on your tap. Orbit rounds it to about 1 km before use and doesn’t save it.", color = glass.muted); Button(onClick = { store.choose("prepare"); onLocation() }) { Text(step.getValue("button").jsonPrimitive.content) } }
-        if (id == "screen") { Text("Images and answers stay on this device. Opening setup does not approve capture.", color = glass.muted); Button(onClick = { store.choose("prepare"); onScreen() }) { Text("Open screen setup") } }
-        if (id == "browser") { Text("Android uses the current Chrome profile. Named desktop profiles and Guest are available on desktop.", color = glass.muted); Button(onClick = onBrowser) { Text("Open Chrome") } }
+        if (id == "location") { Text("Asked only now, on your tap. Orbit rounds it to about 1 km before use and doesn’t save it.", color = glass.muted); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); onLocation() }) { Text(step.getValue("button").jsonPrimitive.content) } }
+        if (id == "screen") { Text("Images and answers stay on this device. Opening setup does not approve capture.", color = glass.muted); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); onScreen() }) { Text("Open screen setup") } }
+        if (id == "browser") { Text("Android uses the current Chrome profile. Named desktop profiles and Guest are available on desktop.", color = glass.muted); OrbitButton(kind = OrbitButtonKind.Primary, onClick = onBrowser) { Text("Open Chrome") } }
         if (id == "done") Text("Connected Google accounts: ${workspace.connections.size}. You can add accounts or revisit integrations from your account menu whenever you like.")
         if (state.actionRequested) Text("Use the button above to finish. Google consent and OS permissions need your interaction.", color = glass.accent)
-        if (canContinue) Button(onClick = { store.choose("next") }, modifier = Modifier.fillMaxWidth()) { Text(if (id == "done") "Start using Orbit" else if (id == "welcome") "Connect my apps" else "Continue") }
+        if (canContinue) OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("next") }, modifier = Modifier.fillMaxWidth()) { Text(if (id == "done") "Start using Orbit" else if (id == "welcome") "Connect my apps" else "Continue") }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.index > 0) TextButton(onClick = { store.choose("back") }) { Text("Back") }
-            if (id != "done") TextButton(onClick = { store.choose("skip") }) { Text("Skip for now") }
+            if (state.index > 0) OrbitButton(onClick = { store.choose("back") }) { Text("Back") }
+            if (id != "done") OrbitButton(onClick = { store.choose("skip") }) { Text("Skip for now") }
         }
         if (state.error.isNotEmpty()) Text(state.error, color = glass.alert)
     }

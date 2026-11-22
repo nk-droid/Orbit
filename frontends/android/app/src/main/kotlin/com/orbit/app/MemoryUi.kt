@@ -30,32 +30,32 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
             key == "offer" -> {
                 Text("Orbit can remember your conversations for 24 hours so you can carry on from another device, keep facts you ask it to, and learn lasting facts about you from what you say.")
                 Text("Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. See, edit and delete everything in Settings → Memory.", style = MaterialTheme.typography.bodySmall)
-                Row { TextButton(onClick = { act { ui.store.configure(enabled = true, offered = true) } }, enabled = !busy) { Text("Turn on memory") }; TextButton(onClick = { act { ui.store.configure(offered = true) } }, enabled = !busy) { Text("Not now") } }
+                Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { act { ui.store.configure(enabled = true, offered = true) } }, enabled = !busy) { Text("Turn on memory") }; OrbitButton(onClick = { act { ui.store.configure(offered = true) } }, enabled = !busy) { Text("Not now") } }
             }
             key == "continue" -> {
                 val conversation = data["conversation"] as? JsonObject
                 Text(conversation?.let { MemoryModel.continuedLine(it).replace("Continued from", "Carry on the conversation from") + "?" } ?: "Carry on your last conversation?")
                 ContinueTitle(str(conversation, "id"), ui.store)
-                Row { TextButton(onClick = { ui.onContinue(true) }) { Text("Continue") }; TextButton(onClick = { ui.onContinue(false) }) { Text("Start fresh") } }
+                Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { ui.onContinue(true) }) { Text("Continue") }; OrbitButton(onClick = { ui.onContinue(false) }) { Text("Start fresh") } }
             }
             key.startsWith("suggestion:") && memory != null -> {
                 Text("“${str(memory, "text")}”"); Text("Nothing is saved unless you tap Save.", style = MaterialTheme.typography.bodySmall)
-                Row { TextButton(onClick = { act { ui.store.confirm(str(memory, "id")!!) } }, enabled = !busy) { Text("Save") }; TextButton(onClick = { act { ui.store.dismiss(str(memory, "id")!!) } }, enabled = !busy) { Text("Not now") } }
+                Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { act { ui.store.confirm(str(memory, "id")!!) } }, enabled = !busy) { Text("Save") }; OrbitButton(onClick = { act { ui.store.dismiss(str(memory, "id")!!) } }, enabled = !busy) { Text("Not now") } }
             }
             (key.startsWith("saved:") || key.startsWith("forgot:")) && memory != null -> {
                 Text("“${str(memory, "text")}”"); Text(if (key.startsWith("saved:")) "Saved to memory on all your devices." else "Removed from memory on all your devices.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = { act { ui.store.undo(str(memory, "id")!!, key) } }, enabled = !busy) { Text("Undo") }
+                OrbitButton(onClick = { act { ui.store.undo(str(memory, "id")!!, key) } }, enabled = !busy) { Text("Undo") }
             }
             key == "learned" -> {
                 (data["items"] as? JsonArray).orEmpty().map { it.jsonObject }.forEach { item ->
                     val id = str(item, "id")!!
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(str(item, "text").orEmpty(), Modifier.weight(1f), fontStyle = if (id in undone) FontStyle.Italic else null)
-                        if (id !in undone) TextButton(onClick = { act { ui.store.undo(id); undone = undone + id } }, enabled = !busy) { Text("Undo") }
+                        if (id !in undone) OrbitButton(onClick = { act { ui.store.undo(id); undone = undone + id } }, enabled = !busy) { Text("Undo") }
                     }
                 }
                 Text("Learned from what you said. Health, money, beliefs, credentials and exact addresses are never learned.", style = MaterialTheme.typography.bodySmall)
-                TextButton(onClick = ui.onReview) { Text("Review") }
+                OrbitButton(onClick = ui.onReview) { Text("Review") }
             }
         }
         if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)

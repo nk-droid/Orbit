@@ -22,7 +22,7 @@ import org.json.JSONObject
     var source by remember(text) { mutableStateOf("") }; var error by remember(text) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary · may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
-            ?: TextButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
+            ?: OrbitButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
                 try { val result = HybridTask.run("card_summary", HybridTaskModel.framed(text)); summary = result.value.jsonPrimitive.content; source = result.source }
                 catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = false } } }) { Text(if (busy) "Summarizing…" else "Summarize") }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -44,8 +44,8 @@ import org.json.JSONObject
         } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = "" } } }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("shorter") }) { Text(if (busy == "shorter") "Rewriting…" else "Shorter") }
-            OutlinedButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("friendlier") }) { Text(if (busy == "friendlier") "Rewriting…" else "Friendlier") }
+            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("shorter") }) { Text(if (busy == "shorter") "Rewriting…" else "Shorter") }
+            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("friendlier") }) { Text(if (busy == "friendlier") "Rewriting…" else "Friendlier") }
         }
         Text("Rewriting makes a new draft for you to review. Nothing is sent until you approve it.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -71,7 +71,7 @@ import org.json.JSONObject
     var working by remember { mutableStateOf(false) }; var error by remember { mutableStateOf("") }
     var name by remember { mutableStateOf<String?>(null) }; var description by remember { mutableStateOf("") }; var source by remember { mutableStateOf("") }
     if (name == null) {
-        TextButton(enabled = !working, onClick = { working = true; error = ""; scope.launch {
+        OrbitButton(enabled = !working, onClick = { working = true; error = ""; scope.launch {
             try {
                 val schema = Schema.obj(mapOf("name" to Schema.string(), "description" to Schema.string()))
                 val result = HybridTask.run("workflow_title", HybridTaskModel.framed(steps.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")), schema = schema,
@@ -82,9 +82,9 @@ import org.json.JSONObject
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedTextField(name!!, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
-        OutlinedTextField(description, { description = it.take(140) }, label = { Text("Description") })
+        OrbitTextField(name!!, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
+        OrbitTextField(description, { description = it.take(140) }, label = { Text("Description") })
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Suggested · edit before using it  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) }
-        Row { TextButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }) { Text("Use this name") }; TextButton(onClick = { name = null }) { Text("Dismiss") } }
+        Row { OrbitButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }) { Text("Use this name") }; OrbitButton(onClick = { name = null }) { Text("Dismiss") } }
     }
 }

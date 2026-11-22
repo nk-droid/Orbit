@@ -54,7 +54,7 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
         (if (pie) graph.labels else graph.series.map { it.name }).forEachIndexed { index, name ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.padding(top = 4.dp).size(8.dp).background(graphColors[index], CircleShape)); Text(name, style = MaterialTheme.typography.bodySmall) }
         }
-        TextButton(onClick = { showData = !showData }) { Text(if (showData) "Hide data" else "Show data") }
+        OrbitButton(onClick = { showData = !showData }) { Text(if (showData) "Hide data" else "Show data") }
         if (showData) {
             Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).semantics { contentDescription = "Chart data table" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row { Text(graph.xLabel ?: "Category", Modifier.width(130.dp), style = MaterialTheme.typography.labelSmall); graph.series.forEach { Text(it.name + (graph.unit?.let { unit -> " ($unit)" } ?: ""), Modifier.width(110.dp), style = MaterialTheme.typography.labelSmall) } }

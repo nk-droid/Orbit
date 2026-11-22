@@ -41,7 +41,7 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
         steps.forEach { step ->
             val id = TaskModel.text(step, "id") ?: return@forEach; val stepStatus = TaskModel.text(step, "status") ?: ""; val title = TaskModel.text(step, "title") ?: ""
             if (TaskModel.text(step, "kind") == "checklist") Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(stepStatus == "done", { done -> act { store.setStep(taskId, id, done) } }, enabled = open && queued.isEmpty(), modifier = Modifier.semantics { contentDescription = title })
+                OrbitCheckbox(stepStatus == "done", { done -> act { store.setStep(taskId, id, done) } }, enabled = open && queued.isEmpty(), modifier = Modifier.semantics { contentDescription = title })
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = if (stepStatus == "done") glass.muted else glass.ink, textDecoration = if (stepStatus == "done") TextDecoration.LineThrough else null)
             } else Column(Modifier.padding(start = 4.dp)) {
                 Text(title, style = MaterialTheme.typography.bodyMedium, color = glass.ink)
@@ -49,21 +49,21 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
                 val result = (step["result"] as? JsonObject)?.let { TaskModel.text(it, "error") }
                 Text((stepWords[stepStatus] ?: stepStatus) + (result?.let { " — $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = if (stepStatus == "failed") MaterialTheme.colorScheme.error else glass.muted)
                 val reminderId = TaskModel.text(step["result"] as? JsonObject, "reminderId")
-                if (stepStatus == "succeeded" && reminderId != null) TextButton(onClick = { showReminder(reminderId) }) { Text("Show reminder") }
+                if (stepStatus == "succeeded" && reminderId != null) OrbitButton(onClick = { showReminder(reminderId) }) { Text("Show reminder") }
             }
         }
         if (waiting && toCreate > 0) Text("Approving creates $toCreate reminder${if (toCreate == 1) "" else "s"} on your account.", style = MaterialTheme.typography.bodySmall, color = glass.ink)
         if (queued.isNotEmpty() && failed == null) Text(if (store.online) "${verb(queued.first())} is sending from this device…" else "${verb(queued.first())} is saved on this device and will send when Orbit is online.", style = MaterialTheme.typography.labelSmall, color = glass.muted, modifier = Modifier.semantics { contentDescription = "Pending change" })
-        failed?.let { Text(it.errorMessage ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); TextButton(onClick = { store.discard(taskId) }) { Text("Discard my change") } }
+        failed?.let { Text(it.errorMessage ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); OrbitButton(onClick = { store.discard(taskId) }) { Text("Discard my change") } }
         if (!store.online) Text("Last confirmed " + (store.lastConfirmed?.let(::whenText)?.ifBlank { null } ?: "never") + ".", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (waiting) Button(enabled = queued.isEmpty(), onClick = { act { store.approve(taskId) } }) { Text("Approve") }
-            if (waiting) OutlinedButton(enabled = queued.isEmpty(), onClick = { act { store.reject(taskId) } }) { Text("Reject") }
+            if (waiting) OrbitButton(kind = OrbitButtonKind.Primary, enabled = queued.isEmpty(), onClick = { act { store.approve(taskId) } }) { Text("Approve") }
+            if (waiting) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.reject(taskId) } }) { Text("Reject") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (open && (focus?.get("current") as? JsonPrimitive)?.booleanOrNull != true) OutlinedButton(enabled = queued.isEmpty(), onClick = { act { store.continueHere(taskId) } }) { Text("Continue here") }
-            if (open) TextButton(enabled = queued.isEmpty(), onClick = { act { store.cancel(taskId) } }) { Text("Cancel task") }
+            if (open && (focus?.get("current") as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.continueHere(taskId) } }) { Text("Continue here") }
+            if (open) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.cancel(taskId) } }) { Text("Cancel task") }
         }
     }
 }

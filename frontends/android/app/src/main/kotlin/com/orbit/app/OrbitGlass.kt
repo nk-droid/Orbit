@@ -91,8 +91,3 @@ fun OrbitGlassBrand(palette: OrbitGlassPalette) {
 }
 
 fun Modifier.borderStart(color: Color) = drawWithContent { drawContent(); drawLine(color, Offset.Zero, Offset(0f, size.height), 1.dp.toPx()) }
-fun Modifier.orbitCardCorners(color: Color) = drawWithContent {
-    drawContent(); val length = 12.dp.toPx(); val stroke = 1.dp.toPx()
-    drawLine(color, Offset(0f, length), Offset.Zero, stroke); drawLine(color, Offset.Zero, Offset(length, 0f), stroke)
-    drawLine(color, Offset(size.width-length, size.height), Offset(size.width, size.height), stroke); drawLine(color, Offset(size.width, size.height), Offset(size.width, size.height-length), stroke)
-}

@@ -24,31 +24,36 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(store.status.optString("message", "Loading Google connection status…"), style = MaterialTheme.typography.bodySmall)
         val notice = store.status.optJSONObject("disclosure")
-        if (notice != null && !notice.optBoolean("accepted")) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (notice != null && !notice.optBoolean("accepted")) Column(Modifier.orbitInset(orbitGlassPalette().accent), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(notice.optString("title"), style = MaterialTheme.typography.titleSmall); Text(notice.optString("text"), style = MaterialTheme.typography.bodySmall)
-            Button(enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(notice.optString("accept")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(notice.optString("accept")) }
         }
         Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.", style = MaterialTheme.typography.labelSmall)
+        Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         googleServiceLabels.forEach { (id, label) -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(id in services, { services = if (id in services) services - id else services + id }); Text(label, style = MaterialTheme.typography.bodySmall)
+            OrbitCheckbox(id in services, { services = if (id in services) services - id else services + id }); Text(label, style = MaterialTheme.typography.bodySmall)
         } }
+        }
         store.connections.forEach { row -> key(row.getString("id")) {
             val id = row.getString("id")
             var label by remember(row.optString("label")) { mutableStateOf(row.optString("label")) }
-            HorizontalDivider()
+            Column(Modifier.orbitInset(if (store.selected == id) orbitGlassPalette().accent else null), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(store.selected == id, { store.selected = id }); Text(row.optString("label"), style = MaterialTheme.typography.titleSmall)
+                RadioButton(store.selected == id, { store.selected = id }, colors = orbitRadioColors()); Text(row.optString("label"), style = MaterialTheme.typography.titleSmall)
             }
             SelectionContainer { Text(row.optString("email"), style = MaterialTheme.typography.bodySmall) }
             Text((row.optJSONArray("services")?.let { list -> (0 until list.length()).map { googleServiceLabels[list.getString(it)] ?: list.getString(it) } } ?: emptyList()).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-            OutlinedTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Row { TextButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; TextButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") } }
-            TextButton(enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") }
+            OrbitTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") }
+            OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") } }
+            }
         } }
-        TextButton(enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
-        TextButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text("Refresh accounts and tasks") }
+        Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
+        OrbitButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text("Refresh accounts and tasks") }
+        }
         safeGoogleURL(store.authorizationUrl, true)?.let { url ->
-            TextButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Continue with Google ↗") }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Continue with Google ↗") }
             Text("Return here after consent and refresh. This link expires in ten minutes.", style = MaterialTheme.typography.labelSmall)
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -85,27 +90,27 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
         }
         row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
         if (status == "pending") Row {
-            TextButton(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Approve change") }
-            TextButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Approve change") }
+            OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") }
         }
         if (status == "confirmation_required" && confirmation != null) {
             Text("Google needs confirmation", style = MaterialTheme.typography.titleSmall)
             SelectionContainer { Text(confirmation.optString("message"), style = MaterialTheme.typography.bodySmall) }
             val fields = confirmation.optJSONObject("requestedSchema")?.optJSONObject("properties") ?: JSONObject()
             if (confirmation.optString("mode") == "url") {
-                safeGoogleURL(confirmation.optString("url"))?.let { url -> TextButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Open Google confirmation ↗") } }
+                safeGoogleURL(confirmation.optString("url"))?.let { url -> OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Open Google confirmation ↗") } }
                 Text("Finish on Google, then continue here.", style = MaterialTheme.typography.labelSmall)
             } else fields.keys().asSequence().toList().forEach { key ->
                 val field = fields.getJSONObject(key)
                 if (field.optString("type") == "boolean") Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(flags[key] == true, { flags = flags + (key to it) }); Text(field.optString("title", key), style = MaterialTheme.typography.bodySmall)
+                    OrbitCheckbox(flags[key] == true, { flags = flags + (key to it) }); Text(field.optString("title", key), style = MaterialTheme.typography.bodySmall)
                 } else {
-                    OutlinedTextField(value = values[key] ?: "", onValueChange = { values = values + (key to it.take(4000)) }, label = { Text(field.optString("title", key)) }, modifier = Modifier.fillMaxWidth())
+                    OrbitTextField(value = values[key] ?: "", onValueChange = { values = values + (key to it.take(4000)) }, label = { Text(field.optString("title", key)) }, modifier = Modifier.fillMaxWidth())
                     field.optJSONArray("enum")?.let { Text("Choices: $it", style = MaterialTheme.typography.labelSmall) }
                 }
                 if (field.has("description")) Text(field.optString("description"), style = MaterialTheme.typography.labelSmall)
             }
-            TextButton(enabled = !store.busy, onClick = {
+            OrbitButton(enabled = !store.busy, onClick = {
                 val content = JSONObject()
                 fields.keys().asSequence().forEach { key ->
                     when (fields.getJSONObject(key).optString("type")) {
@@ -117,7 +122,7 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
                 }
                 store.confirm(row, "accept", content)
             }) { Text(if (confirmation.optString("mode") == "url") "I finished on Google" else "Confirm with Google") }
-            TextButton(enabled = !store.busy, onClick = { store.confirm(row, "decline") }) { Text("Decline") }
+            OrbitButton(enabled = !store.busy, onClick = { store.confirm(row, "decline") }) { Text("Decline") }
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text("Content from Google is shown as data. Dismissing this card does not cancel the task.", style = MaterialTheme.typography.labelSmall)

@@ -24,7 +24,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
 /** "Open in Google Maps" uses ACTION_VIEW without a package, after the host check, so the Maps app or the browser answers. */
 @Composable private fun MapsLink(label: String, url: String?) {
     val context = LocalContext.current; val safe = GoogleModel.mapsUrl(url) ?: return
-    TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(label) }
+    OrbitButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(label) }
 }
 @Composable fun MapsResultCard(card: JsonObject, onSources: () -> Unit) {
     val glass = orbitGlassPalette(); val kind = str(card, "kind")
@@ -32,7 +32,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
     @Composable fun Sources() {
         Column {
             Text(GoogleModel.sourceLabel + sources.joinToString("") { " · " + str(it, "title") }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            Row { sources.forEach { MapsLink(str(it, "title"), str(it, "url").ifBlank { null }) }; TextButton(onClick = onSources, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Sources") } }
+            Row { sources.forEach { MapsLink(str(it, "title"), str(it, "url").ifBlank { null }) }; OrbitButton(onClick = onSources, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Sources") } }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -108,13 +108,13 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         } }
         if (state.canSend) {
             Text("Nothing is ${if (draftOnly) "created" else "sent"} until you press ${if (draftOnly) "Create draft" else "Send"}. After Send you have 10 seconds to undo.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text(if (draftOnly) "Create draft" else "Send") }; OutlinedButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text(if (draftOnly) "Create draft" else "Send") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
             HybridRewrite(row, store)
         }
-        if (row.optString("status") == "sending_scheduled") Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Sending in ${state.undoLeft} s…"); OutlinedButton(enabled = !store.busy && state.canUndo, onClick = { store.action(row, "cancel") }) { Text("Undo") } }
+        if (row.optString("status") == "sending_scheduled") Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Sending in ${state.undoLeft} s…"); OrbitButton(enabled = !store.busy && state.canUndo, onClick = { store.action(row, "cancel") }) { Text("Undo") } }
         if (state.message.isNotBlank()) Text(state.message, color = if (row.optString("status") in listOf("failed", "unknown")) MaterialTheme.colorScheme.error else glass.ink, style = MaterialTheme.typography.bodyMedium)
-        state.openUrl?.let { url -> TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open in Gmail ↗") } }
-        if (state.canCheck) OutlinedButton(enabled = !store.busy, onClick = { store.checkSend(row) }) { Text("Check Gmail") }
+        state.openUrl?.let { url -> OrbitButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open in Gmail ↗") } }
+        if (state.canCheck) OrbitButton(enabled = !store.busy, onClick = { store.checkSend(row) }) { Text("Check Gmail") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text("Dismissing this card does not cancel the email.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
     }
@@ -127,7 +127,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         Text("Google Chat · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text("Post to ${str(chat, "conversation").ifBlank { "a conversation" }}" + if (str(chat, "threadId").isNotBlank()) " in a thread" else "", style = MaterialTheme.typography.titleSmall)
         SelectionContainer { Text(str(chat, "text")) }
-        if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Post") }; OutlinedButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }; HybridRewrite(row, store) }
+        if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Post") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }; HybridRewrite(row, store) }
         when (status) { "executing" -> Text("Posting…"); "succeeded" -> Text("Posted."); "failed" -> Text(str(result, "message").ifBlank { "This message wasn’t posted." }, color = MaterialTheme.colorScheme.error)
             "unknown" -> Text("Orbit isn’t sure this was posted. Check the conversation before trying again.", color = MaterialTheme.colorScheme.error); "confirmation_required" -> Text("Google needs an extra confirmation. Open the Google accounts card to answer it.") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
