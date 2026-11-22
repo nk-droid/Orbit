@@ -49,7 +49,10 @@ struct NotionModel: @unchecked Sendable {
     func tierLabel(_ tier: String) -> String { nested("tiers", tier) ?? tier }
     func statusLabel(_ status: String) -> String { nested("status", status) ?? status.replacingOccurrences(of: "_", with: " ") }
     func locationLabel(_ location: String?) -> String { nested("locations", location ?? "unknown") ?? location ?? "" }
-    func typedPrompt(_ text: String) -> String { label("typedPrompt").replacingOccurrences(of: "{text}", with: text) }
+    /// "Approved on the card / by voice / by typed reply" from `labels.approvedVia`.
+    func approvedViaLabel(_ via: String) -> String { nested("approvedVia", via) ?? via }
+    /// The shared yes/no rule, read from `voiceApproval` in notion-intents.json (same file the web client imports).
+    var voiceApproval: VoiceApproval { VoiceApproval(intents["voiceApproval"] as? [String: Any] ?? [:]) }
 
     // ----- URLs -----
     /// Only https links on Notion's own hosts that the backend returned; anything else isn't opened.
@@ -100,7 +103,10 @@ struct NotionModel: @unchecked Sendable {
         let status = action["status"] as? String ?? ""
         var out: [String: Any] = ["status": status == "pending" ? "review_required" : status, "taskId": action["id"] as Any, "tier": action["tier"] as Any]
         if let summary = (action["preview"] as? [String: Any])?["summary"] { out["summary"] = summary }
-        if status == "pending" { out["message"] = "A review card is on screen. Nothing changes in Notion until the user approves it there." }
+        if status == "pending" {
+            if let prompt = action["approvalPrompt"] { out["approvalPrompt"] = prompt }
+            out["message"] = "Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that."
+        }
         return out
     }
     static func errorResult(_ error: Error) -> [String: Any] {
@@ -116,6 +122,11 @@ struct NotionModel: @unchecked Sendable {
         return row
     }
     static func reviewTitle(_ row: [String: Any]) -> String { row["tier"] as? String == "high" ? "Notion change · confirm" : "Notion change" }
+    /// The review the assistant just asked about: a pending write from a tool result (nil for reads and decided actions).
+    static func pendingReview(_ result: [String: Any]) -> [String: Any]? {
+        guard let row = reviewRow(result), row["status"] as? String == "pending" else { return nil }
+        return row
+    }
     /// A read result's card (notion_list or notion_page) with the workspace name, or nil.
     static func cardPresentation(_ result: [String: Any]) -> (kind: String, title: String, data: [String: Any])? {
         guard let card = result["card"] as? [String: Any], let kind = card["kind"] as? String, kind == "notion_list" || kind == "notion_page" else { return nil }
@@ -129,15 +140,65 @@ struct NotionModel: @unchecked Sendable {
     static func pathText(_ value: Any?) -> String { (value as? [String])?.joined(separator: " › ") ?? (value as? String) ?? "" }
 
     // ----- approval -----
-    /// The approval body: the digest the card displayed, plus what the user typed only for the high tier. The backend checks both.
-    static func approvalBody(_ row: [String: Any], typed: String?) -> [String: Any] {
-        var body: [String: Any] = ["digest": row["digest"] as? String ?? ""]
-        if row["requiresTypedConfirmation"] as? Bool == true { body["typedConfirmation"] = typed ?? "" }
-        return body
+    /// The approval body: the digest the card displayed and how the user said yes (`card`, `voice` or `typed`). The backend checks the digest.
+    static func approvalBody(_ row: [String: Any], via: String) -> [String: Any] { ["digest": row["digest"] as? String ?? "", "via": via] }
+}
+/// The user's own short yes or no (spec: notion-integration §7.5). Same rule as frontends/web/src/lib/voice-approval.ts and shared/fixtures/voice-approval.json.
+struct VoiceApproval {
+    let maxWords: Int, yes: [String], no: [String]
+    init(_ config: [String: Any]) { maxWords = config["maxWords"] as? Int ?? 6; yes = config["yes"] as? [String] ?? []; no = config["no"] as? [String] ?? [] }
+    /// Lowercase, ’ to ', anything but a-z, 0-9 and ' becomes a space, spaces collapse.
+    static func normalize(_ raw: String) -> String {
+        var out = ""
+        for scalar in raw.lowercased().replacingOccurrences(of: "’", with: "'").unicodeScalars {
+            let v = scalar.value
+            out.unicodeScalars.append((v >= 97 && v <= 122) || (v >= 48 && v <= 57) || v == 39 ? scalar : " ")
+        }
+        return out.split(separator: " ").joined(separator: " ")
     }
-    /// High tier: Approve stays disabled until the typed text equals the confirmation text (surrounding whitespace ignored, case and everything else exact).
-    static func typedConfirmationMatches(_ row: [String: Any], typed: String) -> Bool {
-        guard row["requiresTypedConfirmation"] as? Bool == true else { return true }
-        return typed.trimmingCharacters(in: .whitespacesAndNewlines) == (row["confirmationText"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    /// "yes", "no" or nil. Empty or too long decides nothing; phrases match whole words; negation wins.
+    func decide(_ raw: String) -> String? {
+        let text = Self.normalize(raw)
+        if text.isEmpty || text.split(separator: " ").count > maxWords { return nil }
+        let padded = " \(text) "
+        if no.contains(where: { padded.contains(" \($0) ") }) { return "no" }
+        if yes.contains(where: { padded.contains(" \($0) ") }) { return "yes" }
+        return nil
+    }
+}
+/// Collects the user's own speech transcript for one turn and hands it over at a boundary (the model starts answering, calls a tool, or the
+/// turn ends). Only input transcription and typed messages go in; model output never does.
+@MainActor final class UserAnswer {
+    private var heard = ""
+    private let hear: @MainActor (String, String) async -> Void
+    init(_ hear: @escaping @MainActor (String, String) async -> Void) { self.hear = hear }
+    func speech(_ chunk: String) { heard += chunk }
+    /// The words so far, cleared at once so nothing is heard twice.
+    private func take() -> String? { let text = heard.trimmingCharacters(in: .whitespacesAndNewlines); heard = ""; return text.isEmpty ? nil : text }
+    func boundary() async { if let text = take() { await hear(text, "voice") } }
+    /// Same as `boundary()` without waiting, for the receive loop (audio keeps playing while a decision is sent).
+    func flush() { if let text = take() { Task { await hear(text, "voice") } } }
+    func typed(_ text: String) async { heard = ""; await hear(text, "typed") }
+    func reset() { heard = "" }
+}
+/// The review the assistant just asked about, and the one place a spoken or typed answer can decide it (web: NotionStore.asked / hearUser).
+/// Cleared when that review is decided anywhere (card, another device, expiry), on approve, cancel and stop.
+@MainActor final class NotionAnswerGate {
+    private(set) var asked: [String: Any]?
+    private let rules: () -> VoiceApproval
+    private let approve: @MainActor ([String: Any], String) async -> Void
+    private let cancel: @MainActor ([String: Any]) async -> Void
+    init(rules: @escaping () -> VoiceApproval, approve: @escaping @MainActor ([String: Any], String) async -> Void, cancel: @escaping @MainActor ([String: Any]) async -> Void) { self.rules = rules; self.approve = approve; self.cancel = cancel }
+    func ask(_ row: [String: Any]) { asked = row }
+    func clear() { asked = nil }
+    func clear(ifId id: String) { if asked?["id"] as? String == id { asked = nil } }
+    /// A decided (non-pending) action clears `asked` when it is that review.
+    func received(_ row: [String: Any]) { if row["status"] as? String != "pending", let id = row["id"] as? String { clear(ifId: id) } }
+    @discardableResult func hearUser(_ text: String, via: String, now: Date = Date()) async -> String? {
+        guard let row = asked else { return nil }
+        if ((row["expiresAt"] as? NSNumber)?.doubleValue ?? 0) * 1000 < now.timeIntervalSince1970 * 1000 { asked = nil; return nil }
+        let decision = rules().decide(text)
+        if decision == "yes" { asked = nil; await approve(row, via) } else if decision == "no" { asked = nil; await cancel(row) }
+        return decision
     }
 }

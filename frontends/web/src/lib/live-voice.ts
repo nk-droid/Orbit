@@ -1,3 +1,4 @@
+import { UserAnswer } from './voice-approval'
 import { type LiveSession, type FunctionResponse } from 'firebase/ai'
 import config from './firebase-config.json'
 import voice from '../../../../shared/config/voice.json'
@@ -108,6 +109,7 @@ export class LiveVoice {
         if (message.type === 'sessionResumptionUpdate') { if (message.resumable && message.newHandle) this.memory?.rememberHandle(message.newHandle); continue }
         if (message.type === 'toolCallCancellation') { message.functionIds.forEach(id => cancelled.add(id)); if (browserCallID && message.functionIds.includes(browserCallID)) this.cards?.cancelBrowser(); continue }
         if (message.type === 'toolCall') {
+          await this.answer.boundary()
           this.waiting = true; this.refresh()
           const responses: FunctionResponse[] = []
           const images: { mimeType: string; data: string }[] = []
@@ -147,7 +149,9 @@ export class LiveVoice {
           if (generation === this.generation) await live.sendFunctionResponses(responses)
         } else if (message.type === 'serverContent') {
           if (message.interrupted) { if (import.meta.env.DEV) console.debug('[Orbit audio] server interrupted the turn; microphone:', this.state.micOn); audio.interrupt(); this.cards?.cancelBrowser(); this.waiting = false; this.newReply = true }
-          if (message.inputTranscription?.text) { this.waiting = true; this.newReply = true; this.conversation?.input(message.inputTranscription.text) }
+          if (message.inputTranscription?.text) { this.waiting = true; this.newReply = true; this.conversation?.input(message.inputTranscription.text); this.answer.speech(message.inputTranscription.text) }
+          // The user's own words for this turn are complete once the model starts answering or the turn ends.
+          if (message.outputTranscription?.text || message.turnComplete) void this.answer.boundary()
           if (message.outputTranscription?.text) {
             this.conversation?.output(message.outputTranscription.text)
             this.publish({ reply: ((this.newReply ? '' : this.state.reply) + message.outputTranscription.text).slice(-6000) }); this.newReply = false
@@ -186,6 +190,8 @@ export class LiveVoice {
       this.publish({ micOn: false, phase: this.session ? 'standby' : 'error', error: error instanceof DOMException && error.name === 'NotAllowedError' ? 'Microphone access is off. You can still type, or allow it in browser settings.' : error instanceof Error ? error.message : 'Could not start the microphone.' })
     }
   }
+  /** A pending Notion review the assistant asked about is decided by the user's own short yes or no (spec: notion-integration §7.5). */
+  private answer = new UserAnswer((text, via) => this.notion?.hearUser(text, via) ?? Promise.resolve(null))
   async sendText(text: string) {
     text = text.trim().slice(0, 2000)
     if (this.screen?.privateMode || !text || this.waiting || this.state.phase === 'connecting') return false
@@ -196,6 +202,7 @@ export class LiveVoice {
       this.cards?.cancelBrowser(); this.audio?.interrupt(); this.waiting = true; this.newReply = true
       this.publish({ phase: 'working', reply: '', error: null })
       this.conversation?.typed(text)
+      await this.answer.typed(text)
       await this.session.send(text, true); return true
     } catch (error) { if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'Could not send your message.', generation); return false }
   }
@@ -213,7 +220,7 @@ export class LiveVoice {
     await this.stop(true)
     try { await this.connect(); if (mic) await this.start() } catch { /* connect() already reported the failure */ }
   }
-  async stop(reconnecting = false) {
+  async stop(reconnecting = false) { this.answer.reset(); 
     this.cards?.cancelBrowser()
     if (!reconnecting) {
       // Memory: upload what's left and pause, so another device can continue and learning can run.

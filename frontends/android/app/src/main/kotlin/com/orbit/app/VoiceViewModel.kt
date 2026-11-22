@@ -41,6 +41,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     /** Notion: offered to the model only while an account is signed in (the runtime sets both). */
     var notionTool: (suspend (JSONObject) -> JSONObject)? = null
     var notionAvailable: () -> Boolean = { false }
+    /** The user's own yes or no after the assistant asked about a Notion review: (text, "voice" | "typed"). Set by the runtime. */
+    var notionHear: (suspend (String, String) -> Unit)? = null
+    private val answer = UserAnswer { text, via -> notionHear?.invoke(text, via) }
     /** GitHub: offered to the model only while an account is signed in (the runtime sets both). */
     var githubTool: (suspend (JSONObject) -> JSONObject)? = null
     var githubAvailable: () -> Boolean = { false }
@@ -214,6 +217,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                     lastProgressAt = SystemClock.elapsedRealtime()
                     when (event) {
                         is LiveServerToolCall -> {
+                            answer.boundary()
                             waiting = true; refresh()
                             val responses = mutableListOf<FunctionResponsePart>()
                             val images = mutableListOf<Pair<String, ByteArray>>()
@@ -257,7 +261,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                             if (event.interrupted) Log.d("OrbitVoice", "Server interrupted the turn; microphone=$micOn")
                             if (event.turnComplete) Log.d("OrbitVoice", "Turn complete: ${audio?.diagnostics}")
                             if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true }
-                            event.inputTranscription?.text?.let { onInputText(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            event.inputTranscription?.text?.let { onInputText(it); answer.speech(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            // The user's own words for this turn are complete once the model starts answering or the turn ends.
+                            if (!event.outputTranscription?.text.isNullOrEmpty() || event.turnComplete) answer.boundary()
                             event.outputTranscription?.text?.let { onOutputText(it); reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
                             event.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { if (it.mimeType.startsWith("audio/pcm")) audio?.play(it.inlineData) }
                             if (event.turnComplete) { audio?.finishTurn(); waiting = false; onTurnEnd() }
@@ -304,6 +310,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 if (current != generation || !isActive) return@launch
                 audio?.interrupt(); waiting = true; lastProgressAt = SystemClock.elapsedRealtime(); newReply = true; reply = ""; phase = "working"
                 onTypedText(text)
+                answer.typed(text)
                 withTimeout(10_000) { session?.send(text, true) }; Log.d("OrbitVoice", "Typed turn sent"); accepted()
             } catch (timeout: TimeoutCancellationException) { fail("Orbit’s connection timed out during $connectionStage. Type or tap Orbit to reconnect.", current) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -325,6 +332,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         if (mic && args != null) start(args.first, args.second, args.third)
     }
     fun stop(reconnecting: Boolean = false) {
+        answer.reset()
         if (!reconnecting) onSessionEnd()
         ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
         audio?.close(); audio = null

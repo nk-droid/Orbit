@@ -169,15 +169,17 @@ def test_the_model_tool_has_no_approval_path(notion):
     assert tool(client, operation="approve").status_code == 422
     assert tool(client, operation="call", toolName="notion-delete-pages", connectionId=row["id"], arguments={"page_ids": ["p-1"], "user_confirmed": True}).json()["detail"]["code"] == "backend_only_argument"
     assert tool(client, operation="intent", intent="comment", connectionId=row["id"], params={"pageId": "p", "text": "x"}, digest="a" * 64).status_code == 422
-def test_high_tier_needs_the_typed_title_and_sets_user_confirmed_itself(notion):
+def test_high_tier_is_asked_by_voice_and_sets_user_confirmed_itself(notion):
     client, fake, _ = notion
     row = connect(client, fake); fake.page("p-1", "Old spec")
     pending = intent(client, "trash", row["id"], pageIds=["p-1"]).json()["action"]
-    assert pending["tier"] == "high" and pending["requiresTypedConfirmation"] and pending["confirmationText"] == "Old spec"
-    wrong = client.post(f"/api/notion/actions/{pending['id']}/approve", json={"digest": pending["digest"], "typedConfirmation": "old spec"})
-    assert wrong.status_code == 409 and wrong.json()["detail"]["code"] == "typed_confirmation_required"
-    client.post(f"/api/notion/actions/{pending['id']}/approve", json={"digest": pending["digest"], "typedConfirmation": "Old spec"})
-    assert wait(client, pending["id"])["status"] == "succeeded" and fake.pages["p-1"]["in_trash"]
+    assert pending["tier"] == "high" and "requiresTypedConfirmation" not in pending and "confirmationText" not in pending
+    assert "“Old spec”" in pending["approvalPrompt"] and pending["approvalPrompt"].endswith("Should I go ahead? Say yes or no.")
+    assert client.post(f"/api/notion/actions/{pending['id']}/approve", json={"digest": pending["digest"], "via": "the model"}).status_code == 422
+    assert client.post(f"/api/notion/actions/{pending['id']}/approve", json={"digest": pending["digest"], "typedConfirmation": "Old spec"}).status_code == 422, "the typed field is gone"
+    client.post(f"/api/notion/actions/{pending['id']}/approve", json={"digest": pending["digest"], "via": "voice"})
+    done = wait(client, pending["id"])
+    assert done["status"] == "succeeded" and done["approvedVia"] == "voice" and fake.pages["p-1"]["in_trash"]
     sent = [args for name, args in fake.calls if name == "notion-delete-pages"]
     assert sent == [{"page_ids": ["p-1"], "user_confirmed": True}]
 def test_a_page_edited_after_review_blocks_approval(notion):
@@ -204,7 +206,7 @@ def test_bulk_writes_and_attendees_become_high(notion):
     row = connect(client, fake)
     pages = [{"properties": {"title": f"Row {i}"}} for i in range(11)]
     bulk = tool(client, operation="call", connectionId=row["id"], toolName="notion-create-pages", arguments={"pages": pages}).json()["action"]
-    assert bulk["tier"] == "high" and bulk["confirmationText"] == "11 pages"
+    assert bulk["tier"] == "high" and "Should I go ahead?" in bulk["approvalPrompt"]
     invite = tool(client, operation="call", connectionId=row["id"], toolName="notion-calendar-create-events", arguments={"events": [{"title": "Sync", "attendees": ["bob@other.example"]}]}).json()["action"]
     assert invite["tier"] == "high" and invite["preview"]["attendees"] == ["bob@other.example"]
 def test_read_only_connection_refuses_changes(notion):

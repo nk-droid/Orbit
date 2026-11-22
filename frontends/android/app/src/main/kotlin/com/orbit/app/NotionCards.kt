@@ -8,8 +8,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.serialization.json.*
 import java.time.Instant
@@ -87,12 +86,9 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
 @Composable
 fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit) {
     val id = text(row, "id") ?: ""
-    var typed by remember(id) { mutableStateOf("") }
     val preview = NotionModel.obj(row, "preview")
     val status = text(row, "status") ?: ""
     val tier = text(row, "tier") ?: ""
-    val prompt = L("typedPrompt").replace("{text}", text(row, "confirmationText") ?: "")
-    val ready = NotionModel.typedMatches(row, typed)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Notion · ${text(row, "label") ?: ""} · ${text(row, "workspace") ?: ""}", style = MaterialTheme.typography.labelSmall)
         Text(text(preview, "summary") ?: "", style = MaterialTheme.typography.titleSmall)
@@ -113,13 +109,15 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
         if (status == "pending") {
             val expires = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).format(Instant.ofEpochSecond(it.toLong()).atZone(ZoneId.systemDefault())) }
             Text(L("pendingNote") + (expires?.let { " Review expires $it." } ?: ""), style = MaterialTheme.typography.bodySmall)
-            if (NotionModel.flag(row, "requiresTypedConfirmation")) OutlinedTextField(value = typed, onValueChange = { typed = it }, label = { Text(prompt) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = prompt }, singleLine = true)
+            text(row, "approvalPrompt")?.takeIf { it.isNotEmpty() }?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
+            Text(L("voiceHint"), style = MaterialTheme.typography.labelSmall)
             Row {
-                Button(enabled = !store.busy && ready, onClick = { store.approve(row, typed) }) { Text(L("approve")) }
+                Button(enabled = !store.busy, onClick = { store.approve(row, "card") }) { Text(L("approve")) }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(enabled = !store.busy, onClick = { store.cancel(row) }) { Text(L("reject")) }
             }
         }
+        if (status != "pending") text(row, "approvedVia")?.let { via -> NotionModel.label("approvedVia", via)?.let { Text(it, style = MaterialTheme.typography.labelSmall) } }
         if (status == "unknown") {
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkNotion")) }

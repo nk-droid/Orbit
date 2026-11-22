@@ -447,3 +447,14 @@ Built on web, Android and macOS against the fake Notion server (`backend/tests/n
 - **URLs.** The backend also drops any card or target URL that isn't `https://www.notion.so` or `https://notion.so` (`gateway.safe_url`), in addition to the client check.
 - **Card wording.** All card labels live in `notion-intents.json` (`labels`), read by all three clients.
 - **Gap: setup (Requirement 7.4).** `configure_orbit` doesn't offer Notion yet. The account menu entry works on all three clients.
+
+## 15. Revision: approval by the user's own yes or no (22 Nov 2026)
+
+Replaces the typed-title confirmation for `high` (§7.1) and Requirement 5.2, and is the one exception to "a spoken or typed yes is never an approval" in `.kiro/steering/cross-platform-contracts.md`.
+
+- **Ask.** Every Notion review carries `approvalPrompt` (the summary, the target titles, the first warning, then "Should I go ahead? Say yes or no."). The tool result tells the assistant to ask it and stop.
+- **Hear.** The client remembers the review it just returned (`asked`). The user's next own answer decides it: the speech transcript of that turn (input transcription, complete when the model starts answering, calls a tool or ends the turn) or the next typed message. The model's output and tool arguments never reach the matcher.
+- **Match.** `notion-intents.json` `voiceApproval`: lowercase, strip punctuation, at most 6 words, whole-phrase match, a no wins over a yes, anything else decides nothing. Vectors: `shared/fixtures/voice-approval.json`, asserted on all three clients.
+- **Act.** A yes calls the existing approve route with `{digest, via: "voice" | "typed"}`; a no cancels. The card's Approve sends `via: "card"`. The backend records `approvedVia`, no longer accepts `typedConfirmation`, and still checks the digest, the connection revision, the schema hash and each page's last-edited time, and runs the action once.
+- **Scope.** Only the one review the assistant just asked about, only once, only while it's pending and unexpired. A review decided elsewhere (card, another device) clears it.
+- **Risk accepted.** A nearby voice saying "yes" right after the question would count. The card stays available; the docs say to use it in noisy places. GitHub keeps the typed `owner/name`.

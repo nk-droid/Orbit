@@ -75,19 +75,14 @@ struct NotionAccountsCardView: View {
         }
     }
 }
-@MainActor private final class NotionTypedState: ObservableObject { @Published var typed = "" }
 struct NotionReviewCardView: View {
     let row: [String: Any]
     @ObservedObject var store: NotionStore
     let stopVoice: () -> Void
-    @StateObject private var form = NotionTypedState()
     var body: some View {
         let preview = row["preview"] as? [String: Any] ?? [:]
         let status = row["status"] as? String ?? ""
         let tier = row["tier"] as? String ?? ""
-        let confirmation = row["confirmationText"] as? String ?? ""
-        let typedRequired = row["requiresTypedConfirmation"] as? Bool == true
-        let ready = NotionModel.typedConfirmationMatches(row, typed: form.typed)
         VStack(alignment: .leading, spacing: 10) {
             Text(NotionModel.reviewSource(row)).font(OrbitTypography.mono(9)).foregroundStyle(.secondary)
             HStack(spacing: 6) {
@@ -109,15 +104,14 @@ struct NotionReviewCardView: View {
             if row["intent"] as? String == "trash" { Text(L("restorable")).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
             if status == "pending" {
                 Text(L("pendingNote") + expiry).font(OrbitTypography.body(12))
-                if typedRequired {
-                    Text(notionModel?.typedPrompt(confirmation) ?? confirmation).font(OrbitTypography.body(12))
-                    TextField(notionModel?.typedPrompt(confirmation) ?? "", text: $form.typed).textFieldStyle(.roundedBorder).autocorrectionDisabled()
-                }
+                if let prompt = row["approvalPrompt"] as? String, !prompt.isEmpty { Text("“\(prompt)”").font(OrbitTypography.body(12)).italic().textSelection(.enabled) }
+                Text(L("voiceHint")).font(OrbitTypography.body(10)).foregroundStyle(.secondary)
                 HStack {
-                    Button(L("approve")) { store.approve(row, typed: form.typed) }.disabled(store.busy || !ready)
+                    Button(L("approve")) { store.approve(row, via: "card") }.disabled(store.busy)
                     Button(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
             }
+            if status != "pending", let via = row["approvedVia"] as? String, !via.isEmpty { Text(notionModel?.approvedViaLabel(via) ?? via).font(OrbitTypography.body(10)).foregroundStyle(.secondary) }
             if status == "unknown" {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(.red)
                 Button(L("checkNotion")) { store.check(row) }.controlSize(.small).disabled(store.busy)

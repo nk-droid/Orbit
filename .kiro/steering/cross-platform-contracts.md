@@ -15,7 +15,7 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 ## Approval behaviour
 
 - The model can only **prepare**. Approve, reject, grant, allow, confirm, save, choose and private values exist only as card controls and backend routes the model can't call. No tool has an approve-like operation or field.
-- A spoken or typed "yes" is never an approval.
+- A spoken or typed "yes" is never an approval, with one exception: a pending **Notion** review the assistant just asked about can be approved or rejected by the user's own short yes or no. The client matches it against the user's speech transcript or typed message only (never model output or tool arguments), with the shared rule in `notion-intents.json` `voiceApproval` and the vectors in `shared/fixtures/voice-approval.json`, and sends the approval itself (`via: voice | typed`). Every other integration still needs the card.
 - Approval requests carry the digest the card displayed. The backend checks it, runs the action once even if several devices approve together, and returns `review_changed` (or the feature's equivalent) when what was reviewed changed.
 - Card wording and buttons match across clients: same labels (for example Approve/Reject, Accept/Dismiss), same warnings, same order of information. Cards that need the user are never auto-closed or evicted.
 - Pending approvals are visible and actionable from every signed-in device of the account.

@@ -44,6 +44,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     var mapsTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var deviceTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var notionTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    /// The user's own words (speech transcript at a turn boundary, or a typed message) with "voice" or "typed"; the Notion store decides if it answers a pending review.
+    var userAnswer: (@MainActor (String, String) async -> Void)?
+    private lazy var answer = UserAnswer { [weak self] text, via in await self?.userAnswer?(text, via) }
     var githubTool: (@MainActor ([String: Any]) async -> [String: Any])?
     /// Memory: plan the connection (digest, replay, handle), the memory tool, and events the app records.
     var memoryPrepare: (@MainActor () async -> MemoryPlan)?
@@ -109,6 +112,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                         #if DEBUG
                         if ProcessInfo.processInfo.environment["ORBIT_DEBUG_TOOLS"] != nil { print("ORBIT_TOOL_BATCH \(request.functionCalls?.count ?? 0) call(s)") }
                         #endif
+                        await self.answer.boundary() // the user's words for this turn are complete once the model calls a tool
                         self.waiting = true; self.refresh()
                         var responses: [FunctionResponsePart] = []
                         var images: [(Data, String)] = []
@@ -165,7 +169,10 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                         if let text = content.inputAudioTranscription?.text {
                             if !self.waiting { self.newReply = true }
                             self.onInputText?(text); self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
+                            self.answer.speech(text) // only the user's own transcription feeds the yes/no matcher
                         }
+                        // The user's words are complete once the model starts answering or the turn ends.
+                        if content.outputAudioTranscription?.text != nil || content.isTurnComplete { self.answer.flush() }
                         if let text = content.outputAudioTranscription?.text {
                             self.onOutputText?(text); self.reply = String(((self.newReply ? "" : self.reply) + text).suffix(6000)); self.newReply = false
                         }
@@ -238,6 +245,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 guard current == generation, !Task.isCancelled, let live = session else { return }
                 ChromeActions.shared.cancelQueued(); audio?.interruptPlayback(); waiting = true; newReply = true; reply = ""; phase = "working"
                 onTypedText?(text)
+                await answer.typed(text)
                 await live.sendContent(text, turnComplete: true)
                 if current == generation { accepted?() }
             } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current); if current == generation { failed?() } }
@@ -257,6 +265,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     }
     func stop() { stop(reconnecting: false) }
     func stop(reconnecting: Bool) {
+        answer.reset()
         if !reconnecting { onSessionEnd?() }
         ChromeActions.shared.cancelQueued()
         generation += 1

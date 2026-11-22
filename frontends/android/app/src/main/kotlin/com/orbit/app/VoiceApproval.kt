@@ -1,0 +1,34 @@
+package com.orbit.app
+import kotlinx.serialization.json.*
+/**
+ * The user's own short yes or no to the assistant's approval question (spec: notion-integration §7.5), from their speech
+ * transcript or typed message only, never the model's words or tool output. Mirrors frontends/web/src/lib/voice-approval.ts;
+ * same rule on every client: shared/fixtures/voice-approval.json.
+ */
+object VoiceApproval {
+    private val rules: JsonObject = NotionModel.intents.getValue("voiceApproval").jsonObject
+    val maxWords: Int = rules.getValue("maxWords").jsonPrimitive.int
+    private val yes: List<String> = rules.getValue("yes").jsonArray.map { it.jsonPrimitive.content }
+    private val no: List<String> = rules.getValue("no").jsonArray.map { it.jsonPrimitive.content }
+    /** "yes", "no", or null when the text decides nothing. Negation wins. */
+    fun decide(raw: String?): String? {
+        if (raw == null) return null
+        val words = raw.lowercase().replace('’', '\'').replace(Regex("[^a-z0-9' ]"), " ").split(' ').filter { it.isNotEmpty() }
+        if (words.isEmpty() || words.size > maxWords) return null
+        val padded = " " + words.joinToString(" ") + " "
+        if (no.any { padded.contains(" $it ") }) return "no"
+        if (yes.any { padded.contains(" $it ") }) return "yes"
+        return null
+    }
+}
+/**
+ * Collects the user's own speech transcript for one turn and hands it over once the turn's words are complete (the model
+ * starts answering, calls a tool, or the turn ends). Only input transcription and typed messages go in; model output never does.
+ */
+class UserAnswer(private val hear: suspend (text: String, via: String) -> Unit) {
+    private var heard = ""
+    fun speech(chunk: String) { heard += chunk }
+    suspend fun boundary() { val text = heard.trim(); heard = ""; if (text.isNotEmpty()) runCatching { hear(text, "voice") } }
+    suspend fun typed(text: String) { heard = ""; runCatching { hear(text, "typed") } }
+    fun reset() { heard = "" }
+}

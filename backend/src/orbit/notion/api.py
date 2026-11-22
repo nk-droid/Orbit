@@ -23,7 +23,7 @@ class ReadOnly(Model): readOnly: bool
 class Disclosure(Model): version: str = Field(max_length=64)
 class Approval(Model):
     digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]+$")
-    typedConfirmation: str | None = Field(default=None, max_length=300)
+    via: Literal["card", "voice", "typed"] = "card"  # how the user said yes: the card button, or their own spoken or typed answer
 class ToolRequest(Model):
     operation: Literal["status", "connections", "intent", "tools", "call", "task"]
     connectionId: UUID | None = None
@@ -124,7 +124,7 @@ def actions(owner: Owner, response: Response):
 def get_action(identifier: UUID, owner: Owner, response: Response):
     _no_store(response); return {"status": "task", "action": gateway.reconcile(action(owner.uid, str(identifier)))}
 @router.post("/actions/{identifier}/approve")
-async def approve(identifier: UUID, body: Approval, owner: Owner): return await gateway.approve(owner.uid, str(identifier), body.digest, body.typedConfirmation)
+async def approve(identifier: UUID, body: Approval, owner: Owner): return await gateway.approve(owner.uid, str(identifier), body.digest, body.via)
 @router.post("/actions/{identifier}/cancel")
 def cancel(identifier: UUID, owner: Owner): return gateway.cancel(owner.uid, str(identifier))
 @router.post("/actions/{identifier}/check")

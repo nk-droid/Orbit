@@ -1,0 +1,106 @@
+{
+ "description": "Shared vectors for the voice/typed approval matcher (notion-intents.json voiceApproval). Every client asserts each one.",
+ "vectors": [
+  {
+   "text": "yes",
+   "expect": "yes"
+  },
+  {
+   "text": "Yes.",
+   "expect": "yes"
+  },
+  {
+   "text": "yeah go ahead",
+   "expect": "yes"
+  },
+  {
+   "text": "Okay, do it!",
+   "expect": "yes"
+  },
+  {
+   "text": "sure",
+   "expect": "yes"
+  },
+  {
+   "text": "please do",
+   "expect": "yes"
+  },
+  {
+   "text": "yes please",
+   "expect": "yes"
+  },
+  {
+   "text": "Approve",
+   "expect": "yes"
+  },
+  {
+   "text": "no",
+   "expect": "no"
+  },
+  {
+   "text": "No thanks.",
+   "expect": "no"
+  },
+  {
+   "text": "don't",
+   "expect": "no"
+  },
+  {
+   "text": "don't do it",
+   "expect": "no"
+  },
+  {
+   "text": "cancel that",
+   "expect": "no"
+  },
+  {
+   "text": "wait",
+   "expect": "no"
+  },
+  {
+   "text": "hold on a second",
+   "expect": "no"
+  },
+  {
+   "text": "nope",
+   "expect": "no"
+  },
+  {
+   "text": "never mind",
+   "expect": "no"
+  },
+  {
+   "text": "yes no",
+   "expect": "no"
+  },
+  {
+   "text": "maybe",
+   "expect": null
+  },
+  {
+   "text": "what does it change?",
+   "expect": null
+  },
+  {
+   "text": "yes but put it under projects instead please",
+   "expect": null
+  },
+  {
+   "text": "I said yesterday it was fine",
+   "expect": null
+  },
+  {
+   "text": "",
+   "expect": null
+  },
+  {
+   "text": "knowing it",
+   "expect": null
+  },
+  {
+   "text": "okay so what's next on my list",
+   "expect": null
+  }
+ ],
+ "rule": "Lowercase, turn \u2019 into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins); otherwise any yes phrase means yes; otherwise nothing."
+}

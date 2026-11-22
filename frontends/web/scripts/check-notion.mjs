@@ -15,6 +15,8 @@ const server = await createServer({ configFile: false, server: { middlewareMode:
   load(id) { if (id === '\0notion-auth') return 'export const accountAuth=globalThis.orbitNotionAuth' },
 }] })
 const contract = JSON.parse(await readFile('../../shared/fixtures/notion-contract.json'))
+// The fixture normalises timestamps to a fixed past time; live reviews expire 10 minutes after they're prepared.
+for (const row of contract.steps) for (const action of [row.response?.action, ...(row.response?.actions ?? [])]) if (action?.status === 'pending') action.expiresAt = Date.now() / 1000 + 600
 const toolConfig = JSON.parse(await readFile('../../shared/config/notion-tool.json'))
 const intentConfig = JSON.parse(await readFile('../../shared/config/notion-intents.json'))
 const step = name => { const row = contract.steps.find(entry => entry.name === name); assert.ok(row, `missing step ${name}`); return row }
@@ -73,36 +75,51 @@ try {
   const invalid = await notion.tool({ operation: 'intent', intent: 'search', paramsJson: JSON.stringify({ query: 'x', secret: 'y' }) })
   assert.equal(invalid.status, 'error'); assert.equal(invalid.code, 'invalid_params')
   // ---- writes are reviews: the model gets review_required, never a success ----
+  // ---- the shared yes/no matcher (shared/fixtures/voice-approval.json) ----
+  const { decideApproval } = await server.ssrLoadModule('/src/lib/voice-approval.ts')
+  const vectors = JSON.parse(await readFile('../../shared/fixtures/voice-approval.json')).vectors
+  for (const vector of vectors) assert.equal(decideApproval(vector.text), vector.expect, JSON.stringify(vector.text))
+  const { UserAnswer } = await server.ssrLoadModule('/src/lib/voice-approval.ts')
+  const heardCalls = [], answer = new UserAnswer(async (text, via) => { heardCalls.push([text, via]) })
+  answer.speech(' ye'); answer.speech('s'); await answer.boundary(); await answer.boundary()
+  assert.deepEqual(heardCalls, [['ye' + 's', 'voice']], 'a turn of speech is heard once, when it is complete')
+  answer.speech('no'); answer.reset(); await answer.boundary(); await answer.typed('ok')
+  assert.deepEqual(heardCalls.at(-1), ['ok', 'typed'], 'a stopped session forgets half-heard speech; typed text is heard as typed')
+  // ---- writes: the assistant asks, the user's own yes or no decides ----
   queue = ['comment review']
   const prepared = await notion.tool({ operation: 'intent', intent: 'comment', paramsJson: JSON.stringify({ pageId: 'x', text: 'Copy is final' }) })
-  assert.equal(prepared.status, 'review_required'); assert.match(prepared.message, /approves it there/)
+  assert.equal(prepared.status, 'review_required'); assert.match(prepared.approvalPrompt, /Should I go ahead\? Say yes or no\.$/); assert.match(prepared.message, /Ask the user the approvalPrompt/)
+  assert.ok(!('digest' in prepared), 'the model never sees the digest')
   const reviewCard = cards.snapshot().find(card => card.id === `notion:${prepared.taskId}`)
   assert.ok(reviewCard && cardNeedsAttention(reviewCard), 'a pending review needs the user and is never evicted or closed by the assistant')
-  const closed = cards.manage({ action: 'close', cardId: reviewCard.id })
-  assert.notEqual(closed.status, 'ok', 'the assistant cannot close a pending review')
+  assert.notEqual(cards.manage({ action: 'close', cardId: reviewCard.id }).status, 'ok', 'the assistant cannot close a pending review')
   await render(createElement(NotionReviewCard, { row: reviewCard.notion, store: notion, stopVoice: () => {} }))
   const text = container.textContent
-  assert.ok(text.indexOf('Notion · Work · Acme') < text.indexOf('Launch plan') && text.includes(L.approve) && text.includes(L.reject) && text.includes(L.pendingNote), 'review card order and labels')
+  assert.ok(text.indexOf('Notion · Work · Acme') < text.indexOf('Launch plan') && text.includes(L.approve) && text.includes(L.reject) && text.includes(L.voiceHint) && text.includes(reviewCard.notion.approvalPrompt), 'review card order, the question and the hint')
+  assert.equal(container.querySelector('input'), null, 'nothing to type on the card')
+  await act(async () => root.render(null))
+  let before = requests.length
+  assert.equal(await notion.hearUser('what does it change?', 'voice'), null); assert.equal(requests.length, before, 'a question decides nothing')
+  assert.equal(await notion.hearUser('yes but put it under projects instead please', 'voice'), null); assert.equal(requests.length, before, 'a long answer decides nothing')
   queue = ['approve comment']
-  await act(async () => { await notion.approve(reviewCard.notion) })
+  assert.equal(await notion.hearUser('Yes, go ahead.', 'typed'), 'yes')
   const approval = requests.at(-1)
-  assert.ok(approval.url.endsWith(`/notion/actions/${reviewCard.notion.id}/approve`) && approval.body.digest === reviewCard.notion.digest && !('typedConfirmation' in approval.body), 'approve sends the displayed digest')
-  // ---- high tier: Approve stays disabled until the exact title is typed ----
+  assert.ok(approval.url.endsWith(`/notion/actions/${reviewCard.notion.id}/approve`) && approval.body.digest === reviewCard.notion.digest && approval.body.via === 'typed', 'the typed yes approves with the displayed digest')
+  before = requests.length
+  assert.equal(await notion.hearUser('yes', 'voice'), null, 'an answer only decides the review the assistant just asked about, once'); assert.equal(requests.length, before)
+  // ---- high tier: asked by voice, no typing; a spoken yes approves ----
   queue = ['trash review']
   let trash; await act(async () => { trash = await notion.tool({ operation: 'intent', intent: 'trash', paramsJson: JSON.stringify({ pageIds: ['x'] }) }) })
-  const trashRow = cards.snapshot().find(card => card.id === `notion:${trash.taskId}`).notion
-  assert.equal(trashRow.confirmationText, 'Old spec')
-  await render(createElement(NotionReviewCard, { row: trashRow, store: notion, stopVoice: () => {} }))
-  const approveButton = () => [...container.querySelectorAll('button')].find(button => button.textContent === L.approve)
-  assert.equal(approveButton().disabled, true, 'Approve is disabled before typing')
-  const input = container.querySelector('.notion-typed input')
-  const type = async value => { await act(async () => { const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, 'value').set; setter.call(input, value); input.dispatchEvent(new dom.window.Event('input', { bubbles: true })) }) }
-  await type('old spec'); assert.equal(approveButton().disabled, true, 'the typed title must match exactly')
-  await type('Old spec'); assert.equal(approveButton().disabled, false)
-  queue = ['approve trash']
-  await act(async () => { approveButton().click(); await new Promise(resolve => setTimeout(resolve, 20)) })
-  await act(async () => root.render(null))
-  assert.equal(requests.at(-1).body.typedConfirmation, 'Old spec', 'the typed value goes to the backend, which checks it')
+  assert.match(trash.approvalPrompt, /“Old spec”/)
+  queue = ['approve trash by voice']
+  assert.equal(await notion.hearUser('yeah', 'voice'), 'yes')
+  assert.equal(requests.at(-1).body.via, 'voice'); assert.ok(!('typedConfirmation' in requests.at(-1).body))
+  // ---- a spoken no rejects ----
+  queue = ['stale review']
+  const stale = await notion.tool({ operation: 'intent', intent: 'comment', paramsJson: JSON.stringify({ pageId: 'x', text: 'Later' }) })
+  queue = ['comment done']  // any recorded action reply; the request itself is what's checked
+  assert.equal(await notion.hearUser("no, don't", 'voice'), 'no')
+  assert.ok(requests.at(-1).url.endsWith(`/notion/actions/${stale.taskId}/cancel`), 'a no rejects the review')
   // ---- refusals are surfaced, not retried ----
   for (const [name, args, code] of [['blocked tool', { operation: 'call', toolName: 'notion-create-file-upload', argumentsJson: '{}' }, 'unsupported_in_orbit'],
     ['backend-only field', { operation: 'call', toolName: 'notion-delete-pages', argumentsJson: JSON.stringify({ page_ids: ['x'], user_confirmed: true }) }, 'backend_only_argument'],
@@ -121,5 +138,5 @@ try {
   globalThis.orbitNotionAuth.currentUser = { uid: 'bob' }
   const late = await notion.tool({ operation: 'status' })
   assert.equal(late.status, 'error'); assert.match(late.error, /account changed/)
-  console.log(`ORBIT_NOTION_CHECK success: ${contract.steps.length} recorded backend steps replayed through the web store and cards (allowlist before network, read cards, review_required for writes, typed confirmation, digest-bound approve, refusals, safe URLs, account switch).`)
+  console.log(`ORBIT_NOTION_CHECK success: ${contract.steps.length} recorded backend steps replayed through the web store and cards (allowlist before network, read cards, review_required for writes, the user's own yes/no by voice or typing (shared vectors), digest-bound approve, refusals, safe URLs, account switch).`)
 } finally { await act(async () => root.unmount()); await server.close(); dom.window.close() }

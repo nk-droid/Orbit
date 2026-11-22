@@ -33,6 +33,10 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private var watcher: Task<Void, Never>?
     private var watched: Set<String> = []
     private var refreshing = false
+    /// The user's own yes or no after the assistant asked about a review decides it here; never a model tool (spec §7.5).
+    private lazy var gate = NotionAnswerGate(rules: { (try? NotionModel.bundled().voiceApproval) ?? VoiceApproval([:]) },
+                                             approve: { [weak self] row, via in await self?.decide(row, "approve", NotionModel.approvalBody(row, via: via)) },
+                                             cancel: { [weak self] row in await self?.decide(row, "cancel", [:]) })
     private let network = URLSession(configuration: .ephemeral, delegate: NotionNetworkDelegate(), delegateQueue: nil)
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
     var configured: Bool { status["configured"] as? Bool == true }
@@ -46,7 +50,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             }
         }
     }
-    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; authorizationURL = nil }
+    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; authorizationURL = nil; gate.clear() }
     private func current(_ stamp: Int) throws {
         guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw NotionModel.failure("The Orbit account changed. Open the task again after signing in.") }
         try Task.checkCancellation()
@@ -92,6 +96,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
             if row["status"] as? String == "executing" { watched.insert(id) } else { watched.remove(id) }
+            gate.received(row) // decided elsewhere (card, another device, expiry)
         }
         cards?.recordNotion(result, explicit: explicit)
     }
@@ -103,6 +108,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             var value = try await self.request("/tool", NotionModel.toolBody(request, selected: selected, operationId: UUID().uuidString.lowercased()))
             if value["connections"] != nil { status = value; value["selectedConnectionId"] = selected }
             receive(value)
+            if let pending = NotionModel.pendingReview(value) { gate.ask(pending) }
             return NotionModel.modelResult(value)
         } catch { return NotionModel.errorResult(error) }
     }
@@ -130,11 +136,18 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     func rename(_ id: String, label: String) { perform { self.status = try await self.request("/connections/\(id)/label", ["label": label]) } }
     func setReadOnly(_ id: String, _ readOnly: Bool) { perform { self.status = try await self.request("/connections/\(id)/read-only", ["readOnly": readOnly]) } }
     func checkConnection(_ id: String) { perform { _ = try await self.request("/connections/\(id)/check", [:]); await self.refresh() } }
-    /// Approve sends the digest the card displayed and, for high-tier actions, what the user typed.
-    func approve(_ row: [String: Any], typed: String? = nil) {
-        guard let id = row["id"] as? String else { return }
-        perform { self.receive(try await self.request("/actions/\(id)/approve", NotionModel.approvalBody(row, typed: typed))) }
+    /// Approve sends the displayed digest and how it was said (`card` from the button, `voice` or `typed` from the user's own answer).
+    func approve(_ row: [String: Any], via: String = "card") { gate.clear(ifId: row["id"] as? String ?? ""); Task { await decide(row, "approve", NotionModel.approvalBody(row, via: via)) } }
+    func cancel(_ row: [String: Any]) { gate.clear(ifId: row["id"] as? String ?? ""); Task { await decide(row, "cancel", [:]) } }
+    /// The user's own words after the assistant asked about a review (their speech transcript or typed message, never model output).
+    /// A short yes approves and a short no rejects that one review; anything else decides nothing and sends no request.
+    @discardableResult func hearUser(_ text: String, via: String) async -> String? { await gate.hearUser(text, via: via) }
+    var asked: [String: Any]? { gate.asked }
+    private func decide(_ row: [String: Any], _ action: String, _ body: [String: Any]) async {
+        guard let id = row["id"] as? String, !busy else { return }
+        busy = true; error = ""; let stamp = generation
+        defer { if stamp == generation { busy = false } }
+        do { try current(stamp); receive(try await request("/actions/\(id)/\(action)", body)) } catch { if stamp == generation { self.error = error.localizedDescription } }
     }
-    func cancel(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/actions/\(id)/cancel", [:])) } }
     func check(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/actions/\(id)/check", [:])) } }
 }

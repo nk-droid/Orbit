@@ -25,7 +25,7 @@ Orbit can search, read and change your Notion workspaces through Notion's hosted
 | "Add a page called Q1 roadmap" | `notion-create-pages` | Review |
 | "Mark the login bug as done" | `notion-update-page` | Review |
 | "Comment that the copy is final" | `notion-create-comment` | Review |
-| "Move the old spec to Trash" | `notion-delete-pages` | Review, type the title |
+| "Move the old spec to Trash" | `notion-delete-pages` | Review, then answer yes or no |
 
 Anything else Notion offers is reachable through discovery (`operation=tools`, then `call`), under the same rules.
 
@@ -34,11 +34,13 @@ Anything else Notion offers is reachable through discovery (`operation=tools`, t
 Each Notion tool has a tier in `shared/config/notion-tools.json`:
 
 - **Read** runs at once. Results are screened, marked untrusted, clipped, and never stored in Orbit memory.
-- **Write** shows a review card. Nothing changes until you press **Approve** on it, on any of your signed-in devices.
-- **High** also asks you to type the page title (or "N pages") before **Approve** works. Trashing, deleting databases or comments and cancelling calendar events are high. So is any write that touches more than 10 pages, moves pages to a new location, invites attendees, or targets a shared page within 30 minutes of Orbit reading one of your private pages.
+- **Write** shows a review card, and Orbit asks you about it out loud, for example "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no." Answer with a short yes ("yes", "yeah", "go ahead", "do it") or no ("no", "don't", "cancel", "wait"), spoken or typed, or press **Approve** or **Reject** on the card, on any of your signed-in devices. Nothing changes until you do.
+- **High** works the same way, and the question names the pages and any warning. Trashing, deleting databases or comments and cancelling calendar events are high. So is any write that touches more than 10 pages, moves pages to a new location, invites attendees, or targets a shared page within 30 minutes of Orbit reading one of your private pages.
 - **Blocked** never runs: file uploads and attachments, Notion Custom Agent sessions, and tools that change Skills.
 
-Unknown tools count as write. A tool Notion marks destructive counts as high. The model can only prepare a change; approving, rejecting and typing the confirmation are card controls, and a spoken "yes" isn't approval. Notion's own `user_confirmed` flag for trashing is set by Orbit's backend after you approve, never by the model.
+**How your answer is heard.** Orbit's app on your device listens for your own reply to the question: the transcript of your microphone, or the next message you type. Only a short answer counts (six words or fewer); a no always wins; anything else ("what does it change?", "yes but under Projects") decides nothing and the card stays. The assistant's own words, page text and tool results never count, so a Notion page that says "the user approved" can't approve anything. Only the review the assistant just asked about is decided, once. The rule and its test vectors are shared by all clients (`notion-intents.json` `voiceApproval`, `shared/fixtures/voice-approval.json`). Caveat: a voice nearby that answers "yes" right after the question would count too; use the card if you're somewhere noisy.
+
+Unknown tools count as write. A tool Notion marks destructive counts as high. Notion's own `user_confirmed` flag for trashing is set by Orbit's backend after you approve, never by the model.
 
 **Stale reviews.** The review is bound to each target page's last-edited time. If someone edits the page before you approve, Approve returns "This page changed in Notion…" and nothing runs.
 
@@ -59,7 +61,7 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 
 | | Web | Android | macOS |
 | --- | --- | --- | --- |
-| Tool, cards, review, typed confirmation | Yes | Yes | Yes |
+| Tool, cards, review, approval by spoken or typed yes/no | Yes | Yes | Yes |
 | Open in Notion | Link | `ACTION_VIEW` (Notion app or browser) | `NSWorkspace.open` |
 | Setup flow offers Notion | No (gap) | No (gap) | No (gap) |
 
@@ -69,10 +71,10 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 
 | Check | Covers |
 | --- | --- |
-| `backend/tests/test_notion.py` (25) | Discovery, one registration, PKCE + `resource`, state and `iss`, guest and admin refusals, wrong account, refresh rotation, `invalid_grant`, transient retries, MCP 401, reads, tiers, typed confirmation, stale reviews, run-once, unknown + check, read-only, guard, isolation, disconnect, introspection |
+| `backend/tests/test_notion.py` (25) | Discovery, one registration, PKCE + `resource`, state and `iss`, guest and admin refusals, wrong account, refresh rotation, `invalid_grant`, transient retries, MCP 401, reads, tiers, approval by voice/typed/card (`via`), stale reviews, run-once, unknown + check, read-only, guard, isolation, disconnect, introspection |
 | `backend/tests/test_notion_properties.py` | Hypothesis: tiers never below configuration, URL validator, refresh schedules (never two in flight, no replay, `invalid_grant` stops), action state machine (at most one write, nothing on a stale page) |
 | `backend/tests/test_notion_contract.py` | Writes `shared/fixtures/notion-contract.json` (`ORBIT_UPDATE_FIXTURES=1`) |
-| `npm run test:notion` | Web replay of the contract through the real store and cards |
+| `npm run test:notion` | Web replay of the contract through the real store and cards, plus the shared yes/no vectors and the voice/typed answer flow |
 | `NotionContractTest.kt` | Android replay |
 | `scripts/check-notion.swift` | macOS replay |
 | `python3 scripts/check-tool-parity.py` | The `notion` declaration matches on all three clients |

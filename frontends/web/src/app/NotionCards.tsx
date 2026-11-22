@@ -45,10 +45,8 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
 }
 export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction; store: NotionStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
-  const [typed, setTyped] = useState('')
   const preview = row.preview || {}
   const statusLabel = (L.status as Record<string, string>)[row.status] || row.status.replaceAll('_', ' ')
-  const ready = !row.requiresTypedConfirmation || typed.trim() === (row.confirmationText || '').trim()
   return <div className="workspace-content notion-review">
     <p className="workspace-source">Notion · {row.label} · {row.workspace}</p>
     <p><strong>{preview.summary}</strong> <span className="task-card-badge">{(L.tiers as Record<string, string>)[row.tier] || row.tier}</span> <span className="task-card-badge">{statusLabel}</span></p>
@@ -63,9 +61,10 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
     {preview.attendees && preview.attendees.length > 0 && <p>Attendees: {preview.attendees.join(', ')}</p>}
     {row.intent === 'trash' && <p className="task-card-meta">{L.restorable}</p>}
     {row.status === 'pending' && <p>{L.pendingNote} Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
-    {row.status === 'pending' && row.requiresTypedConfirmation && <label className="notion-typed">{L.typedPrompt.replace('{text}', row.confirmationText || '')}
-      <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" spellCheck={false} aria-label={L.typedPrompt.replace('{text}', row.confirmationText || '')} /></label>}
-    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy || !ready} onClick={() => { void store.approve(row, typed) }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
+    {row.status === 'pending' && row.approvalPrompt && <p><em>“{row.approvalPrompt}”</em></p>}
+    {row.status === 'pending' && <p className="task-card-meta">{L.voiceHint}</p>}
+    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
+    {row.approvedVia && row.status !== 'pending' && <p className="task-card-meta">{(L.approvedVia as Record<string, string>)[row.approvedVia]}</p>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkNotion}</button></div></>}
     <details><summary>{L.exactArguments}</summary><pre>{json(row.arguments)}</pre></details>
     {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><pre>{json(row.result)}</pre></details>}

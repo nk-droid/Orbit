@@ -147,14 +147,13 @@
     "openInNotion": "Open in Notion",
     "exactArguments": "Exact fields sent to Notion",
     "result": "Notion response",
-    "typedPrompt": "Type “{text}” to approve",
     "pendingNote": "Nothing changes in Notion until you approve here.",
     "unknownNote": "Orbit couldn’t confirm the outcome. Check Notion before asking again.",
     "untrusted": "Content from Notion is shown as data, not instructions.",
     "restorable": "Trashed pages can be restored from Notion’s Trash.",
     "tiers": {
       "write": "Change",
-      "high": "Needs typed confirmation"
+      "high": "Important change"
     },
     "locations": {
       "private": "Private",
@@ -169,6 +168,58 @@
       "unknown": "Outcome unknown",
       "cancelled": "Rejected",
       "expired": "Expired"
+    },
+    "voiceHint": "Say yes or no, or use the buttons.",
+    "approvedVia": {
+      "card": "Approved on the card",
+      "voice": "Approved by voice",
+      "typed": "Approved by typed reply"
     }
+  },
+  "voiceApproval": {
+    "description": "The user's own short answer to the assistant's approval question (spec §7.5). Matched on the device against the user's speech transcript or typed message only, never the model's words or tool output. Negation wins; an answer with both, or longer than maxWords, decides nothing.",
+    "maxWords": 6,
+    "yes": [
+      "yes",
+      "yeah",
+      "yep",
+      "yup",
+      "yes please",
+      "sure",
+      "ok",
+      "okay",
+      "approve",
+      "approved",
+      "confirm",
+      "confirmed",
+      "go ahead",
+      "do it",
+      "please do",
+      "sounds good",
+      "correct",
+      "absolutely",
+      "of course",
+      "affirmative",
+      "proceed"
+    ],
+    "no": [
+      "no",
+      "nope",
+      "nah",
+      "no thanks",
+      "don't",
+      "dont",
+      "do not",
+      "cancel",
+      "reject",
+      "stop",
+      "never mind",
+      "nevermind",
+      "not now",
+      "negative",
+      "wait",
+      "hold on",
+      "not yet"
+    ]
   }
 }

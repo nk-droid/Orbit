@@ -144,8 +144,8 @@
      },
      "digest": "digest-1",
      "readOnly": true,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -231,8 +231,8 @@
      },
      "digest": "digest-2",
      "readOnly": true,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -310,8 +310,8 @@
      },
      "digest": "digest-3",
      "readOnly": true,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
      "status": "failed",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -375,8 +375,8 @@
      },
      "digest": "digest-4",
      "readOnly": true,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
      "status": "failed",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -465,6 +465,7 @@
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-4",
@@ -484,13 +485,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "confirmationText": null,
       "body": "Copy is final"
      },
      "digest": "digest-5",
      "readOnly": false,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -523,7 +523,8 @@
     "method": "POST",
     "path": "/api/notion/actions/id-13/approve",
     "body": {
-     "digest": "digest-5"
+     "digest": "digest-5",
+     "via": "typed"
     }
    },
    "status": 200,
@@ -543,6 +544,7 @@
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-4",
@@ -562,13 +564,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "confirmationText": null,
       "body": "Copy is final"
      },
      "digest": "digest-5",
      "readOnly": false,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": "typed",
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -600,6 +601,7 @@
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-4",
@@ -619,13 +621,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "confirmationText": null,
       "body": "Copy is final"
      },
      "digest": "digest-5",
      "readOnly": false,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": "typed",
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -684,6 +685,7 @@
      },
      "preview": {
       "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
+      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-14",
@@ -702,13 +704,12 @@
       ],
       "count": 1,
       "tier": "high",
-      "warnings": [],
-      "confirmationText": "Old spec"
+      "warnings": []
      },
      "digest": "digest-7",
      "readOnly": false,
-     "requiresTypedConfirmation": true,
-     "confirmationText": "Old spec",
+     "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -719,31 +720,13 @@
    }
   },
   {
-   "name": "trash needs the typed title",
+   "name": "approve trash by voice",
    "request": {
     "method": "POST",
     "path": "/api/notion/actions/id-16/approve",
     "body": {
      "digest": "digest-7",
-     "typedConfirmation": "old spec"
-    }
-   },
-   "status": 409,
-   "response": {
-    "detail": {
-     "code": "typed_confirmation_required",
-     "message": "Type “Old spec” exactly on the card to approve this."
-    }
-   }
-  },
-  {
-   "name": "approve trash",
-   "request": {
-    "method": "POST",
-    "path": "/api/notion/actions/id-16/approve",
-    "body": {
-     "digest": "digest-7",
-     "typedConfirmation": "Old spec"
+     "via": "voice"
     }
    },
    "status": 200,
@@ -764,6 +747,7 @@
      },
      "preview": {
       "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
+      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-14",
@@ -782,13 +766,12 @@
       ],
       "count": 1,
       "tier": "high",
-      "warnings": [],
-      "confirmationText": "Old spec"
+      "warnings": []
      },
      "digest": "digest-7",
      "readOnly": false,
-     "requiresTypedConfirmation": true,
-     "confirmationText": "Old spec",
+     "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
+     "approvedVia": "voice",
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -830,6 +813,7 @@
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
       "targets": [
        {
         "id": "id-4",
@@ -849,13 +833,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "confirmationText": null,
       "body": "Later"
      },
      "digest": "digest-8",
      "readOnly": false,
-     "requiresTypedConfirmation": false,
-     "confirmationText": null,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -952,6 +935,7 @@
       },
       "preview": {
        "summary": "Add a comment to a Notion page.",
+       "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
        "targets": [
         {
          "id": "id-4",
@@ -971,13 +955,12 @@
        "count": 1,
        "tier": "write",
        "warnings": [],
-       "confirmationText": null,
        "body": "Later"
       },
       "digest": "digest-8",
       "readOnly": false,
-      "requiresTypedConfirmation": false,
-      "confirmationText": null,
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+      "approvedVia": null,
       "status": "pending",
       "createdAt": 1700000000.0,
       "updatedAt": 1700000000.0,

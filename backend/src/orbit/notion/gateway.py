@@ -83,11 +83,12 @@ def build_preview(tool, arguments, infos, tier, warnings, extra=None):
     properties = arguments.get("properties") if isinstance(arguments.get("properties"), dict) else None
     titles = [item["title"] for item in found if item.get("title")]
     affected = policy.count(arguments)
-    confirmation = None
-    if tier == "high":
-        confirmation = f"{affected} pages" if affected > 1 else titles[0] if titles else tool.name.removeprefix("notion-")
-    preview = {"summary": (extra or {}).get("summary") or f"Run Notion’s {tool.name.removeprefix('notion-').replace('-', ' ')} tool.",
-               "targets": found, "count": affected, "tier": tier, "warnings": warnings, "confirmationText": confirmation,
+    summary = (extra or {}).get("summary") or f"Run Notion’s {tool.name.removeprefix('notion-').replace('-', ' ')} tool."
+    named = f" ({', '.join(f'“{title}”' for title in titles[:3])}{' and more' if len(titles) > 3 else ''})" if titles else ""
+    # What the assistant asks aloud; the user's own yes or no (spoken or typed) is matched on their device (spec §7.5).
+    prompt = f"{summary.rstrip('.')}{named}.{' Note: ' + warnings[0].rstrip('.') + '.' if warnings else ''} Should I go ahead? Say yes or no."
+    preview = {"summary": summary, "approvalPrompt": prompt,
+               "targets": found, "count": affected, "tier": tier, "warnings": warnings,
                **({"body": _clip(body, POLICY["limits"]["reviewBody"])} if body else {}), **({"properties": properties} if properties else {}),
                **({"attendees": policy.attendees(arguments)} if tool.name in POLICY["calendarAttendeeTools"] else {})}
     if extra: preview.update({key: value for key, value in extra.items() if key != "summary"})
@@ -145,17 +146,15 @@ def reconcile(row):
         with database() as db: db.execute("UPDATE notion_actions SET status=?,updated_at=? WHERE uid=? AND id=? AND status=?", (status, now, row["uid"], row["id"], row["status"]))
         row = action(row["uid"], row["id"])
     return public_action(row)
-async def approve(uid, identifier, binding, typed=None):
+APPROVAL_SOURCES = ("card", "voice", "typed")
+async def approve(uid, identifier, binding, via="card"):
     row = action(uid, identifier)
     if row["digest"] != binding: raise NotionError("review_changed", "This review doesn’t match the saved action.", 409)
     if row["status"] != "pending" or row["expires_at"] < time.time(): return {"status": "task", "action": reconcile(row)}
     account = connection(uid, row["connection_id"])
     if account["revision"] != row["connection_revision"]: raise NotionError("connection_changed", "The Notion workspace connection changed. Prepare a new review.", 409)
     payload = unseal(row["payload"])
-    if row["tier"] == "high":
-        expected = (payload["preview"].get("confirmationText") or "").strip()
-        if not expected or (typed or "").strip() != expected:
-            raise NotionError("typed_confirmation_required", f"Type “{expected}” exactly on the card to approve this.", 409)
+    if via not in APPROVAL_SOURCES: raise NotionError("invalid_approval", "Approve on the card, or answer yes or no to Orbit's question.", 422)
     tool = await transport.get_tool(uid, account["id"], row["tool"], fresh=True)  # the approval-time schema check never trusts the cache
     if digest(tool.inputSchema) != row["schema_hash"]: transport.invalidate(uid, account["id"]); raise NotionError("tool_changed", "Notion changed this tool’s fields. Prepare a new review.", 409)
     for target, edited in payload.get("_binding", {}).items():
@@ -163,8 +162,8 @@ async def approve(uid, identifier, binding, typed=None):
         if (info or {}).get("lastEdited") != edited:
             raise NotionError("review_changed", "This page changed in Notion after the review was prepared. Nothing ran. Prepare a new review.", 409)
     with database() as db:
-        changed = db.execute("UPDATE notion_actions SET status='executing',process_id=?,started_at=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
-                             (PROCESS_ID, time.time(), time.time(), uid, identifier, time.time())).rowcount
+        changed = db.execute("UPDATE notion_actions SET status='executing',process_id=?,started_at=?,updated_at=?,payload=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
+                             (PROCESS_ID, time.time(), time.time(), seal({**payload, "approvedVia": via}), uid, identifier, time.time())).rowcount
     if changed: launch(uid, identifier)  # only the approval that won the update runs the action, even when several devices approve together
     return {"status": "task", "action": reconcile(action(uid, identifier))}
 def cancel(uid, identifier):

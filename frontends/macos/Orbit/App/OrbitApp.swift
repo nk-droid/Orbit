@@ -246,6 +246,7 @@ struct OrbitApp: App {
             notion.activate(account, cards: cards)
             github.activate(account, cards: cards)
             voice.notionTool = { [weak notion = notion] args in await notion?.tool(args) ?? ["status": "error", "error": "Notion is unavailable."] }
+            voice.userAnswer = { [weak notion = notion] text, via in await notion?.hearUser(text, via: via) }
             voice.githubTool = { [weak github = github] args in await github?.tool(args) ?? ["status": "error", "error": "GitHub is unavailable."] }
             browse.activate(account, cards: cards)
             voice.browseTool = { [weak browse = browse] args in await browse?.tool(args) ?? ["status": "error", "error": "The Orbit browser is unavailable."] }

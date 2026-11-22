@@ -33,12 +33,35 @@ class NotionContractTest {
             { method, path, token, body ->
                 assertEquals("firebase-only", token)
                 sent.add(Sent(method, path, body?.let { Json.parseToJsonElement(it).jsonObject }))
-                val row = contract.step(queue.removeFirst()); NotionHttpResponse(row.getValue("status").jsonPrimitive.int, row.getValue("response").toString())
+                val row = contract.step(queue.removeFirst()); NotionHttpResponse(row.getValue("status").jsonPrimitive.int, contract.future(row.getValue("response")).toString())
             },
             object : NotionSession { override fun valid(owner: String) = valid && owner == "alice"; override suspend fun token(forceRefresh: Boolean) = "firebase-only" },
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), { "op-${++ids}" })
     }
+    /** The recording normalises expiresAt to the past; pending reviews get a live expiry, as check-notion.mjs does. */
+    private fun future(value: JsonElement): JsonElement {
+        if (value !is JsonObject) return value
+        fun fix(action: JsonElement): JsonElement = if (action is JsonObject && text(action, "status") == "pending") JsonObject(action + ("expiresAt" to JsonPrimitive(System.currentTimeMillis() / 1000.0 + 600))) else action
+        return JsonObject(value.mapValues { (key, item) -> when { key == "action" -> fix(item); key == "actions" && item is JsonArray -> JsonArray(item.map { fix(it) }); else -> item } })
+    }
     private fun rig() = Rig(this)
+    private val vectors = Json.parseToJsonElement(File(System.getProperty("orbit.voiceApproval")).readText()).jsonObject.getValue("vectors").jsonArray.map { it.jsonObject }
+    @Test fun theSharedVoiceApprovalVectorsDecideTheSameOnEveryClient() {
+        assertTrue(vectors.size >= 20)
+        for (vector in vectors) assertEquals(vector.toString(), (vector.getValue("expect") as? JsonPrimitive)?.contentOrNull, VoiceApproval.decide(vector.getValue("text").jsonPrimitive.content))
+        assertNull(VoiceApproval.decide(null))
+    }
+    @Test fun userAnswerHandsOverOnlyTheUsersOwnWordsAtABoundary() = runBlocking {
+        val heard = mutableListOf<Pair<String, String>>()
+        val answer = UserAnswer { text, via -> heard.add(text to via) }
+        answer.speech("yes "); answer.speech("go ahead"); assertTrue("nothing before a boundary", heard.isEmpty())
+        answer.boundary(); assertEquals(listOf("yes go ahead" to "voice"), heard)
+        answer.boundary(); assertEquals("a boundary with nothing heard hands over nothing", 1, heard.size)
+        answer.speech("never mind"); answer.reset(); answer.boundary(); assertEquals("reset drops what was heard", 1, heard.size)
+        answer.speech("stale words"); answer.typed("yes"); answer.boundary()
+        assertEquals("typed text is heard as typed and replaces earlier speech", listOf("yes go ahead" to "voice", "yes" to "typed"), heard)
+        val failing = UserAnswer { _, _ -> error("boom") }; failing.speech("yes"); failing.boundary(); failing.typed("yes")
+    }
 
     @Test fun theDeclarationFieldsAreExactlyTheSharedModelFields() {
         val shared = Json.parseToJsonElement(File(contractFile.parentFile.parentFile, "config/notion-tool.json").readText()).jsonObject
@@ -92,11 +115,12 @@ class NotionContractTest {
         assertEquals("read results never need the user", false, r.deck.deck.items.filter { it.id.startsWith("notion-card") }.any { it.attention })
     }
 
-    @Test fun writesAreReviewsApprovalIsDigestBoundAndTypedConfirmationIsHighTierOnly() = runBlocking {
+    @Test fun writesAreReviewsAndOnlyTheUsersOwnYesOrNoDecidesThem() = runBlocking {
         val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
         r.queue.add("comment review")
         val prepared = r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"pageId\":\"x\",\"text\":\"Copy is final\"}"}"""))
-        assertEquals("review_required", text(prepared, "status")); assertTrue(text(prepared, "message")!!.contains("approves it there"))
+        assertEquals("review_required", text(prepared, "status")); assertTrue(text(prepared, "message")!!.contains("Ask the user the approvalPrompt"))
+        assertTrue(text(prepared, "approvalPrompt")!!.endsWith("Say yes or no."))
         assertFalse("the model never sees the digest or the review", prepared.containsKey("action") || prepared.toString().contains("digest"))
         val id = "notion:" + text(prepared, "taskId")
         val review = r.deck.plans.first { it.id == id }
@@ -104,24 +128,39 @@ class NotionContractTest {
         assertTrue("a pending review needs the user", r.deck.deck.items.first { it.id == id }.attention)
         assertEquals("the assistant can't close a pending review", "needs_user", r.deck.deck.close(id, CloseBy.Model).result)
         assertEquals(1, r.deck.deck.items.count { it.id == id })
-        assertTrue(NotionModel.typedMatches(review.notion!!, ""))
-        r.queue.add("approve comment"); r.store.approve(review.notion!!).join()
+        for (key in listOf("voiceHint")) assertTrue(NotionModel.label(key).isNotBlank() && NotionModel.label(key) != key)
+        for (via in listOf("card", "voice", "typed")) assertTrue(NotionModel.label("approvedVia", via)!!.isNotBlank())
+        assertNull("the typed prompt label is gone", NotionModel.labels["typedPrompt"])
+        assertFalse("no typed confirmation on the action", review.notion!!.containsKey("requiresTypedConfirmation") || review.notion.containsKey("confirmationText"))
+        var before = r.sent.size
+        assertNull(r.store.hearUser("what does it change?", "voice")); assertEquals("a question decides nothing", before, r.sent.size)
+        assertNull(r.store.hearUser("yes but put it under projects instead please", "voice")); assertEquals("a long answer decides nothing", before, r.sent.size)
+        r.queue.add("approve comment")
+        assertEquals("yes", r.store.hearUser("Yes, go ahead.", "typed"))
         val approval = r.sent.last()
         assertEquals("/actions/${text(review.notion, "id")}/approve", approval.path)
-        assertEquals(text(review.notion, "digest"), text(approval.body, "digest")); assertFalse(approval.body!!.containsKey("typedConfirmation"))
-
+        assertEquals(text(review.notion, "digest"), text(approval.body, "digest")); assertEquals("typed", text(approval.body, "via")); assertFalse(approval.body!!.containsKey("typedConfirmation"))
+        before = r.sent.size
+        assertNull("an answer decides the asked review only once", r.store.hearUser("yes", "voice")); assertEquals(before, r.sent.size)
         r.queue.add("trash review")
         val trash = r.store.tool(obj("""{"operation":"intent","intent":"trash","paramsJson":"{\"pageIds\":[\"x\"]}"}"""))
         val row = r.deck.plans.first { it.id == "notion:" + text(trash, "taskId") }.notion!!
-        assertEquals("high", text(trash, "tier")); assertEquals("Old spec", text(row, "confirmationText"))
-        assertFalse(NotionModel.typedMatches(row, "")); assertFalse("the title must match exactly", NotionModel.typedMatches(row, "old spec")); assertTrue(NotionModel.typedMatches(row, "Old spec"))
-        r.queue.add("approve trash"); r.store.approve(row, "Old spec").join()
-        assertEquals("Old spec", text(r.sent.last().body, "typedConfirmation")); assertEquals(text(row, "digest"), text(r.sent.last().body, "digest"))
-        r.queue.add("trash needs the typed title"); r.store.approve(row, "old spec").join()
-        assertTrue("the backend refusal is shown on the card, not retried", r.store.error.isNotBlank() && r.sent.count { it.path.endsWith("/approve") } == 3)
+        assertEquals("high", text(trash, "tier")); assertTrue(text(trash, "approvalPrompt")!!.contains("“Old spec”"))
+        r.queue.add("approve trash by voice")
+        assertEquals("yes", r.store.hearUser("yeah", "voice"))
+        assertEquals("voice", text(r.sent.last().body, "via")); assertFalse(r.sent.last().body!!.containsKey("typedConfirmation")); assertEquals(text(row, "digest"), text(r.sent.last().body, "digest"))
+        r.queue.add("stale review")
+        val stale = r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"pageId\":\"x\",\"text\":\"Later\"}"}"""))
+        r.queue.add("comment done")
+        assertEquals("no", r.store.hearUser("no, don't", "voice"))
+        assertTrue("a no rejects the review", r.sent.last().path == "/actions/${text(stale, "taskId")}/cancel")
+        r.queue.add("page changed after review")
+        assertNull("nothing is asked now, so a yes decides nothing", r.store.hearUser("yes", "voice"))
+        val card = r.deck.plans.first { it.id == "notion:" + text(stale, "taskId") }.notion!!
+        r.queue.add("page changed after review"); r.store.approve(card).join()
+        assertEquals("card", text(r.sent.last().body, "via")); assertTrue("the backend refusal is shown on the card, not retried", r.store.error.isNotBlank())
         assertEquals(listOf("pending", "unknown"), CardTool.attentionRules["notion_review"])
     }
-
     @Test fun refusalsAreSurfacedWithTheirCodeAndNeverRetried() = runBlocking {
         val r = rig()
         for ((name, args, code) in listOf(

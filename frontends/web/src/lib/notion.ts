@@ -5,14 +5,15 @@ import notionTool from '../../../../shared/config/notion-tool.json'
 import notionIntents from '../../../../shared/config/notion-intents.json'
 import notionPolicy from '../../../../shared/config/notion-tools.json'
 import type { TaskCardStore } from './task-cards'
+import { decideApproval } from './voice-approval'
 
 /** Notion through Orbit's backend (spec: .kiro/specs/notion-integration). The model can only prepare; approval is a card control. */
 export interface NotionConnection { id: string; workspaceId: string; workspaceName: string; userName: string; userType: string; label: string; readOnly: boolean; status: string; revision: number }
 export interface NotionTarget { id: string; title: string | null; path?: string[] | string | null; location?: string; url?: string | null; lastEdited?: string | null }
-export interface NotionPreview { summary?: string; targets?: NotionTarget[]; count?: number; tier?: string; warnings?: string[]; confirmationText?: string | null; body?: string; properties?: Record<string, unknown>; attendees?: string[] }
+export interface NotionPreview { summary?: string; approvalPrompt?: string; targets?: NotionTarget[]; count?: number; tier?: string; warnings?: string[]; body?: string; properties?: Record<string, unknown>; attendees?: string[] }
 export interface NotionAction {
   id: string; connectionId: string; workspace: string; label: string; tool: string; intent: string | null; tier: 'read' | 'write' | 'high'
-  arguments: Record<string, unknown>; preview: NotionPreview; digest: string; readOnly: boolean; requiresTypedConfirmation: boolean; confirmationText: string | null
+  arguments: Record<string, unknown>; preview: NotionPreview; digest: string; readOnly: boolean; approvalPrompt?: string | null; approvedVia?: 'card' | 'voice' | 'typed' | null
   status: string; result?: any; createdAt: number; updatedAt: number; expiresAt: number
 }
 export interface NotionDisclosure { version: string; title: string; text: string; accept: string; accepted: boolean }
@@ -60,6 +61,8 @@ export class NotionStore {
   private generation = 0
   private refreshing = false
   private watched = new Set<string>()
+  /** The review the assistant just asked about. Only the user's next own answer can decide it (spec §7.5). */
+  private asked: NotionAction | null = null
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   constructor(private user: User, private cards: TaskCardStore, private fetcher: typeof fetch = (...args) => fetch(...args)) {}
@@ -80,7 +83,7 @@ export class NotionStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
-  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.emit({ authorizationUrl: '' }) }
+  stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.asked = null; this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
   async refresh(show = false) {
@@ -104,6 +107,7 @@ export class NotionStore {
   private receive(result: any, explicit = true) {
     const row: NotionAction | undefined = result?.action
     if (row) { if (active.has(row.status)) this.watched.add(row.id); else this.watched.delete(row.id) }
+    if (row && this.asked?.id === row.id && row.status !== 'pending') this.asked = null // decided elsewhere (card, another device, expiry)
     this.cards.recordNotion(result, explicit)
     return result
   }
@@ -118,7 +122,11 @@ export class NotionStore {
       this.receive(value)
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: NotionAction | undefined = value.action
-      if (action && !action.readOnly) return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary, message: action.status === 'pending' ? 'A review card is on screen. Nothing changes in Notion until the user approves it there.' : undefined }
+      if (action && !action.readOnly) {
+        if (action.status === 'pending') this.asked = action
+        return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary,
+          ...(action.status === 'pending' ? { approvalPrompt: action.approvalPrompt, message: 'Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.' } : {}) }
+      }
       return value
     } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: error instanceof Error ? error.message : 'Notion task failed. Check its status before retrying.' } }
   }
@@ -140,7 +148,19 @@ export class NotionStore {
   setReadOnly(id: string, readOnly: boolean) { return this.perform(async () => { this.emit({ status: await this.request('/connections/' + id + '/read-only', { readOnly }) }) }) }
   checkConnection(id: string) { return this.perform(async () => { await this.request('/connections/' + id + '/check', {}); await this.refresh() }) }
   /** Card controls only. Approve sends the digest the card displayed and, for high-tier actions, what the user typed. */
-  approve(row: NotionAction, typed?: string) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, ...(row.requiresTypedConfirmation ? { typedConfirmation: typed ?? '' } : {}) })) }) }
-  cancel(row: NotionAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', {})) }) }
+  approve(row: NotionAction, via: 'card' | 'voice' | 'typed' = 'card') { if (this.asked?.id === row.id) this.asked = null; return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via })) }) }
+  cancel(row: NotionAction) { if (this.asked?.id === row.id) this.asked = null; return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', {})) }) }
+  /**
+   * The user's own words after the assistant asked about a review: their speech transcript or typed message, never model
+   * output. A short yes approves and a short no rejects that one review; anything else decides nothing (the card stays).
+   */
+  async hearUser(text: string, via: 'voice' | 'typed'): Promise<'yes' | 'no' | null> {
+    const row = this.asked
+    if (!row || row.expiresAt * 1000 < Date.now()) { this.asked = null; return null }
+    const decision = decideApproval(text)
+    if (decision === 'yes') await this.approve(row, via)
+    else if (decision === 'no') await this.cancel(row)
+    return decision
+  }
   check(row: NotionAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/check', {})) }) }
 }

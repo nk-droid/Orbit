@@ -67,6 +67,6 @@ def public_action(row):
     return {"id": row["id"], "connectionId": row["connection_id"], "workspace": account["workspace_name"] if account else "Disconnected workspace",
             "label": account["label"] if account else "Disconnected workspace", "tool": row["tool"], "intent": row["intent"], "tier": row["tier"],
             "arguments": payload["arguments"], "preview": payload.get("preview", {}), "digest": row["digest"], "readOnly": row["tier"] == "read",
-            "requiresTypedConfirmation": row["tier"] == "high", "confirmationText": payload.get("preview", {}).get("confirmationText") if row["tier"] == "high" else None,
+            "approvalPrompt": payload.get("preview", {}).get("approvalPrompt"), "approvedVia": payload.get("approvedVia"),
             "status": row["status"], "createdAt": row["created_at"], "updatedAt": row["updated_at"], "expiresAt": row["expires_at"],
             "result": unseal(row["result"]) if row["result"] else None}

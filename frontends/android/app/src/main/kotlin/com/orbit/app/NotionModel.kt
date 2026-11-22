@@ -79,15 +79,13 @@ object NotionModel {
         return buildJsonObject {
             put("status", if (pending) "review_required" else text(action, "status") ?: "unknown")
             put("taskId", text(action, "id")); put("tier", text(action, "tier")); put("summary", text(obj(action, "preview"), "summary"))
-            if (pending) put("message", "A review card is on screen. Nothing changes in Notion until the user approves it there.")
+            if (pending) {
+                put("approvalPrompt", text(action, "approvalPrompt"))
+                put("message", "Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.")
+            }
         }
     }
-    /** Approve stays disabled until the exact text is typed (high tier only). */
-    fun typedMatches(row: JsonObject, typed: String): Boolean = !flag(row, "requiresTypedConfirmation") || typed.trim() == (text(row, "confirmationText") ?: "").trim()
     fun pathText(value: JsonElement?): String = when (value) { is JsonArray -> value.joinToString(" › ") { (it as? JsonPrimitive)?.contentOrNull ?: "" }; is JsonPrimitive -> value.contentOrNull ?: ""; else -> "" }
-    /** The body of POST /actions/{id}/approve: the digest the card displayed and, for high tier, what the user typed. */
-    fun approveBody(row: JsonObject, typed: String?): JsonObject = buildJsonObject {
-        put("digest", text(row, "digest") ?: "")
-        if (flag(row, "requiresTypedConfirmation")) put("typedConfirmation", typed ?: "")
-    }
+    /** The body of POST /actions/{id}/approve: the digest the card displayed and how the user answered ("card", "voice" or "typed"). */
+    fun approveBody(row: JsonObject, via: String): JsonObject = buildJsonObject { put("digest", text(row, "digest") ?: ""); put("via", via) }
 }

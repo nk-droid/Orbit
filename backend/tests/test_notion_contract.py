@@ -48,12 +48,11 @@ def test_notion_contract_fixture(notion):
     intent("invalid params", "search", {"query": "x", "secret": "y"}, 422, cid=cid)
     comment = intent("comment review", "comment", {"pageId": launch, "text": "Copy is final"}, cid=cid)["action"]
     rec("approve with a wrong digest", "POST", f"/api/notion/actions/{comment['id']}/approve", {"digest": "0" * 64}, 409)
-    rec("approve comment", "POST", f"/api/notion/actions/{comment['id']}/approve", {"digest": comment["digest"]}, 200)
+    rec("approve comment", "POST", f"/api/notion/actions/{comment['id']}/approve", {"digest": comment["digest"], "via": "typed"}, 200)
     wait(client, comment["id"])
     rec("comment done", "GET", f"/api/notion/actions/{comment['id']}", expect=200)
     trash = intent("trash review", "trash", {"pageIds": [old]}, cid=cid)["action"]
-    rec("trash needs the typed title", "POST", f"/api/notion/actions/{trash['id']}/approve", {"digest": trash["digest"], "typedConfirmation": "old spec"}, 409)
-    rec("approve trash", "POST", f"/api/notion/actions/{trash['id']}/approve", {"digest": trash["digest"], "typedConfirmation": "Old spec"}, 200)
+    rec("approve trash by voice", "POST", f"/api/notion/actions/{trash['id']}/approve", {"digest": trash["digest"], "via": "voice"}, 200)
     wait(client, trash["id"])
     stale = intent("stale review", "comment", {"pageId": launch, "text": "Later"}, cid=cid)["action"]
     fake.pages[launch]["page_last_edited_at"] = "2026-11-22T12:30:00Z"
@@ -72,7 +71,7 @@ def test_notion_contract_fixture(notion):
     text = normalise(json.dumps({"description": "Recorded by backend/tests/test_notion_contract.py from the real /api/notion routes against the fake Notion in tests/notion_fake.py (tool schemas from Notion's published reference, not a live recording).",
                                  "steps": steps}, indent=1, ensure_ascii=False)) + "\n"
     codes = {step["response"].get("detail", {}).get("code") for step in steps if isinstance(step["response"].get("detail"), dict)}
-    assert {"disclosure_required", "invalid_params", "review_changed", "typed_confirmation_required", "unsupported_in_orbit", "backend_only_argument", "read_only_connection", "account_selection_required"} <= codes, codes
+    assert {"disclosure_required", "invalid_params", "review_changed", "unsupported_in_orbit", "backend_only_argument", "read_only_connection", "account_selection_required"} <= codes, codes
     if os.getenv("ORBIT_UPDATE_FIXTURES") == "1": FIXTURE.write_text(text)
     assert FIXTURE.exists(), "Run once with ORBIT_UPDATE_FIXTURES=1."
     assert json.loads(FIXTURE.read_text()) == json.loads(text), "The responses changed. Review, then regenerate with ORBIT_UPDATE_FIXTURES=1."

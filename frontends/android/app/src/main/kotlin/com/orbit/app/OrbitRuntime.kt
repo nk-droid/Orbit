@@ -115,6 +115,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
         voice.notionAvailable = { notion != null }
+        voice.notionHear = { text, via -> notion?.hearUser(text, via) }
         voice.notionTool = { args -> notion?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use Notion.") }
         voice.githubAvailable = { github != null }
         voice.githubTool = { args -> github?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use GitHub.") }
