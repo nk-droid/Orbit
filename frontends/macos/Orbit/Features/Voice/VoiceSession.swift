@@ -44,6 +44,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     var mapsTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var deviceTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var notionTool: (@MainActor ([String: Any]) async -> [String: Any])?
+    var githubTool: (@MainActor ([String: Any]) async -> [String: Any])?
     /// Memory: plan the connection (digest, replay, handle), the memory tool, and events the app records.
     var memoryPrepare: (@MainActor () async -> MemoryPlan)?
     var memoryOn: (@MainActor () -> Bool)?
@@ -75,7 +76,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         var plan = await memoryPrepare?()
         try Task.checkCancellation()
         let remember = memoryOn?() == true && memoryTool != nil
-        let build = { [self] in try Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, notion: workspace != nil && notionTool != nil, browse: browseTool != nil, workflows: workflowTool != nil, tasks: taskTool != nil, maps: mapsTool != nil, devices: deviceTool != nil, memory: remember, memoryDigest: plan?.digest, setupContext: setupContext?()) }
+        let build = { [self] in try Self.makeModel(reminders: reminders != nil, cards: cards != nil, workspace: workspace != nil, notion: workspace != nil && notionTool != nil, github: workspace != nil && githubTool != nil, browse: browseTool != nil, workflows: workflowTool != nil, tasks: taskTool != nil, maps: mapsTool != nil, devices: deviceTool != nil, memory: remember, memoryDigest: plan?.digest, setupContext: setupContext?()) }
         let live: LiveSession
         if !remember { live = try await build().connect() }
         else {
@@ -129,6 +130,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                                 if current == self.generation, let reminders { cards?.recordReminder(args, output, reminders) }
                             } else if call.name == "google_workspace", let workspace { output = await workspace.tool(args) }
                             else if call.name == "notion", workspace != nil, let notionTool = self.notionTool { output = await notionTool(args) }
+                            else if call.name == "github", workspace != nil, let githubTool = self.githubTool { output = await githubTool(args) }
                             else if call.name == "browse_web", let browseTool = self.browseTool { output = await browseTool(args) }
                             else if call.name == "workflows", let workflowTool = self.workflowTool { output = await workflowTool(args) }
                             else if call.name == "manage_tasks", let taskTool = self.taskTool { output = await taskTool(args) }
@@ -278,7 +280,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         return config.playbackBufferMs
     }
     // Each call creates a fresh model, transferred exclusively to connect().
-    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, notion: Bool = false, browse: Bool = false, workflows: Bool = false, tasks: Bool = false, maps: Bool = false, devices: Bool = false, memory: Bool = false, memoryDigest: String? = nil, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
+    private static func makeModel(reminders: Bool = false, cards: Bool = false, workspace: Bool = false, notion: Bool = false, github: Bool = false, browse: Bool = false, workflows: Bool = false, tasks: Bool = false, maps: Bool = false, devices: Bool = false, memory: Bool = false, memoryDigest: String? = nil, setupContext: String? = nil) throws -> sending LiveGenerativeModel {
         try configureFirebase()
         guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json") else {
             throw SetupError.message("The voice configuration is missing. Rebuild Orbit using scripts/run-macos.sh.")
@@ -288,6 +290,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let presentation = cards ? try CardTool.load() : nil
         let google = workspace ? try WorkspaceTool.load() : nil
         let notionTools = notion ? try NotionTool.load() : nil
+        let githubTools = github ? try GitHubTool.load() : nil
         let browser = try BrowserTool.load()
         let screen = try ScreenTool.load()
         let setup = setupContext != nil ? try SetupDefinition.load() : nil
@@ -306,10 +309,11 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         if let recall { declarations.append(recall.declaration) }
         if let google { declarations.append(google.declaration) }
         if let notionTools { declarations.append(notionTools.declaration) }
+        if let githubTools { declarations.append(githubTools.declaration) }
         if let tool { declarations.append(tool.declaration) }
         if let presentation { declarations.append(presentation.declaration); declarations.append(presentation.manageDeclaration) }
         if let setup { declarations.append(setup.declaration) }
-        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (planner.map { "\n\($0.model.instruction)" } ?? "") + (remote.map { "\n\($0.model.instruction)" } ?? "") + (recall.map { "\n\($0.model.instruction)" + (memoryDigest.flatMap { $0.isEmpty ? nil : "\n" + $0 } ?? "") } ?? "") + (atlas.map { "\n\($0.model.mapsInstruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (notionTools.map { "\n\($0.model.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
+        let instruction = config.systemInstruction + "\n" + browser.instruction + "\n" + screen.instruction + (automation.map { "\n\($0.model.instruction)" } ?? "") + (saved.map { "\n\($0.model.instruction)" } ?? "") + (planner.map { "\n\($0.model.instruction)" } ?? "") + (remote.map { "\n\($0.model.instruction)" } ?? "") + (recall.map { "\n\($0.model.instruction)" + (memoryDigest.flatMap { $0.isEmpty ? nil : "\n" + $0 } ?? "") } ?? "") + (atlas.map { "\n\($0.model.mapsInstruction)" } ?? "") + (google.map { "\n\($0.instruction)" } ?? "") + (notionTools.map { "\n\($0.model.instruction)" } ?? "") + (githubTools.map { "\n\($0.model.instruction)" } ?? "") + (presentation.map { "\n\($0.instruction)\n\($0.manageCards.instruction)" } ?? "") + (tool.map { "\n\($0.instruction)\n\(DeviceTime.instruction())" } ?? "") + (setupContext.map { "\n" + $0 } ?? "")
         return FirebaseAI.firebaseAI(backend: .googleAI(), useLimitedUseAppCheckTokens: true).liveModel(
             modelName: config.model,
             generationConfig: LiveGenerationConfig(maxOutputTokens: config.maxOutputTokens, responseModalities: [.audio],

@@ -13,6 +13,7 @@ import { ReminderStore } from '../lib/reminders'
 import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
 import { NotionStore } from '../lib/notion'
+import { GitHubStore } from '../lib/github'
 import { BrowserSessionStore } from '../lib/browser-session'
 import { WorkflowStore } from '../lib/workflows'
 import { TaskStore } from '../lib/tasks'
@@ -48,6 +49,8 @@ function OrbitWorkspace({ user }: { user: User }) {
   useEffect(() => { workspace.start(); return () => workspace.stop() }, [workspace])
   const notion = useMemo(() => new NotionStore(user, cards), [user.uid])
   useEffect(() => { notion.start(); return () => notion.stop() }, [notion])
+  const github = useMemo(() => new GitHubStore(user, cards), [user.uid])
+  useEffect(() => { github.start(); return () => github.stop() }, [github])
   const browse = useMemo(() => new BrowserSessionStore(user, cards), [user.uid])
   useEffect(() => { browse.start(); void browse.refresh(); return () => browse.stop() }, [browse])
   const workflowDevice = useMemo(() => new BrowserActions(cards), [cards])
@@ -80,7 +83,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
   const memoryActions = { onContinue: (yes: boolean) => { void memory.choose(yes).then(plan => voice.applyReplay(plan)).catch(error => setNotice(error.message)) }, onReview: () => { setMemoryFilter('learned'); setPanel('settings') } }
-  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion)
+  const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
   const browser = useMemo(() => new BrowserActions(cards), [cards])
@@ -105,7 +108,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const timer = setInterval(() => setNow(new Date()), 30_000); return () => clearInterval(timer) }, [])
   const visible = shownCards.filter(card => !card.minimized)
-  const awaiting = visible.some(card => (card.workspace && ['pending', 'confirmation_required'].includes(card.workspace.status)) || (card.kind === 'notion_review' && card.status === 'pending'))
+  const awaiting = visible.some(card => (card.workspace && ['pending', 'confirmation_required'].includes(card.workspace.status)) || ((card.kind === 'notion_review' || card.kind === 'github_review') && card.status === 'pending'))
   const displayPhase = localMode ? screenState.phase === 'analyzing' ? 'working' : 'approval' : awaiting && ['idle', 'standby', 'listening'].includes(voice.phase) ? 'approval' : voice.phase
   const label = localMode ? 'Local screen mode' : displayPhase === 'approval' ? 'Awaiting review' : labels[voice.phase]
   const microphoneLabel = !voice.micOn ? 'Microphone off' : voice.phase === 'speaking' && !voice.allowVoiceInterruptions ? 'Listening after reply' : 'Microphone on'
@@ -140,7 +143,7 @@ function OrbitWorkspace({ user }: { user: User }) {
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
         onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
         onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
-      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
       <CardUndo store={cards} />
     </>}
@@ -156,6 +159,7 @@ function OrbitWorkspace({ user }: { user: User }) {
         <h3 className="orbit-menu-group">Open</h3>
         <button onClick={() => { void workspace.refresh(true) }}>Google accounts and tasks</button>
         <button onClick={() => { void notion.refresh(true) }}>Notion workspaces</button>
+        <button onClick={() => { void github.refresh(true) }}>GitHub accounts</button>
         <button onClick={() => { void workflows.refresh() }}>Saved workflows</button>
         <button onClick={() => { void browse.refresh(true) }}>Orbit browser</button>
         <button onClick={() => setPanel('conversation')}>Conversation</button>
@@ -192,7 +196,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           </div>
         </section>
         {localMode && <div className="orbit-local-panel"><ScreenAwarenessPanel store={screen} state={screenState} /></div>}
-        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       </div>
       </div>
       <CardUndo store={cards} />

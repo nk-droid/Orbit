@@ -1,4 +1,5 @@
 import type { NotionAction } from './notion'
+import type { GitHubAction } from './github'
 import { chartData, type OrbitChart } from './chart-data'
 import definition from '../../../../shared/config/card-tool.json'
 import type { WorkspaceAction } from './workspace'
@@ -11,10 +12,10 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory' | 'notion_accounts' | 'notion_list' | 'notion_page' | 'notion_review'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory' | 'notion_accounts' | 'notion_list' | 'notion_page' | 'notion_review' | 'github_accounts' | 'github_list' | 'github_item' | 'github_code' | 'github_review'
   workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
-  minimized?: boolean; workspace?: WorkspaceAction; notion?: NotionAction; status?: string; nextOffset?: number; includeHistory?: boolean
+  minimized?: boolean; workspace?: WorkspaceAction; notion?: NotionAction; github?: GitHubAction; status?: string; nextOffset?: number; includeHistory?: boolean
   chart?: OrbitChart
   browser?: BrowserCard
 }
@@ -167,6 +168,28 @@ export class TaskCardStore {
     }
   }
   private notionCards = 0
+  /** GitHub cards, projected only from authenticated /api/github responses; the model can't create these kinds (spec §9). */
+  recordGitHub(result: any, explicit = true) {
+    if (result?.connections) {
+      const id = 'github-accounts'
+      if (this.explicitGuard(id, explicit)) return
+      this.upsert({ id, kind: 'github_accounts', title: 'GitHub accounts', body: '', items: [], checked: [], reminderIds: [] }, explicit); return
+    }
+    const row: GitHubAction | undefined = result?.action
+    if (row && typeof row.id === 'string' && typeof row.digest === 'string' && !row.readOnly) {
+      const id = `github:${row.id}`
+      if (!explicit && this.deck.suppressed.has(id)) return
+      this.upsert({ id, kind: 'github_review', title: row.tier === 'high' ? 'GitHub change · confirm' : 'GitHub change', body: '', items: [], checked: [], reminderIds: [], status: row.status, github: row }, explicit)
+      return
+    }
+    const card = result?.card
+    if (explicit && card && ['github_list', 'github_item', 'github_code'].includes(card.kind)) {
+      const title = card.kind === 'github_list' ? (card.intent === 'inbox' ? 'GitHub · needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
+        : card.kind === 'github_code' ? String(card.title || 'GitHub file') : `${card.repo || 'GitHub'}${card.number ? ` #${card.number}` : ''}`
+      this.upsert({ id: `github-card:${++this.githubCards}`, kind: card.kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, account: row?.account } }, true)
+    }
+  }
+  private githubCards = 0
   /** Projected only from authenticated /api/browser state; the model can't create this kind. */
   recordBrowserSession(state: { session: { status: string; title: string } | null; actions: { status: string }[] }, explicit = false) {
     const id = 'browser-session'

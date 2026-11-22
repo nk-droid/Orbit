@@ -19,6 +19,7 @@ data class OrbitTaskCard(
     val workflowRef: String? = null, val taskRef: String? = null, val data: JsonObject? = null,
     val chromeSubmitted: Boolean = false,
     val notion: JsonObject? = null,
+    val github: JsonObject? = null,
 )
 
 /** Settings for card management, read from shared/config/card-tool.json. */
@@ -35,7 +36,7 @@ object CardTool {
 /** What the deck UI needs besides the cards: the maximized card, the pending undo and the last notice. */
 data class DeckNotice(val undoTitle: String? = null, val undoCount: Int = 0, val text: String = "")
 
-class TaskCardStore : NotionCards {
+class TaskCardStore : NotionCards, GitHubCards {
     var cards by mutableStateOf<List<OrbitTaskCard>>(emptyList()); private set
     var maximizedId by mutableStateOf<String?>(null); private set
     var notice by mutableStateOf(DeckNotice()); private set
@@ -155,6 +156,15 @@ class TaskCardStore : NotionCards {
         if (plan.kind == "notion_accounts" && guard(id, explicit)) return
         if (plan.kind == "notion_review" && !explicit && id in deck.suppressed) return
         upsert(OrbitTaskCard(id, plan.kind, plan.title, status = plan.status, notion = plan.notion, data = plan.data), explicit)
+    }
+    private var githubCards = 0
+    /** GitHub cards, projected only from authenticated /api/github responses; the model can't create these kinds (spec §9). Pending and unknown reviews need attention (card-tool.json). */
+    override fun recordGitHub(result: JsonObject, explicit: Boolean) {
+        val plan = GitHubModel.cardPlan(result, explicit) ?: return
+        val id = plan.id ?: "github-card:${++githubCards}"
+        if (plan.kind == "github_accounts" && guard(id, explicit)) return
+        if (plan.kind == "github_review" && !explicit && id in deck.suppressed) return
+        upsert(OrbitTaskCard(id, plan.kind, plan.title, status = plan.status, github = plan.github, data = plan.data), explicit)
     }
     /** Projected only from authenticated /api/browser state; show_task_card can't create this kind. */
     fun recordBrowserSession(title: String, status: String, explicit: Boolean = false) {

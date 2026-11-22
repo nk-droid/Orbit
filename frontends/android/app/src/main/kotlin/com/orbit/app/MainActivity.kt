@@ -214,7 +214,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             onSignOut = { if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
-            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion) }
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion, github = runtime.github) }
         }
         return
     }
@@ -241,6 +241,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             MenuGroup("Open")
                             DropdownMenuItem(text = { Text("Google accounts and tasks") }, onClick = { menu = false; workspace.showAccounts() })
                             DropdownMenuItem(text = { Text("Notion workspaces") }, onClick = { menu = false; runtime.notion?.showAccounts() })
+                            DropdownMenuItem(text = { Text("GitHub accounts") }, onClick = { menu = false; runtime.github?.showAccounts() })
                             DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
                             DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
                             DropdownMenuItem(text = { Text("Conversation") }, onClick = { menu = false; panel = "conversation" })
@@ -264,7 +265,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
                 androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
-                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, runtime.notion, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
+                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, runtime.notion, runtime.github, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
                     notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f))
                 CardUndo(cards)
                 TaskCardShelf(cards)
