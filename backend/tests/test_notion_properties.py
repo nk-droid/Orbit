@@ -75,6 +75,9 @@ def test_refresh_never_overlaps_never_replays_and_stops_on_invalid_grant(monkeyp
             if dead: assert codes == {"reconnect_required"} and fake.refresh_calls == before, "a dead connection is never refreshed again"
             if failure == "invalid_grant" and when == "expire" and not dead:
                 assert "reconnect_required" in codes and fake.refresh_calls - before == 1, "invalid_grant is never retried"
+            if "reconnect_required" in codes and not dead:
+                # The connection ended (a token still expired after an earlier transient failure can hit invalid_grant on any step).
+                assert fake.refresh_calls - before == 1, "invalid_grant is never retried"
                 dead = True
         assert fake.max_in_flight <= 1, "two refreshes ran at once"
         assert fake.replays == 0, "a rotated-away refresh token was sent"

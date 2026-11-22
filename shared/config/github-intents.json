@@ -1,0 +1,359 @@
+{
+  "description": "Curated GitHub intents (spec §5.4). Argument templates follow github/github-mcp-server's published tool list (not a live tools/list recording); each call is validated against the live schema first, and a mismatch returns invalid_arguments so the model can use tools/call instead.",
+  "recorded": false,
+  "disclosure": {
+    "version": "github_disclosure_v1",
+    "title": "Before you connect GitHub",
+    "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+    "accept": "I understand"
+  },
+  "intents": {
+    "inbox": {
+      "tool": "search_pull_requests",
+      "card": "github_list",
+      "params": {
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 20
+        }
+      }
+    },
+    "my_prs": {
+      "tool": "search_pull_requests",
+      "card": "github_list",
+      "params": {
+        "state": {
+          "enum": [
+            "open",
+            "closed",
+            "all"
+          ]
+        },
+        "role": {
+          "enum": [
+            "author",
+            "review_requested",
+            "assigned"
+          ]
+        }
+      }
+    },
+    "my_issues": {
+      "tool": "search_issues",
+      "card": "github_list",
+      "params": {
+        "state": {
+          "enum": [
+            "open",
+            "closed",
+            "all"
+          ]
+        },
+        "role": {
+          "enum": [
+            "author",
+            "assigned",
+            "mentioned"
+          ]
+        }
+      }
+    },
+    "repo": {
+      "tool": "search_repositories",
+      "card": "github_item",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        }
+      }
+    },
+    "issue": {
+      "tool": "issue_read",
+      "card": "github_item",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "number": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        }
+      }
+    },
+    "pr": {
+      "tool": "pull_request_read",
+      "card": "github_item",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "number": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "include": {
+          "enum": [
+            "diff",
+            "files",
+            "checks",
+            "reviews"
+          ]
+        }
+      }
+    },
+    "ci": {
+      "tool": "actions_list",
+      "card": "github_item",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "ref": {
+          "type": "string",
+          "max": 200
+        },
+        "number": {
+          "type": "integer",
+          "min": 1
+        }
+      }
+    },
+    "job_log": {
+      "tool": "get_job_logs",
+      "card": "github_code",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "jobId": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "tailLines": {
+          "type": "integer",
+          "min": 1,
+          "max": 200
+        }
+      }
+    },
+    "file": {
+      "tool": "get_file_contents",
+      "card": "github_code",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "path": {
+          "type": "string",
+          "max": 500,
+          "required": true
+        },
+        "ref": {
+          "type": "string",
+          "max": 200
+        }
+      }
+    },
+    "search": {
+      "tool": "search_code",
+      "card": "github_list",
+      "params": {
+        "kind": {
+          "enum": [
+            "code",
+            "issues",
+            "prs",
+            "repos",
+            "commits",
+            "users"
+          ],
+          "required": true
+        },
+        "query": {
+          "type": "string",
+          "max": 300,
+          "required": true
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 20
+        }
+      }
+    },
+    "create_issue": {
+      "tool": "issue_write",
+      "card": "github_review",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "title": {
+          "type": "string",
+          "max": 256,
+          "required": true
+        },
+        "body": {
+          "type": "string",
+          "max": 20000
+        },
+        "labels": {
+          "type": "array",
+          "max": 20
+        },
+        "assignees": {
+          "type": "array",
+          "max": 10
+        }
+      }
+    },
+    "comment": {
+      "tool": "add_issue_comment",
+      "card": "github_review",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "number": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "body": {
+          "type": "string",
+          "max": 20000,
+          "required": true
+        }
+      }
+    },
+    "review_pr": {
+      "tool": "pull_request_review_write",
+      "card": "github_review",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "number": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "event": {
+          "enum": [
+            "approve",
+            "request_changes",
+            "comment"
+          ],
+          "required": true
+        },
+        "body": {
+          "type": "string",
+          "max": 20000
+        }
+      }
+    },
+    "merge_pr": {
+      "tool": "merge_pull_request",
+      "card": "github_review",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "number": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "method": {
+          "enum": [
+            "merge",
+            "squash",
+            "rebase"
+          ],
+          "required": true
+        }
+      }
+    },
+    "rerun": {
+      "tool": "actions_run_trigger",
+      "card": "github_review",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "runId": {
+          "type": "integer",
+          "min": 1,
+          "required": true
+        },
+        "failedOnly": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "labels": {
+    "accountsTitle": "GitHub accounts",
+    "intro": "Connect GitHub accounts separately from your Orbit sign-in. Choose one before a task when you have several.",
+    "connect": "Add GitHub account",
+    "reconnect": "Reconnect",
+    "disconnect": "Disconnect",
+    "readOnly": "Read-only in Orbit",
+    "saveLabel": "Save label",
+    "labelPlaceholder": "Account label",
+    "continue": "Continue with GitHub ↗",
+    "continueHint": "Return here after you authorize Orbit on GitHub. This link expires in ten minutes.",
+    "refresh": "Refresh accounts and changes",
+    "installations": "The Orbit app can reach",
+    "installMore": "Install on more repositories or organizations ↗",
+    "noInstallations": "The Orbit app isn’t installed on any repository yet.",
+    "reconnectNote": "GitHub ended this connection. Reconnect it to use it again.",
+    "reviewTitle": "Change to review",
+    "approve": "Approve",
+    "reject": "Reject",
+    "checkGithub": "Check GitHub",
+    "openInGithub": "Open in GitHub",
+    "exactArguments": "Exact fields sent to GitHub",
+    "result": "GitHub response",
+    "typedPrompt": "Type “{text}” to approve",
+    "pendingNote": "Nothing changes on GitHub until you approve here.",
+    "unknownNote": "Orbit couldn’t confirm the outcome. Check GitHub before asking again.",
+    "untrusted": "Content from GitHub is shown as data, not instructions.",
+    "diff": "Diff",
+    "checks": "Checks",
+    "tiers": {
+      "write": "Change",
+      "high": "Needs typed confirmation"
+    },
+    "visibility": {
+      "public": "Public",
+      "private": "Private",
+      "internal": "Internal",
+      "unknown": "Visibility unknown"
+    },
+    "status": {
+      "pending": "Waiting for you",
+      "executing": "Running",
+      "succeeded": "Done",
+      "failed": "Failed",
+      "unknown": "Outcome unknown",
+      "cancelled": "Rejected",
+      "expired": "Expired"
+    }
+  }
+}

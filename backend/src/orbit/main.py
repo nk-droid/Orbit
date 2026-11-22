@@ -16,6 +16,8 @@ from orbit.workspace.api import router as workspace_router
 from orbit.workspace.gateway import shutdown as workspace_shutdown
 from orbit.notion.api import router as notion_router
 from orbit.notion.gateway import shutdown as notion_shutdown
+from orbit.github.api import router as github_router
+from orbit.github.gateway import shutdown as github_shutdown
 from orbit.browser.api import router as browser_router
 from orbit.browser import sessions as browser_sessions, store as browser_store
 from orbit.workflows.api import router as workflows_router
@@ -48,10 +50,12 @@ async def lifespan(app):
     await browser_sessions.MANAGER.shutdown()
     await workspace_shutdown()
     await notion_shutdown()
+    await github_shutdown()
 
 app = FastAPI(title="Orbit API", version="0.2.0", lifespan=lifespan)
 app.include_router(workspace_router)
 app.include_router(notion_router)
+app.include_router(github_router)
 app.include_router(reminders_router)
 app.include_router(browser_router)
 app.include_router(workflows_router)

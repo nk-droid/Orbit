@@ -216,6 +216,8 @@ ATTENTION_VECTORS = [
     {"kind": "task", "status": "in_progress", "expect": False}, {"kind": "task", "status": "completed", "expect": False},
     {"kind": "notion_review", "status": "pending", "expect": True}, {"kind": "notion_review", "status": "unknown", "expect": True},
     {"kind": "notion_review", "status": "succeeded", "expect": False}, {"kind": "notion_page", "status": "succeeded", "expect": False},
+    {"kind": "github_review", "status": "pending", "expect": True}, {"kind": "github_review", "status": "unknown", "expect": True},
+    {"kind": "github_review", "status": "succeeded", "expect": False}, {"kind": "github_item", "status": "succeeded", "expect": False},
 ]
 
 

@@ -1,0 +1,3444 @@
+{
+ "recorded": false,
+ "source": "github/github-mcp-server README tool list, parsed 2026-11-22; not a live tools/list recording",
+ "endpoint": "https://api.githubcopilot.com/mcp/",
+ "tools": [
+  {
+   "name": "actions_get",
+   "title": "Get details of GitHub Actions resources (workflows, workflow runs, jobs, and artifacts)",
+   "toolset": "Actions",
+   "methods": [
+    "get_workflow",
+    "get_workflow_run",
+    "get_workflow_job",
+    "download_workflow_run_artifact",
+    "get_workflow_run_usage",
+    "get_workflow_run_logs_url"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "resource_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "repo",
+     "resource_id"
+    ]
+   },
+   "schemaHash": "7a88094ce3b407ad4c45df753745e881415783c6d9b000900fa4d8a90a83a9ae"
+  },
+  {
+   "name": "actions_list",
+   "title": "List GitHub Actions workflows in a repository",
+   "toolset": "Actions",
+   "methods": [
+    "list_workflows",
+    "list_workflow_runs",
+    "list_workflow_jobs",
+    "list_workflow_run_artifacts"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "resource_id": {
+      "type": "string"
+     },
+     "workflow_jobs_filter": {
+      "type": "object"
+     },
+     "workflow_runs_filter": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "2e80434e98272cafd8d04a945dcf326be333accdf9ae206179207f749b258f1a"
+  },
+  {
+   "name": "actions_run_trigger",
+   "title": "Trigger GitHub Actions workflow actions",
+   "toolset": "Actions",
+   "methods": [
+    "run_workflow",
+    "rerun_workflow_run",
+    "rerun_failed_jobs",
+    "cancel_workflow_run",
+    "delete_workflow_run_logs"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "inputs": {
+      "type": "object"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "run_id": {
+      "type": "number"
+     },
+     "workflow_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "9430ce3d023a2ef2c31a710956d17a8b76d4be259e4a8a416eb6beda7737e0fe"
+  },
+  {
+   "name": "get_job_logs",
+   "title": "Get GitHub Actions workflow job logs",
+   "toolset": "Actions",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "failed_only": {
+      "type": "boolean"
+     },
+     "job_id": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "return_content": {
+      "type": "boolean"
+     },
+     "run_id": {
+      "type": "number"
+     },
+     "tail_lines": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "7c6666e414e5e50cf0a7d77a77032732cc9c3eedda1e4221d62d9ddcb5810473"
+  },
+  {
+   "name": "get_code_quality_finding",
+   "title": "Get code quality finding",
+   "toolset": "Code Quality",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "findingNumber": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "findingNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "3e6ec154bd63c0f093cca62ca3a490e4082620bf6baa2c9ddaedab76ab833c3e"
+  },
+  {
+   "name": "get_code_scanning_alert",
+   "title": "Get code scanning alert",
+   "toolset": "Code Security",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "79c89f25c2f5cf8b82ddd1e8d600ddce211d8788f3b79bb7ad1aaef6beeb886a"
+  },
+  {
+   "name": "list_code_scanning_alerts",
+   "title": "List code scanning alerts",
+   "toolset": "Code Security",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "severity": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "tool_name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "fb0f80d18f47862d0eaa772886ed286207d98265418014c1440e3a374313a5a1"
+  },
+  {
+   "name": "update_code_scanning_alert",
+   "title": "Update code scanning alert",
+   "toolset": "Code Security",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {},
+     "assignees": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "create_request": {
+      "type": "boolean"
+     },
+     "dismissed_comment": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "dismissed_reason": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "5d9b3b46d3be61634dc85a5fea6bdf1062176e81ca2c64ff12afcff2f3fdb94a"
+  },
+  {
+   "name": "get_me",
+   "title": "Get my user profile",
+   "toolset": "Context",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   },
+   "schemaHash": "c8a1ac469a826ea3547ac220c7bbfdcd6b58080d4ec596ff2a0149c5ccb9b699"
+  },
+  {
+   "name": "get_team_members",
+   "title": "Get team members",
+   "toolset": "Context",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "org": {
+      "type": "string"
+     },
+     "team_slug": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "org",
+     "team_slug"
+    ]
+   },
+   "schemaHash": "05aab8eec1a9fcbb7de109464e2ca959257539136637ecb45250371fc84d3237"
+  },
+  {
+   "name": "get_teams",
+   "title": "Get teams",
+   "toolset": "Context",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "user": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "36c9ec78a396655a2b3c49d37fdf8e4076e8586688bb6603a9fe3df532327fb8"
+  },
+  {
+   "name": "ui_get",
+   "title": "Get UI data",
+   "toolset": "Context",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner"
+    ]
+   },
+   "schemaHash": "522237e519e68f51ed72b02f6ecb6a94f733d99da4f12afa872f2c30f7025574"
+  },
+  {
+   "name": "assign_copilot_to_issue",
+   "title": "Assign Copilot to issue",
+   "toolset": "Copilot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "base_ref": {
+      "type": "string"
+     },
+     "custom_instructions": {
+      "type": "string"
+     },
+     "issue_number": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "issue_number",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "d868e18d3e24b8e1c920189a6b5c3e930205d0cc021d7358a93ee10876aaeb32"
+  },
+  {
+   "name": "request_copilot_review",
+   "title": "Request Copilot review",
+   "toolset": "Copilot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "d822d5a590f91aa41584e0b85011a26a4e88a6944cefef0c35ac2cdcfbf4e843"
+  },
+  {
+   "name": "assign_copilot_to_issue_with_intent",
+   "title": "Assign Copilot to issue with intent",
+   "toolset": "Copilot Issue Intents",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "base_ref": {
+      "type": "string"
+     },
+     "confidence": {
+      "type": "string"
+     },
+     "custom_instructions": {
+      "type": "string"
+     },
+     "is_suggestion": {
+      "type": "boolean"
+     },
+     "issue_number": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "rationale": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "confidence",
+     "is_suggestion",
+     "issue_number",
+     "owner",
+     "rationale",
+     "repo"
+    ]
+   },
+   "schemaHash": "ad0409ff60f69764bf8d152c1e9cad143de408638d8ae92733d421be270a2be5"
+  },
+  {
+   "name": "get_dependabot_alert",
+   "title": "Get dependabot alert",
+   "toolset": "Dependabot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "79c89f25c2f5cf8b82ddd1e8d600ddce211d8788f3b79bb7ad1aaef6beeb886a"
+  },
+  {
+   "name": "list_dependabot_alerts",
+   "title": "List dependabot alerts",
+   "toolset": "Dependabot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "severity": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "604aecab6eb8e7702bbe923865372016601b4c31d70c9e4af33f4cc0691ddfca"
+  },
+  {
+   "name": "update_dependabot_alert",
+   "title": "Update Dependabot alert",
+   "toolset": "Dependabot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {},
+     "assignees": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "dismissed_comment": {
+      "type": "string"
+     },
+     "dismissed_reason": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "6bbd586ea3ccef121dc014a33ba7787b51431e502bd7ccf1861d86c6e91df795"
+  },
+  {
+   "name": "discussion_comment_write",
+   "title": "Manage discussion comments",
+   "toolset": "Discussions",
+   "methods": [
+    "add",
+    "delete",
+    "mark_answer",
+    "reply",
+    "unmark_answer",
+    "update"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "commentNodeID": {
+      "type": "string"
+     },
+     "discussionNumber": {
+      "type": "number"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method"
+    ]
+   },
+   "schemaHash": "24961fa2fee8ced10986adc9f4061402621fa2bb150cf5a9d7cf82426cfd0c71"
+  },
+  {
+   "name": "get_discussion",
+   "title": "Get discussion",
+   "toolset": "Discussions",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "discussionNumber": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "discussionNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "541b1d607fe47ac74c66904b5a2655304d86fd3c6fd8e81bacb26e75191180f4"
+  },
+  {
+   "name": "get_discussion_comments",
+   "title": "Get discussion comments",
+   "toolset": "Discussions",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "discussionNumber": {
+      "type": "number"
+     },
+     "includeReplies": {
+      "type": "boolean"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "discussionNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "70d34a7b7855231758533006fd39ffe34329ebcd46d418e9e226ae50e7b91a30"
+  },
+  {
+   "name": "list_discussion_categories",
+   "title": "List discussion categories",
+   "toolset": "Discussions",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner"
+    ]
+   },
+   "schemaHash": "5367659c02436edac90168872eedea558e8436e9cf72abae4caaa56b63302d21"
+  },
+  {
+   "name": "list_discussions",
+   "title": "List discussions",
+   "toolset": "Discussions",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "category": {
+      "type": "string"
+     },
+     "direction": {
+      "type": "string"
+     },
+     "orderBy": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner"
+    ]
+   },
+   "schemaHash": "473240997e4273831fb2a387bb8f7de69e6a0bccc0856280eb5b13510b22d9d9"
+  },
+  {
+   "name": "create_gist",
+   "title": "Create Gist",
+   "toolset": "Gists",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "content": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "filename": {
+      "type": "string"
+     },
+     "public": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "content",
+     "filename"
+    ]
+   },
+   "schemaHash": "b5978546c1bafe4502281bf351f89ea46ce10a6ea76eea194457d00e8cd4de09"
+  },
+  {
+   "name": "get_gist",
+   "title": "Get Gist Content",
+   "toolset": "Gists",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "gist_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "gist_id"
+    ]
+   },
+   "schemaHash": "b139d492925a3be36e4f140838b9b05c055fc763b65ab23a2532cc0a40c94a27"
+  },
+  {
+   "name": "list_gists",
+   "title": "List Gists",
+   "toolset": "Gists",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "since": {
+      "type": "string"
+     },
+     "username": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "aa5fbfd2967a3cf0da22849309b29105bb606ffb0880cc40a67fa0e031494df0"
+  },
+  {
+   "name": "update_gist",
+   "title": "Update Gist",
+   "toolset": "Gists",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "content": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "filename": {
+      "type": "string"
+     },
+     "gist_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "content",
+     "filename",
+     "gist_id"
+    ]
+   },
+   "schemaHash": "28db5b369fc9d2eafe0f8a2e49f852bd3ed1ef225968abb458bd75b80ab1da3c"
+  },
+  {
+   "name": "get_repository_tree",
+   "title": "Get repository tree",
+   "toolset": "Git",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "path_filter": {
+      "type": "string"
+     },
+     "recursive": {
+      "type": "boolean"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "tree_sha": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "fae83c820686eebb351566d58ecab65cbbbe74ec5a2923c7eed0e4adc45746c5"
+  },
+  {
+   "name": "create_repository_ruleset",
+   "title": "Create repository ruleset",
+   "toolset": "Governance",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "bypass_actors": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "conditions": {
+      "type": "object"
+     },
+     "enforcement": {
+      "type": "string"
+     },
+     "enterprise": {
+      "type": "string"
+     },
+     "level": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "rules": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "target": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "enforcement",
+     "level",
+     "name",
+     "rules"
+    ]
+   },
+   "schemaHash": "f6c095dedfa0a0fb0b5c7ff3c9a45a6546ef650fbc44464dfac6177f96951175"
+  },
+  {
+   "name": "custom_properties_read",
+   "title": "Read custom properties",
+   "toolset": "Governance",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "enterprise": {
+      "type": "string"
+     },
+     "level": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "level"
+    ]
+   },
+   "schemaHash": "6cf6fcf388f694ad45cda7626f626de657eb780794f86cd928a03c205064863f"
+  },
+  {
+   "name": "custom_properties_write",
+   "title": "Set custom properties",
+   "toolset": "Governance",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "enterprise": {
+      "type": "string"
+     },
+     "level": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "properties": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "properties"
+    ]
+   },
+   "schemaHash": "c67c1f7d90776eceecd55ff7c57e89ddc1c4126a0b8ef702186246aae02c821a"
+  },
+  {
+   "name": "repository_ruleset_read",
+   "title": "Read repository rulesets",
+   "toolset": "Governance",
+   "methods": [
+    "get",
+    "list",
+    "get_rules_for_branch",
+    "list_rule_suites",
+    "get_rule_suite"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "actor_name": {
+      "type": "string"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "enterprise": {
+      "type": "string"
+     },
+     "evaluate_status": {
+      "type": "string"
+     },
+     "includes_parents": {
+      "type": "boolean"
+     },
+     "level": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "repository_name": {
+      "type": "string"
+     },
+     "rule_suite_id": {
+      "type": "number"
+     },
+     "rule_suite_result": {
+      "type": "string"
+     },
+     "ruleset_id": {
+      "type": "number"
+     },
+     "time_period": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "level",
+     "method"
+    ]
+   },
+   "schemaHash": "f1418ce27d3313a13bcc58fb221a6d607ec7f02d2a88a1536755acaad38ec1fe"
+  },
+  {
+   "name": "add_issue_comment",
+   "title": "Add comment to issue or pull request",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "comment_id": {},
+     "issue_number": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "reaction": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "issue_number",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "fb5c8e139a6fccae1e6f47037b54a5bfdf63b5537df326a47c980f0036198cde"
+  },
+  {
+   "name": "get_label",
+   "title": "Get a specific label from a repository",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "47442a1874b2096606e5f8b4e9f4cf10b3320d972a7cc3c081175286532d271d"
+  },
+  {
+   "name": "issue_read",
+   "title": "Get issue details",
+   "toolset": "Issues",
+   "methods": [
+    "get",
+    "get_comments",
+    "get_labels",
+    "get_parent",
+    "get_sub_issues"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "issue_number": {
+      "type": "number"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "issue_number",
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "d9fc76496c438b15d8513648d2c7eb95c9b934325cb26bf8431831adf46c6caa"
+  },
+  {
+   "name": "issue_write",
+   "title": "Create or update issue/pull request",
+   "toolset": "Issues",
+   "methods": [
+    "create",
+    "update"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "assignees": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "body": {
+      "type": "string"
+     },
+     "duplicate_of": {
+      "type": "number"
+     },
+     "issue_fields": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "issue_number": {
+      "type": "number"
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "method": {
+      "type": "string"
+     },
+     "milestone": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "parent_issue_number": {
+      "type": "number"
+     },
+     "parent_owner": {
+      "type": "string"
+     },
+     "parent_repo": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "state_reason": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "type": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "766eeecd678858a5888daa04975c107caa93754e9dd082a66b2c8ffac506c3ad"
+  },
+  {
+   "name": "list_issue_fields",
+   "title": "List issue fields",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner"
+    ]
+   },
+   "schemaHash": "5367659c02436edac90168872eedea558e8436e9cf72abae4caaa56b63302d21"
+  },
+  {
+   "name": "list_issue_types",
+   "title": "List available issue types",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner"
+    ]
+   },
+   "schemaHash": "5367659c02436edac90168872eedea558e8436e9cf72abae4caaa56b63302d21"
+  },
+  {
+   "name": "list_issues",
+   "title": "List issues",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "direction": {
+      "type": "string"
+     },
+     "field_filters": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "labels": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "orderBy": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "since": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "0b4c19658ebd6d225dd70b53c6b1ac4abadf4ffef92755dfc939673f5f78b7ed"
+  },
+  {
+   "name": "search_issues",
+   "title": "Search issues",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "order": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "10f2042f02cd76f4fbe713afa1b44c9a60b26ac9a9b09cfed58699eabf488a99"
+  },
+  {
+   "name": "sub_issue_write",
+   "title": "Change sub-issue",
+   "toolset": "Issues",
+   "methods": [
+    "add",
+    "remove",
+    "reprioritize"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after_id": {
+      "type": "number"
+     },
+     "before_id": {
+      "type": "number"
+     },
+     "issue_number": {
+      "type": "number"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "replace_parent": {
+      "type": "boolean"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sub_issue_id": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "issue_number",
+     "method",
+     "owner",
+     "repo",
+     "sub_issue_id"
+    ]
+   },
+   "schemaHash": "6a2bfad2f9a3afe49d445620cb9097e19f931351e446e38387ec2c9aafc776f8"
+  },
+  {
+   "name": "update_issue_comment",
+   "title": "Update issue comment",
+   "toolset": "Issues",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "comment_id": {},
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "body",
+     "comment_id",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "174ec3d94d3c41579cf9a24b993e6fb71d39b147acefbf4b1d8925c532c0f979"
+  },
+  {
+   "name": "label_write",
+   "title": "Write operations on repository labels",
+   "toolset": "Labels",
+   "methods": [
+    "create",
+    "delete",
+    "update"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "color": {
+      "type": "string"
+     },
+     "description": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "new_name": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "name",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "4eeaa3f7a49664b692fbc19f1175c700927b9f009c7593bf844a3a91859013cd"
+  },
+  {
+   "name": "list_label",
+   "title": "List labels from a repository",
+   "toolset": "Labels",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "085f40057603f02a5be8380772b23bf0cfdc2cbe0f5e78d2fad7baa9eb3f0117"
+  },
+  {
+   "name": "dismiss_notification",
+   "title": "Dismiss notification",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "state": {
+      "type": "string"
+     },
+     "threadID": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "state",
+     "threadID"
+    ]
+   },
+   "schemaHash": "3691805836fa80809496fa19e9cceb657ba49d8bbee182461baa0700f09be752"
+  },
+  {
+   "name": "get_notification_details",
+   "title": "Get notification details",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "notificationID": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "notificationID"
+    ]
+   },
+   "schemaHash": "1ed50249d8509ddac24da1fbce75b109e3c13b67d2425f8a14c185136592b095"
+  },
+  {
+   "name": "list_notifications",
+   "title": "List notifications",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "before": {
+      "type": "string"
+     },
+     "filter": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "since": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "94ffe4b65449d8d9c08ee2e916d8166d28c5577708a4822efada778bc7739bdf"
+  },
+  {
+   "name": "manage_notification_subscription",
+   "title": "Manage notification subscription",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "notificationID": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "notificationID"
+    ]
+   },
+   "schemaHash": "30271b3d25663d21ba763782fe308a604fc4064299c46d8e763aebaecc433480"
+  },
+  {
+   "name": "manage_repository_notification_subscription",
+   "title": "Manage repository notification subscription",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "action",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "b2c8dec4f9266446f89fb0fbc4d3f6a9c22170d8139de6db33ee83034a6b75ce"
+  },
+  {
+   "name": "mark_all_notifications_read",
+   "title": "Mark all notifications as read",
+   "toolset": "Notifications",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "lastReadAt": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "aabf9fe6a55d10db4068e7f4dfbe4d8d017597c84a03784701fbeebaed5d2145"
+  },
+  {
+   "name": "search_orgs",
+   "title": "Search organizations",
+   "toolset": "Organizations",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "order": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "95188578c633bff39ff5f2ad426fd10703fd86f85fd0b285f9c59639172df289"
+  },
+  {
+   "name": "projects_get",
+   "title": "Get details of GitHub Projects resources",
+   "toolset": "Projects",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "field_id": {
+      "type": "number"
+     },
+     "field_names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "item_id": {
+      "type": "number"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "owner_type": {
+      "type": "string"
+     },
+     "project_number": {
+      "type": "number"
+     },
+     "status_update_id": {
+      "type": "string"
+     },
+     "view_id": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method"
+    ]
+   },
+   "schemaHash": "28520789b74211a14cd8586ea0fdc24f144341d2d705b388fad33cd541b6a2c6"
+  },
+  {
+   "name": "projects_list",
+   "title": "List GitHub Projects resources",
+   "toolset": "Projects",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "before": {
+      "type": "string"
+     },
+     "field_names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "owner_type": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "project_number": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner"
+    ]
+   },
+   "schemaHash": "6b3519274c02e282487229bc436d4a109a4dd05cf21f0559ca8d22ac8a4c80e3"
+  },
+  {
+   "name": "projects_write",
+   "title": "Manage GitHub Projects",
+   "toolset": "Projects",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "field_name": {
+      "type": "string"
+     },
+     "filter": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "issue_number": {
+      "type": "number"
+     },
+     "item_id": {
+      "type": "number"
+     },
+     "item_owner": {
+      "type": "string"
+     },
+     "item_repo": {
+      "type": "string"
+     },
+     "item_type": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "iteration_duration": {
+      "type": "number"
+     },
+     "iterations": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "layout": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "owner_type": {
+      "type": "string"
+     },
+     "project_number": {
+      "type": "number"
+     },
+     "pull_request_number": {
+      "type": "number"
+     },
+     "start_date": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string"
+     },
+     "target_date": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "updated_field": {
+      "type": "object"
+     },
+     "view_id": {
+      "type": "string"
+     },
+     "visible_field_names": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "visible_fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "method",
+     "owner"
+    ]
+   },
+   "schemaHash": "44fef791088b6ae6d8e936e8fb0155f3d7002dec3f1160d799babc236f65b23e"
+  },
+  {
+   "name": "add_comment_to_pending_review",
+   "title": "Add review comment to the requester's latest pending pull request review",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "line": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "side": {
+      "type": "string"
+     },
+     "startLine": {
+      "type": "number"
+     },
+     "startSide": {
+      "type": "string"
+     },
+     "subjectType": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "body",
+     "owner",
+     "path",
+     "pullNumber",
+     "repo",
+     "subjectType"
+    ]
+   },
+   "schemaHash": "e8f619f175322d935c5208db3c728984ae32faa617f17beea71428e829559236"
+  },
+  {
+   "name": "add_reply_to_pull_request_comment",
+   "title": "Add reply to pull request comment",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "commentId": {
+      "type": "number"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "reaction": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "commentId",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "76e13fe25a975c19f5ab4633919ee396c2735ee3e6845fbf3e500d51840bbc21"
+  },
+  {
+   "name": "create_pull_request",
+   "title": "Open new pull request",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "base": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "draft": {
+      "type": "boolean"
+     },
+     "head": {
+      "type": "string"
+     },
+     "maintainer_can_modify": {
+      "type": "boolean"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "reviewers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "title": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "base",
+     "head",
+     "owner",
+     "repo",
+     "title"
+    ]
+   },
+   "schemaHash": "588ab21d75070b7630a22fc99eed6ef67a9c5ba30dba0ea9f8b4ea0375352c1a"
+  },
+  {
+   "name": "list_pull_requests",
+   "title": "List pull requests",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "base": {
+      "type": "string"
+     },
+     "direction": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "head": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "ebb2707a813d207d77080f41bd529cb41c7e6b14a8c66e690ddfa6de76668433"
+  },
+  {
+   "name": "merge_pull_request",
+   "title": "Merge pull request",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "commit_message": {
+      "type": "string"
+     },
+     "commit_title": {
+      "type": "string"
+     },
+     "expectedHeadSha": {
+      "type": "string"
+     },
+     "merge_method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "f7da1231a857ef5ecf5966860016006760f87e01684aaed9ed7dfcb8fd63f444"
+  },
+  {
+   "name": "pull_request_read",
+   "title": "Get details for a single pull request",
+   "toolset": "Pull Requests",
+   "methods": [
+    "get",
+    "get_check_runs",
+    "get_comments",
+    "get_commits",
+    "get_diff",
+    "get_files",
+    "get_review_comments",
+    "get_reviews",
+    "get_status"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "after": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "52c5beb640546a88cb56168598d6a99e7562e0b05cf4bade26ca6e7b2979c311"
+  },
+  {
+   "name": "pull_request_review_write",
+   "title": "Write operations (create, submit, delete) on pull request reviews",
+   "toolset": "Pull Requests",
+   "methods": [
+    "create",
+    "submit_pending",
+    "delete_pending",
+    "resolve_thread",
+    "unresolve_thread"
+   ],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "body": {
+      "type": "string"
+     },
+     "commitID": {
+      "type": "string"
+     },
+     "event": {
+      "type": "string"
+     },
+     "method": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "resolutionReason": {
+      "type": "string"
+     },
+     "threadId": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "method",
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "97153a52e7d0577fe535bb7f3c00b3ebb468726b8cac41f32420d584b83e92f2"
+  },
+  {
+   "name": "search_pull_requests",
+   "title": "Search pull requests",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "order": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "10f2042f02cd76f4fbe713afa1b44c9a60b26ac9a9b09cfed58699eabf488a99"
+  },
+  {
+   "name": "update_pull_request",
+   "title": "Edit pull request",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "base": {
+      "type": "string"
+     },
+     "body": {
+      "type": "string"
+     },
+     "draft": {
+      "type": "boolean"
+     },
+     "maintainer_can_modify": {
+      "type": "boolean"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "reviewers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "state": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "d98bd4ebf61f1e98d32c60226ba55e79dfba9062428e929fa21ce03d78fdc931"
+  },
+  {
+   "name": "update_pull_request_branch",
+   "title": "Update pull request branch",
+   "toolset": "Pull Requests",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "expectedHeadSha": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "pullNumber": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "pullNumber",
+     "repo"
+    ]
+   },
+   "schemaHash": "7c3e6dddc8ce31a5b91d7e046002e890f24e459f9a743b1ff86cc3ec4e6b61a0"
+  },
+  {
+   "name": "create_branch",
+   "title": "Create branch",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "branch": {
+      "type": "string"
+     },
+     "from_branch": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "40a403ee14fdc32c274478846ade74dbc1ff7ef3b10c27a9010a38dcd5e166a4"
+  },
+  {
+   "name": "create_or_update_file",
+   "title": "Create or update file",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "allow_symlink_write": {
+      "type": "boolean"
+     },
+     "branch": {
+      "type": "string"
+     },
+     "content": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sha": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "content",
+     "message",
+     "owner",
+     "path",
+     "repo"
+    ]
+   },
+   "schemaHash": "7384924f56f5aff5f0d500a07ba4a04bc16d716f1e555dc2e44d7441982add8c"
+  },
+  {
+   "name": "create_repository",
+   "title": "Create repository",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "autoInit": {
+      "type": "boolean"
+     },
+     "description": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "organization": {
+      "type": "string"
+     },
+     "private": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "name"
+    ]
+   },
+   "schemaHash": "8d10d3d8d8090cc8089393737290c237c1c54ddc15b0504e0a544a6990ac46d9"
+  },
+  {
+   "name": "delete_file",
+   "title": "Delete file",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "branch": {
+      "type": "string"
+     },
+     "message": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "message",
+     "owner",
+     "path",
+     "repo"
+    ]
+   },
+   "schemaHash": "b278fbd192ecb9d938d5e05b476b8616700399ec154a457029d7aaf9dbfc765d"
+  },
+  {
+   "name": "delete_repository",
+   "title": "Delete repository",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "b288c51cd9d26c0fea3b1bf9850b44f00a255f54cb5512059821ebfaa363161c"
+  },
+  {
+   "name": "fork_repository",
+   "title": "Fork repository",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "organization": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "42f9bac51c77d450b6984ee95c8ea0d8e18638b24d6241f612e859a8aff89461"
+  },
+  {
+   "name": "get_commit",
+   "title": "Get commit details",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "detail": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sha": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo",
+     "sha"
+    ]
+   },
+   "schemaHash": "71e9e0a9bdcceb2b75170adf7a926a22542a559e2e681fba9aaf779a59e75115"
+  },
+  {
+   "name": "get_file_contents",
+   "title": "Get file or directory contents",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "owner": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "ref": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sha": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "69c9aea7b8a1b2f0107edc08965bf1956b43d808e2d6300dd99e3f0226ac27bd"
+  },
+  {
+   "name": "get_latest_release",
+   "title": "Get latest release",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "b288c51cd9d26c0fea3b1bf9850b44f00a255f54cb5512059821ebfaa363161c"
+  },
+  {
+   "name": "get_release_by_tag",
+   "title": "Get a release by tag name",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "tag": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo",
+     "tag"
+    ]
+   },
+   "schemaHash": "a604b76519deb8023030b21a5138825e68c7bd49de2a7c4895c0afd4d4d29435"
+  },
+  {
+   "name": "get_tag",
+   "title": "Get tag details",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "tag": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo",
+     "tag"
+    ]
+   },
+   "schemaHash": "a604b76519deb8023030b21a5138825e68c7bd49de2a7c4895c0afd4d4d29435"
+  },
+  {
+   "name": "list_branches",
+   "title": "List branches",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "c88cf28b508c4660d645887ecc7adddfb0f8855e4f3b8353dcb08562d934382f"
+  },
+  {
+   "name": "list_commits",
+   "title": "List commits",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "author": {
+      "type": "string"
+     },
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "path": {
+      "type": "string"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sha": {
+      "type": "string"
+     },
+     "since": {
+      "type": "string"
+     },
+     "until": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "41b5f3743487e41386df3a42c727aa39f6ef38da9c3b1b7c5342bc261119312b"
+  },
+  {
+   "name": "list_releases",
+   "title": "List releases",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "3d6ecfaf18315cabbdcacdcf2f0033c1da9824351ffa162f3c731c4c3930aebd"
+  },
+  {
+   "name": "list_repository_collaborators",
+   "title": "List repository collaborators",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "affiliation": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "63d106b68ba911d712db360b445d5006235d4acfca479f1cd323f4ca5f64fa06"
+  },
+  {
+   "name": "list_tags",
+   "title": "List tags",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "c88cf28b508c4660d645887ecc7adddfb0f8855e4f3b8353dcb08562d934382f"
+  },
+  {
+   "name": "push_files",
+   "title": "Push files to repository",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "branch": {
+      "type": "string"
+     },
+     "files": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "message": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "branch",
+     "files",
+     "message",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "71f7092046f6546dfd42b76a8682cc2cb683088fd7cccea6afd76fddf15e08f1"
+  },
+  {
+   "name": "search_code",
+   "title": "Search code",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "fields": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "order": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "f565e44f5d3d3c7262d543b9e556fb5652d7281041386cc50a2f6db147cc2ea7"
+  },
+  {
+   "name": "search_commits",
+   "title": "Search commits",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "order": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "95188578c633bff39ff5f2ad426fd10703fd86f85fd0b285f9c59639172df289"
+  },
+  {
+   "name": "search_repositories",
+   "title": "Search repositories",
+   "toolset": "Repositories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "minimal_output": {
+      "type": "boolean"
+     },
+     "order": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "8fcd74db9d345299c3c530b320581063a2b8b9ecc519ec017bbe3a8b7ff2c9a2"
+  },
+  {
+   "name": "get_secret_scanning_alert",
+   "title": "Get secret scanning alert",
+   "toolset": "Secret Protection",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {
+      "type": "number"
+     },
+     "hide_secret": {
+      "type": "boolean"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "468c005103533b4216876c6a5747169caa5393715d41b96d35c0a2ae87b1d389"
+  },
+  {
+   "name": "list_secret_scanning_alerts",
+   "title": "List secret scanning alerts",
+   "toolset": "Secret Protection",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "hide_secret": {
+      "type": "boolean"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "resolution": {
+      "type": "string"
+     },
+     "secret_type": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "1d8b9a5943ccf9dba4aae119dd07f0a45383f343275b0f15069fcc4e25c3ffb5"
+  },
+  {
+   "name": "update_secret_scanning_alert",
+   "title": "Update secret scanning alert",
+   "toolset": "Secret Protection",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "alertNumber": {},
+     "assignee": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "resolution": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "resolution_comment": {
+      "type": [
+       "string",
+       "null"
+      ]
+     },
+     "state": {
+      "type": "string"
+     },
+     "validity": {
+      "type": [
+       "string",
+       "null"
+      ]
+     }
+    },
+    "required": [
+     "alertNumber",
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "0afe2cfaa0d102104eeecbd2200a8f64dd3a9389a7ea81eb00cb5699ee996612"
+  },
+  {
+   "name": "get_global_security_advisory",
+   "title": "Get a global security advisory",
+   "toolset": "Security Advisories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "ghsaId": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "ghsaId"
+    ]
+   },
+   "schemaHash": "12e4ce75e3c8625546246ff24c65b7f31036ebb05907c31b6cf804018c21d4a9"
+  },
+  {
+   "name": "list_global_security_advisories",
+   "title": "List global security advisories",
+   "toolset": "Security Advisories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "affects": {
+      "type": "string"
+     },
+     "cveId": {
+      "type": "string"
+     },
+     "cwes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "ecosystem": {
+      "type": "string"
+     },
+     "ghsaId": {
+      "type": "string"
+     },
+     "isWithdrawn": {
+      "type": "boolean"
+     },
+     "modified": {
+      "type": "string"
+     },
+     "published": {
+      "type": "string"
+     },
+     "severity": {
+      "type": "string"
+     },
+     "type": {
+      "type": "string"
+     },
+     "updated": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "5004c23300fa79de6d018addc45c90491b3d3e6b1516023e533189ab45147b36"
+  },
+  {
+   "name": "list_org_repository_security_advisories",
+   "title": "List org repository security advisories",
+   "toolset": "Security Advisories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "direction": {
+      "type": "string"
+     },
+     "org": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "org"
+    ]
+   },
+   "schemaHash": "d4624329b5ebb36d16760b795b70f7bdb372aface7f6ebadf1660ecab4003148"
+  },
+  {
+   "name": "list_repository_security_advisories",
+   "title": "List repository security advisories",
+   "toolset": "Security Advisories",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "direction": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "dab31cdbbca902808b28afa75b92a90d0232e5f81cdb948f5dd0ad829b76d61c"
+  },
+  {
+   "name": "list_starred_repositories",
+   "title": "List starred repositories",
+   "toolset": "Stargazers",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "direction": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "sort": {
+      "type": "string"
+     },
+     "username": {
+      "type": "string"
+     }
+    },
+    "required": []
+   },
+   "schemaHash": "2558692503428e2ffd9a6a25f5d73387f647d7f561bed24e7224b03cee04b9a5"
+  },
+  {
+   "name": "star_repository",
+   "title": "Star repository",
+   "toolset": "Stargazers",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "b288c51cd9d26c0fea3b1bf9850b44f00a255f54cb5512059821ebfaa363161c"
+  },
+  {
+   "name": "unstar_repository",
+   "title": "Unstar repository",
+   "toolset": "Stargazers",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo"
+    ]
+   },
+   "schemaHash": "b288c51cd9d26c0fea3b1bf9850b44f00a255f54cb5512059821ebfaa363161c"
+  },
+  {
+   "name": "search_users",
+   "title": "Search users",
+   "toolset": "Users",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "order": {
+      "type": "string"
+     },
+     "page": {
+      "type": "number"
+     },
+     "perPage": {
+      "type": "number"
+     },
+     "query": {
+      "type": "string"
+     },
+     "sort": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "95188578c633bff39ff5f2ad426fd10703fd86f85fd0b285f9c59639172df289"
+  },
+  {
+   "name": "create_pull_request_with_copilot",
+   "title": "Perform task with GitHub Copilot coding agent",
+   "toolset": "Copilot",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "repo": {
+      "type": "string"
+     },
+     "problem_statement": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "base_ref": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "repo",
+     "problem_statement",
+     "title"
+    ]
+   },
+   "schemaHash": "0daac931b9ef71a1d86db587c9762b2844abe36d1f81184552f094aef3ce705d"
+  },
+  {
+   "name": "get_copilot_space",
+   "title": "Get Copilot Space",
+   "toolset": "Copilot Spaces",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "owner": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "owner",
+     "name"
+    ]
+   },
+   "schemaHash": "30383d9249fc52f5ba6907884d14aa81ac626c88ff7c15a5b905071050296578"
+  },
+  {
+   "name": "list_copilot_spaces",
+   "title": "List Copilot Spaces",
+   "toolset": "Copilot Spaces",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "required": []
+   },
+   "schemaHash": "c8a1ac469a826ea3547ac220c7bbfdcd6b58080d4ec596ff2a0149c5ccb9b699"
+  },
+  {
+   "name": "github_support_docs_search",
+   "title": "Retrieve documentation relevant to answer GitHub product and support questions. Support topics include: GitHub Actions Workflows, Authentication, GitHub Support Inquiries, Pull Request Practices, Repository Maintenance, GitHub Pages, GitHub Packages, GitHub Discussions, Copilot Spaces",
+   "toolset": "GitHub Support Docs Search",
+   "methods": [],
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "query"
+    ]
+   },
+   "schemaHash": "1dc63095e8672403bbe40fa26719d175e695c0167f6daad6b9655f6506491f01"
+  }
+ ]
+}

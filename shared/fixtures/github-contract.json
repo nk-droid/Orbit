@@ -1,0 +1,1764 @@
+{
+ "description": "Recorded by backend/tests/test_github_contract.py from the real /api/github routes against the fake GitHub in tests/github_fake.py (tool schemas from github-mcp-server's published README, not a live recording).",
+ "steps": [
+  {
+   "name": "status before notice",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/status"
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "installUrl": "https://github.test/apps/orbit-test/installations/new",
+    "disclosure": {
+     "version": "github_disclosure_v1",
+     "title": "Before you connect GitHub",
+     "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+     "accept": "I understand",
+     "accepted": false
+    },
+    "connections": [],
+    "message": "Choose a GitHub account for the task."
+   }
+  },
+  {
+   "name": "connect needs the notice",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/connect",
+    "body": {}
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "disclosure_required",
+     "message": "Read and accept the GitHub content notice before connecting an account."
+    }
+   }
+  },
+  {
+   "name": "accept notice",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/disclosure",
+    "body": {
+     "version": "github_disclosure_v1"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "installUrl": "https://github.test/apps/orbit-test/installations/new",
+    "disclosure": {
+     "version": "github_disclosure_v1",
+     "title": "Before you connect GitHub",
+     "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [],
+    "message": "Choose a GitHub account for the task."
+   }
+  },
+  {
+   "name": "connect",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/connect",
+    "body": {
+     "label": "Personal"
+    }
+   },
+   "status": 200,
+   "response": {
+    "authorizationUrl": "https://github.test/login/oauth/authorize?client_id=app-client&redirect_uri=http%3A%2F%2Flocalhost%3A8000%2Fapi%2Fgithub%2Foauth%2Fcallback&state=normalised&code_challenge=normalised&code_challenge_method=S256&allow_signup=false",
+    "expiresIn": 600
+   }
+  },
+  {
+   "name": "status connected",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/status",
+    "params": {
+     "installations": "true"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "installUrl": "https://github.test/apps/orbit-test/installations/new",
+    "disclosure": {
+     "version": "github_disclosure_v1",
+     "title": "Before you connect GitHub",
+     "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "login": "ada",
+      "label": "Personal",
+      "readOnly": false,
+      "status": "connected",
+      "revision": 1,
+      "installations": [
+       {
+        "account": "ada",
+        "type": "User",
+        "repositorySelection": "selected"
+       }
+      ]
+     }
+    ],
+    "message": "Choose a GitHub account for the task."
+   }
+  },
+  {
+   "name": "inbox",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "inbox",
+     "connectionId": "id-1",
+     "params": {},
+     "operationId": "id-2"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-3",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "search_pull_requests",
+     "intent": "inbox",
+     "repo": null,
+     "tier": "read",
+     "arguments": {
+      "query": "is:open is:pr archived:false review-requested:@me"
+     },
+     "preview": {
+      "summary": "Read from GitHub (inbox).",
+      "tier": "read",
+      "repo": null
+     },
+     "digest": "digest-1",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"total_count\": 1, \"items\": [{\"number\": 4, \"title\": \"Speed up build\", \"state\": \"open\", \"updated_at\": \"2026-11-22T00:00:00Z\", \"html_url\": \"https://github.com/ada/site/pull/4\", \"pull_request\": {}, \"user\": {\"login\": \"bob\"}, \"repository_url\": \"https://api.github.com/repos/ada/site\"}]}"
+       }
+      ],
+      "structuredContent": {
+       "total_count": 1,
+       "items": [
+        {
+         "number": 4,
+         "title": "Speed up build",
+         "state": "open",
+         "updated_at": "2026-11-22T00:00:00Z",
+         "html_url": "https://github.com/ada/site/pull/4",
+         "pull_request": {},
+         "user": {
+          "login": "bob"
+         },
+         "repository_url": "https://api.github.com/repos/ada/site"
+        }
+       ]
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-3",
+     "id-4",
+     "id-5"
+    ],
+    "card": {
+     "kind": "github_list",
+     "intent": "inbox",
+     "items": [
+      {
+       "kind": "pr",
+       "repo": "ada/site",
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "author": "bob",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/pull/4"
+      },
+      {
+       "kind": "issue",
+       "repo": "ada/site",
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "author": "bob",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3"
+      },
+      {
+       "kind": "issue",
+       "repo": "ada/secret",
+       "number": 1,
+       "title": "Keys",
+       "state": "open",
+       "author": "bob",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/secret/issues/1"
+      }
+     ],
+     "untrustedData": true
+    },
+    "cardKind": "github_list"
+   }
+  },
+  {
+   "name": "pr with checks",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "pr",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 4
+     },
+     "operationId": "id-6"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-7",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "pull_request_read",
+     "intent": "pr",
+     "repo": "ada/site",
+     "tier": "read",
+     "arguments": {
+      "method": "get",
+      "owner": "ada",
+      "repo": "site",
+      "pullNumber": 4
+     },
+     "preview": {
+      "summary": "Read from GitHub (pr).",
+      "tier": "read",
+      "repo": "ada/site"
+     },
+     "digest": "digest-2",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"number\": 4, \"title\": \"Speed up build\", \"state\": \"open\", \"merged\": false, \"merged_at\": null, \"draft\": false, \"head\": {\"sha\": \"sha-4\", \"ref\": \"feature\"}, \"base\": {\"ref\": \"main\"}, \"mergeable\": true, \"mergeable_state\": \"clean\", \"updated_at\": \"2026-11-22T00:00:00Z\", \"html_url\": \"https://github.com/ada/site/pull/4\", \"user\": {\"login\": \"bob\"}, \"body\": \"PR body\", \"labels\": [{\"name\": \"bug\"}]}"
+       }
+      ],
+      "structuredContent": {
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "merged": false,
+       "merged_at": null,
+       "draft": false,
+       "head": {
+        "sha": "sha-4",
+        "ref": "feature"
+       },
+       "base": {
+        "ref": "main"
+       },
+       "mergeable": true,
+       "mergeable_state": "clean",
+       "updated_at": "2026-11-22T00:00:00Z",
+       "html_url": "https://github.com/ada/site/pull/4",
+       "user": {
+        "login": "bob"
+       },
+       "body": "PR body",
+       "labels": [
+        {
+         "name": "bug"
+        }
+       ]
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-7",
+     "id-8",
+     "id-9",
+     "id-10"
+    ],
+    "card": {
+     "kind": "github_item",
+     "itemKind": "pr",
+     "repo": "ada/site",
+     "number": 4,
+     "title": "Speed up build",
+     "state": "open",
+     "author": "bob",
+     "labels": [
+      "bug"
+     ],
+     "body": "PR body",
+     "url": "https://github.com/ada/site/pull/4",
+     "untrustedData": true,
+     "comments": [],
+     "base": "main",
+     "head": "feature",
+     "mergeable": true,
+     "mergeableState": "clean",
+     "draft": false,
+     "checks": {
+      "passing": 1,
+      "failing": 1,
+      "pending": 0
+     },
+     "reviews": [
+      {
+       "author": "cy",
+       "state": "APPROVED"
+      }
+     ]
+    },
+    "cardKind": "github_item"
+   }
+  },
+  {
+   "name": "file",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "file",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "path": "README.md"
+     },
+     "operationId": "id-11"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-12",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "get_file_contents",
+     "intent": "file",
+     "repo": "ada/site",
+     "tier": "read",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "path": "README.md"
+     },
+     "preview": {
+      "summary": "Read from GitHub (file).",
+      "tier": "read",
+      "repo": "ada/site"
+     },
+     "digest": "digest-3",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"type\": \"file\", \"encoding\": \"base64\", \"content\": \"IyBTaXRlCk9sZCBsaW5lCg==\", \"html_url\": \"https://github.com/ada/site/blob/main/README.md\"}"
+       }
+      ],
+      "structuredContent": {
+       "type": "file",
+       "encoding": "base64",
+       "content": "IyBTaXRlCk9sZCBsaW5lCg==",
+       "html_url": "https://github.com/ada/site/blob/main/README.md"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-12"
+    ],
+    "card": {
+     "kind": "github_code",
+     "codeKind": "file",
+     "repo": "ada/site",
+     "path": "README.md",
+     "ref": null,
+     "title": "README.md",
+     "text": "# Site\nOld line\n",
+     "truncated": false,
+     "url": "https://github.com/ada/site/blob/main/README.md",
+     "untrustedData": true
+    },
+    "cardKind": "github_code"
+   }
+  },
+  {
+   "name": "invalid params",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "not a repo",
+      "number": 1,
+      "body": "x"
+     },
+     "operationId": "id-13"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_params",
+     "message": "repo must be owner/name."
+    }
+   }
+  },
+  {
+   "name": "comment review",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 3,
+      "body": "Fixed in #4"
+     },
+     "operationId": "id-14"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-15",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Fixed in #4"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Fixed in #4"
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "approve with a wrong digest",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-15/approve",
+    "body": {
+     "digest": "digest-5"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "review_changed",
+     "message": "This review doesn’t match the saved action."
+    }
+   }
+  },
+  {
+   "name": "approve comment",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-15/approve",
+    "body": {
+     "digest": "digest-4"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-15",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Fixed in #4"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Fixed in #4"
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "comment done",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions/id-15"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-15",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Fixed in #4"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Fixed in #4"
+     },
+     "digest": "digest-4",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": 1, \"html_url\": \"https://github.com/ada/site/issues/3#c\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": 1,
+       "html_url": "https://github.com/ada/site/issues/3#c"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "merge review",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "merge_pr",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 4,
+      "method": "squash"
+     },
+     "operationId": "id-16"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-17",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "merge_pull_request",
+     "intent": "merge_pr",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "pullNumber": 4,
+      "merge_method": "squash"
+     },
+     "preview": {
+      "summary": "Merge pull request #4 in ada/site with squash.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Checks aren’t all passing: 1 failing, 0 pending."
+      ],
+      "confirmationText": "ada/site",
+      "pull": {
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "merged": false,
+       "draft": false,
+       "headSha": "sha-4",
+       "headRef": "feature",
+       "baseRef": "main",
+       "mergeable": true,
+       "mergeableState": "clean",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/pull/4",
+       "checks": {
+        "passing": 1,
+        "failing": 1,
+        "pending": 0
+       }
+      }
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "merge needs the typed repo",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-17/approve",
+    "body": {
+     "digest": "digest-6",
+     "typedConfirmation": "site"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "typed_confirmation_required",
+     "message": "Type “ada/site” exactly on the card to approve this."
+    }
+   }
+  },
+  {
+   "name": "stale merge review",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "merge_pr",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 4,
+      "method": "merge"
+     },
+     "operationId": "id-18"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-19",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "merge_pull_request",
+     "intent": "merge_pr",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "pullNumber": 4,
+      "merge_method": "merge"
+     },
+     "preview": {
+      "summary": "Merge pull request #4 in ada/site with merge.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Checks aren’t all passing: 1 failing, 0 pending."
+      ],
+      "confirmationText": "ada/site",
+      "pull": {
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "merged": false,
+       "draft": false,
+       "headSha": "sha-4",
+       "headRef": "feature",
+       "baseRef": "main",
+       "mergeable": true,
+       "mergeableState": "clean",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/pull/4",
+       "checks": {
+        "passing": 1,
+        "failing": 1,
+        "pending": 0
+       }
+      }
+     },
+     "digest": "digest-7",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "approve merge",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-17/approve",
+    "body": {
+     "digest": "digest-6",
+     "typedConfirmation": "ada/site"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-17",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "merge_pull_request",
+     "intent": "merge_pr",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "pullNumber": 4,
+      "merge_method": "squash"
+     },
+     "preview": {
+      "summary": "Merge pull request #4 in ada/site with squash.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Checks aren’t all passing: 1 failing, 0 pending."
+      ],
+      "confirmationText": "ada/site",
+      "pull": {
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "merged": false,
+       "draft": false,
+       "headSha": "sha-4",
+       "headRef": "feature",
+       "baseRef": "main",
+       "mergeable": true,
+       "mergeableState": "clean",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/pull/4",
+       "checks": {
+        "passing": 1,
+        "failing": 1,
+        "pending": 0
+       }
+      }
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "merge done",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions/id-17"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-17",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "merge_pull_request",
+     "intent": "merge_pr",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "pullNumber": 4,
+      "merge_method": "squash"
+     },
+     "preview": {
+      "summary": "Merge pull request #4 in ada/site with squash.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Checks aren’t all passing: 1 failing, 0 pending."
+      ],
+      "confirmationText": "ada/site",
+      "pull": {
+       "number": 4,
+       "title": "Speed up build",
+       "state": "open",
+       "merged": false,
+       "draft": false,
+       "headSha": "sha-4",
+       "headRef": "feature",
+       "baseRef": "main",
+       "mergeable": true,
+       "mergeableState": "clean",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/pull/4",
+       "checks": {
+        "passing": 1,
+        "failing": 1,
+        "pending": 0
+       }
+      }
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"merged\": true, \"sha\": \"merge-sha\"}"
+       }
+      ],
+      "structuredContent": {
+       "merged": true,
+       "sha": "merge-sha"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "head changed after review",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-19/approve",
+    "body": {
+     "digest": "digest-7",
+     "typedConfirmation": "ada/site"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "review_changed",
+     "message": "A new commit was pushed to this pull request after the review was prepared. Nothing ran. Prepare a new review."
+    }
+   }
+  },
+  {
+   "name": "push to default branch",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "call",
+     "connectionId": "id-1",
+     "toolName": "push_files",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "branch": "main",
+      "message": "docs",
+      "files": [
+       {
+        "path": "README.md",
+        "content": "# Site\nNew line\n"
+       }
+      ]
+     },
+     "operationId": "id-20"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-21",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "push_files",
+     "intent": null,
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "branch": "main",
+      "message": "docs",
+      "files": [
+       {
+        "path": "README.md",
+        "content": "# Site\nNew line\n"
+       }
+      ]
+     },
+     "preview": {
+      "summary": "Run GitHub’s push files in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This writes to the default branch (main).",
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": "ada/site",
+      "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "private read",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "issue",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/secret",
+      "number": 1
+     },
+     "operationId": "id-22"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-23",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_read",
+     "intent": "issue",
+     "repo": "ada/secret",
+     "tier": "read",
+     "arguments": {
+      "method": "get",
+      "owner": "ada",
+      "repo": "secret",
+      "issue_number": 1
+     },
+     "preview": {
+      "summary": "Read from GitHub (issue).",
+      "tier": "read",
+      "repo": "ada/secret"
+     },
+     "digest": "digest-9",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"number\": 1, \"title\": \"Keys\", \"state\": \"open\", \"updated_at\": \"2026-11-22T00:00:00Z\", \"html_url\": \"https://github.com/ada/secret/issues/1\", \"user\": {\"login\": \"bob\"}, \"body\": \"Body\", \"labels\": []}"
+       }
+      ],
+      "structuredContent": {
+       "number": 1,
+       "title": "Keys",
+       "state": "open",
+       "updated_at": "2026-11-22T00:00:00Z",
+       "html_url": "https://github.com/ada/secret/issues/1",
+       "user": {
+        "login": "bob"
+       },
+       "body": "Body",
+       "labels": []
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-23",
+     "id-24"
+    ],
+    "card": {
+     "kind": "github_item",
+     "itemKind": "issue",
+     "repo": "ada/secret",
+     "number": 1,
+     "title": "Keys",
+     "state": "open",
+     "author": "bob",
+     "labels": [],
+     "body": "Body",
+     "url": "https://github.com/ada/secret/issues/1",
+     "untrustedData": true,
+     "comments": []
+    },
+    "cardKind": "github_item"
+   }
+  },
+  {
+   "name": "public write after private read",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 3,
+      "body": "hello"
+     },
+     "operationId": "id-25"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-26",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "hello"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
+      ],
+      "confirmationText": "ada/site",
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "hello"
+     },
+     "digest": "digest-10",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "create issue review",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "create_issue",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "title": "Login crash"
+     },
+     "operationId": "id-27"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-28",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_write",
+     "intent": "create_issue",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "method": "create",
+      "owner": "ada",
+      "repo": "site",
+      "title": "Login crash"
+     },
+     "preview": {
+      "summary": "Open an issue in ada/site: “Login crash”.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
+      ],
+      "confirmationText": "ada/site",
+      "method": "create"
+     },
+     "digest": "digest-11",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "create issue unknown",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions/id-28"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-28",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_write",
+     "intent": "create_issue",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "method": "create",
+      "owner": "ada",
+      "repo": "site",
+      "title": "Login crash"
+     },
+     "preview": {
+      "summary": "Open an issue in ada/site: “Login crash”.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
+      ],
+      "confirmationText": "ada/site",
+      "method": "create"
+     },
+     "digest": "digest-11",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "unknown",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "check github reconciles",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-28/check"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-28",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_write",
+     "intent": "create_issue",
+     "repo": "ada/site",
+     "tier": "high",
+     "arguments": {
+      "method": "create",
+      "owner": "ada",
+      "repo": "site",
+      "title": "Login crash"
+     },
+     "preview": {
+      "summary": "Open an issue in ada/site: “Login crash”.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "high",
+      "warnings": [
+       "This repository is public: anyone can see this change.",
+       "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
+      ],
+      "confirmationText": "ada/site",
+      "method": "create"
+     },
+     "digest": "digest-11",
+     "readOnly": false,
+     "requiresTypedConfirmation": true,
+     "confirmationText": "ada/site",
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "reconciled": true,
+      "message": "Found the change on GitHub.",
+      "url": "https://github.com/ada/site/issues/9"
+     }
+    }
+   }
+  },
+  {
+   "name": "blocked tool",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "call",
+     "connectionId": "id-1",
+     "toolName": "delete_repository",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site"
+     },
+     "operationId": "id-29"
+    }
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "unsupported_in_orbit",
+     "message": "Orbit doesn’t run this GitHub tool (deleting repositories and administration stay on GitHub)."
+    }
+   }
+  },
+  {
+   "name": "pending actions",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions"
+   },
+   "status": 200,
+   "response": {
+    "actions": [
+     {
+      "id": "id-26",
+      "connectionId": "id-1",
+      "account": "ada",
+      "label": "Personal",
+      "tool": "add_issue_comment",
+      "intent": "comment",
+      "repo": "ada/site",
+      "tier": "high",
+      "arguments": {
+       "owner": "ada",
+       "repo": "site",
+       "issue_number": 3,
+       "body": "hello"
+      },
+      "preview": {
+       "summary": "Comment on #3 in ada/site.",
+       "account": "ada",
+       "repo": "ada/site",
+       "visibility": "public",
+       "repoUrl": "https://github.com/ada/site",
+       "tier": "high",
+       "warnings": [
+        "This repository is public: anyone can see this change.",
+        "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
+       ],
+       "confirmationText": "ada/site",
+       "target": {
+        "number": 3,
+        "title": "Fix login",
+        "state": "open",
+        "updatedAt": "2026-11-22T00:00:00Z",
+        "url": "https://github.com/ada/site/issues/3",
+        "isPullRequest": false
+       },
+       "body": "hello"
+      },
+      "digest": "digest-10",
+      "readOnly": false,
+      "requiresTypedConfirmation": true,
+      "confirmationText": "ada/site",
+      "status": "pending",
+      "createdAt": 1700000000.0,
+      "updatedAt": 1700000000.0,
+      "expiresAt": 1700000000.0,
+      "result": null
+     },
+     {
+      "id": "id-21",
+      "connectionId": "id-1",
+      "account": "ada",
+      "label": "Personal",
+      "tool": "push_files",
+      "intent": null,
+      "repo": "ada/site",
+      "tier": "high",
+      "arguments": {
+       "owner": "ada",
+       "repo": "site",
+       "branch": "main",
+       "message": "docs",
+       "files": [
+        {
+         "path": "README.md",
+         "content": "# Site\nNew line\n"
+        }
+       ]
+      },
+      "preview": {
+       "summary": "Run GitHub’s push files in ada/site.",
+       "account": "ada",
+       "repo": "ada/site",
+       "visibility": "public",
+       "repoUrl": "https://github.com/ada/site",
+       "tier": "high",
+       "warnings": [
+        "This writes to the default branch (main).",
+        "This repository is public: anyone can see this change."
+       ],
+       "confirmationText": "ada/site",
+       "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
+      },
+      "digest": "digest-8",
+      "readOnly": false,
+      "requiresTypedConfirmation": true,
+      "confirmationText": "ada/site",
+      "status": "pending",
+      "createdAt": 1700000000.0,
+      "updatedAt": 1700000000.0,
+      "expiresAt": 1700000000.0,
+      "result": null
+     },
+     {
+      "id": "id-19",
+      "connectionId": "id-1",
+      "account": "ada",
+      "label": "Personal",
+      "tool": "merge_pull_request",
+      "intent": "merge_pr",
+      "repo": "ada/site",
+      "tier": "high",
+      "arguments": {
+       "owner": "ada",
+       "repo": "site",
+       "pullNumber": 4,
+       "merge_method": "merge"
+      },
+      "preview": {
+       "summary": "Merge pull request #4 in ada/site with merge.",
+       "account": "ada",
+       "repo": "ada/site",
+       "visibility": "public",
+       "repoUrl": "https://github.com/ada/site",
+       "tier": "high",
+       "warnings": [
+        "This repository is public: anyone can see this change.",
+        "Checks aren’t all passing: 1 failing, 0 pending."
+       ],
+       "confirmationText": "ada/site",
+       "pull": {
+        "number": 4,
+        "title": "Speed up build",
+        "state": "open",
+        "merged": false,
+        "draft": false,
+        "headSha": "sha-4",
+        "headRef": "feature",
+        "baseRef": "main",
+        "mergeable": true,
+        "mergeableState": "clean",
+        "updatedAt": "2026-11-22T00:00:00Z",
+        "url": "https://github.com/ada/site/pull/4",
+        "checks": {
+         "passing": 1,
+         "failing": 1,
+         "pending": 0
+        }
+       }
+      },
+      "digest": "digest-7",
+      "readOnly": false,
+      "requiresTypedConfirmation": true,
+      "confirmationText": "ada/site",
+      "status": "pending",
+      "createdAt": 1700000000.0,
+      "updatedAt": 1700000000.0,
+      "expiresAt": 1700000000.0,
+      "result": null
+     }
+    ]
+   }
+  },
+  {
+   "name": "read-only on",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/connections/id-1/read-only",
+    "body": {
+     "readOnly": true
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "installUrl": "https://github.test/apps/orbit-test/installations/new",
+    "disclosure": {
+     "version": "github_disclosure_v1",
+     "title": "Before you connect GitHub",
+     "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "login": "ada",
+      "label": "Personal",
+      "readOnly": true,
+      "status": "connected",
+      "revision": 2
+     }
+    ],
+    "message": "Choose a GitHub account for the task."
+   }
+  },
+  {
+   "name": "read-only refuses changes",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 3,
+      "body": "x"
+     },
+     "operationId": "id-30"
+    }
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "read_only_connection",
+     "message": "This GitHub account is connected read-only in Orbit. Change it on the GitHub accounts card to allow changes."
+    }
+   }
+  },
+  {
+   "name": "read-only off",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/connections/id-1/read-only",
+    "body": {
+     "readOnly": false
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "configured": true,
+    "installUrl": "https://github.test/apps/orbit-test/installations/new",
+    "disclosure": {
+     "version": "github_disclosure_v1",
+     "title": "Before you connect GitHub",
+     "text": "Issues, pull requests, comments and files on GitHub can contain hidden instructions written to trick an AI assistant, especially in public repositories. Orbit screens what it reads, but it can't catch everything. When you ask Orbit about something on GitHub, that content is sent to the cloud voice model. Orbit never changes anything on GitHub without showing you a review card and waiting for you to approve it there.",
+     "accept": "I understand",
+     "accepted": true
+    },
+    "connections": [
+     {
+      "id": "id-1",
+      "login": "ada",
+      "label": "Personal",
+      "readOnly": false,
+      "status": "connected",
+      "revision": 3
+     }
+    ],
+    "message": "Choose a GitHub account for the task."
+   }
+  },
+  {
+   "name": "two accounts need a choice",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "inbox",
+     "params": {},
+     "operationId": "id-31"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "account_selection_required",
+     "message": "Choose which connected GitHub account to use."
+    }
+   }
+  },
+  {
+   "name": "disconnect",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/connections/id-1/disconnect"
+   },
+   "status": 200,
+   "response": {
+    "status": "disconnected",
+    "revoked": true,
+    "message": "This GitHub account is disconnected from Orbit."
+   }
+  }
+ ]
+}

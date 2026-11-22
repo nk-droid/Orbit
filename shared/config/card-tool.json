@@ -43,6 +43,10 @@
         "awaiting_approval",
         "needs_attention"
       ],
+      "github_review": [
+        "pending",
+        "unknown"
+      ],
       "notion_review": [
         "pending",
         "unknown"

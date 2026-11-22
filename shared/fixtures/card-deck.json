@@ -148,6 +148,26 @@
    "kind": "notion_page",
    "status": "succeeded",
    "expect": false
+  },
+  {
+   "kind": "github_review",
+   "status": "pending",
+   "expect": true
+  },
+  {
+   "kind": "github_review",
+   "status": "unknown",
+   "expect": true
+  },
+  {
+   "kind": "github_review",
+   "status": "succeeded",
+   "expect": false
+  },
+  {
+   "kind": "github_item",
+   "status": "succeeded",
+   "expect": false
   }
  ],
  "sequences": [
