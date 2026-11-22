@@ -29,7 +29,7 @@ Orbit uses cloud models for conversation and on-device models for anything priva
 | Card summaries (mail thread, Chat messages) and draft rewrites (email and Chat reviews) | Hybrid, same runner (`hybrid-task.ts`, `HybridTask.swift`, `HybridTask.kt`), cloud model from `shared/config/hybrid-tasks.json` | The user taps Summarize, Shorter or Friendlier. Input is the card's own content, already shown to the user. Summaries are never sent to the Live session, stored or synced; a rewrite becomes a new review that needs approval |
 | Continue-card titles and saved-workflow names | Hybrid, same runner | The last 12 turns of a continuable conversation (own account), or a workflow draft's step metadata. Shown on the card only |
 | Orbit browser screenshots shown to the model | Sent to the Live session as content, marked untrusted | Only after **Let Orbit see this browser** on the card, for that session |
-| Google Workspace, Maps, browser automation | Backend tools; their results go to the Live model | The usual per-feature consent and review rules |
+| Google Workspace, Maps, Notion, browser automation | Backend tools; their results go to the Live model | The usual per-feature consent and review rules |
 
 The backend calls no model itself. Model calls happen on clients through Firebase AI Logic, so App Check and the account's Firebase project govern them.
 

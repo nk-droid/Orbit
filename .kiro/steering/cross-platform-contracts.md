@@ -38,6 +38,7 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 | `google-contract.json` | `tests/test_google_contract.py` | `test:google`, `GoogleContractTest.kt`, `check-google.swift` |
 | `memory-contract.json` | `tests/test_memory_contract.py` | `test:memory`, `MemoryContractTest.kt`, `check-memory.swift` |
 | `task-contract.json` | `tests/test_task_contract.py` | `test:tasks`, `TaskContractTest.kt`, `check-tasks.swift` |
+| `notion-contract.json` | `tests/test_notion_contract.py` | `test:notion`, `NotionContractTest.kt`, `check-notion.swift` |
 | `card-deck.json`, `card-layout.json` | `scripts/generate-card-*-fixture.py` | card checks on all clients |
 | `setup.json`, `screen-consent.json`, `charts.json`, `timezones.json`, `browser-requests.json` | hand-maintained vectors | the matching check on each client |
 

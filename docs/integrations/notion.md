@@ -1,0 +1,87 @@
+# Notion
+
+Orbit can search, read and change your Notion workspaces through Notion's hosted MCP server (`https://mcp.notion.com/mcp`). It works the same way on web, Android and macOS. Spec: `.kiro/specs/notion-integration/`.
+
+**Status (22 Nov 2026):** built and tested against a fake Notion server. It hasn't been run against a real Notion workspace yet; see [What hasn't been verified](#what-hasnt-been-verified).
+
+## Set up
+
+- **Server.** Notion needs only the integration token key that Google already uses (`ORBIT_GOOGLE_TOKEN_KEY` in `backend/.env`). Orbit registers itself with Notion's server the first time someone connects and stores that registration; there is no client ID or secret to configure.
+- **Callback.** The default is `http://localhost:8000/api/notion/oauth/callback`. Set `ORBIT_NOTION_REDIRECT_URI` to change it. Changing it makes Orbit register a new client on the next connect; existing connections keep refreshing with the client they were created with.
+- **Turning it off.** `ORBIT_NOTION_DISABLED=1` makes the status `not_configured`.
+- **Connect.** Open the account menu → **Notion workspaces**, read and accept the notice, then **Add Notion workspace** and **Continue with Notion ↗**. Pick the workspace in Notion and allow Orbit. Guests of a workspace can't connect, and a workspace owner can block MCP clients in Notion's settings; Orbit shows a message for both.
+- **Several workspaces.** Each connection is one workspace. With more than one, choose a workspace on the card (or say which), otherwise Orbit asks.
+- **Read-only.** Tick **Read-only in Orbit** to stop all changes for that workspace. Pending reviews for it are cancelled.
+
+## What you can ask
+
+| Request | What runs | Card |
+| --- | --- | --- |
+| "Find the onboarding doc" | `notion-search` (or connected sources with `notion-connector-search` when your plan has it) | Notion search |
+| "What did I open recently?" | `notion-list-recent-pages` | Recent Notion pages |
+| "Read the launch plan" | `notion-fetch` (markdown clipped to 8,000 characters) | Notion page |
+| "Any comments on it?" | `notion-get-comments` | Comments |
+| "What's in the reading list database?" | `notion-query-data-sources` (50 rows) | Notion database |
+| "Add a page called Q1 roadmap" | `notion-create-pages` | Review |
+| "Mark the login bug as done" | `notion-update-page` | Review |
+| "Comment that the copy is final" | `notion-create-comment` | Review |
+| "Move the old spec to Trash" | `notion-delete-pages` | Review, type the title |
+
+Anything else Notion offers is reachable through discovery (`operation=tools`, then `call`), under the same rules.
+
+## Risk tiers
+
+Each Notion tool has a tier in `shared/config/notion-tools.json`:
+
+- **Read** runs at once. Results are screened, marked untrusted, clipped, and never stored in Orbit memory.
+- **Write** shows a review card. Nothing changes until you press **Approve** on it, on any of your signed-in devices.
+- **High** also asks you to type the page title (or "N pages") before **Approve** works. Trashing, deleting databases or comments and cancelling calendar events are high. So is any write that touches more than 10 pages, moves pages to a new location, invites attendees, or targets a shared page within 30 minutes of Orbit reading one of your private pages.
+- **Blocked** never runs: file uploads and attachments, Notion Custom Agent sessions, and tools that change Skills.
+
+Unknown tools count as write. A tool Notion marks destructive counts as high. The model can only prepare a change; approving, rejecting and typing the confirmation are card controls, and a spoken "yes" isn't approval. Notion's own `user_confirmed` flag for trashing is set by Orbit's backend after you approve, never by the model.
+
+**Stale reviews.** The review is bound to each target page's last-edited time. If someone edits the page before you approve, Approve returns "This page changed in Notion…" and nothing runs.
+
+**Uncertain outcomes.** If Orbit loses the result of a change (for example the server restarted), the card says the outcome is unknown and offers **Check Notion**. Orbit never retries a change by itself.
+
+## Connection lifetime
+
+Notion access tokens last about 8 hours and are refreshed when less than 10 minutes remain. Notion rotates the refresh token on every refresh and revokes the whole connection if an old one is reused, so Orbit runs one refresh at a time per connection and stores the new token in the same write. If Notion ends the connection (`invalid_grant`), the card asks you to reconnect; Orbit doesn't retry. **Check connection** asks Notion whether the connection is still active. **Disconnect** removes the tokens, revokes them with Notion and cancels pending reviews; you can also remove Orbit in Notion under **Settings → Connections**.
+
+## Data handling
+
+- Tokens and the client registration are encrypted on the backend and never sent to clients or the model.
+- Notion content you ask about goes to the cloud Live model (see `.kiro/steering/hybrid-inference.md`). Orbit adds no other model call for Notion.
+- Read results are kept for 24 hours as task data, then deleted. The private-read guard stores only the time of the last private read, never content.
+- Links open only if they are `https://www.notion.so` or `https://notion.so` URLs that the backend returned.
+
+## Platforms
+
+| | Web | Android | macOS |
+| --- | --- | --- | --- |
+| Tool, cards, review, typed confirmation | Yes | Yes | Yes |
+| Open in Notion | Link | `ACTION_VIEW` (Notion app or browser) | `NSWorkspace.open` |
+| Setup flow offers Notion | No (gap) | No (gap) | No (gap) |
+
+**Gap:** `configure_orbit` doesn't offer Notion yet (spec Requirement 7.4). Connect from the account menu instead. Adding a setup step changes the shared setup fixture and onboarding checks on all three clients, so it's a separate change.
+
+## Checks
+
+| Check | Covers |
+| --- | --- |
+| `backend/tests/test_notion.py` (25) | Discovery, one registration, PKCE + `resource`, state and `iss`, guest and admin refusals, wrong account, refresh rotation, `invalid_grant`, transient retries, MCP 401, reads, tiers, typed confirmation, stale reviews, run-once, unknown + check, read-only, guard, isolation, disconnect, introspection |
+| `backend/tests/test_notion_properties.py` | Hypothesis: tiers never below configuration, URL validator, refresh schedules (never two in flight, no replay, `invalid_grant` stops), action state machine (at most one write, nothing on a stale page) |
+| `backend/tests/test_notion_contract.py` | Writes `shared/fixtures/notion-contract.json` (`ORBIT_UPDATE_FIXTURES=1`) |
+| `npm run test:notion` | Web replay of the contract through the real store and cards |
+| `NotionContractTest.kt` | Android replay |
+| `scripts/check-notion.swift` | macOS replay |
+| `python3 scripts/check-tool-parity.py` | The `notion` declaration matches on all three clients |
+
+## What hasn't been verified
+
+Everything above runs against `backend/tests/notion_fake.py`. Against the real server, only discovery was checked (`shared/fixtures/mcp-samples/notion/metadata.json`, recorded 21 Nov 2026). Still to confirm with a real workspace (spec task 1):
+
+- that Notion accepts the localhost callback for a registered client;
+- the real tool schemas. `shared/fixtures/mcp-schemas/notion.json` is built from Notion's published reference (`scripts/build-notion-fixtures.py`, `recorded: false`). The curated intents' argument names (for example `page_id`, `markdown`, `page_ids`) follow that reference; if a real schema differs, the intent returns `invalid_arguments` and the model can fall back to discovery;
+- which `notion-fetch` fields show whether a page is private or shared. Orbit reads `path` (`Private` as the first segment means private) and treats anything it can't place as shared;
+- how guests, admin blocks and plan limits are reported.

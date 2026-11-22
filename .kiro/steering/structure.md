@@ -13,6 +13,8 @@ backend/src/orbit/
   workspace/         Google remote MCP gateway: api.py (routes), auth.py (OAuth PKCE, token refresh),
                      gateway.py (tool discovery, review/approve, elicitation), transport.py (MCP client),
                      store.py (tables), screening.py (prompt-injection filter), config.py (env, Fernet)
+  notion/            Notion hosted MCP: oauth.py (discovery, DCR, rotating refresh), policy.py (tiers, guard),
+                     gateway.py (reviews, typed confirmation, run once), intents.py, transport.py, api.py
 backend/tests/       pytest suites for accounts, api, reminders, workspace
 
 frontends/web/src/
