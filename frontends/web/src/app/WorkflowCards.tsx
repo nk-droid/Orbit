@@ -30,7 +30,7 @@ export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; dr
     {draft.errors.length > 0 && <ul className="orbit-error" role="alert">{draft.errors.map((error, index) => <li key={index}>{error}</li>)}</ul>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <div className="task-card-actions">
-      <button disabled={state.busy || draft.errors.length > 0} onClick={() => { void store.saveDraft(draftId) }}>Save workflow</button>
+      <button className="primary" disabled={state.busy || draft.errors.length > 0} onClick={() => { void store.saveDraft(draftId) }}>Save workflow</button>
       <button disabled={state.busy} onClick={() => { void store.discardDraft(draftId) }}>Discard</button>
     </div>
   </div>
@@ -41,7 +41,7 @@ function RunWaiting({ store, run }: { store: WorkflowStore; run: WorkflowRun }) 
   const [values, setValues] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<number[]>([])
   const waiting = run.waiting
-  if (run.status === 'paused') return <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.resume(run.id) }}>Continue</button></div>
+  if (run.status === 'paused') return <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.resume(run.id) }}>Continue</button></div>
   if (!waiting) return null
   if (waiting.status === 'waiting_assistant') return <p className="task-card-meta">Orbit is working on: {waiting.instruction}</p>
   if (waiting.status === 'waiting_device') return <p className="task-card-meta">Waiting for this device to open Chrome. Tap the Chrome card if it asks.</p>
@@ -51,7 +51,7 @@ function RunWaiting({ store, run }: { store: WorkflowStore; run: WorkflowRun }) 
     return <section className="browser-session-review" aria-label="Workflow step awaiting approval">
       {review.actions.map(action => <p key={action.id}><strong>{describeAction(action)}</strong> <span className="task-card-meta">on {action.origin || action.url}</span></p>)}
       <div className="task-card-actions">
-        <button disabled={state.busy} onClick={() => { void store.approve(run.id) }}>{review.batch ? 'Approve all' : 'Approve'}</button>
+        <button className="primary" disabled={state.busy} onClick={() => { void store.approve(run.id) }}>{review.batch ? 'Approve all' : 'Approve'}</button>
         <button disabled={state.busy} onClick={() => { void store.reject(run.id) }}>Reject</button>
       </div>
     </section>
@@ -62,7 +62,7 @@ function RunWaiting({ store, run }: { store: WorkflowStore; run: WorkflowRun }) 
       {fields.map(field => <label key={field.name}>{field.label}{field.kind === 'private' ? ' (private)' : ''}
         {field.type === 'document' ? <select value={values[field.name] || ''} onChange={event => setValues({ ...values, [field.name]: event.target.value })}><option value="">Choose a stored file</option>{state.documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select>
           : <input type={field.kind === 'private' ? 'password' : 'text'} autoComplete="off" value={values[field.name] || ''} onChange={event => setValues({ ...values, [field.name]: event.target.value })} />}</label>)}
-      <button type="submit" disabled={state.busy || fields.some(field => !values[field.name])}>Continue</button>
+      <button className="primary" type="submit" disabled={state.busy || fields.some(field => !values[field.name])}>Continue</button>
     </form>
   }
   if (waiting.reason === 'choose') {
@@ -104,7 +104,7 @@ export function WorkflowListCard({ store }: { store: WorkflowStore }) {
   return <div className="workflow-card">
     {state.workflows.length === 0 ? <p className="task-card-meta">No saved workflows yet. Do a task once, then ask Orbit to save it as a workflow.</p>
       : <ul className="workflow-list">{state.workflows.map(row => <li key={row.id}><strong>{row.name}</strong> <span className="task-card-meta">v{row.version}{row.lastRun ? ` · last run ${statusLabels[row.lastRun.status] || row.lastRun.status}` : ''}</span>
-        <button disabled={state.busy} onClick={() => { void store.runWorkflow(row.id) }}>Run</button></li>)}</ul>}
+        <button className="primary" disabled={state.busy} onClick={() => { void store.runWorkflow(row.id) }}>Run</button></li>)}</ul>}
     <label className="task-card-meta">Store a file for workflows (PDF, DOCX, PNG, JPEG · up to 5 MB) <input type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" onChange={event => { const file = event.target.files?.[0]; if (file) void store.addDocument(file); event.target.value = '' }} /></label>
     {state.documents.length > 0 && <p className="task-card-meta">Stored files: {state.documents.map(doc => doc.name).join(', ')}</p>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}

@@ -9,23 +9,23 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
   return <div className="workspace-content">
     <p>{state.status?.message || 'Loading Google connection status…'}</p>
     {state.status?.disclosure && !state.status.disclosure.accepted && <section className="google-notice" aria-label={state.status.disclosure.title}><h3>{state.status.disclosure.title}</h3><p>{state.status.disclosure.text}</p>
-      <button disabled={state.busy} onClick={() => { void store.acceptDisclosure() }}>{state.status.disclosure.accept}</button></section>}
+      <button className="primary" disabled={state.busy} onClick={() => { void store.acceptDisclosure() }}>{state.status.disclosure.accept}</button></section>}
     <p className="task-card-meta">Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.</p>
     <div className="workspace-services">{Object.entries(googleServices).map(([id, label]) => <label key={id}><input type="checkbox" checked={services.includes(id)} onChange={() => setServices(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])} />{label}</label>)}</div>
-    {state.status?.connections.map(row => <div className="workspace-account" key={row.id}>
+    {state.status?.connections.map(row => <div className={`workspace-account orbit-inset${state.selected === row.id ? ' is-selected' : ''}`} key={row.id}>
       <label><input type="radio" name="google-account" checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
       <p>{row.email}</p><p className="task-card-meta">{row.services.map(id => googleServices[id as keyof typeof googleServices] || id).join(' · ')}</p>
       <div className="task-card-actions"><input aria-label={`Label for ${row.email}`} placeholder="Account label" maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>Save label</button>
         <button disabled={state.busy || !services.length} onClick={() => { void store.connect(services, row.id) }}>Reconnect</button>
-        <button disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>Disconnect</button>
+        <button className="destructive end" disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>Disconnect</button>
       </div>
     </div>)}
-    <div className="task-card-actions">
-      <button disabled={!state.status?.configured || state.busy || !services.length || state.status?.disclosure?.accepted === false} onClick={() => { void store.connect(services) }}>Add Google account</button>
+    <div className="workspace-connect orbit-inset"><div className="task-card-actions">
+      <button className="primary" disabled={!state.status?.configured || state.busy || !services.length || state.status?.disclosure?.accepted === false} onClick={() => { void store.connect(services) }}>Add Google account</button>
       <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>Refresh accounts and tasks</button>
-    </div>
-    {state.authorizationUrl && <a className="workspace-continue" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Continue with Google ↗</a>}
+    </div></div>
+    {state.authorizationUrl && <a className="workspace-continue primary" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Continue with Google ↗</a>}
     {state.authorizationUrl && <p className="task-card-meta">Return here after consent and refresh. This link expires in ten minutes.</p>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
   </div>
@@ -57,11 +57,11 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
     {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
     {!row.readOnly && <details open={row.status === 'pending'}><summary>Change to review</summary>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></details>}
     {row.result != null && <details open><summary>Google response</summary><pre>{json(row.result)}</pre></details>}
-    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Approve change</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
+    {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Approve change</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
     {row.status === 'confirmation_required' && confirmation && <div className="workspace-confirm" key={confirmation.challengeId}>
       <p><strong>Google needs confirmation</strong></p><p>{confirmation.message}</p>
       {confirmation.mode === 'url' ? <>{url && <a href={url} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Open Google confirmation ↗</a>}<p className="task-card-meta">Finish on Google, then continue here.</p></> : Object.entries(properties).map(([key, field]: [string, any]) => <label key={key}>{field.title || key}{field.description && <span className="task-card-meta">{field.description}</span>}{field.type === 'boolean' ? <input type="checkbox" checked={values[key] === true} onChange={event => setValues({ ...values, [key]: event.target.checked })} /> : field.enum ? <select value={String(values[key] ?? '')} onChange={event => setValues({ ...values, [key]: event.target.value })}><option value="">Choose…</option>{field.enum.map((value: any) => <option key={String(value)}>{String(value)}</option>)}</select> : <input type={['number', 'integer'].includes(field.type) ? 'number' : 'text'} maxLength={4000} value={String(values[key] ?? '')} onChange={event => setValues({ ...values, [key]: event.target.value })} />}</label>)}
-      <div className="task-card-actions"><button disabled={state.busy} onClick={confirm}>{confirmation.mode === 'url' ? 'I finished on Google' : 'Confirm with Google'}</button><button disabled={state.busy} onClick={() => { void store.confirm(row, 'decline') }}>Decline</button></div>
+      <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={confirm}>{confirmation.mode === 'url' ? 'I finished on Google' : 'Confirm with Google'}</button><button disabled={state.busy} onClick={() => { void store.confirm(row, 'decline') }}>Decline</button></div>
     </div>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">Content from Google is shown as data. Dismissing this card does not cancel the task.</p>

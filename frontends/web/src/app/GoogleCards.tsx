@@ -74,7 +74,7 @@ export function EmailReviewCard({ row, store }: { row: WorkspaceAction; store: W
     {recipients.filter(address => firstTime.includes(address)).map(address => <p key={address} className="orbit-warn" role="note">You haven’t emailed {address} before.</p>)}
     <pre className="mail-body">{email.body}</pre>
     {row.status === 'pending' && <><p className="task-card-meta">Nothing is {draftOnly ? 'created' : 'sent'} until you press {draftOnly ? 'Create draft' : 'Send'}. After Send you have {Math.round(((row.preview as any)?.undoSeconds ?? 10))} seconds to undo. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>
-      <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>{draftOnly ? 'Create draft' : 'Send'}</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>
+      <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>{draftOnly ? 'Create draft' : 'Send'}</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>
       <DraftRewrite row={row} store={store} /></>}
     {scheduled && <div className="task-card-actions" role="status"><span>Sending in {left} s…</span><button disabled={state.busy || left <= 0} onClick={() => { void store.action(row, 'cancel') }}>Undo</button></div>}
     {row.status === 'sending' && <p role="status">Sending…</p>}
@@ -94,7 +94,7 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
     <p><span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
     <p>Post to <strong>{chat.conversation || 'a conversation'}</strong>{chat.threadId ? ' in a thread' : ''}</p>
     <pre className="mail-body">{chat.text}</pre>
-    {row.status === 'pending' && <><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Post</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div><DraftRewrite row={row} store={store} /></>}
+    {row.status === 'pending' && <><div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Post</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div><DraftRewrite row={row} store={store} /></>}
     {row.status === 'executing' && <p role="status">Posting…</p>}
     {row.status === 'succeeded' && <p role="status">Posted.</p>}
     {row.status === 'failed' && <p className="orbit-error" role="alert">{result.code === 'chat_app_missing' ? result.message : (result.message || 'This message wasn’t posted.')}</p>}

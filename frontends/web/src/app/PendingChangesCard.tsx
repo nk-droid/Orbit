@@ -21,7 +21,7 @@ export function PendingChangesCard({ group }: { group: ApprovalGroup }) {
       {entry.error && <p className="orbit-error">{entry.error}</p>}
     </li>)}</ol>
     {pending.length > 0 && <div className="task-card-actions">
-      <button disabled={busy || !pending.some(entry => entry.tap)} onClick={() => run(() => group.approveAll())}>{GROUP.approveAll}</button>
+      <button className="primary" disabled={busy || !pending.some(entry => entry.tap)} onClick={() => run(() => group.approveAll())}>{GROUP.approveAll}</button>
       <button disabled={busy} onClick={() => run(() => group.rejectAll())}>{GROUP.rejectAll}</button>
     </div>}
   </div>

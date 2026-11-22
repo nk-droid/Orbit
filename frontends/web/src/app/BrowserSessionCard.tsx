@@ -25,7 +25,7 @@ export default function BrowserSessionCard({ store }: { store: BrowserSessionSto
       <strong>{describeAction(action)}</strong>
       <p className="task-card-meta">{action.tool === 'dialog' ? `Nothing else happens on ${action.origin || 'this page'} until you answer.` : `On ${action.origin || action.url}`} · expires in {remaining(action.expiresAt, now)}</p>
       <div className="task-card-actions">
-        <button disabled={state.busy} onClick={() => { void store.approve(action) }}>{action.tool === 'dialog' ? 'Accept' : 'Approve'}</button>
+        <button className="primary" disabled={state.busy} onClick={() => { void store.approve(action) }}>{action.tool === 'dialog' ? 'Accept' : 'Approve'}</button>
         <button disabled={state.busy} onClick={() => { void store.reject(action) }}>{action.tool === 'dialog' ? 'Dismiss' : 'Reject'}</button>
       </div>
     </section>)}

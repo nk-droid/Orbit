@@ -35,7 +35,7 @@ export default function TaskPlanCard({ store, taskId, onShowReminder }: { store:
     {!state.online && <p className="task-card-meta">Last confirmed {state.lastConfirmed ? when(state.lastConfirmed) : 'never'}.</p>}
     {error && <p className="orbit-error" role="alert">{error}</p>}
     <div className="task-card-actions">
-      {waiting && <button className="task-plan-approve" disabled={queued.length > 0} onClick={() => act(() => store.approve(task.id))}>Approve</button>}
+      {waiting && <button className="task-plan-approve primary" disabled={queued.length > 0} onClick={() => act(() => store.approve(task.id))}>Approve</button>}
       {waiting && <button disabled={queued.length > 0} onClick={() => act(() => store.reject(task.id))}>Reject</button>}
       {open && !task.focusDevice?.current && <button disabled={queued.length > 0} onClick={() => act(() => store.continueHere(task.id))}>Continue here</button>}
       {open && <button disabled={queued.length > 0} onClick={() => act(() => store.cancel(task.id))}>Cancel task</button>}

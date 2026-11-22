@@ -18,9 +18,9 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
   return <div className="workspace-content notion-accounts">
     <p>{state.status?.message || 'Loading Notion connection status…'}</p>
     {disclosure && !disclosure.accepted && state.status?.configured && <section className="google-notice" aria-label={disclosure.title}><h3>{disclosure.title}</h3><p>{disclosure.text}</p>
-      <button disabled={state.busy} onClick={() => { void store.acceptDisclosure() }}>{disclosure.accept}</button></section>}
+      <button className="primary" disabled={state.busy} onClick={() => { void store.acceptDisclosure() }}>{disclosure.accept}</button></section>}
     <p className="task-card-meta">{L.intro}</p>
-    {state.status?.connections.map(row => <div className="workspace-account" key={row.id}>
+    {state.status?.connections.map(row => <div className={`workspace-account orbit-inset${state.selected === row.id ? ' is-selected' : ''}`} key={row.id}>
       <label><input type="radio" name="notion-workspace" disabled={row.status !== 'connected'} checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
       <p>{row.workspaceName}{row.userName ? ` · ${row.userName}` : ''}</p>
       {row.status === 'reconnect_required' && <p className="orbit-error">{L.reconnectNote}</p>}
@@ -29,15 +29,17 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>{L.saveLabel}</button>
         <button disabled={state.busy} onClick={() => { void store.connect({ connectionId: row.id }) }}>{L.reconnect}</button>
         <button disabled={state.busy || row.status !== 'connected'} onClick={() => { void store.checkConnection(row.id) }}>{L.check}</button>
-        <button disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>{L.disconnect}</button>
+        <button className="destructive end" disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>{L.disconnect}</button>
       </div>
     </div>)}
+    <div className="workspace-connect orbit-inset">
     <label className="notion-readonly"><input type="checkbox" checked={readOnly} onChange={event => setReadOnly(event.target.checked)} />{L.readOnly}</label>
     <div className="task-card-actions">
-      <button disabled={!state.status?.configured || state.busy || disclosure?.accepted === false} onClick={() => { void store.connect({ readOnly }) }}>{L.connect}</button>
+      <button className="primary" disabled={!state.status?.configured || state.busy || disclosure?.accepted === false} onClick={() => { void store.connect({ readOnly }) }}>{L.connect}</button>
       <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>{L.refresh}</button>
     </div>
-    {state.authorizationUrl && <a className="workspace-continue" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{L.continue}</a>}
+    </div>
+    {state.authorizationUrl && <a className="workspace-continue primary" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{L.continue}</a>}
     {state.authorizationUrl && <p className="task-card-meta">{L.continueHint}</p>}
     <p className="task-card-meta">{L.removeHint}</p>
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
@@ -63,7 +65,7 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
     {row.status === 'pending' && <p>{L.pendingNote} Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'pending' && row.approvalPrompt && <p><em>“{row.approvalPrompt}”</em></p>}
     {row.status === 'pending' && <p className="task-card-meta">{L.voiceHint}</p>}
-    {row.status === 'pending' && <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
+    {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
     {row.approvedVia && row.status !== 'pending' && <p className="task-card-meta">{(L.approvedVia as Record<string, string>)[row.approvedVia]}</p>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkNotion}</button></div></>}
     <details><summary>{L.exactArguments}</summary><pre>{json(row.arguments)}</pre></details>

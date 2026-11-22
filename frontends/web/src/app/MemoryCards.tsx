@@ -17,7 +17,7 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
     if (key === 'offer') return <>
       <p>Orbit can remember your conversations for 24 hours so you can carry on from another device, keep facts you ask it to, and learn lasting facts about you from what you say.</p>
       <p className="task-card-meta">Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. You can see, edit and delete everything in Settings → Memory.</p>
-      <div className="task-card-actions"><button disabled={busy} onClick={() => act(() => store.configure({ enabled: true, offered: true }))}>Turn on memory</button><button disabled={busy} onClick={() => act(() => store.configure({ offered: true }))}>Not now</button></div>
+      <div className="task-card-actions"><button className="primary" disabled={busy} onClick={() => act(() => store.configure({ enabled: true, offered: true }))}>Turn on memory</button><button disabled={busy} onClick={() => act(() => store.configure({ offered: true }))}>Not now</button></div>
     </>
     if (key === 'continue') return <>
       <p>{data.conversation ? continuedLine(data.conversation).replace('Continued from', 'Carry on the conversation from') + '?' : 'Carry on your last conversation?'}</p>
@@ -26,7 +26,7 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
     </>
     if (key.startsWith('suggestion:') && memory) return <>
       <p>“{memory.text}”</p><p className="task-card-meta">Nothing is saved unless you tap Save.</p>
-      <div className="task-card-actions"><button disabled={busy} onClick={() => act(() => store.confirm(memory.id))}>Save</button><button disabled={busy} onClick={() => act(() => store.dismiss(memory.id))}>Not now</button></div>
+      <div className="task-card-actions"><button className="primary" disabled={busy} onClick={() => act(() => store.confirm(memory.id))}>Save</button><button disabled={busy} onClick={() => act(() => store.dismiss(memory.id))}>Not now</button></div>
     </>
     if ((key.startsWith('saved:') || key.startsWith('forgot:')) && memory) return <>
       <p>“{memory.text}”</p><p className="task-card-meta">{key.startsWith('saved:') ? 'Saved to memory on all your devices.' : 'Removed from memory on all your devices.'}</p>
