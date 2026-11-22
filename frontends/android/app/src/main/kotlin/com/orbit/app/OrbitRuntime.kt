@@ -25,6 +25,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     val reminders = provider[RemindersViewModel::class.java]
     val cards = TaskCardStore()
     var workspace by mutableStateOf<WorkspaceStore?>(null); private set
+    var notion by mutableStateOf<NotionStore?>(null); private set
     var browse by mutableStateOf<BrowserSessionStore?>(null); private set
     var workflows by mutableStateOf<WorkflowStore?>(null); private set
     var tasks by mutableStateOf<TaskStore?>(null); private set
@@ -81,10 +82,10 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         if (next != owner) {
             // Initial identity attachment has no old session to stop. A real account change does.
             if (owner != null) { screen.stop(); stopAll() }
-            voice.reset(); cards.clear(); workspace?.close(); browse?.close(); workflows?.close(); tasks?.close(); devices?.close(); memory?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
+            voice.reset(); cards.clear(); workspace?.close(); notion?.close(); browse?.close(); workflows?.close(); tasks?.close(); devices?.close(); memory?.close(); maps?.endSession(); locationHelper.forget(); record = record.clear()
             // A different account must never see the previous account's tasks, outbox or device credential.
             if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
-            owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
+            owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; notion = next?.let { NotionStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
             devices = tasks?.let { DeviceCommandStore(it, cards) }; deviceWatching = null
@@ -112,6 +113,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.chromeTool = { chrome.request(it, uiVisible) }
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
+        voice.notionAvailable = { notion != null }
+        voice.notionTool = { args -> notion?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use Notion.") }
         voice.mapsTool = { args -> maps?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use Google Maps.") }
         voice.onInputText = { record = record.input(it) }; voice.onOutputText = { record = record.output(it) }; voice.onTurnEnd = { record = record.endTurn(); memory?.record(record.entries) }; voice.onCardShown = { record = record.card(it) }
         // Memory: upload what's left and pause before the transcript is cleared, so another device can continue.
@@ -168,7 +171,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         val shouldWatch = workspace != null && (uiVisible || voice.active)
         if (shouldWatch == workspaceWatching) return
         workspaceWatching = shouldWatch
-        if (shouldWatch) { workspace?.start(); browse?.start(); workflows?.start() } else { workspace?.pause(); browse?.pause(); workflows?.pause() }
+        if (shouldWatch) { workspace?.start(); notion?.start(); browse?.start(); workflows?.start() } else { workspace?.pause(); notion?.pause(); browse?.pause(); workflows?.pause() }
     }
     fun enter() {
         // A cold manual launch never re-arms listening from a stale pre-force-stop ticket.

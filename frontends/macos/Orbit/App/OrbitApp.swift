@@ -200,6 +200,7 @@ struct OrbitApp: App {
     @StateObject private var voice = VoiceSession()
     @StateObject private var cards = TaskCardStore()
     @StateObject private var workspace = WorkspaceStore()
+    @StateObject private var notion = NotionStore()
     @StateObject private var browse = BrowserSessionStore()
     @StateObject private var workflows = WorkflowStore()
     @StateObject private var tasks = TaskStore()
@@ -210,7 +211,7 @@ struct OrbitApp: App {
     @StateObject private var google = GooglePanels()
     @Environment(\.scenePhase) private var scenePhase
     private var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
-    private var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") } }
+    private var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") || ($0.kind == "notion_review" && $0.status == "pending") } }
     private var displayPhase: String { screen.privateMode ? screen.phase == "analyzing" ? "working" : "approval" : awaiting && ["idle", "standby", "listening"].contains(voice.phase) ? "approval" : voice.phase }
     private var stateLabel: String { screen.privateMode ? "Local screen mode" : displayPhase == "approval" ? "Awaiting review" : voice.phase == "error" ? "Needs attention" : voice.phase.capitalized }
     var body: some View {
@@ -241,6 +242,8 @@ struct OrbitApp: App {
         .frame(minWidth: 400, minHeight: 520)
         .task {
             workspace.activate(account, cards: cards)
+            notion.activate(account, cards: cards)
+            voice.notionTool = { [weak notion = notion] args in await notion?.tool(args) ?? ["status": "error", "error": "Notion is unavailable."] }
             browse.activate(account, cards: cards)
             voice.browseTool = { [weak browse = browse] args in await browse?.tool(args) ?? ["status": "error", "error": "The Orbit browser is unavailable."] }
             workflows.activate(account, cards: cards)
@@ -284,7 +287,7 @@ struct OrbitApp: App {
             model.setupLoaded = true
         }
         .onAppear { screen.attachWindow(model.windowID) }
-        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); browse.stop(); workflows.stop(); tasks.stop(); devices.stop() }
+        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); notion.stop(); browse.stop(); workflows.stop(); tasks.stop(); devices.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in if note.object as? String == "settings" { memory.filter = "" }; google.panel = note.object as? String }
         .sheet(isPresented: Binding(get: { google.panel != nil }, set: { if !$0 { google.panel = nil } })) {
@@ -332,7 +335,7 @@ struct OrbitApp: App {
                     Button(action: toggleVoice) { OrbitPresence(phase: displayPhase).frame(width: size, height: size) }
                         .buttonStyle(.plain).accessibilityLabel(running ? "Stop Orbit and turn off microphone" : "Talk to Orbit").help(running ? "Stop conversation" : "Talk to Orbit")
                         .position(x: CGFloat(orb.x), y: CGFloat(orb.y)).zIndex(0.5)
-                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, browse: browse, workflows: workflows, tasks: tasks, onSources: { google.panel = "about" }, devices: devices, memory: memory, onMemoryContinue: { yes in Task { voice.applyReplay(await memory.choose(yes)) } }, onMemoryReview: { memory.filter = "learned"; google.panel = "settings"; Task { try? await memory.refresh() } }, stage: true).zIndex(1)
+                    TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop, notion: notion, browse: browse, workflows: workflows, tasks: tasks, onSources: { google.panel = "about" }, devices: devices, memory: memory, onMemoryContinue: { yes in Task { voice.applyReplay(await memory.choose(yes)) } }, onMemoryReview: { memory.filter = "learned"; google.panel = "settings"; Task { try? await memory.refresh() } }, stage: true).zIndex(1)
                 }.frame(width: geometry.size.width)
             }
             .animation(.easeInOut(duration: 0.3), value: orb)
@@ -387,6 +390,7 @@ struct OrbitApp: App {
                 Button("Settings…") { memory.filter = ""; google.panel = "settings" }.keyboardShortcut(",", modifiers: .command)
                 Section("Open") {
                     Button("Google accounts and tasks") { Task { await workspace.refresh(show: true) } }
+                    Button("Notion workspaces") { Task { await notion.refresh(show: true) } }
                     Button("Saved workflows") { workflows.show() }
                     Button("Orbit browser") { Task { await browse.refresh(show: true) } }
                     Button("Conversation") { google.panel = "conversation" }

@@ -38,6 +38,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var taskTool: (suspend (JSONObject) -> JSONObject)? = null
     var mapsTool: (suspend (JSONObject) -> JSONObject)? = null
     var deviceTool: (suspend (JSONObject) -> JSONObject)? = null
+    /** Notion: offered to the model only while an account is signed in (the runtime sets both). */
+    var notionTool: (suspend (JSONObject) -> JSONObject)? = null
+    var notionAvailable: () -> Boolean = { false }
     /** Memory: plan the connection (digest, replay, handle), the memory tool, and events the runtime records. */
     var memoryPrepare: (suspend () -> MemoryPlan)? = null
     var memoryOn: () -> Boolean = { false }
@@ -163,6 +166,11 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task", "intent")), "intent" to Schema.enumeration(GoogleModel.intentNames), "paramsJson" to Schema.string(), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
             "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
         ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson")))
+        val notionOn = notionTool != null && notionAvailable()
+        if (notionOn) declarations.add(FunctionDeclaration(NotionModel.name, NotionModel.description, parameters = mapOf(
+            "operation" to Schema.enumeration(NotionModel.operations), "connectionId" to Schema.string(), "intent" to Schema.enumeration(NotionModel.intentNames),
+            "paramsJson" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
+        ), optionalParameters = listOf("connectionId", "intent", "paramsJson", "toolName", "argumentsJson", "taskId")))
         connectionStage = "Live handshake"; Log.d("OrbitVoice", "Connecting: Live handshake")
         val model = { FirebaseAI.getInstance(app, GenerativeBackend.googleAI(), true).liveModel(
             modelName = BuildConfig.LIVE_MODEL,
@@ -172,7 +180,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 // Lets one conversation run past the ~15 minute audio limit; the server slides the window (design §5.7).
                 contextWindowCompression = ContextWindowCompressionConfig(null, SlidingWindow())
             }, tools = listOf(Tool.functionDeclarations(declarations)),
-            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (deviceTool != null) "\n" + DeviceCommandModel.instruction else "") + (if (remember) "\n" + MemoryModel.instruction + (plan?.digest?.takeIf { it.isNotBlank() }?.let { "\n" + it } ?: "") else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
+            systemInstruction = content { text(BuildConfig.VOICE_INSTRUCTION + (setupContext?.invoke()?.let { "\n" + it } ?: "") + (if (screenTool != null) "\n" + screen.getString("instruction") else "") + (if (chromeTool != null) "\n" + ChromeActions.INSTRUCTION else "") + (if (browseTool != null) "\n" + browse.getString("instruction") else "") + (if (workflowTool != null) "\n" + WorkflowModel.settings.getValue("instruction").jsonPrimitive.content else "") + (if (deviceTool != null) "\n" + DeviceCommandModel.instruction else "") + (if (remember) "\n" + MemoryModel.instruction + (plan?.digest?.takeIf { it.isNotBlank() }?.let { "\n" + it } ?: "") else "") + (if (taskTool != null) "\n" + TaskModel.instruction else "") + (if (mapsTool != null) "\n" + GoogleModel.mapsInstruction else "") + (if (workspace != null) "\n" + google.getString("instruction") else "") + (if (notionOn) "\n" + NotionModel.instruction else "") + (if (cards != null) "\n" + presentation.getString("instruction") + "\n" + CardTool.instruction else "") + "\n" + tool.getString("instruction") + "\n" + DeviceTime.instruction()) },
         ) }
         val live = if (!memoryOn()) model().connect() else try { model().connect(plan?.handle?.let { SessionResumptionConfig(it) } ?: SessionResumptionConfig()) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -217,6 +225,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     TaskModel.name -> taskTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Tasks are unavailable.")
                                     WorkflowModel.name -> workflowTool?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Saved workflows are unavailable.")
                                     tool.getString("name") -> reminders.tool(args).also { if (current == generation) cards?.recordReminder(args, it, reminders) }
+                                    NotionModel.name -> notionTool?.takeIf { notionAvailable() }?.invoke(args) ?: JSONObject().put("status", "error").put("error", "Notion tools unavailable.")
                                     google.getString("name") -> workspace?.tool(args) ?: JSONObject().put("status", "error").put("error", "Google tools unavailable.")
                                     presentation.getString("name") -> cards?.present(args) ?: JSONObject().put("status", "error").put("error", "Task cards unavailable.")
                                     CardTool.name -> cards?.manage(args) ?: JSONObject().put("status", "error").put("error", "Task cards unavailable.")

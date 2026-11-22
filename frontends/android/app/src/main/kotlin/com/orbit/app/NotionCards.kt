@@ -1,0 +1,164 @@
+package com.orbit.app
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.serialization.json.*
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+/** Notion cards (spec §9). Wording comes from notion-intents.json `labels`, in the same order as the web cards. */
+private fun L(key: String) = NotionModel.label(key)
+private val pretty = Json { prettyPrint = true }
+private fun text(value: JsonElement?, key: String) = NotionModel.text(value, key)
+/** Open in Notion: a plain ACTION_VIEW on a link that passed [NotionModel.safeNotionURL]; no package is forced. */
+@Composable
+private fun OpenInNotion(url: String?, stopVoice: () -> Unit) {
+    val context = LocalContext.current
+    val safe = NotionModel.safeNotionURL(url) ?: return
+    TextButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("openInNotion")) }
+}
+@Composable
+private fun Details(title: String, body: String, open: Boolean = false) {
+    var shown by remember(title, open) { mutableStateOf(open) }
+    TextButton(onClick = { shown = !shown }) { Text((if (shown) "▾ " else "▸ ") + title) }
+    if (shown) SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) }
+}
+@Composable
+fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
+    val context = LocalContext.current
+    var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var readOnly by remember { mutableStateOf(false) }
+    val disclosure = NotionModel.obj(store.status, "disclosure")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(text(store.status, "message") ?: "Loading Notion connection status…", style = MaterialTheme.typography.bodySmall)
+        if (disclosure != null && !NotionModel.flag(disclosure, "accepted") && store.configured) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(text(disclosure, "title") ?: "", style = MaterialTheme.typography.titleSmall); Text(text(disclosure, "text") ?: "", style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(text(disclosure, "accept") ?: "") }
+        }
+        Text(L("intro"), style = MaterialTheme.typography.labelSmall)
+        store.connections.forEach { row ->
+            val id = text(row, "id") ?: return@forEach
+            key(id) {
+                val connected = text(row, "status") == "connected"
+                val current = labels[id] ?: text(row, "label") ?: ""
+                HorizontalDivider()
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(store.selected == id, { store.selected = id }, enabled = connected); Text(text(row, "label") ?: "", style = MaterialTheme.typography.titleSmall)
+                }
+                Text((text(row, "workspaceName") ?: "") + (text(row, "userName")?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                if (text(row, "status") == "reconnect_required") Text(L("reconnectNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(NotionModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row {
+                    TextButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
+                    TextButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
+                }
+                Row {
+                    TextButton(enabled = !store.busy && connected, onClick = { store.checkConnection(id) }) { Text(L("check")) }
+                    TextButton(enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                }
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(readOnly, { readOnly = it }); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
+        Row {
+            TextButton(enabled = store.configured && !store.busy && (disclosure == null || NotionModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }) { Text(L("connect")) }
+            TextButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text(L("refresh")) }
+        }
+        NotionModel.safeAuthorizationURL(store.authorizationUrl.ifEmpty { null })?.let { url ->
+            TextButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("continue")) }
+            Text(L("continueHint"), style = MaterialTheme.typography.labelSmall)
+        }
+        Text(L("removeHint"), style = MaterialTheme.typography.labelSmall)
+        if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    }
+}
+@Composable
+fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit) {
+    val id = text(row, "id") ?: ""
+    var typed by remember(id) { mutableStateOf("") }
+    val preview = NotionModel.obj(row, "preview")
+    val status = text(row, "status") ?: ""
+    val tier = text(row, "tier") ?: ""
+    val prompt = L("typedPrompt").replace("{text}", text(row, "confirmationText") ?: "")
+    val ready = NotionModel.typedMatches(row, typed)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Notion · ${text(row, "label") ?: ""} · ${text(row, "workspace") ?: ""}", style = MaterialTheme.typography.labelSmall)
+        Text(text(preview, "summary") ?: "", style = MaterialTheme.typography.titleSmall)
+        Text((NotionModel.label("tiers", tier) ?: tier) + " · " + (NotionModel.label("status", status) ?: status.replace('_', ' ')), style = MaterialTheme.typography.labelMedium)
+        NotionModel.list(preview, "targets").forEach { target ->
+            val path = NotionModel.pathText((target as? JsonObject)?.get("path")); val location = text(target, "location") ?: "unknown"
+            Column {
+                Text(text(target, "title") ?: text(target, "id") ?: "", style = MaterialTheme.typography.bodyMedium)
+                Text((if (path.isNotEmpty()) "$path · " else "") + (NotionModel.label("locations", location) ?: location), style = MaterialTheme.typography.labelSmall)
+                OpenInNotion(text(target, "url"), stopVoice)
+            }
+        }
+        NotionModel.list(preview, "warnings").forEach { warning -> Text((warning as? JsonPrimitive)?.contentOrNull ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        text(preview, "body")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+        (preview?.get("properties") as? JsonObject)?.let { SelectionContainer { Text(pretty.encodeToString(JsonObject.serializer(), it), style = MaterialTheme.typography.bodySmall) } }
+        NotionModel.list(preview, "attendees").takeIf { it.isNotEmpty() }?.let { Text("Attendees: " + it.joinToString(", ") { a -> (a as? JsonPrimitive)?.contentOrNull ?: "" }, style = MaterialTheme.typography.bodySmall) }
+        if (text(row, "intent") == "trash") Text(L("restorable"), style = MaterialTheme.typography.labelSmall)
+        if (status == "pending") {
+            val expires = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).format(Instant.ofEpochSecond(it.toLong()).atZone(ZoneId.systemDefault())) }
+            Text(L("pendingNote") + (expires?.let { " Review expires $it." } ?: ""), style = MaterialTheme.typography.bodySmall)
+            if (NotionModel.flag(row, "requiresTypedConfirmation")) OutlinedTextField(value = typed, onValueChange = { typed = it }, label = { Text(prompt) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = prompt }, singleLine = true)
+            Row {
+                Button(enabled = !store.busy && ready, onClick = { store.approve(row, typed) }) { Text(L("approve")) }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(enabled = !store.busy, onClick = { store.cancel(row) }) { Text(L("reject")) }
+            }
+        }
+        if (status == "unknown") {
+            Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Button(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkNotion")) }
+        }
+        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it)) }
+        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded") }
+        if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
+    }
+}
+@Composable
+fun NotionListCard(data: JsonObject, stopVoice: () -> Unit) {
+    val items = NotionModel.list(data, "items")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (items.isEmpty()) Text(text(data, "text") ?: "Nothing found.", style = MaterialTheme.typography.bodyMedium)
+        items.forEach { item ->
+            val path = NotionModel.pathText((item as? JsonObject)?.get("path"))
+            val properties = (item as? JsonObject)?.get("properties") as? JsonObject
+            Column {
+                Text(text(item, "title") ?: "Untitled", style = MaterialTheme.typography.titleSmall)
+                if (path.isNotEmpty()) Text(path, style = MaterialTheme.typography.labelSmall)
+                properties?.let { p -> Text(p.entries.take(4).joinToString(" · ") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }, style = MaterialTheme.typography.labelSmall) }
+                OpenInNotion(text(item, "url"), stopVoice)
+            }
+        }
+        Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
+    }
+}
+@Composable
+fun NotionPageCard(data: JsonObject, stopVoice: () -> Unit) {
+    val path = NotionModel.pathText(data["path"]); val edited = text(data, "lastEdited")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+        text(data, "markdown")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+        NotionModel.list(data, "comments").forEach { comment ->
+            val author = if (NotionModel.flag(comment, "byYou")) "You" else text(comment, "author") ?: "Someone"
+            Text("$author: ${text(comment, "text") ?: ""}", style = MaterialTheme.typography.bodySmall)
+        }
+        OpenInNotion(text(data, "url"), stopVoice)
+        Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
+    }
+}

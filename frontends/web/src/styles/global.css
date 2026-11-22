@@ -199,3 +199,6 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
 .memory-settings label { display:flex; gap:8px; align-items:center; font-size:12px; margin:4px 0; } .memory-settings .memory-search { display:flex; gap:6px; margin:8px 0; } .memory-settings .memory-search input { flex:1; min-width:0; }
 .memory-list { list-style:none; padding:0; margin:6px 0; max-height:260px; overflow:auto; } .memory-list li { border-top:1px solid var(--glass-edge); padding:6px 0; } .memory-list li[data-status=suggested] p:first-child { font-style:italic; }
 .conversation-panel li[data-role=divider] hr { border:0; border-top:1px solid var(--glass-edge); margin:6px 0 2px; } .conversation-panel li[data-replayed] { opacity:.75; }
+.notion-targets { margin:6px 0; padding-left:18px; } .notion-targets li { margin:3px 0; }
+.notion-body { white-space:pre-wrap; overflow-wrap:anywhere; max-height:240px; overflow:auto; }
+.notion-typed { display:flex; flex-direction:column; gap:6px; margin:8px 0; } .notion-readonly { display:flex; gap:8px; align-items:center; }

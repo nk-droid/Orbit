@@ -46,6 +46,7 @@ BROWSER_FILES = ("backend/src/orbit/browser/", "shared/config/browser-automation
 WEB_CHECKS = {
     "browser-session": ["browser-session", "workflows"], "BrowserSession": ["browser-session"], "browser-automation": ["browser-session"],
     "browser-actions": ["browser", "workflows"], "reminders": ["reminders", "cards"], "task-cards": ["cards", "card-controls", "assistant", "browser-session", "workflows"], "TaskCards": ["cards", "card-controls", "card-layout", "charts", "browser-session", "workflows"],
+    "notion": ["notion", "cards"], "Notion": ["notion"],
     "workspace": ["workspace", "google"], "google": ["google", "workspace", "cards"], "maps": ["google"], "location": ["google"], "workspace-intents": ["google", "workspace"], "google-contract": ["google"], "WorkspaceCard": ["workspace", "google"], "live-voice": ["assistant", "screen-canary"], "live-audio": ["audio"], "firebase": ["assistant", "nano", "screen-canary"],
     "setup": ["setup", "onboarding"], "Onboarding": ["onboarding"], "AccountGate": ["account-journey"], "account": ["account-journey"],
     "device-time": ["time"], "chart": ["charts", "cards"], "screen": ["screen", "screen-canary"], "nano": ["nano", "screen-canary"], "local-speaker": ["screen", "screen-canary"], "App.tsx": ["onboarding", "account-journey", "workflows", "card-layout", "card-controls"],
@@ -66,6 +67,7 @@ SWIFT_CHECKS = [
     ("tasks", ["frontends/macos/Orbit/Features/Tasks/TaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-tasks.swift"]),
     ("workflows", ["frontends/macos/Orbit/Features/Workflows/WorkflowModel.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-workflows.swift"]),
     ("google", ["frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),
+    ("notion", ["frontends/macos/Orbit/Features/Notion/NotionModel.swift", "frontends/macos/Orbit/Features/Cards/CardDeck.swift", "scripts/check-notion.swift"]),
     ("device-commands", ["frontends/macos/Orbit/Features/Devices/DeviceCommandModel.swift", "scripts/check-device-commands.swift"]),
     ("memory", ["frontends/macos/Orbit/Features/Memory/MemoryModel.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-memory.swift"]),
     ("hybrid", ["frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-hybrid.swift"]),

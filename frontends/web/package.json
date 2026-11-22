@@ -26,6 +26,7 @@
     "test:browser-session": "node scripts/check-browser-session.mjs",
     "test:workflows": "node scripts/check-workflows.mjs",
     "test:card-controls": "node scripts/check-card-controls.mjs",
+    "test:notion": "node scripts/check-notion.mjs",
     "test:card-layout": "node scripts/check-card-layout.mjs",
     "test:tasks": "node scripts/check-tasks.mjs",
     "test:tasks-properties": "node scripts/check-tasks-properties.mjs",

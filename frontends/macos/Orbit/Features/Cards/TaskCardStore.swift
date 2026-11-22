@@ -29,6 +29,7 @@ struct OrbitTaskCard: Identifiable {
     var chart: OrbitChart?
     var minimized = false
     var workspace: [String: Any]?
+    var notion: [String: Any]?
     var status: String?; var nextOffset: Int?; var includeHistory = false
     var workflowRef: String?
     var taskRef: String?
@@ -150,6 +151,24 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
         let cardID = "workspace:" + id
         guard explicit || !deck.suppressed.contains(cardID) else { return }
         upsert(OrbitTaskCard(id: cardID, kind: "workspace", title: row["readOnly"] as? Bool == true ? "Google result" : "Google task", workspace: row), explicit: explicit)
+    }
+    private var notionCards = 0
+    /// Notion cards, projected only from authenticated /api/notion responses; the model can't create these kinds. Pending and unknown reviews need the user.
+    func recordNotion(_ result: [String: Any], explicit: Bool = true) {
+        if result["connections"] != nil {
+            let id = "notion-accounts"
+            guard !guarded(id, explicit) else { return }
+            upsert(OrbitTaskCard(id: id, kind: "notion_accounts", title: (try? NotionModel.bundled())?.label("accountsTitle") ?? "Notion workspaces"), explicit: explicit); return
+        }
+        if let row = NotionModel.reviewRow(result), let id = row["id"] as? String {
+            let cardID = "notion:" + id
+            guard explicit || !deck.suppressed.contains(cardID) else { return }
+            upsert(OrbitTaskCard(id: cardID, kind: "notion_review", title: NotionModel.reviewTitle(row), notion: row, status: row["status"] as? String), explicit: explicit); return
+        }
+        if explicit, let shown = NotionModel.cardPresentation(result) {
+            notionCards += 1
+            upsert(OrbitTaskCard(id: "notion-card:\(notionCards)", kind: shown.kind, title: shown.title, data: shown.data), explicit: true)
+        }
     }
     /// Projected only from authenticated /api/browser state; show_task_card can't create this kind.
     func recordBrowserSession(title: String, status: String, explicit: Bool = false) {

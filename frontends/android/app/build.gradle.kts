@@ -29,6 +29,9 @@ val memoryTool = JsonSlurper().parse(rootProject.file("../../shared/config/memor
 val hybridTasks = JsonSlurper().parse(rootProject.file("../../shared/config/hybrid-tasks.json"))
 val mapsSettings = JsonSlurper().parse(rootProject.file("../../shared/config/maps.json"))
 val workspaceIntents = JsonSlurper().parse(rootProject.file("../../shared/config/workspace-intents.json"))
+val notionTool = JsonSlurper().parse(rootProject.file("../../shared/config/notion-tool.json"))
+val notionIntents = JsonSlurper().parse(rootProject.file("../../shared/config/notion-intents.json"))
+val notionPolicy = JsonSlurper().parse(rootProject.file("../../shared/config/notion-tools.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -73,6 +76,9 @@ android {
         buildConfigField("String", "HYBRID_TASKS", JsonOutput.toJson(JsonOutput.toJson(hybridTasks)))
         buildConfigField("String", "MAPS_TOOL", JsonOutput.toJson(JsonOutput.toJson(mapsSettings)))
         buildConfigField("String", "WORKSPACE_INTENTS", JsonOutput.toJson(JsonOutput.toJson(workspaceIntents)))
+        buildConfigField("String", "NOTION_TOOL", JsonOutput.toJson(JsonOutput.toJson(notionTool)))
+        buildConfigField("String", "NOTION_INTENTS", JsonOutput.toJson(JsonOutput.toJson(notionIntents)))
+        buildConfigField("String", "NOTION_TOOLS", JsonOutput.toJson(JsonOutput.toJson(notionPolicy)))
     }
 
     buildTypes {
@@ -172,6 +178,9 @@ tasks.withType<Test>().configureEach {
     val googleContract = rootProject.file("../../shared/fixtures/google-contract.json")
     inputs.file(googleContract)
     systemProperty("orbit.googleContract", googleContract.absolutePath)
+    val notionContract = rootProject.file("../../shared/fixtures/notion-contract.json")
+    inputs.file(notionContract)
+    systemProperty("orbit.notionContract", notionContract.absolutePath)
     val taskContract = rootProject.file("../../shared/fixtures/task-contract.json")
     val taskTransitions = rootProject.file("../../shared/fixtures/task-transitions.json")
     inputs.files(taskContract, taskTransitions)

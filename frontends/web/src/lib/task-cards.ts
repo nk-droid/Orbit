@@ -1,3 +1,4 @@
+import type { NotionAction } from './notion'
 import { chartData, type OrbitChart } from './chart-data'
 import definition from '../../../../shared/config/card-tool.json'
 import type { WorkspaceAction } from './workspace'
@@ -10,10 +11,10 @@ import { CardLayout, type LayoutState } from './card-layout'
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
 export interface TaskCard {
-  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory'
+  id: string; kind: 'chart' | 'note' | 'checklist' | 'reminder' | 'reminder_list' | 'reminder_draft' | 'result' | 'google_accounts' | 'workspace' | 'browser' | 'browser_session' | 'workflow_draft' | 'workflow_run' | 'workflows' | 'task' | 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages' | 'memory' | 'notion_accounts' | 'notion_list' | 'notion_page' | 'notion_review'
   workflowRef?: string; taskRef?: string; data?: Record<string, any>
   title: string; body: string; items: string[]; checked: number[]; reminderIds: string[]
-  minimized?: boolean; workspace?: WorkspaceAction; status?: string; nextOffset?: number; includeHistory?: boolean
+  minimized?: boolean; workspace?: WorkspaceAction; notion?: NotionAction; status?: string; nextOffset?: number; includeHistory?: boolean
   chart?: OrbitChart
   browser?: BrowserCard
 }
@@ -145,6 +146,27 @@ export class TaskCardStore {
     if (!explicit && this.deck.suppressed.has(id)) return
     this.upsert({ id, kind: 'workspace', title: row.readOnly ? 'Google result' : 'Google task', body: '', items: [], checked: [], reminderIds: [], workspace: row }, explicit)
   }
+  /** Notion cards, projected only from authenticated /api/notion responses; the model can't create these kinds (spec §9). */
+  recordNotion(result: any, explicit = true) {
+    if (result?.connections) {
+      const id = 'notion-accounts'
+      if (this.explicitGuard(id, explicit)) return
+      this.upsert({ id, kind: 'notion_accounts', title: 'Notion workspaces', body: '', items: [], checked: [], reminderIds: [] }, explicit); return
+    }
+    const row: NotionAction | undefined = result?.action
+    if (row && typeof row.id === 'string' && typeof row.digest === 'string' && !row.readOnly) {
+      const id = `notion:${row.id}`
+      if (!explicit && this.deck.suppressed.has(id)) return
+      this.upsert({ id, kind: 'notion_review', title: row.tier === 'high' ? 'Notion change · confirm' : 'Notion change', body: '', items: [], checked: [], reminderIds: [], status: row.status, notion: row }, explicit)
+      return
+    }
+    const card = result?.card
+    if (explicit && card && (card.kind === 'notion_list' || card.kind === 'notion_page')) {
+      const title = card.kind === 'notion_page' ? String(card.title || 'Notion page') : card.intent === 'recent' ? 'Recent Notion pages' : card.intent === 'query_database' ? 'Notion database' : 'Notion search'
+      this.upsert({ id: `notion-card:${++this.notionCards}`, kind: card.kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, workspace: row?.workspace } }, true)
+    }
+  }
+  private notionCards = 0
   /** Projected only from authenticated /api/browser state; the model can't create this kind. */
   recordBrowserSession(state: { session: { status: string; title: string } | null; actions: { status: string }[] }, explicit = false) {
     const id = 'browser-session'
