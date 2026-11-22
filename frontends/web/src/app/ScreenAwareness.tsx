@@ -5,7 +5,7 @@ export default function ScreenAwarenessPanel({ store, state }: { store: ScreenAw
   const pending = state.pending
   const busy = ['choosing', 'analyzing'].includes(state.phase)
   return <aside className="task-card local-screen-card" aria-label="Local screen awareness">
-    <header><div><p className="task-card-eyebrow">On this device · local answers stay private</p><h2>{pending ? 'Allow screen access for this session?' : 'Local screen awareness'}</h2></div><button onClick={() => store.finish()} aria-label="Close panel and keep session screen access">×</button></header>
+    <header><div><p className="task-card-eyebrow">On this device · local answers stay private</p><h2>{pending ? 'Allow screen access for this session?' : 'Local screen awareness'}</h2></div><button className="icon-button sm" onClick={() => store.finish()} aria-label="Close panel and keep session screen access">×</button></header>
     <div className="task-card-body">
       {pending ? <>
         <p>Allow Orbit to analyze your selected screen, window, or tab for this app session? Later screenshots and watch requests reuse this approval and source.</p>
@@ -17,14 +17,14 @@ export default function ScreenAwarenessPanel({ store, state }: { store: ScreenAw
         <button disabled={state.loading} onClick={() => { void store.loadModel() }}>{state.loading ? `Preparing Gemini Nano · ${state.progress}%` : 'Prepare Gemini Nano'}</button>
         <p className="task-card-meta">Requires desktop Chrome with image-capable Gemini Nano. Chrome manages the initial model download. <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noreferrer">Setup instructions</a></p>
       </>}
-      {pending ? <div className="task-card-actions"><button onClick={() => store.finish()}>Cancel</button><button disabled={!state.ready || state.loading} onClick={() => { void store.approve(pending.id) }}>Allow screen access for this session</button></div> : <>
+      {pending ? <div className="task-card-actions"><button className="quiet" onClick={() => store.finish()}>Cancel</button><button className="primary" disabled={!state.ready || state.loading} onClick={() => { void store.approve(pending.id) }}>Allow screen access for this session</button></div> : <>
         {state.answer && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{state.answer}</p>}
         <label className="screen-read-aloud"><input type="checkbox" checked={state.readAloud} onChange={event => store.setReadAloud(event.target.checked)} /> Read answers aloud with this device’s voice</label>
         {state.speechNote && <p className="task-card-meta">{state.speechNote}</p>}
         {!state.sourceReady && <button disabled={!state.ready || busy} onClick={() => { void store.chooseSource() }}>Choose screen source</button>}
         {state.sourceReady && <div className="task-card-actions"><button disabled={!state.ready || busy} onClick={() => { void store.run('snapshot') }}>Analyze screen</button><button disabled={!state.ready || busy} onClick={() => { void store.run('stream') }}>Watch screen</button></div>}
         <p className="task-card-meta">Local models can miss small text. Analysis cannot execute actions. Screen sharing stays visible until stopped.</p>
-        <div className="task-card-actions"><button onClick={() => store.finish()}>Done · keep screen access</button><button onClick={() => store.stop()}>Stop screen access</button></div>
+        <div className="task-card-actions"><button className="primary" onClick={() => store.finish()}>Done · keep screen access</button><button className="destructive" onClick={() => store.stop()}>Stop screen access</button></div>
       </>}
       {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     </div>

@@ -106,7 +106,7 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
 export function ConversationPanel({ log, onClose, memory }: { log: ConversationLog; onClose: () => void; memory?: { on: boolean; recording: boolean; notice: string; forget: () => void; fresh: () => void } }) {
   const entries = useSyncExternalStore(log.subscribe, log.snapshot)
   return <aside className="conversation-panel" role="dialog" aria-label="Conversation">
-    <header><h2>Conversation</h2><button aria-label="Close conversation" onClick={onClose}>×</button></header>
+    <header><h2>Conversation</h2><button className="icon-button sm" aria-label="Close conversation" onClick={onClose}>×</button></header>
     <p className="task-card-meta">{memory?.on ? 'Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory.' : 'This session only, kept in memory. It is cleared when the conversation ends or you sign out.'}</p>
     {memory?.notice && <p className="task-card-meta" role="status">{memory.notice}</p>}
     {memory?.on && <div className="task-card-actions"><button onClick={memory.forget} disabled={!memory.recording}>Don’t remember this conversation</button><button onClick={memory.fresh}>Start fresh</button></div>}
@@ -115,5 +115,5 @@ export function ConversationPanel({ log, onClose, memory }: { log: ConversationL
   </aside>
 }
 export function AboutGoogle({ onClose }: { onClose: () => void }) {
-  return <aside className="conversation-panel" role="dialog" aria-label="About Google content"><header><h2>About Google content</h2><button aria-label="Close" onClick={onClose}>×</button></header><p>{maps.disclosure.about}</p></aside>
+  return <aside className="conversation-panel" role="dialog" aria-label="About Google content"><header><h2>About Google content</h2><button className="icon-button sm" aria-label="Close" onClick={onClose}>×</button></header><p>{maps.disclosure.about}</p></aside>
 }

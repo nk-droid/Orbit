@@ -208,7 +208,7 @@ export function CardUndo({ store }: { store: TaskCardStore }) {
   const view = useSyncExternalStore(store.subscribe, store.deckView)
   return <div className="card-undo-region" role="status" aria-live="polite">{(view.undo || view.notice) && <div className="card-undo">
       <span>{view.undo ? view.undo.count > 1 ? `Closed ${view.undo.count} cards` : `Closed ‘${view.undo.title}’` : view.notice}</span>
-      {view.undo ? <button onClick={() => store.undo()}>Undo</button> : <button aria-label="Dismiss notice" onClick={() => store.clearNotice()}>×</button>}
+      {view.undo ? <button onClick={() => store.undo()}>Undo</button> : <button className="icon-button sm" aria-label="Dismiss notice" onClick={() => store.clearNotice()}>×</button>}
     </div>}</div>
 }
 

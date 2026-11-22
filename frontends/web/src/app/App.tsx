@@ -174,7 +174,7 @@ function OrbitWorkspace({ user }: { user: User }) {
         <h3 className="orbit-menu-group">Screen</h3>
         <button onClick={() => { screen.request({ action: 'snapshot' }) }}>See my screen</button>
         <button onClick={() => { screen.request({ action: 'stream' }) }}>Watch my screen</button>
-        {screenState.approved && <button onClick={() => screen.stop()}>Stop screen access</button>}
+        {screenState.approved && <button className="destructive" onClick={() => screen.stop()}>Stop screen access</button>}
         <h3 className="orbit-menu-group">Chrome</h3>
         <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
         {browserPlatform() === 'macos' && <button onClick={() => { browser.tool({ action: 'profiles' }) }}>Chrome profiles</button>}
@@ -184,7 +184,7 @@ function OrbitWorkspace({ user }: { user: User }) {
         {shownCards.length > 0 && <button onClick={() => cards.closeAll()}>Close all cards</button>}
         <hr />
         {voice.phase !== 'idle' && <button onClick={() => { void voice.stop() }}>End conversation</button>}
-        <button onClick={() => { void signOut() }}>Sign out</button>
+        <button className="destructive" onClick={() => { void signOut() }}>Sign out</button>
       </div></details>
     </header>
     <div className="orbit-content">
@@ -199,7 +199,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           <div className={`orbit-response${voice.reply ? ' is-reply' : ''}`} aria-live="polite" aria-atomic="false">
             {localMode ? <p className="orbit-hint">Screen questions and answers stay in the local panel. Close it to resume cloud conversation.</p> : voice.error ? <p role="alert" className="orbit-error">{voice.error}</p> : voice.reply ? <p>{voice.reply}</p> : <p className="orbit-hint">Type a thought. Or tap Orbit to talk.</p>}
           </div>
-          {(notice || saved.message) && <p className="orbit-feedback" role="status">{notice || saved.message}{notice && <button aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button>}</p>}
+          {(notice || saved.message) && <p className="orbit-feedback" role="status">{notice || saved.message}{notice && <button className="icon-button sm" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button>}</p>}
           {conflict && <div className="orbit-feedback orbit-conflict"><p>{conflict.error}</p><button onClick={() => { reminders.discard(conflict.id); setNotice('Local changes discarded. Syncing the latest version.') }}>Use latest saved version</button></div>}
           </div>
         </section>
@@ -222,8 +222,8 @@ function OrbitWorkspace({ user }: { user: User }) {
       <div className="orbit-dock-state"><b>{label}</b><span>{microphoneLabel}</span></div>
       <form className="orbit-composer" onSubmit={event => { void submit(event) }}>
         <input disabled={localMode} value={input} onChange={event => setInput(event.target.value)} maxLength={2000} placeholder="Type to Orbit, or just say it…" aria-label="Message Orbit" autoComplete="off" />
-        <button type="button" className={voice.micOn ? 'mic-active' : ''} onClick={() => { if (!localMode) void (running ? voice.stop() : voice.start()) }} aria-label={running ? 'End conversation' : 'Use microphone'} title={running ? 'End conversation' : 'Use microphone'}><MicIcon on={voice.micOn} /></button>
-        <button type="submit" disabled={localMode || !input.trim() || busy} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+        <button type="button" className={voice.micOn ? 'icon-button mic-active' : 'icon-button'} onClick={() => { if (!localMode) void (running ? voice.stop() : voice.start()) }} aria-label={running ? 'End conversation' : 'Use microphone'} title={running ? 'End conversation' : 'Use microphone'}><MicIcon on={voice.micOn} /></button>
+        <button type="submit" className="icon-button primary" disabled={localMode || !input.trim() || busy} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
       </form>
       <span className="orbit-mic-note">{microphoneLabel}</span>
     </footer>

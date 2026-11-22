@@ -18,12 +18,12 @@ export function MemorySettings({ store, initialFilter = '' }: { store: MemorySto
   const when = (value?: string | null) => value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''
   const row = (item: MemoryItem) => <li key={item.id} data-status={item.status}>
     {editing?.id === item.id
-      ? <form onSubmit={event => { event.preventDefault(); run(async () => { await store.edit(item.id, { text: editing.text }); setEditing(null) }) }}><input aria-label="Memory text" value={editing.text} maxLength={300} onChange={event => setEditing({ id: item.id, text: event.target.value })} /><button>Save</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></form>
+      ? <form onSubmit={event => { event.preventDefault(); run(async () => { await store.edit(item.id, { text: editing.text }); setEditing(null) }) }}><input aria-label="Memory text" value={editing.text} maxLength={300} onChange={event => setEditing({ id: item.id, text: event.target.value })} /><button className="primary">Save</button><button type="button" className="quiet" onClick={() => setEditing(null)}>Cancel</button></form>
       : <p>{item.pinned && '📌 '}{item.text}</p>}
     <p className="task-card-meta">{item.status === 'suggested' ? 'Suggested · not saved yet' : item.label}{item.source.by === 'learned' && item.source.inference ? ` ${hybridSettings.sourceLabels[item.source.inference].replace(/^O/, 'o').replace(/^I/, 'i')}` : ''}{item.source.deviceName ? ` · from ${item.source.deviceName}` : ''} · {when(item.createdAt)}{item.lastUsedAt ? ` · used ${when(item.lastUsedAt)}` : ''}</p>
     <div className="task-card-actions">
-      {item.status === 'suggested' ? <><button onClick={() => run(() => store.confirm(item.id))}>Save</button><button onClick={() => run(() => store.dismiss(item.id))}>Not now</button></>
-        : <><button onClick={() => setEditing({ id: item.id, text: item.text })}>Edit</button><button onClick={() => run(() => store.edit(item.id, { pinned: !item.pinned }))}>{item.pinned ? 'Unpin' : 'Pin'}</button><button onClick={() => run(() => store.remove(item.id))}>Delete</button></>}
+      {item.status === 'suggested' ? <><button className="primary" onClick={() => run(() => store.confirm(item.id))}>Save</button><button className="quiet" onClick={() => run(() => store.dismiss(item.id))}>Not now</button></>
+        : <><button onClick={() => setEditing({ id: item.id, text: item.text })}>Edit</button><button onClick={() => run(() => store.edit(item.id, { pinned: !item.pinned }))}>{item.pinned ? 'Unpin' : 'Pin'}</button><button className="destructive" onClick={() => run(() => store.remove(item.id))}>Delete</button></>}
     </div>
   </li>
   return <div className="memory-settings">
@@ -38,12 +38,12 @@ export function MemorySettings({ store, initialFilter = '' }: { store: MemorySto
       </form>
       {state.items.length ? <ul className="memory-list">{state.items.map(row)}</ul> : <p className="task-card-meta">Nothing remembered{filter ? ' here' : ' yet'}.</p>}
       <form className="memory-search" onSubmit={event => { event.preventDefault(); if (adding.trim()) run(async () => { await store.add(adding.trim()); setAdding('') }) }}>
-        <input aria-label="Add a memory" placeholder="Add something for Orbit to remember" maxLength={300} value={adding} onChange={event => setAdding(event.target.value)} /><button>Add</button>
+        <input aria-label="Add a memory" placeholder="Add something for Orbit to remember" maxLength={300} value={adding} onChange={event => setAdding(event.target.value)} /><button className="primary">Add</button>
       </form>
     </>}
     <div className="task-card-actions">
-      {confirm === 'memories' ? <><button onClick={() => run(async () => { await store.removeAll(); setConfirm('') })}>Delete all memories</button><button onClick={() => setConfirm('')}>Keep them</button></> : <button onClick={() => setConfirm('memories')}>Delete all memories…</button>}
-      {confirm === 'conversations' ? <><button onClick={() => run(async () => { await store.forgetAllConversations(); setConfirm('') })}>Delete conversation history</button><button onClick={() => setConfirm('')}>Keep it</button></> : <button onClick={() => setConfirm('conversations')}>Delete conversation history…</button>}
+      {confirm === 'memories' ? <><button className="destructive" onClick={() => run(async () => { await store.removeAll(); setConfirm('') })}>Delete all memories</button><button className="quiet" onClick={() => setConfirm('')}>Keep them</button></> : <button className="destructive" onClick={() => setConfirm('memories')}>Delete all memories…</button>}
+      {confirm === 'conversations' ? <><button className="destructive" onClick={() => run(async () => { await store.forgetAllConversations(); setConfirm('') })}>Delete conversation history</button><button className="quiet" onClick={() => setConfirm('')}>Keep it</button></> : <button className="destructive" onClick={() => setConfirm('conversations')}>Delete conversation history…</button>}
     </div>
     {error && <p className="orbit-error" role="alert">{error}</p>}
   </div>

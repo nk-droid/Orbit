@@ -30,9 +30,9 @@ export default function SetupCard({ store, workspace, onVoice, onNotifications, 
       {step.id === 'done' && <p>Connected Google accounts: {google.status?.connections.length ?? 'not checked'}. You can add accounts or revisit integrations from your account menu whenever you like.</p>}
       {state.actionRequested && <p role="status">Use the button above to finish this step. Google consent and OS permissions need your interaction.</p>}
       <div className="task-card-actions">
-        {state.index > 0 && <button onClick={() => choose('back')}>Back</button>}
-        {ready && <button onClick={() => choose('next')}>{step.id === 'done' ? 'Start using Orbit' : step.id === 'welcome' ? 'Connect my apps' : 'Continue'}</button>}
-        {step.id !== 'done' && <button onClick={() => choose('skip')}>Skip for now</button>}
+        {state.index > 0 && <button className="quiet" onClick={() => choose('back')}>Back</button>}
+        {ready && <button className="primary" onClick={() => choose('next')}>{step.id === 'done' ? 'Start using Orbit' : step.id === 'welcome' ? 'Connect my apps' : 'Continue'}</button>}
+        {step.id !== 'done' && <button className="quiet" onClick={() => choose('skip')}>Skip for now</button>}
       </div>
       {state.error && <p role="status">{state.error}</p>}
     </div>
