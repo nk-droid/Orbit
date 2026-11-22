@@ -13,6 +13,7 @@ from urllib.parse import quote, urlsplit
 from uuid import uuid4
 from orbit.workspace.gateway import canonical, digest, validate_schema as _validate
 from orbit.workspace.config import WorkspaceError
+from orbit import limiter
 from . import policy, transport
 from .config import POLICY, GitHubError, seal, unseal, web_base
 from .screening import screen
@@ -220,10 +221,15 @@ async def approve(uid, identifier, binding, typed=None):
     tool = await transport.get_tool(uid, account["id"], row["tool"], fresh=True)  # the approval-time schema check never trusts the cache
     if digest(tool.inputSchema) != row["schema_hash"]: transport.invalidate(uid, account["id"]); raise GitHubError("tool_changed", "GitHub changed this tool’s fields. Prepare a new review.", 409)
     _repos.pop((uid, row["repo"]), None)
-    _, current, _ = await resolve(uid, account["id"], tool, payload["arguments"])
+    info, current, _ = await resolve(uid, account["id"], tool, payload["arguments"])
     if current != payload.get("_binding", {}):
         what = "A new commit was pushed to this pull request" if current.get("head") != payload["_binding"].get("head") else "This changed on GitHub"
         raise GitHubError("review_changed", f"{what} after the review was prepared. Nothing ran. Prepare a new review.", 409)
+    # The private-to-public guard again at approval time: a private read that ran in parallel with preparing this change may
+    # have been recorded after the review was built (spec: parallel-tools §5). A higher tier now means a new review.
+    tier, _ = policy.resolve(uid, tool, payload["arguments"], info)
+    if policy.ORDER[tier] > policy.ORDER[row["tier"]]:
+        raise GitHubError("review_changed", "Orbit read private content after this review was prepared, so this change now needs a typed confirmation. Nothing ran. Prepare a new review.", 409)
     with database() as db:
         changed = db.execute("UPDATE github_actions SET status='executing',process_id=?,started_at=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
                              (PROCESS_ID, time.time(), time.time(), uid, identifier, time.time())).rowcount
@@ -253,7 +259,14 @@ async def run(uid, identifier):
         arguments = dict(payload["arguments"])
         if row["tool"] == "merge_pull_request" and payload.get("_binding", {}).get("head"):
             arguments["expectedHeadSha"] = payload["_binding"]["head"]  # GitHub itself refuses the merge if the head moved after approval
-        value = transport.public_result(await asyncio.wait_for(transport.call(uid, row["connection_id"], row["tool"], arguments), timeout=120), tail=row["tool"] == "get_job_logs")
+        async def attempt():
+            value = transport.public_result(await asyncio.wait_for(transport.call(uid, row["connection_id"], row["tool"], arguments), timeout=120), tail=row["tool"] == "get_job_logs")
+            failure = transport.tool_error(value)
+            if read and failure and failure[0] == "rate_limited": raise limiter.rate_limited(GitHubError, failure[1])
+            return value
+        if read: value = await limiter.read_with_retry("github", attempt)  # one bounded retry for reads only
+        else:
+            async with limiter.approved("github", uid, row["connection_id"]): value = await attempt()  # approved changes run one at a time, never retried
         failure = transport.tool_error(value)
         if failure: status, value = "failed", {**value, "code": failure[0], "message": failure[1]}
         else:

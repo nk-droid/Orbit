@@ -8,6 +8,7 @@ import time
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from orbit import limiter
 from .config import POLICY, NotionError, endpoint
 from .screening import screen
 _catalogs = {}
@@ -22,7 +23,7 @@ def safe_error(error):
         code = error.response.status_code
         if code == 401: return NotionError("unauthorized", "Notion refused the connection’s token.", 401)
         if code == 403: return NotionError("no_access", "Notion refused this request. Orbit can only see pages you can see in Notion.", 403)
-        if code == 429: return NotionError("rate_limited", "Notion is limiting requests. Wait a little before trying again.", 429)
+        if code == 429: return limiter.rate_limited(NotionError, "Notion is limiting requests. Wait a little before trying again.", limiter.wait_hint(error.response.headers))
     return NotionError("mcp_unavailable", "The Notion MCP service is unavailable. No result was confirmed.", 503)
 @asynccontextmanager
 async def _session(token):
@@ -34,6 +35,9 @@ async def _session(token):
                     yield mcp
     except Exception as error: raise safe_error(error) from None
 async def _with_token(uid, connection_id, work):
+    async with limiter.slot("notion", uid, connection_id):  # one per-connection cap for every Notion call, refreshes included
+        return await _with_token_now(uid, connection_id, work)
+async def _with_token_now(uid, connection_id, work):
     from . import oauth
     token = await oauth.access_token(uid, connection_id)
     try: return await work(token)
@@ -75,6 +79,11 @@ async def get_tool(uid, connection_id, name, fresh=False):
         for tool in await cached_catalog(uid, connection_id, fresh=attempt):
             if tool.name == name: return tool
     raise NotionError("tool_missing", "Notion doesn’t list that tool for this workspace. Discover the available tools first.", 404)
+def tool_wait(value):
+    """Notion's retry_after_seconds on a rate-limited tool result, or None."""
+    structured = value.get("structuredContent") or {}
+    error = structured.get("error") if isinstance(structured.get("error"), dict) else structured
+    return limiter.wait_hint(value=error.get("retry_after_seconds")) if isinstance(error, dict) else None
 def tool_error(value):
     """Maps a Notion tool error (isError with structuredContent.error or text) to an Orbit code and message, or None."""
     if not value.get("isError"): return None

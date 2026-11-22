@@ -23,7 +23,11 @@
       "type": "object"
      },
      "sort": {
-      "type": "object"
+      "enum": [
+       "relevance",
+       "last_edited",
+       "created"
+      ]
      },
      "page_url": {
       "type": "string"
@@ -33,6 +37,16 @@
      },
      "teamspace_id": {
       "type": "string"
+     },
+     "page_size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 50
+     },
+     "max_highlight_length": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 500
      }
     },
     "required": [
@@ -40,7 +54,7 @@
     ],
     "additionalProperties": false
    },
-   "schemaHash": "66cc9eaac5c3665b80b8891dbcc0617d023cb0c59d1cda4cc54b176f6721fd1b"
+   "schemaHash": "501e4b7ded9ec2c630c93b336552fb9bee8b12d7575abc4f96625ac44d0bc58d"
   },
   {
    "name": "notion-connector-search",

@@ -695,6 +695,604 @@
    }
   },
   {
+   "name": "parallel issue read 3",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "issue",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 3
+     },
+     "operationId": "id-16"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-17",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_read",
+     "intent": "issue",
+     "repo": "ada/site",
+     "tier": "read",
+     "arguments": {
+      "method": "get",
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3
+     },
+     "preview": {
+      "summary": "Read from GitHub (issue).",
+      "tier": "read",
+      "repo": "ada/site"
+     },
+     "digest": "digest-6",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"number\": 3, \"title\": \"Fix login\", \"state\": \"open\", \"updated_at\": \"2026-11-22T00:00:00Z\", \"html_url\": \"https://github.com/ada/site/issues/3\", \"user\": {\"login\": \"bob\"}, \"body\": \"Body\", \"labels\": []}"
+       }
+      ],
+      "structuredContent": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updated_at": "2026-11-22T00:00:00Z",
+       "html_url": "https://github.com/ada/site/issues/3",
+       "user": {
+        "login": "bob"
+       },
+       "body": "Body",
+       "labels": []
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-17",
+     "id-18"
+    ],
+    "card": {
+     "kind": "github_item",
+     "itemKind": "issue",
+     "repo": "ada/site",
+     "number": 3,
+     "title": "Fix login",
+     "state": "open",
+     "author": "bob",
+     "labels": [],
+     "body": "Body",
+     "url": "https://github.com/ada/site/issues/3",
+     "untrustedData": true,
+     "comments": [
+      {
+       "author": "ada",
+       "body": "Fixed in #4",
+       "createdAt": "2026-11-22T00:00:00Z"
+      }
+     ]
+    },
+    "cardKind": "github_item"
+   }
+  },
+  {
+   "name": "parallel issue read 5",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "issue",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 5
+     },
+     "operationId": "id-19"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-20",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "issue_read",
+     "intent": "issue",
+     "repo": "ada/site",
+     "tier": "read",
+     "arguments": {
+      "method": "get",
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 5
+     },
+     "preview": {
+      "summary": "Read from GitHub (issue).",
+      "tier": "read",
+      "repo": "ada/site"
+     },
+     "digest": "digest-7",
+     "readOnly": true,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"number\": 5, \"title\": \"Docs\", \"state\": \"open\", \"updated_at\": \"2026-11-22T00:00:00Z\", \"html_url\": \"https://github.com/ada/site/issues/5\", \"user\": {\"login\": \"bob\"}, \"body\": \"Body\", \"labels\": []}"
+       }
+      ],
+      "structuredContent": {
+       "number": 5,
+       "title": "Docs",
+       "state": "open",
+       "updated_at": "2026-11-22T00:00:00Z",
+       "html_url": "https://github.com/ada/site/issues/5",
+       "user": {
+        "login": "bob"
+       },
+       "body": "Body",
+       "labels": []
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    },
+    "actions": [
+     "id-20",
+     "id-21"
+    ],
+    "card": {
+     "kind": "github_item",
+     "itemKind": "issue",
+     "repo": "ada/site",
+     "number": 5,
+     "title": "Docs",
+     "state": "open",
+     "author": "bob",
+     "labels": [],
+     "body": "Body",
+     "url": "https://github.com/ada/site/issues/5",
+     "untrustedData": true,
+     "comments": []
+    },
+    "cardKind": "github_item"
+   }
+  },
+  {
+   "name": "group review 1",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 3,
+      "body": "Shipped"
+     },
+     "operationId": "id-22"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-23",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "group review 2",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "repo": "ada/site",
+      "number": 5,
+      "body": "Shipped"
+     },
+     "operationId": "id-24"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 5,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #5 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 5,
+       "title": "Docs",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/5",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-9",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "github_review"
+   }
+  },
+  {
+   "name": "group approve 1",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-23/approve",
+    "body": {
+     "digest": "digest-8"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-23",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "group approve 2",
+   "request": {
+    "method": "POST",
+    "path": "/api/github/actions/id-25/approve",
+    "body": {
+     "digest": "digest-9"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 5,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #5 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 5,
+       "title": "Docs",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/5",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-9",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "group done 1",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions/id-23"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-23",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 3,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #3 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 3,
+       "title": "Fix login",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/3",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": 1, \"html_url\": \"https://github.com/ada/site/issues/3#c\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": 1,
+       "html_url": "https://github.com/ada/site/issues/3#c"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "group done 2",
+   "request": {
+    "method": "GET",
+    "path": "/api/github/actions/id-25"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-25",
+     "connectionId": "id-1",
+     "account": "ada",
+     "label": "Personal",
+     "tool": "add_issue_comment",
+     "intent": "comment",
+     "repo": "ada/site",
+     "tier": "write",
+     "arguments": {
+      "owner": "ada",
+      "repo": "site",
+      "issue_number": 5,
+      "body": "Shipped"
+     },
+     "preview": {
+      "summary": "Comment on #5 in ada/site.",
+      "account": "ada",
+      "repo": "ada/site",
+      "visibility": "public",
+      "repoUrl": "https://github.com/ada/site",
+      "tier": "write",
+      "warnings": [
+       "This repository is public: anyone can see this change."
+      ],
+      "confirmationText": null,
+      "target": {
+       "number": 5,
+       "title": "Docs",
+       "state": "open",
+       "updatedAt": "2026-11-22T00:00:00Z",
+       "url": "https://github.com/ada/site/issues/5",
+       "isPullRequest": false
+      },
+      "body": "Shipped"
+     },
+     "digest": "digest-9",
+     "readOnly": false,
+     "requiresTypedConfirmation": false,
+     "confirmationText": null,
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": 1, \"html_url\": \"https://github.com/ada/site/issues/5#c\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": 1,
+       "html_url": "https://github.com/ada/site/issues/5#c"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
    "name": "merge review",
    "request": {
     "method": "POST",
@@ -708,14 +1306,14 @@
       "number": 4,
       "method": "squash"
      },
-     "operationId": "id-16"
+     "operationId": "id-26"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-17",
+     "id": "id-27",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -761,7 +1359,7 @@
        }
       }
      },
-     "digest": "digest-6",
+     "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -778,9 +1376,9 @@
    "name": "merge needs the typed repo",
    "request": {
     "method": "POST",
-    "path": "/api/github/actions/id-17/approve",
+    "path": "/api/github/actions/id-27/approve",
     "body": {
-     "digest": "digest-6",
+     "digest": "digest-10",
      "typedConfirmation": "site"
     }
    },
@@ -806,14 +1404,14 @@
       "number": 4,
       "method": "merge"
      },
-     "operationId": "id-18"
+     "operationId": "id-28"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-19",
+     "id": "id-29",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -859,7 +1457,7 @@
        }
       }
      },
-     "digest": "digest-7",
+     "digest": "digest-11",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -876,9 +1474,9 @@
    "name": "approve merge",
    "request": {
     "method": "POST",
-    "path": "/api/github/actions/id-17/approve",
+    "path": "/api/github/actions/id-27/approve",
     "body": {
-     "digest": "digest-6",
+     "digest": "digest-10",
      "typedConfirmation": "ada/site"
     }
    },
@@ -886,7 +1484,7 @@
    "response": {
     "status": "task",
     "action": {
-     "id": "id-17",
+     "id": "id-27",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -932,7 +1530,7 @@
        }
       }
      },
-     "digest": "digest-6",
+     "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -948,13 +1546,13 @@
    "name": "merge done",
    "request": {
     "method": "GET",
-    "path": "/api/github/actions/id-17"
+    "path": "/api/github/actions/id-27"
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-17",
+     "id": "id-27",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1000,7 +1598,7 @@
        }
       }
      },
-     "digest": "digest-6",
+     "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1032,9 +1630,9 @@
    "name": "head changed after review",
    "request": {
     "method": "POST",
-    "path": "/api/github/actions/id-19/approve",
+    "path": "/api/github/actions/id-29/approve",
     "body": {
-     "digest": "digest-7",
+     "digest": "digest-11",
      "typedConfirmation": "ada/site"
     }
    },
@@ -1067,14 +1665,14 @@
        }
       ]
      },
-     "operationId": "id-20"
+     "operationId": "id-30"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-21",
+     "id": "id-31",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1108,7 +1706,7 @@
       "confirmationText": "ada/site",
       "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
      },
-     "digest": "digest-8",
+     "digest": "digest-12",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1133,14 +1731,14 @@
       "repo": "ada/secret",
       "number": 1
      },
-     "operationId": "id-22"
+     "operationId": "id-32"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-23",
+     "id": "id-33",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1159,7 +1757,7 @@
       "tier": "read",
       "repo": "ada/secret"
      },
-     "digest": "digest-9",
+     "digest": "digest-13",
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
@@ -1194,8 +1792,8 @@
      }
     },
     "actions": [
-     "id-23",
-     "id-24"
+     "id-33",
+     "id-34"
     ],
     "card": {
      "kind": "github_item",
@@ -1228,14 +1826,14 @@
       "number": 3,
       "body": "hello"
      },
-     "operationId": "id-25"
+     "operationId": "id-35"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-26",
+     "id": "id-36",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1271,7 +1869,7 @@
       },
       "body": "hello"
      },
-     "digest": "digest-10",
+     "digest": "digest-14",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1297,14 +1895,14 @@
       "repo": "ada/site",
       "title": "Login crash"
      },
-     "operationId": "id-27"
+     "operationId": "id-37"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-28",
+     "id": "id-38",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1332,7 +1930,7 @@
       "confirmationText": "ada/site",
       "method": "create"
      },
-     "digest": "digest-11",
+     "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1349,13 +1947,13 @@
    "name": "create issue unknown",
    "request": {
     "method": "GET",
-    "path": "/api/github/actions/id-28"
+    "path": "/api/github/actions/id-38"
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-28",
+     "id": "id-38",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1383,7 +1981,7 @@
       "confirmationText": "ada/site",
       "method": "create"
      },
-     "digest": "digest-11",
+     "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1399,13 +1997,13 @@
    "name": "check github reconciles",
    "request": {
     "method": "POST",
-    "path": "/api/github/actions/id-28/check"
+    "path": "/api/github/actions/id-38/check"
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-28",
+     "id": "id-38",
      "connectionId": "id-1",
      "account": "ada",
      "label": "Personal",
@@ -1433,7 +2031,7 @@
       "confirmationText": "ada/site",
       "method": "create"
      },
-     "digest": "digest-11",
+     "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
@@ -1462,7 +2060,7 @@
       "owner": "ada",
       "repo": "site"
      },
-     "operationId": "id-29"
+     "operationId": "id-39"
     }
    },
    "status": 403,
@@ -1483,7 +2081,7 @@
    "response": {
     "actions": [
      {
-      "id": "id-26",
+      "id": "id-36",
       "connectionId": "id-1",
       "account": "ada",
       "label": "Personal",
@@ -1519,7 +2117,7 @@
        },
        "body": "hello"
       },
-      "digest": "digest-10",
+      "digest": "digest-14",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
@@ -1530,7 +2128,7 @@
       "result": null
      },
      {
-      "id": "id-21",
+      "id": "id-31",
       "connectionId": "id-1",
       "account": "ada",
       "label": "Personal",
@@ -1564,7 +2162,7 @@
        "confirmationText": "ada/site",
        "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
       },
-      "digest": "digest-8",
+      "digest": "digest-12",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
@@ -1575,7 +2173,7 @@
       "result": null
      },
      {
-      "id": "id-19",
+      "id": "id-29",
       "connectionId": "id-1",
       "account": "ada",
       "label": "Personal",
@@ -1621,7 +2219,7 @@
         }
        }
       },
-      "digest": "digest-7",
+      "digest": "digest-11",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
@@ -1682,7 +2280,7 @@
       "number": 3,
       "body": "x"
      },
-     "operationId": "id-30"
+     "operationId": "id-40"
     }
    },
    "status": 403,
@@ -1736,7 +2334,7 @@
      "operation": "intent",
      "intent": "inbox",
      "params": {},
-     "operationId": "id-31"
+     "operationId": "id-41"
     }
    },
    "status": 409,

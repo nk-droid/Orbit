@@ -102,5 +102,561 @@
    "expect": null
   }
  ],
- "rule": "Lowercase, turn \u2019 into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins); otherwise any yes phrase means yes; otherwise nothing."
+ "rule": "Lowercase, turn ’ into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins); otherwise any yes phrase means yes; otherwise nothing.",
+ "group": {
+  "description": "Approval groups (spec: .kiro/specs/parallel-tools §4.5). Each case runs steps against a fresh group whose fake member actions succeed unless the member id is in `fails`. Steps: add (a member), turn (the user spoke or typed: seal), hear (the user's own words, with via), approveAll, rejectAll. expect lists member keys (source:id) by final state, plus the prompt the group gives the model after the adds (null for fewer than two).",
+  "max": 10,
+  "cases": [
+   {
+    "name": "a yes approves the voice members and leaves the others pending",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "c",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "C"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "google",
+       "id": "g",
+       "summary": "Send a Chat message.",
+       "targets": [
+        "Team"
+       ],
+       "voice": false,
+       "tap": true
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "notion:a",
+      "notion:b",
+      "notion:c"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "google:g"
+     ],
+     "decision": "yes",
+     "prompt": "4 changes are ready: Add a comment to a Notion page “A”; Add a comment to a Notion page “B”; Add a comment to a Notion page “C”; Send a Chat message “Team”. Should I go ahead with the 3 Notion changes? Say yes or no. One needs a tap on its card."
+    }
+   },
+   {
+    "name": "a no rejects the voice members only",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "google",
+       "id": "g",
+       "summary": "Send a Chat message.",
+       "targets": [
+        "Team"
+       ],
+       "voice": false,
+       "tap": true
+      }
+     },
+     {
+      "hear": "No thanks",
+      "via": "typed"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [
+      "notion:a",
+      "notion:b"
+     ],
+     "failed": [],
+     "pending": [
+      "google:g"
+     ],
+     "decision": "no",
+     "prompt": "3 changes are ready: Add a comment to a Notion page “A”; Add a comment to a Notion page “B”; Send a Chat message “Team”. Should I go ahead with the 2 Notion changes? Say yes or no. One needs a tap on its card."
+    }
+   },
+   {
+    "name": "Approve all skips a member that needs its own confirmation",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "i",
+       "summary": "Comment on issue #3.",
+       "targets": [
+        "ada/site#3 Fix login"
+       ],
+       "voice": false,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "github",
+       "id": "h",
+       "summary": "Merge pull request #4.",
+       "targets": [
+        "ada/site#4 Speed up build"
+       ],
+       "voice": false,
+       "tap": false
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "approveAll": true
+     }
+    ],
+    "expect": {
+     "approved": [
+      "github:i",
+      "notion:a"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "github:h"
+     ],
+     "prompt": "3 changes are ready: Comment on issue #3 “ada/site#3 Fix login”; Merge pull request #4 “ada/site#4 Speed up build”; Add a comment to a Notion page “A”. Should I go ahead with the Notion change? Say yes or no. 2 need a tap on their cards."
+    }
+   },
+   {
+    "name": "Reject all rejects every pending member",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "i",
+       "summary": "Comment on issue #3.",
+       "targets": [
+        "ada/site#3 Fix login"
+       ],
+       "voice": false,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "github",
+       "id": "h",
+       "summary": "Merge pull request #4.",
+       "targets": [
+        "ada/site#4 Speed up build"
+       ],
+       "voice": false,
+       "tap": false
+      }
+     },
+     {
+      "rejectAll": true
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [
+      "github:i",
+      "github:h"
+     ],
+     "failed": [],
+     "pending": [],
+     "prompt": "2 changes are ready: Comment on issue #3 “ada/site#3 Fix login”; Merge pull request #4 “ada/site#4 Speed up build”. 2 need a tap on their cards."
+    }
+   },
+   {
+    "name": "only the first one decides nothing",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "only the first one please",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "notion:a",
+      "notion:b"
+     ],
+     "decision": null,
+     "prompt": "2 changes are ready: Add a comment to a Notion page “A”; Add a comment to a Notion page “B”. Should I go ahead with both? Say yes or no."
+    }
+   },
+   {
+    "name": "a member whose page changed fails alone",
+    "fails": [
+     "b"
+    ],
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "c",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "C"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "go ahead",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "notion:a",
+      "notion:c"
+     ],
+     "rejected": [],
+     "failed": [
+      "notion:b"
+     ],
+     "pending": [],
+     "decision": "yes",
+     "prompt": "3 changes are ready: Add a comment to a Notion page “A”; Add a comment to a Notion page “B”; Add a comment to a Notion page “C”. Should I go ahead with all 3? Say yes or no."
+    }
+   },
+   {
+    "name": "a new user turn starts a new group",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "turn": true
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "notion:b"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [],
+     "decision": "yes",
+     "members": [
+      "notion:b"
+     ],
+     "prompt": null
+    }
+   },
+   {
+    "name": "an eleventh review isn't added",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "p1",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P1"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p2",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P2"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p3",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P3"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p4",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P4"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p5",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P5"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p6",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P6"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p7",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P7"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p8",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P8"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p9",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P9"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p10",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P10"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "p11",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "P11"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "notion:p1",
+      "notion:p2",
+      "notion:p3",
+      "notion:p4",
+      "notion:p5",
+      "notion:p6",
+      "notion:p7",
+      "notion:p8",
+      "notion:p9",
+      "notion:p10"
+     ],
+     "members": [
+      "notion:p1",
+      "notion:p2",
+      "notion:p3",
+      "notion:p4",
+      "notion:p5",
+      "notion:p6",
+      "notion:p7",
+      "notion:p8",
+      "notion:p9",
+      "notion:p10"
+     ],
+     "refused": [
+      "notion:p11"
+     ]
+    }
+   }
+  ]
+ }
 }

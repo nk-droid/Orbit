@@ -1,0 +1,41 @@
+{
+  "description": "How model tool calls run (spec: .kiro/specs/parallel-tools). Clients run `parallel` tools' calls from one model turn concurrently, at most clientCalls at a time, and every other call in order. A tool may be `parallel` only if none of its operations changes anything without a user approval (scripts/check-tool-parity.py enforces it). The backend caps calls per provider, account and connection.",
+  "clientCalls": 4,
+  "batchMax": 10,
+  "batchReads": 3,
+  "tools": {
+    "notion": "parallel",
+    "github": "parallel",
+    "google_workspace": "parallel",
+    "google_maps": "parallel",
+    "manage_reminders": "ordered",
+    "manage_tasks": "ordered",
+    "show_task_card": "ordered",
+    "manage_cards": "ordered",
+    "configure_orbit": "ordered",
+    "memory": "ordered",
+    "workflows": "ordered",
+    "use_device": "ordered",
+    "open_chrome": "ordered",
+    "request_screen_awareness": "ordered",
+    "browse_web": "ordered"
+  },
+  "batchChars": { "notion": 3000, "github": 3000, "google_workspace": 3000, "google_maps": 3000 },
+  "providers": {
+    "notion": { "inFlight": 3, "approvedRuns": 3, "maxWaitSeconds": 10 },
+    "github": { "inFlight": 3, "approvedRuns": 1, "maxWaitSeconds": 10 },
+    "google": { "inFlight": 4, "approvedRuns": 2, "maxWaitSeconds": 10 },
+    "maps": { "inFlight": 4, "approvedRuns": 1, "maxWaitSeconds": 5 }
+  },
+  "instruction": "Several items: when the user asks about several items, handle all of them, up to 10, in this turn, with one call per item in the same turn; those calls run in parallel. For changes to several items, prepare all of them in the same turn, then ask the group's question once. If more than 10 match, say how many there are and do the first 10, or ask the user to narrow the request. Summarise what you read in a few sentences; the cards hold the full text.",
+  "group": {
+    "max": 10,
+    "title": "Pending changes",
+    "approveAll": "Approve all",
+    "rejectAll": "Reject all",
+    "ownConfirmation": "Needs its own confirmation",
+    "intro": "Changes prepared together. Nothing runs until you approve.",
+    "message": "Ask the user the groupPrompt once, then stop. Orbit hears their own yes or no for the changes that accept a spoken answer; the card has Approve all, Reject all and each change's own buttons. Nothing changes before that.",
+    "sources": { "notion": "Notion", "github": "GitHub", "google": "Google" }
+  }
+}

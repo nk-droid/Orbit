@@ -43,6 +43,13 @@ def test_notion_contract_fixture(notion):
     intent("search", "search", {"query": "plan"}, cid=cid)
     intent("page", "page", {"pageId": launch}, cid=cid)
     intent("page without access", "page", {"pageId": "missing"}, cid=cid)
+    fake.page("33333333-4444-4555-8666-777777777777", "Roadmap", path=("Engineering",), edited="2026-11-18T10:00:00Z")
+    roadmap = "33333333-4444-4555-8666-777777777777"
+    intent("pages in parallel", "pages", {"pageIds": [launch, roadmap, "missing"]}, cid=cid)
+    intent("pages over the limit", "pages", {"pageIds": [f"page-{index}" for index in range(11)]}, 422, cid=cid)
+    group = [intent(f"group review {index + 1}", "comment", {"pageId": page, "text": "Shipped"}, cid=cid)["action"] for index, page in enumerate((launch, old, roadmap))]
+    for index, review in enumerate(group): rec(f"group approve {index + 1}", "POST", f"/api/notion/actions/{review['id']}/approve", {"digest": review["digest"], "via": "voice"}, 200)
+    for index, review in enumerate(group): wait(client, review["id"]); rec(f"group done {index + 1}", "GET", f"/api/notion/actions/{review['id']}", expect=200)
     fake.results["notion-list-recent-pages"] = CallToolResult(content=[TextContent(type="text", text="rate limited")], structuredContent={"error": {"code": "rate_limited", "retry_after_seconds": 12}}, isError=True)
     intent("recent rate limited", "recent", {}, cid=cid)
     intent("invalid params", "search", {"query": "x", "secret": "y"}, 422, cid=cid)
@@ -59,6 +66,10 @@ def test_notion_contract_fixture(notion):
     rec("page changed after review", "POST", f"/api/notion/actions/{stale['id']}/approve", {"digest": stale["digest"]}, 409)
     tool("blocked tool", {"operation": "call", "connectionId": cid, "toolName": "notion-create-file-upload", "arguments": {}}, 403)
     tool("backend-only field", {"operation": "call", "connectionId": cid, "toolName": "notion-delete-pages", "arguments": {"page_ids": [old], "user_confirmed": True}}, 422)
+    # Listing the Private section counts as a private read (shared-location guard), so it runs after the write steps.
+    fake.results["notion-list-private-pages"] = {"results": [{"type": "page", "title": "Diary", "url": "https://www.notion.so/Diary-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]}
+    intent("all pages", "all_pages", {}, cid=cid)
+    del fake.results["notion-list-private-pages"]
     rec("pending actions", "GET", "/api/notion/actions", expect=200)
     rec("read-only on", "POST", f"/api/notion/connections/{cid}/read-only", {"readOnly": True}, 200)
     intent("read-only refuses changes", "comment", {"pageId": launch, "text": "x"}, 403, cid=cid)

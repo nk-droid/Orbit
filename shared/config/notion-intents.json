@@ -30,6 +30,11 @@
       "card": "notion_list",
       "params": {}
     },
+    "all_pages": {
+      "tool": "notion-list-private-pages",
+      "card": "notion_list",
+      "params": {}
+    },
     "page": {
       "tool": "notion-fetch",
       "card": "notion_page",
@@ -37,6 +42,17 @@
         "pageId": {
           "type": "string",
           "max": 300,
+          "required": true
+        }
+      }
+    },
+    "pages": {
+      "tool": "notion-fetch",
+      "card": "notion_pages",
+      "params": {
+        "pageIds": {
+          "type": "array",
+          "max": 10,
           "required": true
         }
       }
@@ -174,6 +190,16 @@
       "card": "Approved on the card",
       "voice": "Approved by voice",
       "typed": "Approved by typed reply"
+    },
+    "pagesTitle": "Notion pages",
+    "pageFailed": "Couldn’t read this page",
+    "allPagesTitle": "All your Notion pages",
+    "sections": {
+      "private": "Private",
+      "shared": "Shared with you",
+      "favorites": "Favorites",
+      "teamspace": "Teamspace",
+      "created": "Created by you"
     }
   },
   "voiceApproval": {
@@ -221,5 +247,12 @@
       "hold on",
       "not yet"
     ]
+  },
+  "allPages": {
+    "max": 100,
+    "perSection": 100,
+    "pageSize": 100,
+    "teams": 10,
+    "description": "intent=all_pages browses the sidebar instead of searching: Private, Shared, Favorites, each joined teamspace and pages created by the user, read in parallel and merged without duplicates."
   }
 }

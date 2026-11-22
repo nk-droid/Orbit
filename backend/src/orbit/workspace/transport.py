@@ -4,6 +4,7 @@ import json
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from orbit import limiter
 from . import auth
 from .screening import screen
 from .config import SERVICES, WorkspaceError
@@ -19,11 +20,20 @@ def safe_error(error):
         code = error.response.status_code
         if code == 401: return WorkspaceError("reconnect_required", "Google needs this account to be reconnected.", 401)
         if code == 403: return WorkspaceError("google_access_required", "Google MCP access is unavailable for this account or project. Check preview access, API enablement, the AI-agent OAuth client setting, and granted permissions.", 403)
-        if code == 429: return WorkspaceError("rate_limited", "Google is rate limiting requests. Wait before trying again.", 429)
+        if code == 429: return limiter.rate_limited(WorkspaceError, "Google is rate limiting requests. Wait before trying again.", limiter.wait_hint(error.response.headers))
     return WorkspaceError("mcp_unavailable", "The Google MCP service is unavailable. No success was confirmed.", 503)
 
 @asynccontextmanager
 async def session(uid, connection_id, service, elicitation=None):
+    """Reads and discovery hold one of the account's Google slots (spec: parallel-tools §4.3). An approved change, which may
+    wait on the user's confirmation (elicitation), holds the separate approved-run slot instead, taken in gateway.run."""
+    if limiter.in_approved_run("google"):
+        async with _session(uid, connection_id, service, elicitation) as mcp: yield mcp
+        return
+    async with limiter.slot("google", uid, connection_id):
+        async with _session(uid, connection_id, service, elicitation) as mcp: yield mcp
+@asynccontextmanager
+async def _session(uid, connection_id, service, elicitation):
     token = await auth.access_token(uid,connection_id)
     try:
         async with httpx.AsyncClient(headers={"Authorization":f"Bearer {token}"},timeout=httpx.Timeout(25,read=330),follow_redirects=False) as client:

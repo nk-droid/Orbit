@@ -366,6 +366,30 @@ def differences(path, left, right, names):
     return found
 
 
+# parallel-tools: which tools' calls may run concurrently (shared/config/parallel.json). A `parallel` tool may only read or
+# prepare a review: every operation it has must be one of these, whose changes all go through a user approval.
+PARALLEL_CONFIG = {"notion": "notion-tool.json", "github": "github-tool.json", "google_workspace": "workspace-tool.json", "google_maps": "maps.json"}
+REVIEWED_OPERATIONS = {
+    "status", "connections", "tools", "task",  # reads
+    "intent", "call",  # reads run at once; anything else becomes a review the user approves on a card (or by yes/no for Notion)
+    "places", "route", "along_route", "weather",  # Maps answers: reads only
+    "open",  # Maps: opens a placeUrl from a result on this device, no account change
+}
+WORKSPACE_OPERATIONS = ["status", "connections", "tools", "call", "task", "intent"]  # google_workspace declares them in its schema only
+def parallel_findings(tools):
+    found, parallel = [], config("parallel.json")
+    for tool in tools:
+        if tool not in parallel["tools"]: found.append(f"{tool}: missing from shared/config/parallel.json `tools` (mark it parallel or ordered)")
+    for tool, kind in parallel["tools"].items():
+        if kind not in ("parallel", "ordered"): found.append(f"{tool}: parallel.json class must be parallel or ordered, not {kind}")
+        if kind != "parallel": continue
+        if tool not in PARALLEL_CONFIG: found.append(f"{tool}: marked parallel but check-tool-parity.py doesn't know its config; add it to PARALLEL_CONFIG after checking every operation needs approval to change anything"); continue
+        definition = config(PARALLEL_CONFIG[tool])
+        operations = definition.get("operations") or (WORKSPACE_OPERATIONS if tool == "google_workspace" else [])
+        unsafe = sorted(set(operations) - REVIEWED_OPERATIONS)
+        if unsafe: found.append(f"{tool}: marked parallel but operations {unsafe} may change something without a review; mark it ordered")
+        if parallel["instruction"] not in definition.get("instruction", ""): found.append(f"{tool}: instruction lacks the shared multi-item rule from parallel.json `instruction`")
+    return found
 def main():
     try:
         clients = {"web": web_declarations(), "android": kotlin_declarations(), "macos": swift_declarations()}
@@ -390,11 +414,12 @@ def main():
         for client, names in lists.items():
             if client in declared and set(names) != declared[client]:
                 findings.append(f"{tool}: {client} model-field allowlist differs from its declaration: extra {sorted(set(names) - declared[client])}, missing {sorted(declared[client] - set(names))}")
+    findings += parallel_findings(tools)
     if findings:
         print("ORBIT_TOOL_PARITY_CHECK failed: the clients declare different tool contracts.\n  " + "\n  ".join(findings))
         return 1
     count = sum(len(item["properties"]) for item in clients["web"].values())
-    print(f"ORBIT_TOOL_PARITY_CHECK success: {len(tools)} tools match across web, Android and macOS ({count} top-level parameters: names, types, nesting, nullability, required/optional and enum values resolved from shared/config), and the browse_web and workflows field allowlists match their declarations.")
+    print(f"ORBIT_TOOL_PARITY_CHECK success: {len(tools)} tools match across web, Android and macOS ({count} top-level parameters: names, types, nesting, nullability, required/optional and enum values resolved from shared/config), the browse_web and workflows field allowlists match their declarations, and every tool is classified in parallel.json with review-only operations for parallel tools.")
     return 0
 
 

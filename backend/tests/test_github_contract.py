@@ -49,6 +49,11 @@ def test_github_contract_fixture(github):
     rec("approve comment", "POST", f"/api/github/actions/{comment['id']}/approve", {"digest": comment["digest"]}, 200)
     wait(client, comment["id"])
     rec("comment done", "GET", f"/api/github/actions/{comment['id']}", expect=200)
+    fake.issue("ada/site", 5, "Docs")
+    for number in (3, 5): intent(f"parallel issue read {number}", "issue", {"repo": "ada/site", "number": number}, cid=cid)
+    group = [intent(f"group review {index + 1}", "comment", {"repo": "ada/site", "number": number, "body": "Shipped"}, cid=cid)["action"] for index, number in enumerate((3, 5))]
+    for index, review in enumerate(group): rec(f"group approve {index + 1}", "POST", f"/api/github/actions/{review['id']}/approve", {"digest": review["digest"]}, 200)
+    for index, review in enumerate(group): wait(client, review["id"]); rec(f"group done {index + 1}", "GET", f"/api/github/actions/{review['id']}", expect=200)
     merge = intent("merge review", "merge_pr", {"repo": "ada/site", "number": 4, "method": "squash"}, cid=cid)["action"]
     rec("merge needs the typed repo", "POST", f"/api/github/actions/{merge['id']}/approve", {"digest": merge["digest"], "typedConfirmation": "site"}, 409)
     stale = intent("stale merge review", "merge_pr", {"repo": "ada/site", "number": 4, "method": "merge"}, cid=cid)["action"]

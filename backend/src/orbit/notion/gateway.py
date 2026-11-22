@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from orbit.workspace.gateway import canonical, digest, validate_schema as _validate
 from orbit.workspace.config import WorkspaceError
+from orbit import limiter
 from . import policy, transport
 from .config import POLICY, NotionError, seal, unseal
 from .screening import screen
@@ -157,10 +158,16 @@ async def approve(uid, identifier, binding, via="card"):
     if via not in APPROVAL_SOURCES: raise NotionError("invalid_approval", "Approve on the card, or answer yes or no to Orbit's question.", 422)
     tool = await transport.get_tool(uid, account["id"], row["tool"], fresh=True)  # the approval-time schema check never trusts the cache
     if digest(tool.inputSchema) != row["schema_hash"]: transport.invalidate(uid, account["id"]); raise NotionError("tool_changed", "Notion changed this tool’s fields. Prepare a new review.", 409)
+    infos = {}
     for target, edited in payload.get("_binding", {}).items():
-        info = await fetch_info(uid, account["id"], target)
+        info = infos[target] = await fetch_info(uid, account["id"], target)
         if (info or {}).get("lastEdited") != edited:
             raise NotionError("review_changed", "This page changed in Notion after the review was prepared. Nothing ran. Prepare a new review.", 409)
+    # The shared-location guard again at approval time: a private page read in parallel with preparing this change may have
+    # been recorded after the review was built (spec: parallel-tools §5). A higher tier now means a new review.
+    tier, _ = policy.resolve(uid, tool, payload["arguments"], infos)
+    if policy.ORDER[tier] > policy.ORDER[row["tier"]]:
+        raise NotionError("review_changed", "Orbit read a private page after this review was prepared, so this change now needs a closer review. Nothing ran. Prepare a new review.", 409)
     with database() as db:
         changed = db.execute("UPDATE notion_actions SET status='executing',process_id=?,started_at=?,updated_at=?,payload=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
                              (PROCESS_ID, time.time(), time.time(), seal({**payload, "approvedVia": via}), uid, identifier, time.time())).rowcount
@@ -181,7 +188,14 @@ async def run(uid, identifier):
         account = connection(uid, row["connection_id"])
         if account["revision"] != row["connection_revision"]: raise NotionError("connection_changed", "The Notion workspace changed before this ran.", 409)
         arguments = {**unseal(row["payload"])["arguments"], **POLICY["confirmedOnApproval"].get(row["tool"], {})}
-        value = transport.public_result(await asyncio.wait_for(transport.call(uid, row["connection_id"], row["tool"], arguments), timeout=120))
+        async def attempt():
+            value = transport.public_result(await asyncio.wait_for(transport.call(uid, row["connection_id"], row["tool"], arguments), timeout=120))
+            failure = transport.tool_error(value)
+            if read and failure and failure[0] == "rate_limited": raise limiter.rate_limited(NotionError, failure[1], transport.tool_wait(value))
+            return value
+        if read: value = await limiter.read_with_retry("notion", attempt)  # one bounded retry for reads only
+        else:
+            async with limiter.approved("notion", uid, row["connection_id"]): value = await attempt()  # approved changes are never retried
         failure = transport.tool_error(value)
         if failure: status, value = "failed", {**value, "code": failure[0], "message": failure[1]}
         else:

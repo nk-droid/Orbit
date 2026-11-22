@@ -53,6 +53,9 @@
       ],
       "reminder_draft": [
         "draft"
+      ],
+      "pending_changes": [
+        "pending"
       ]
     },
     "reasons": {
@@ -62,7 +65,8 @@
       "workflow_run": "a workflow run waiting for you",
       "result": "a reminder conflict",
       "browser": "a Chrome request you haven't opened",
-      "task": "a task waiting for your approval or attention"
+      "task": "a task waiting for your approval or attention",
+      "pending_changes": "changes waiting for your approval"
     }
   }
 }

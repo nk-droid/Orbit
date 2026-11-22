@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Response
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, field_validator, model_validator
+from orbit import limiter
 from orbit.accounts import Account, current_account
 from . import CONFIG, LIMITS, MapsError, client, limits, shape
 router = APIRouter(prefix="/api/maps", tags=["Google Maps"])
@@ -57,8 +58,8 @@ async def run(uid: str, body: MapsRequest) -> dict:
         else: params = Weather.model_validate(body.params); args, name = _weather(params, body), "lookup_weather"
     except ValueError as error: raise MapsError("invalid_request", str(error).split("\n")[0][:200], 422) from None
     limits.charge(uid)
-    async with limits.slot():
-        result = await client.call(name, args)
+    async with limiter.slot("maps", uid), limits.slot():  # per account (spec: parallel-tools §4.3) and process-wide
+        result = await limiter.read_with_retry("maps", lambda: client.call(name, args))
     data = shape.payload(result)
     if body.operation == "places": card = shape.places(data)
     elif body.operation == "along_route": card = shape.along(data)

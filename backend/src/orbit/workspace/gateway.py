@@ -11,6 +11,7 @@ from orbit import activity
 from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator, ValidationError, SchemaError
 from mcp.types import ElicitResult
+from orbit import limiter
 from . import transport
 from .screening import screen
 from .config import SERVICES, WorkspaceError, ready, seal, unseal
@@ -213,7 +214,10 @@ async def run(uid, identifier):
         account=connection(uid,row["connection_id"])
         if account["revision"]!=row["connection_revision"]: raise WorkspaceError("connection_changed","The selected Google account changed before execution.",409)
         async def callback(context, params): return await elicit(uid,identifier,params)
-        result=await asyncio.wait_for(transport.call(uid,row["connection_id"],row["service"],row["tool"],unseal(row["payload"])["arguments"],callback),timeout=300)
+        async def attempt(): return await asyncio.wait_for(transport.call(uid,row["connection_id"],row["service"],row["tool"],unseal(row["payload"])["arguments"],callback),timeout=300)
+        if row["read_only"]: result=await limiter.read_with_retry("google",attempt)  # one bounded retry for reads only
+        else:
+            async with limiter.approved("google",uid,row["connection_id"]): result=await attempt()  # approved changes are never retried
         value=transport.public_result(result)
         status="failed" if value["isError"] else "succeeded"
         if status=="failed" and row["service"]=="chat" and re.search(r"chat app|app (?:is )?not (?:configured|found)|no app|configure.{0,20}app",json.dumps(value.get("content",[])),re.I):

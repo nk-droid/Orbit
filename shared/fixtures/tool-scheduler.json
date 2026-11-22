@@ -1,0 +1,434 @@
+{
+ "description": "Tool scheduler vectors (spec: .kiro/specs/parallel-tools §4.2), hand-maintained. Each client replays them with its own scheduler (web check-tool-scheduler.mjs, Android ToolSchedulerTest.kt, macOS check-tool-scheduler.swift): a fake handler waits units × unitMs and returns {id, status}. outcome: ok, error (returns an error), throw (the handler throws; the scheduler's fail result has status error), cancelled (returns status cancelled at once without running). Checks: responses in request order, statuses, the peak number of parallel-class calls running at once, ordered calls starting in request order and never overlapping, elapsed time within maxUnits (and at least minUnits), and dropped=true when the account changes mid-batch (switchAfterUnits).",
+ "unitMs": 30,
+ "cases": [
+  {
+   "name": "four slow parallel calls finish in about one call's time",
+   "calls": [
+    {
+     "id": "n1",
+     "name": "notion",
+     "units": 10,
+     "outcome": "ok"
+    },
+    {
+     "id": "n2",
+     "name": "notion",
+     "units": 10,
+     "outcome": "ok"
+    },
+    {
+     "id": "n3",
+     "name": "notion",
+     "units": 10,
+     "outcome": "ok"
+    },
+    {
+     "id": "n4",
+     "name": "notion",
+     "units": 10,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "n1",
+     "n2",
+     "n3",
+     "n4"
+    ],
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "parallelPeak": 4,
+    "orderedStarts": [],
+    "maxUnits": 16
+   }
+  },
+  {
+   "name": "no more than clientCalls run at once",
+   "calls": [
+    {
+     "id": "g1",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    },
+    {
+     "id": "g2",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    },
+    {
+     "id": "g3",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    },
+    {
+     "id": "g4",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    },
+    {
+     "id": "g5",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    },
+    {
+     "id": "g6",
+     "name": "github",
+     "units": 5,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "g1",
+     "g2",
+     "g3",
+     "g4",
+     "g5",
+     "g6"
+    ],
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "parallelPeak": 4,
+    "orderedStarts": [],
+    "minUnits": 10,
+    "maxUnits": 15
+   }
+  },
+  {
+   "name": "ordered calls start strictly in order alongside parallel ones",
+   "calls": [
+    {
+     "id": "r1",
+     "name": "manage_reminders",
+     "units": 3,
+     "outcome": "ok"
+    },
+    {
+     "id": "n1",
+     "name": "notion",
+     "units": 9,
+     "outcome": "ok"
+    },
+    {
+     "id": "r2",
+     "name": "manage_reminders",
+     "units": 3,
+     "outcome": "ok"
+    },
+    {
+     "id": "c1",
+     "name": "show_task_card",
+     "units": 3,
+     "outcome": "ok"
+    },
+    {
+     "id": "n2",
+     "name": "notion",
+     "units": 9,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "r1",
+     "n1",
+     "r2",
+     "c1",
+     "n2"
+    ],
+    "statuses": [
+     "ok",
+     "ok",
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "parallelPeak": 2,
+    "orderedStarts": [
+     "r1",
+     "r2",
+     "c1"
+    ],
+    "minUnits": 9,
+    "maxUnits": 14
+   }
+  },
+  {
+   "name": "a failing call doesn't stop the others",
+   "calls": [
+    {
+     "id": "a",
+     "name": "notion",
+     "units": 4,
+     "outcome": "ok"
+    },
+    {
+     "id": "b",
+     "name": "notion",
+     "units": 2,
+     "outcome": "error"
+    },
+    {
+     "id": "c",
+     "name": "google_workspace",
+     "units": 2,
+     "outcome": "throw"
+    },
+    {
+     "id": "d",
+     "name": "google_maps",
+     "units": 4,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "a",
+     "b",
+     "c",
+     "d"
+    ],
+    "statuses": [
+     "ok",
+     "error",
+     "error",
+     "ok"
+    ],
+    "parallelPeak": 4,
+    "orderedStarts": [],
+    "maxUnits": 8
+   }
+  },
+  {
+   "name": "a cancelled call returns its error while the others finish",
+   "calls": [
+    {
+     "id": "a",
+     "name": "notion",
+     "units": 4,
+     "outcome": "ok"
+    },
+    {
+     "id": "b",
+     "name": "notion",
+     "units": 4,
+     "outcome": "cancelled"
+    },
+    {
+     "id": "c",
+     "name": "manage_reminders",
+     "units": 1,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "a",
+     "b",
+     "c"
+    ],
+    "statuses": [
+     "ok",
+     "cancelled",
+     "ok"
+    ],
+    "parallelPeak": 1,
+    "orderedStarts": [
+     "c"
+    ],
+    "maxUnits": 8
+   }
+  },
+  {
+   "name": "a tool missing from the config runs ordered",
+   "calls": [
+    {
+     "id": "x",
+     "name": "future_tool",
+     "units": 3,
+     "outcome": "ok"
+    },
+    {
+     "id": "y",
+     "name": "future_tool",
+     "units": 3,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "x",
+     "y"
+    ],
+    "statuses": [
+     "ok",
+     "ok"
+    ],
+    "parallelPeak": 0,
+    "orderedStarts": [
+     "x",
+     "y"
+    ],
+    "minUnits": 6,
+    "maxUnits": 10
+   }
+  },
+  {
+   "name": "responses keep request order, not finishing order",
+   "calls": [
+    {
+     "id": "slow",
+     "name": "notion",
+     "units": 8,
+     "outcome": "ok"
+    },
+    {
+     "id": "r",
+     "name": "manage_reminders",
+     "units": 1,
+     "outcome": "ok"
+    },
+    {
+     "id": "fast",
+     "name": "github",
+     "units": 1,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "responses": [
+     "slow",
+     "r",
+     "fast"
+    ],
+    "statuses": [
+     "ok",
+     "ok",
+     "ok"
+    ],
+    "parallelPeak": 2,
+    "orderedStarts": [
+     "r"
+    ],
+    "maxUnits": 12
+   }
+  },
+  {
+   "name": "an account change mid-batch drops every result",
+   "switchAfterUnits": 3,
+   "calls": [
+    {
+     "id": "a",
+     "name": "notion",
+     "units": 6,
+     "outcome": "ok"
+    },
+    {
+     "id": "b",
+     "name": "notion",
+     "units": 6,
+     "outcome": "ok"
+    },
+    {
+     "id": "r1",
+     "name": "manage_reminders",
+     "units": 2,
+     "outcome": "ok"
+    },
+    {
+     "id": "r2",
+     "name": "manage_reminders",
+     "units": 2,
+     "outcome": "ok"
+    },
+    {
+     "id": "r3",
+     "name": "manage_reminders",
+     "units": 2,
+     "outcome": "ok"
+    }
+   ],
+   "expect": {
+    "dropped": true
+   }
+  }
+ ],
+ "budget": [
+  {
+   "calls": [
+    "notion",
+    "notion",
+    "notion",
+    "notion",
+    "manage_reminders"
+   ],
+   "trimmed": [
+    "notion"
+   ]
+  },
+  {
+   "calls": [
+    "notion",
+    "notion",
+    "notion",
+    "github"
+   ],
+   "trimmed": []
+  },
+  {
+   "calls": [
+    "github",
+    "github",
+    "google_workspace",
+    "github",
+    "github",
+    "manage_reminders",
+    "manage_reminders",
+    "manage_reminders",
+    "manage_reminders"
+   ],
+   "trimmed": [
+    "github"
+   ]
+  }
+ ],
+ "trim": [
+  {
+   "tool": "notion",
+   "length": 5000,
+   "expectLength": 3001
+  },
+  {
+   "tool": "notion",
+   "length": 3000,
+   "expectLength": 3000
+  },
+  {
+   "tool": "google_maps",
+   "length": 3001,
+   "expectLength": 3001
+  },
+  {
+   "tool": "manage_reminders",
+   "length": 5000,
+   "expectLength": 5000
+  }
+ ]
+}

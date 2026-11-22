@@ -9,6 +9,7 @@ import time
 import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from orbit import limiter
 from .config import POLICY, GitHubError, api_base, endpoint
 from .screening import screen
 from .store import connection
@@ -27,7 +28,7 @@ def _status_error(response):
     if code == 429 or (code == 403 and head.get("x-ratelimit-remaining") == "0"):
         reset = head.get("x-ratelimit-reset")
         when = f" after {time.strftime('%H:%M', time.localtime(int(reset)))}" if reset and reset.isdigit() else " later"
-        return GitHubError("rate_limited", f"GitHub is limiting requests. Try again{when}.", 429)
+        return limiter.rate_limited(GitHubError, f"GitHub is limiting requests. Try again{when}.", limiter.wait_hint(head))
     if code in (403, 404): return GitHubError("installation_required", "GitHub didn’t allow this. The Orbit app may not be installed on this repository or organization; ask an admin, or install it if you are one.", 403)
     return GitHubError("mcp_unavailable", "The GitHub service is unavailable. No result was confirmed.", 503)
 def safe_error(error):
@@ -47,6 +48,9 @@ async def _session(token, read_only):
                     yield mcp
     except Exception as error: raise safe_error(error) from None
 async def _with_token(uid, connection_id, work):
+    async with limiter.slot("github", uid, connection_id):  # one per-connection cap for every GitHub call, REST previews and refreshes included
+        return await _with_token_now(uid, connection_id, work)
+async def _with_token_now(uid, connection_id, work):
     from . import oauth
     read_only = bool(connection(uid, connection_id)["read_only"])
     token = await oauth.access_token(uid, connection_id)

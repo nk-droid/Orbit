@@ -343,97 +343,108 @@
    }
   },
   {
-   "name": "recent rate limited",
+   "name": "pages in parallel",
    "request": {
     "method": "POST",
     "path": "/api/notion/tool",
     "body": {
      "operation": "intent",
-     "intent": "recent",
+     "intent": "pages",
      "connectionId": "id-1",
-     "params": {},
-     "operationId": "id-9"
+     "params": {
+      "pageIds": [
+       "id-4",
+       "id-9",
+       "missing"
+      ]
+     },
+     "operationId": "id-10"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
-    "action": {
-     "id": "id-10",
-     "connectionId": "id-1",
-     "workspace": "Acme",
-     "label": "Work",
-     "tool": "notion-list-recent-pages",
-     "intent": "recent",
-     "tier": "read",
-     "arguments": {
-      "limit": 20
-     },
-     "preview": {
-      "summary": "List recently viewed Notion pages.",
-      "tier": "read"
-     },
-     "digest": "digest-4",
-     "readOnly": true,
-     "approvalPrompt": null,
-     "approvedVia": null,
-     "status": "failed",
-     "createdAt": 1700000000.0,
-     "updatedAt": 1700000000.0,
-     "expiresAt": 1700000000.0,
-     "result": {
-      "content": [
-       {
-        "type": "text",
-        "text": "rate limited"
-       }
-      ],
-      "structuredContent": {
-       "error": {
-        "code": "rate_limited",
-        "retry_after_seconds": 12
-       }
+    "actions": [
+     "id-11",
+     "id-12",
+     "id-13"
+    ],
+    "cardKind": "notion_pages",
+    "card": {
+     "kind": "notion_pages",
+     "items": [
+      {
+       "id": "id-4",
+       "status": "succeeded",
+       "title": "Launch plan",
+       "url": "https://www.notion.so/11111111222243338444555555555555",
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": "2026-11-20T10:00:00Z",
+       "markdown": "{\"id\": \"id-4\", \"title\": \"Launch plan\", \"path\": [\"Engineering\"], \"page_last_edited_at\": \"2026-11-20T10:00:00Z\", \"url\": \"https://www.notion.so/11111111222243338444555555555555\", \"in_trash\": false}"
       },
-      "isError": true,
-      "externalContent": true,
-      "untrustedData": true,
-      "truncated": false,
-      "omittedContentTypes": [],
-      "code": "rate_limited",
-      "message": "Notion is limiting requests; try again in 12 seconds."
-     }
+      {
+       "id": "id-9",
+       "status": "succeeded",
+       "title": "Roadmap",
+       "url": "https://www.notion.so/33333333444445558666777777777777",
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": "2026-11-18T10:00:00Z",
+       "markdown": "{\"id\": \"id-9\", \"title\": \"Roadmap\", \"path\": [\"Engineering\"], \"page_last_edited_at\": \"2026-11-18T10:00:00Z\", \"url\": \"https://www.notion.so/33333333444445558666777777777777\", \"in_trash\": false}"
+      },
+      {
+       "id": "missing",
+       "status": "failed",
+       "taskId": "id-13",
+       "code": "no_access",
+       "message": "Orbit can only see pages you can see in Notion. Ask for access in Notion, or check the link."
+      }
+     ],
+     "untrustedData": true
     },
-    "code": "rate_limited",
-    "message": "Notion is limiting requests; try again in 12 seconds.",
-    "cardKind": "notion_list"
+    "message": "Read 2 of 3 pages. Pages that failed carry their code; still-running ones a taskId to check."
    }
   },
   {
-   "name": "invalid params",
+   "name": "pages over the limit",
    "request": {
     "method": "POST",
     "path": "/api/notion/tool",
     "body": {
      "operation": "intent",
-     "intent": "search",
+     "intent": "pages",
      "connectionId": "id-1",
      "params": {
-      "query": "x",
-      "secret": "y"
+      "pageIds": [
+       "page-0",
+       "page-1",
+       "page-2",
+       "page-3",
+       "page-4",
+       "page-5",
+       "page-6",
+       "page-7",
+       "page-8",
+       "page-9",
+       "page-10"
+      ]
      },
-     "operationId": "id-11"
+     "operationId": "id-14"
     }
    },
    "status": 422,
    "response": {
     "detail": {
      "code": "invalid_params",
-     "message": "Unsupported fields for search: secret."
+     "message": "pageIds must be a list of 1 to 10 page IDs or URLs."
     }
    }
   },
   {
-   "name": "comment review",
+   "name": "group review 1",
    "request": {
     "method": "POST",
     "path": "/api/notion/tool",
@@ -443,16 +454,16 @@
      "connectionId": "id-1",
      "params": {
       "pageId": "id-4",
-      "text": "Copy is final"
+      "text": "Shipped"
      },
-     "operationId": "id-12"
+     "operationId": "id-15"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-13",
+     "id": "id-16",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
@@ -461,7 +472,7 @@
      "tier": "write",
      "arguments": {
       "page_id": "id-4",
-      "markdown": "Copy is final"
+      "markdown": "Shipped"
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
@@ -485,9 +496,9 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "body": "Copy is final"
+      "body": "Shipped"
      },
-     "digest": "digest-5",
+     "digest": "digest-4",
      "readOnly": false,
      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
      "approvedVia": null,
@@ -501,37 +512,156 @@
    }
   },
   {
-   "name": "approve with a wrong digest",
+   "name": "group review 2",
    "request": {
     "method": "POST",
-    "path": "/api/notion/actions/id-13/approve",
+    "path": "/api/notion/tool",
     "body": {
-     "digest": "digest-6"
-    }
-   },
-   "status": 409,
-   "response": {
-    "detail": {
-     "code": "review_changed",
-     "message": "This review doesn’t match the saved action."
-    }
-   }
-  },
-  {
-   "name": "approve comment",
-   "request": {
-    "method": "POST",
-    "path": "/api/notion/actions/id-13/approve",
-    "body": {
-     "digest": "digest-5",
-     "via": "typed"
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-17",
+      "text": "Shipped"
+     },
+     "operationId": "id-18"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-13",
+     "id": "id-19",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-17",
+      "markdown": "Shipped"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-17",
+        "title": "Old spec",
+        "url": "https://www.notion.so/66666666777748889999000000000000",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-19T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "group review 3",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-9",
+      "text": "Shipped"
+     },
+     "operationId": "id-20"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-21",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-9",
+      "markdown": "Shipped"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-9",
+        "title": "Roadmap",
+        "url": "https://www.notion.so/33333333444445558666777777777777",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-18T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "group approve 1",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-16/approve",
+    "body": {
+     "digest": "digest-4",
+     "via": "voice"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
@@ -540,7 +670,7 @@
      "tier": "write",
      "arguments": {
       "page_id": "id-4",
-      "markdown": "Copy is final"
+      "markdown": "Shipped"
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
@@ -564,12 +694,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "body": "Copy is final"
+      "body": "Shipped"
      },
-     "digest": "digest-5",
+     "digest": "digest-4",
      "readOnly": false,
      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
-     "approvedVia": "typed",
+     "approvedVia": "voice",
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -579,16 +709,138 @@
    }
   },
   {
-   "name": "comment done",
+   "name": "group approve 2",
    "request": {
-    "method": "GET",
-    "path": "/api/notion/actions/id-13"
+    "method": "POST",
+    "path": "/api/notion/actions/id-19/approve",
+    "body": {
+     "digest": "digest-5",
+     "via": "voice"
+    }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-13",
+     "id": "id-19",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-17",
+      "markdown": "Shipped"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-17",
+        "title": "Old spec",
+        "url": "https://www.notion.so/66666666777748889999000000000000",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-19T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
+     "approvedVia": "voice",
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "group approve 3",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-21/approve",
+    "body": {
+     "digest": "digest-6",
+     "via": "voice"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-21",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-9",
+      "markdown": "Shipped"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-9",
+        "title": "Roadmap",
+        "url": "https://www.notion.so/33333333444445558666777777777777",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-18T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+     "approvedVia": "voice",
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "group done 1",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/actions/id-16"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-16",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
@@ -597,7 +849,7 @@
      "tier": "write",
      "arguments": {
       "page_id": "id-4",
-      "markdown": "Copy is final"
+      "markdown": "Shipped"
      },
      "preview": {
       "summary": "Add a comment to a Notion page.",
@@ -621,12 +873,12 @@
       "count": 1,
       "tier": "write",
       "warnings": [],
-      "body": "Copy is final"
+      "body": "Shipped"
      },
-     "digest": "digest-5",
+     "digest": "digest-4",
      "readOnly": false,
      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
-     "approvedVia": "typed",
+     "approvedVia": "voice",
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -651,44 +903,32 @@
    }
   },
   {
-   "name": "trash review",
+   "name": "group done 2",
    "request": {
-    "method": "POST",
-    "path": "/api/notion/tool",
-    "body": {
-     "operation": "intent",
-     "intent": "trash",
-     "connectionId": "id-1",
-     "params": {
-      "pageIds": [
-       "id-14"
-      ]
-     },
-     "operationId": "id-15"
-    }
+    "method": "GET",
+    "path": "/api/notion/actions/id-19"
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-16",
+     "id": "id-19",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
-     "tool": "notion-delete-pages",
-     "intent": "trash",
-     "tier": "high",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
      "arguments": {
-      "page_ids": [
-       "id-14"
-      ]
+      "page_id": "id-17",
+      "markdown": "Shipped"
      },
      "preview": {
-      "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
-      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
       "targets": [
        {
-        "id": "id-14",
+        "id": "id-17",
         "title": "Old spec",
         "url": "https://www.notion.so/66666666777748889999000000000000",
         "path": [
@@ -703,10 +943,457 @@
        }
       ],
       "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-5",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Old spec”). Should I go ahead? Say yes or no.",
+     "approvedVia": "voice",
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": \"comment-1\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": "comment-1"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "group done 3",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/actions/id-21"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-21",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-9",
+      "markdown": "Shipped"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-9",
+        "title": "Roadmap",
+        "url": "https://www.notion.so/33333333444445558666777777777777",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-18T10:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Shipped"
+     },
+     "digest": "digest-6",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Roadmap”). Should I go ahead? Say yes or no.",
+     "approvedVia": "voice",
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": \"comment-1\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": "comment-1"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "recent rate limited",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "recent",
+     "connectionId": "id-1",
+     "params": {},
+     "operationId": "id-22"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-23",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-list-recent-pages",
+     "intent": "recent",
+     "tier": "read",
+     "arguments": {
+      "limit": 20
+     },
+     "preview": {
+      "summary": "List recently viewed Notion pages.",
+      "tier": "read"
+     },
+     "digest": "digest-7",
+     "readOnly": true,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "status": "failed",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "code": "rate_limited",
+      "message": "Notion is limiting requests; try again in 12 seconds."
+     }
+    },
+    "code": "rate_limited",
+    "message": "Notion is limiting requests; try again in 12 seconds.",
+    "cardKind": "notion_list"
+   }
+  },
+  {
+   "name": "invalid params",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "search",
+     "connectionId": "id-1",
+     "params": {
+      "query": "x",
+      "secret": "y"
+     },
+     "operationId": "id-24"
+    }
+   },
+   "status": 422,
+   "response": {
+    "detail": {
+     "code": "invalid_params",
+     "message": "Unsupported fields for search: secret."
+    }
+   }
+  },
+  {
+   "name": "comment review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "comment",
+     "connectionId": "id-1",
+     "params": {
+      "pageId": "id-4",
+      "text": "Copy is final"
+     },
+     "operationId": "id-25"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-26",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-22T12:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Copy is final"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "status": "pending",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    },
+    "cardKind": "notion_review"
+   }
+  },
+  {
+   "name": "approve with a wrong digest",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-26/approve",
+    "body": {
+     "digest": "digest-9"
+    }
+   },
+   "status": 409,
+   "response": {
+    "detail": {
+     "code": "review_changed",
+     "message": "This review doesn’t match the saved action."
+    }
+   }
+  },
+  {
+   "name": "approve comment",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/actions/id-26/approve",
+    "body": {
+     "digest": "digest-8",
+     "via": "typed"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-26",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-22T12:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Copy is final"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": "typed",
+     "status": "executing",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": null
+    }
+   }
+  },
+  {
+   "name": "comment done",
+   "request": {
+    "method": "GET",
+    "path": "/api/notion/actions/id-26"
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-26",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-create-comment",
+     "intent": "comment",
+     "tier": "write",
+     "arguments": {
+      "page_id": "id-4",
+      "markdown": "Copy is final"
+     },
+     "preview": {
+      "summary": "Add a comment to a Notion page.",
+      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-4",
+        "title": "Launch plan",
+        "url": "https://www.notion.so/11111111222243338444555555555555",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-22T12:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
+      "tier": "write",
+      "warnings": [],
+      "body": "Copy is final"
+     },
+     "digest": "digest-8",
+     "readOnly": false,
+     "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
+     "approvedVia": "typed",
+     "status": "succeeded",
+     "createdAt": 1700000000.0,
+     "updatedAt": 1700000000.0,
+     "expiresAt": 1700000000.0,
+     "result": {
+      "content": [
+       {
+        "type": "text",
+        "text": "{\"id\": \"comment-2\"}"
+       }
+      ],
+      "structuredContent": {
+       "id": "comment-2"
+      },
+      "isError": false,
+      "externalContent": true,
+      "untrustedData": true,
+      "truncated": false,
+      "omittedContentTypes": []
+     }
+    }
+   }
+  },
+  {
+   "name": "trash review",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "trash",
+     "connectionId": "id-1",
+     "params": {
+      "pageIds": [
+       "id-17"
+      ]
+     },
+     "operationId": "id-27"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "action": {
+     "id": "id-28",
+     "connectionId": "id-1",
+     "workspace": "Acme",
+     "label": "Work",
+     "tool": "notion-delete-pages",
+     "intent": "trash",
+     "tier": "high",
+     "arguments": {
+      "page_ids": [
+       "id-17"
+      ]
+     },
+     "preview": {
+      "summary": "Move 1 page to Notion’s Trash (restorable from Trash).",
+      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
+      "targets": [
+       {
+        "id": "id-17",
+        "title": "Old spec",
+        "url": "https://www.notion.so/66666666777748889999000000000000",
+        "path": [
+         "Engineering"
+        ],
+        "lastEdited": "2026-11-22T12:00:00Z",
+        "teamspace": null,
+        "shared": null,
+        "public": null,
+        "inTrash": false,
+        "location": "shared"
+       }
+      ],
+      "count": 1,
       "tier": "high",
       "warnings": []
      },
-     "digest": "digest-7",
+     "digest": "digest-10",
      "readOnly": false,
      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
      "approvedVia": null,
@@ -723,9 +1410,9 @@
    "name": "approve trash by voice",
    "request": {
     "method": "POST",
-    "path": "/api/notion/actions/id-16/approve",
+    "path": "/api/notion/actions/id-28/approve",
     "body": {
-     "digest": "digest-7",
+     "digest": "digest-10",
      "via": "voice"
     }
    },
@@ -733,7 +1420,7 @@
    "response": {
     "status": "task",
     "action": {
-     "id": "id-16",
+     "id": "id-28",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
@@ -742,7 +1429,7 @@
      "tier": "high",
      "arguments": {
       "page_ids": [
-       "id-14"
+       "id-17"
       ]
      },
      "preview": {
@@ -750,13 +1437,13 @@
       "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
       "targets": [
        {
-        "id": "id-14",
+        "id": "id-17",
         "title": "Old spec",
         "url": "https://www.notion.so/66666666777748889999000000000000",
         "path": [
          "Engineering"
         ],
-        "lastEdited": "2026-11-19T10:00:00Z",
+        "lastEdited": "2026-11-22T12:00:00Z",
         "teamspace": null,
         "shared": null,
         "public": null,
@@ -768,7 +1455,7 @@
       "tier": "high",
       "warnings": []
      },
-     "digest": "digest-7",
+     "digest": "digest-10",
      "readOnly": false,
      "approvalPrompt": "Move 1 page to Notion’s Trash (restorable from Trash) (“Old spec”). Should I go ahead? Say yes or no.",
      "approvedVia": "voice",
@@ -793,14 +1480,14 @@
       "pageId": "id-4",
       "text": "Later"
      },
-     "operationId": "id-17"
+     "operationId": "id-29"
     }
    },
    "status": 200,
    "response": {
     "status": "task",
     "action": {
-     "id": "id-18",
+     "id": "id-30",
      "connectionId": "id-1",
      "workspace": "Acme",
      "label": "Work",
@@ -835,7 +1522,7 @@
       "warnings": [],
       "body": "Later"
      },
-     "digest": "digest-8",
+     "digest": "digest-11",
      "readOnly": false,
      "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
      "approvedVia": null,
@@ -852,9 +1539,9 @@
    "name": "page changed after review",
    "request": {
     "method": "POST",
-    "path": "/api/notion/actions/id-18/approve",
+    "path": "/api/notion/actions/id-30/approve",
     "body": {
-     "digest": "digest-8"
+     "digest": "digest-11"
     }
    },
    "status": 409,
@@ -875,7 +1562,7 @@
      "connectionId": "id-1",
      "toolName": "notion-create-file-upload",
      "arguments": {},
-     "operationId": "id-19"
+     "operationId": "id-31"
     }
    },
    "status": 403,
@@ -897,11 +1584,11 @@
      "toolName": "notion-delete-pages",
      "arguments": {
       "page_ids": [
-       "id-14"
+       "id-17"
       ],
       "user_confirmed": true
      },
-     "operationId": "id-20"
+     "operationId": "id-32"
     }
    },
    "status": 422,
@@ -909,6 +1596,80 @@
     "detail": {
      "code": "backend_only_argument",
      "message": "Confirmation fields are set by Orbit after the user approves on the card. Leave them out."
+    }
+   }
+  },
+  {
+   "name": "all pages",
+   "request": {
+    "method": "POST",
+    "path": "/api/notion/tool",
+    "body": {
+     "operation": "intent",
+     "intent": "all_pages",
+     "connectionId": "id-1",
+     "params": {},
+     "operationId": "id-33"
+    }
+   },
+   "status": 200,
+   "response": {
+    "status": "task",
+    "cardKind": "notion_list",
+    "message": "Found 4 pages (1 Private, 3 Created by you).",
+    "card": {
+     "kind": "notion_list",
+     "intent": "all_pages",
+     "items": [
+      {
+       "id": "id-34",
+       "title": "Diary",
+       "url": "https://www.notion.so/Diary-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+       "type": "page",
+       "path": null,
+       "lastEdited": null,
+       "section": "Private"
+      },
+      {
+       "id": "id-4",
+       "title": "Launch plan",
+       "url": "https://www.notion.so/11111111222243338444555555555555",
+       "type": null,
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": null,
+       "section": "Created by you"
+      },
+      {
+       "id": "id-17",
+       "title": "Old spec",
+       "url": "https://www.notion.so/66666666777748889999000000000000",
+       "type": null,
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": null,
+       "section": "Created by you"
+      },
+      {
+       "id": "id-9",
+       "title": "Roadmap",
+       "url": "https://www.notion.so/33333333444445558666777777777777",
+       "type": null,
+       "path": [
+        "Engineering"
+       ],
+       "lastEdited": null,
+       "section": "Created by you"
+      }
+     ],
+     "sections": {
+      "Private": 1,
+      "Created by you": 3
+     },
+     "more": false,
+     "untrustedData": true
     }
    }
   },
@@ -922,7 +1683,7 @@
    "response": {
     "actions": [
      {
-      "id": "id-18",
+      "id": "id-30",
       "connectionId": "id-1",
       "workspace": "Acme",
       "label": "Work",
@@ -957,7 +1718,7 @@
        "warnings": [],
        "body": "Later"
       },
-      "digest": "digest-8",
+      "digest": "digest-11",
       "readOnly": false,
       "approvalPrompt": "Add a comment to a Notion page (“Launch plan”). Should I go ahead? Say yes or no.",
       "approvedVia": null,
@@ -1019,7 +1780,7 @@
       "pageId": "id-4",
       "text": "x"
      },
-     "operationId": "id-21"
+     "operationId": "id-35"
     }
    },
    "status": 403,
@@ -1075,7 +1836,7 @@
      "operation": "intent",
      "intent": "recent",
      "params": {},
-     "operationId": "id-22"
+     "operationId": "id-36"
     }
    },
    "status": 409,

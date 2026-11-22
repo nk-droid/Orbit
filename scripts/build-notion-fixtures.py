@@ -12,7 +12,8 @@ S = lambda **kw: {"type": "string", **kw}
 def obj(props, required=(), extra=False): return {"type": "object", "properties": props, "required": list(required), "additionalProperties": extra}
 ANY = {"type": "object", "additionalProperties": True}
 detailed = {
-    "notion-search": (True, False, obj({"query": S(), "query_type": {"enum": ["internal", "user"]}, "filters": {"type": "object"}, "sort": {"type": "object"}, "page_url": S(), "data_source_url": S(), "teamspace_id": S()}, ["query"])),
+    "notion-search": (True, False, obj({"query": S(), "query_type": {"enum": ["internal", "user"]}, "filters": {"type": "object"}, "sort": {"enum": ["relevance", "last_edited", "created"]}, "page_url": S(), "data_source_url": S(), "teamspace_id": S(),
+                                       "page_size": {"type": "integer", "minimum": 1, "maximum": 50}, "max_highlight_length": {"type": "integer", "minimum": 0, "maximum": 500}}, ["query"])),  # page_size, sort enum: live server, 22 Nov 2026
     "notion-connector-search": (True, False, obj({"question": S(), "keywords": {"type": "array", "items": S()}, "lookback": S(), "sources": {"type": "array", "items": S()}}, ["question"])),
     "notion-fetch": (True, False, obj({"id": S(), "include_file_urls": {"type": "boolean"}}, ["id"])),
     "notion-get-self": (True, False, obj({})),
