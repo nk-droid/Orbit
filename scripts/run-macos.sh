@@ -79,8 +79,12 @@ elif [[ "${1:-}" == "--check-auth" ]]; then
 elif [[ "${1:-}" == "--check-audio" ]]; then
     python3 "$ORBIT_ROOT/scripts/check-macos-voice.py" --audio
 elif [[ "${1:-}" != "--build-only" ]]; then
+    # A running Orbit keeps its old executable and bundled config: quit it so the new build is the one that opens.
     if pgrep -x Orbit >/dev/null; then
-        printf 'Orbit is already running. Quit and reopen it to load this newly built executable and tool definitions.\n'
+        printf 'Quitting the running Orbit so this build loads...\n'
+        osascript -e 'tell application id "com.orbit.macos" to quit' >/dev/null 2>&1 || true
+        for _ in $(seq 1 20); do pgrep -x Orbit >/dev/null || break; sleep 0.5; done
+        if pgrep -x Orbit >/dev/null; then pkill -x Orbit; sleep 1; fi
     fi
     open "$APP_DIR"
 fi
