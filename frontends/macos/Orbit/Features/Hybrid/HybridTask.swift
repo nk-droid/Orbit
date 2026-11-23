@@ -128,7 +128,7 @@ struct HybridRewriteView: View {
     var body: some View {
         if let target = GoogleModel.rewriteTarget(row), row["status"] as? String == "pending" {
             VStack(alignment: .leading, spacing: 4) {
-                HStack {
+                OrbitFlow {
                     Button(state.busy == "shorter" ? "Rewriting…" : "Shorter") { state.rewrite("shorter", text: target.text, row: row, store: store) }
                     Button(state.busy == "friendlier" ? "Rewriting…" : "Friendlier") { state.rewrite("friendlier", text: target.text, row: row, store: store) }
                 }.controlSize(.small).disabled(!state.busy.isEmpty || store.busy)

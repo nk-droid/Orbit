@@ -46,7 +46,7 @@ struct WorkflowDraftCardView: View {
         }
         if draft["privateStorage"] as? Bool == false, !privateSet.isEmpty { Text("This Orbit server has no data key, so private values are asked for on every run and never stored.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         ForEach(errors.indices, id: \.self) { Text(errors[$0]).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-        HStack {
+        OrbitFlow {
             Button("Save workflow") { store.saveDraft(draftId) }.orbitPrimary().disabled(store.busy || !errors.isEmpty)
             Button("Discard") { store.discardDraft(draftId) }.disabled(store.busy)
         }.controlSize(.small)
@@ -71,7 +71,7 @@ struct WorkflowRunCardView: View {
         else if let waiting { waitingView(waiting) }
         if let steps = run["steps"] as? [[String: Any]], !steps.isEmpty { Text("Steps: " + steps.map { "\($0["path"] ?? "") \($0["status"] ?? "")" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         if !["completed", "failed", "cancelled"].contains(status) {
-            HStack {
+            OrbitFlow {
                 if (waiting?["path"] as? String ?? "").contains("[") { Button("Skip this item") { store.skipItem(runId) } }
                 Button("Cancel run") { store.cancel(runId) }
             }.controlSize(.small).disabled(store.busy)
@@ -88,7 +88,7 @@ struct WorkflowRunCardView: View {
                         let action = review.actions[index]
                         Text(BrowserSessionModel.describe(action) + " · on \(action["origin"] as? String ?? action["url"] as? String ?? "")").font(OrbitTypography.title(12)).textSelection(.enabled)
                     }
-                    HStack {
+                    OrbitFlow {
                         Button(review.batch != nil ? "Approve all" : "Approve") { store.approve(runId) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
                         Button("Reject") { store.reject(runId) }
                     }.controlSize(.small).disabled(store.busy)

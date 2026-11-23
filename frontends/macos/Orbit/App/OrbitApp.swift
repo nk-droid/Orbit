@@ -11,6 +11,15 @@ enum OrbitLauncher {
             catch { print("ORBIT_BROWSER_NATIVE_CHECK failure: \(error.localizedDescription)"); exit(1) }
             return
         }
+        if CommandLine.arguments.contains("--check-settings") {
+            // Renders the Settings panel offscreen to ORBIT_STAGE_PNG (default /tmp/orbit-settings.png); no account, no network.
+            OrbitTypography.register(); OrbitRender.flat = true
+            let view = ZStack { OrbitGlassBackdrop(); OrbitSettingsView(email: "you@example.com", voice: VoiceSession(), reminders: ReminderStore(), screen: ScreenAwareness.shared, browser: ChromeActions.shared, setUp: {}, allowChromeProfiles: {}, close: {}).frame(height: 1500).padding(30) }.frame(width: 560, height: 1560).environment(\.colorScheme, .dark)
+            let renderer = ImageRenderer(content: view)
+            let path = ProcessInfo.processInfo.environment["ORBIT_STAGE_PNG"] ?? "/tmp/orbit-settings.png"
+            if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)); print("ORBIT_SETTINGS_RENDER success: \(path)") } else { print("ORBIT_SETTINGS_RENDER failure"); exit(1) }
+            exit(0)
+        }
         if CommandLine.arguments.contains("--check-stage") {
             // Renders the real card stage offscreen at 1440×800 with N notes (default 5) and reports each placed card.
             OrbitTypography.register()
@@ -27,6 +36,11 @@ enum OrbitLauncher {
                 #endif
                 cards.recordNotion(["connections": []]); cards.recordGitHub(["connections": []]); cards.recordWorkspace(["connections": []])
                 _ = cards.present(["kind": "checklist", "title": "Launch prep", "body": "Before Friday's release.", "items": ["Freeze the API", "Record the demo", "Write release notes"]])
+            } else if ProcessInfo.processInfo.environment["ORBIT_STAGE_SAMPLE"] == "lists" {
+                let repos = ["se-project-analysis", "ModelMesh", "ResearchHub", "Image-Classification", "SE-TAship-Materials", "organizer-v2"]
+                cards.recordGitHub(["card": ["kind": "github_list", "intent": "search", "items": repos.map { ["title": "nk-droid/\($0)", "repo": "nk-droid/\($0)", "url": "https://github.com/nk-droid/\($0)"] }]])
+                cards.recordNotion(["card": ["kind": "notion_list", "intent": "all_pages", "items": [["id": "a", "title": "Launch plan", "url": "https://www.notion.so/a", "section": "Private"], ["id": "b", "title": "Reading list", "url": "https://www.notion.so/b", "section": "Created by you", "path": ["Engineering"]]]]])
+                _ = cards.present(["kind": "note", "title": "Browser actions", "body": "Allow clicks on this site · Let Orbit see this browser · Open this page in Chrome · Stop browsing"])
             } else {
                 for i in 1...count { _ = cards.present(["kind": "note", "title": "Card \(i)", "body": "Body of card \(i)"]) }
             }

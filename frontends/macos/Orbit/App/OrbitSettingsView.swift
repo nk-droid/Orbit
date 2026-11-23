@@ -13,32 +13,34 @@ struct OrbitSettingsView: View {
     var close: () -> Void
     var memory: MemoryStore? = nil
     @StateObject private var hybrid = HybridSettingState()
-    private func caption(_ text: String) -> some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+    private func caption(_ text: String) -> some View { OrbitHint(text: text) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack { Text("Settings").font(OrbitTypography.title(16)); Spacer(); Button("Done", action: close).keyboardShortcut(.cancelAction) }.padding(20)
-            Form {
-                Section("Account") {
-                    LabeledContent("Signed in as", value: email)
-                    Button("Set up Orbit again…", action: setUp)
+        OrbitPanel(title: "Settings", close: close) {
+            OrbitCardScroll {
+            VStack(alignment: .leading, spacing: 20) {
+                OrbitSettingsSection(title: "Account") {
+                    OrbitValueRow(label: "Signed in as", value: email)
+                    Button("Set up Orbit again…", action: setUp).frame(maxWidth: .infinity, alignment: .leading)
                     caption("Walks through apps, notifications, voice, Chrome, screen and location again.")
                 }
-                if let memory { Section("Memory") { MemorySettingsView(store: memory) } }
-                Section("Voice") {
+                if let memory { OrbitSettingsSection(title: "Memory") { MemorySettingsView(store: memory) } }
+                OrbitSettingsSection(title: "Voice") {
                     Toggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
                     caption(voice.allowVoiceInterruptions ? "You can speak over Orbit. Headphones help prevent echo." : "Orbit finishes speaking before it listens again.")
                 }
-                Section("Notifications and sync") {
-                    LabeledContent("Reminder alerts", value: reminders.alertStatus)
-                    if !reminders.alertsEnabled { Button("Enable notifications") { Task { await reminders.enableAlerts() } } }
-                    Button("Sync saved changes\(reminders.queue.isEmpty ? "" : " (\(reminders.queue.count))")") { Task { await reminders.sync() } }
+                OrbitSettingsSection(title: "Notifications and sync") {
+                    OrbitValueRow(label: "Reminder alerts", value: reminders.alertStatus)
+                    OrbitFlow {
+                        if !reminders.alertsEnabled { Button("Enable notifications") { Task { await reminders.enableAlerts() } } }
+                        Button("Sync saved changes\(reminders.queue.isEmpty ? "" : " (\(reminders.queue.count))")") { Task { await reminders.sync() } }
+                    }
                     if !reminders.message.isEmpty { caption(reminders.message) }
                 }
-                Section("Chrome") {
+                OrbitSettingsSection(title: "Chrome") {
                     Button("Allow Chrome profile access…", action: allowChromeProfiles)
                     caption(browser.needsProfileAccess ? "Needed to open a named Chrome profile. Normal and Guest windows work without it." : "Lets Orbit read Chrome’s profile names to open a named profile. Normal and Guest windows work without it.")
                 }
-                Section("Voice for screen answers") {
+                OrbitSettingsSection(title: "Voice for screen answers") {
                     Picker("Voice", selection: $screen.voiceID) {
                         Text("Best installed voice").tag("")
                         ForEach(LocalSpeaker.choices()) { Text($0.label).tag($0.id) }
@@ -48,19 +50,20 @@ struct OrbitSettingsView: View {
                     else { caption("Screen answers are read on this Mac. Enhanced and Premium voices sound the most natural.") }
                     Button("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { NSWorkspace.shared.open(url) } }
                 }
-                Section("Privacy") {
+                OrbitSettingsSection(title: "Privacy") {
                     Toggle((try? HybridTaskModel.bundled())?.settingLabel ?? "Use the cloud when this device can't run it", isOn: $hybrid.allowed)
                     caption(((try? HybridTaskModel.bundled())?.settingHelp ?? "") + (hybrid.allowed ? " Each result says whether it ran on this Mac or in the cloud." : " Off: these features run only when Apple’s on-device model can, and otherwise don’t run."))
                 }
-                Section("Screen") {
-                    LabeledContent("Screen access", value: screen.approved ? "On for this session" : "Off")
-                    if screen.approved { Button("Stop screen access", action: screen.stop) }
+                OrbitSettingsSection(title: "Screen") {
+                    OrbitValueRow(label: "Screen access", value: screen.approved ? "On for this session" : "Off")
+                    if screen.approved { Button("Stop screen access", action: screen.stop).orbitDestructive() }
                     caption("Screen images and answers stay on this Mac. Orbit asks before each session.")
                 }
-                Section("Google content") {
+                OrbitSettingsSection(title: "Google content") {
                     caption((try? GoogleModel.bundled().aboutText) ?? "")
                 }
-            }.formStyle(.grouped)
-        }.frame(width: 480, height: 600)
+            }.padding(.horizontal, 20).padding(.vertical, 18)
+            }
+        }.frame(width: 500, height: 640)
     }
 }

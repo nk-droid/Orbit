@@ -14,7 +14,7 @@ private struct OpenInNotionButton: View {
     let stopVoice: () -> Void
     var body: some View {
         if let safe = notionModel?.safeNotionURL(url) {
-            Button(L("openInNotion")) { stopVoice(); NSWorkspace.shared.open(safe) }.buttonStyle(.link).controlSize(.small)
+            Button(L("openInNotion") + " ↗") { stopVoice(); NSWorkspace.shared.open(safe) }.orbitQuiet().controlSize(.small)
         }
     }
 }
@@ -42,7 +42,7 @@ struct NotionAccountsCardView: View {
             }
             VStack(alignment: .leading, spacing: 12) {
             Toggle(L("readOnly"), isOn: $form.readOnly)
-            HStack(spacing: 8) {
+            OrbitFlow {
                 Button(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
                 Button(L("refresh")) { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
@@ -68,7 +68,7 @@ struct NotionAccountsCardView: View {
                 TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
                 Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
             }.controlSize(.small)
-            HStack {
+            OrbitFlow {
                 Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
                 Button(L("check")) { store.checkConnection(id) }.disabled(store.busy || !connected)
                 Spacer(minLength: 0)
@@ -108,7 +108,7 @@ struct NotionReviewCardView: View {
                 Text(L("pendingNote") + expiry).font(OrbitTypography.body(12))
                 if let prompt = row["approvalPrompt"] as? String, !prompt.isEmpty { Text("“\(prompt)”").font(OrbitTypography.body(12)).italic().textSelection(.enabled) }
                 Text(L("voiceHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-                HStack {
+                OrbitFlow {
                     Button(L("approve")) { store.approve(row, via: "card") }.orbitPrimary().disabled(store.busy)
                     Button(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
@@ -136,16 +136,12 @@ struct NotionListCardView: View {
     let stopVoice: () -> Void
     var body: some View {
         let items = data["items"] as? [[String: Any]] ?? []
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 6) {
             if items.isEmpty { Text(data["text"] as? String ?? "Nothing found.").font(OrbitTypography.body(13)) }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text((item["title"] as? String ?? "Untitled") + ((item["section"] as? String).map { " · " + $0 } ?? "") + (NotionModel.pathText(item["path"]).isEmpty ? "" : " · " + NotionModel.pathText(item["path"]))).font(OrbitTypography.body(13)).fontWeight(.medium)
-                    if let properties = item["properties"] as? [String: Any], !properties.isEmpty {
-                        Text(properties.sorted { $0.key < $1.key }.prefix(4).map { "\($0.key): \($0.value)" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-                    }
-                    OpenInNotionButton(url: item["url"], stopVoice: stopVoice)
-                }
+                let place = [item["section"] as? String ?? "", NotionModel.pathText(item["path"])].filter { !$0.isEmpty }
+                let properties = (item["properties"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key }.prefix(4).map { "\($0.key): \($0.value)" }
+                OrbitListRow(title: item["title"] as? String ?? "Untitled", detail: (place + properties).joined(separator: " · ")) { OpenInNotionButton(url: item["url"], stopVoice: stopVoice) }
             }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }

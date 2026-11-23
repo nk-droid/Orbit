@@ -158,7 +158,7 @@ struct TaskCardsView: View {
                 } }.disabled(reminders.syncing).controlSize(.small) }
             }
             }.padding(.horizontal, 18).padding(.vertical, 16).font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).orbitCardControls()
-            if fixed && scrolls { ScrollView { inner }.scrollIndicators(.automatic) } else { inner }
+            if fixed && scrolls { OrbitCardScroll { inner } } else { inner }
         }.frame(maxWidth: .infinity, minHeight: big && !fixed ? 420 : nil, alignment: .topLeading).modifier(OrbitCardShell(tone: tone, lifted: state.drag?.id == card.id || big))
         .accessibilityElement(children: .contain).accessibilityLabel(big ? "\(card.title), maximized" : card.title)
         .accessibilityAction(named: big ? "Restore \(card.title) to normal size" : "Maximize \(card.title)") { big ? store.unmaximize() : store.maximize(card.id) }
@@ -179,7 +179,7 @@ struct TaskCardsView: View {
             HStack(alignment: .top) { Text(item.title).font(OrbitTypography.title(15)); Spacer(); Text(conflict != nil ? "Needs review" : !pending.isEmpty ? "Sync pending" : item.status == "pending" ? item.date <= Date() ? "Overdue" : "Upcoming" : item.status.capitalized).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             Text(item.localLabel(reminders.deviceTimezone)).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text(conflict?.error ?? (!pending.isEmpty ? "Saved on this device · awaiting sync" : reminders.online ? "Saved to your account" : "Device copy · offline")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-            HStack {
+            OrbitFlow {
                 if conflict != nil { Button("Use latest saved version") { attempt { try reminders.discard(item.id) } } }
                 else if item.status == "pending" {
                     Button("Done") { change("complete", item) }.accessibilityLabel("Complete \(item.title)")

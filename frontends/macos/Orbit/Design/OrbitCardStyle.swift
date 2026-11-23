@@ -65,6 +65,7 @@ private struct OrbitButtonBody: View {
         configuration.label
             .font(OrbitTypography.body(compact ? 12 : large ? 14 : 13).weight(kind == .primary ? .semibold : .medium))
             .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)  // labels never truncate; OrbitFlow wraps rows instead
             .padding(.horizontal, compact ? 12 : large ? 20 : 15).padding(.vertical, compact ? 5 : large ? 10 : 7)
             .foregroundStyle(foreground)
             .background { fill(shape) }
@@ -189,4 +190,151 @@ struct OrbitBadge: View {
 struct OrbitHint: View {
     var text: String
     var body: some View { Text(text).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).fixedSize(horizontal: false, vertical: true) }
+}
+// MARK: - Layout
+/// A row of actions that wraps onto the next line instead of truncating labels ("Allow clicks on this…").
+struct OrbitFlow: Layout {
+    var spacing: CGFloat = 8
+    var lineSpacing: CGFloat = 8
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = arrange(width: proposal.width ?? .infinity, subviews: subviews)
+        let width = rows.map { $0.width }.max() ?? 0, height = rows.map(\.height).reduce(0, +) + lineSpacing * CGFloat(max(rows.count - 1, 0))
+        return CGSize(width: proposal.width.map { min($0, width) } ?? width, height: height)
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var y = bounds.minY
+        for row in arrange(width: bounds.width, subviews: subviews) {
+            var x = bounds.minX
+            for index in row.items {
+                let size = subviews[index].sizeThatFits(.unspecified)
+                subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += row.height + lineSpacing
+        }
+    }
+    private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
+    private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
+        var rows: [Row] = [Row()]
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            if size.width == 0 && size.height == 0 { continue }  // spacers and empty views take no room
+            let extra = rows[rows.count - 1].items.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
+            if extra > width && !rows[rows.count - 1].items.isEmpty { rows.append(Row()) }
+            var row = rows[rows.count - 1]
+            row.width = row.items.isEmpty ? size.width : row.width + spacing + size.width
+            row.height = max(row.height, size.height); row.items.append(index)
+            rows[rows.count - 1] = row
+        }
+        return rows.filter { !$0.items.isEmpty }
+    }
+}
+/// Card bodies scroll without a visible scroll bar; content fades out at the edges instead of being cut hard.
+/// Offscreen renders (`--check-stage`) can't draw scroll views; this flag draws the content directly.
+@MainActor enum OrbitRender { static var flat = false }
+struct OrbitCardScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        if OrbitRender.flat { content } else { scroller }
+    }
+    private var scroller: some View {
+        ScrollView { content }
+            .scrollIndicators(.never)
+            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.035), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
+    }
+}
+/// One result in a list card: title, a quieter detail line, and a trailing action, highlighted on hover.
+struct OrbitListRow<Trailing: View>: View {
+    var title: String
+    var detail: String = ""
+    @ViewBuilder var trailing: Trailing
+    @StateObject private var hovering = OrbitHover()
+    var body: some View {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(OrbitTypography.body(13).weight(.medium)).foregroundStyle(OrbitGlassDesign.color("ink")).lineLimit(2)
+                if !detail.isEmpty { Text(detail).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).lineLimit(2) }
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.horizontal, 12).padding(.vertical, 9)
+        .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(hovering.on ? 0.06 : 0.025)))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(hovering.on ? 0.1 : 0.05), lineWidth: 1))
+        .onHover { hovering.on = $0 }.animation(.easeOut(duration: 0.12), value: hovering.on)
+    }
+}
+// MARK: - Panels (Settings, Conversation, About Google)
+/// A sheet drawn as an Orbit glass card: the same shell, header and controls as the cards on the stage.
+struct OrbitPanel<Content: View>: View {
+    var title: String
+    var eyebrow: String = "ORBIT"
+    var closeLabel: String = "Done"
+    var close: () -> Void
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(eyebrow.uppercased()).font(OrbitTypography.mono(8.5)).tracking(1.2).foregroundStyle(OrbitGlassDesign.color("muted"))
+                    Text(title).font(OrbitTypography.title(17)).foregroundStyle(OrbitGlassDesign.color("ink"))
+                }
+                Spacer()
+                Button(closeLabel, action: close).keyboardShortcut(.cancelAction)
+            }.padding(.horizontal, 22).padding(.vertical, 16)
+            .overlay(alignment: .bottom) { LinearGradient(colors: [.white.opacity(0.02), .white.opacity(0.1), .white.opacity(0.02)], startPoint: .leading, endPoint: .trailing).frame(height: 1) }
+            content
+        }
+        .font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink"))
+        .toggleStyle(OrbitSwitchStyle()).orbitCardControls()
+        .modifier(OrbitCardShell(tone: OrbitGlassDesign.color("accent")))
+        .padding(1)
+        .presentationBackground(.clear)
+    }
+}
+/// A titled group of settings: a small label above an inset whose rows are split by hairlines.
+struct OrbitSettingsSection<Content: View>: View {
+    var title: String
+    @ViewBuilder var content: Content
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased()).font(OrbitTypography.mono(9)).tracking(1.2).foregroundStyle(OrbitGlassDesign.color("muted")).padding(.leading, 4)
+            VStack(alignment: .leading, spacing: 12) { content }.orbitInset()
+        }
+    }
+}
+/// A label with its value on the right, for read-only settings.
+struct OrbitValueRow: View {
+    var label: String
+    var value: String
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(label).foregroundStyle(OrbitGlassDesign.color("ink"))
+            Spacer(minLength: 8)
+            Text(value).foregroundStyle(OrbitGlassDesign.color("muted")).multilineTextAlignment(.trailing).textSelection(.enabled)
+        }
+    }
+}
+/// A settings switch: the label on the left, an accent capsule switch on the right.
+struct OrbitSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View { SwitchRow(configuration: configuration) }
+    private struct SwitchRow: View {
+        let configuration: ToggleStyleConfiguration
+        @Environment(\.isEnabled) private var enabled
+        var body: some View {
+            Button { configuration.isOn.toggle() } label: {
+                HStack(alignment: .center, spacing: 12) {
+                    configuration.label.font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).multilineTextAlignment(.leading)
+                    Spacer(minLength: 8)
+                    ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                        Capsule(style: .continuous).fill(configuration.isOn ? AnyShapeStyle(LinearGradient(colors: [OrbitGlassDesign.color("accent"), OrbitGlassDesign.color("accent").opacity(0.75)], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.white.opacity(0.1)))
+                        Capsule(style: .continuous).strokeBorder(.white.opacity(configuration.isOn ? 0.3 : 0.16), lineWidth: 1)
+                        Circle().fill(configuration.isOn ? OrbitGlassDesign.color("canvas") : Color.white.opacity(0.85)).padding(3).shadow(color: .black.opacity(0.3), radius: 2, y: 1)
+                    }.frame(width: 36, height: 21).shadow(color: configuration.isOn ? OrbitGlassDesign.color("accent").opacity(0.35) : .clear, radius: 6)
+                }.contentShape(Rectangle())
+            }.buttonStyle(.plain).opacity(enabled ? 1 : 0.42)
+                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: configuration.isOn)
+                .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
+        }
+    }
 }

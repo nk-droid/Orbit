@@ -42,7 +42,7 @@ struct MemoryCardView: View {
             else if key == "offer" {
                 Text("Orbit can remember your conversations for 24 hours so you can carry on from another device, keep facts you ask it to, and learn lasting facts about you from what you say.").font(OrbitTypography.body(12))
                 caption("Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. See, edit and delete everything in Settings → Memory.")
-                HStack { Button("Turn on memory") { form.run { try await store.configure(enabled: true, offered: true) } }; Button("Not now") { form.run { try await store.configure(offered: true) } } }.controlSize(.small).disabled(form.busy)
+                OrbitFlow { Button("Turn on memory") { form.run { try await store.configure(enabled: true, offered: true) } }; Button("Not now") { form.run { try await store.configure(offered: true) } } }.controlSize(.small).disabled(form.busy)
             } else if key == "continue" {
                 let conversation = data["conversation"] as? [String: Any]
                 Text(conversation.map { MemoryModel.continuedLine($0).replacingOccurrences(of: "Continued from", with: "Carry on the conversation from") + "?" } ?? "Carry on your last conversation?").font(OrbitTypography.body(12))
@@ -51,7 +51,7 @@ struct MemoryCardView: View {
                     .task(id: conversation?["id"] as? String) { if let id = conversation?["id"] as? String { await form.loadTitle(id, store: store) } }
             } else if key.hasPrefix("suggestion:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save.")
-                HStack { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
+                OrbitFlow { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
             } else if key.hasPrefix("saved:") || key.hasPrefix("forgot:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption(key.hasPrefix("saved:") ? "Saved to memory on all your devices." : "Removed from memory on all your devices.")
                 Button("Undo") { form.run { try await store.undo(id, card: key) } }.controlSize(.small).disabled(form.busy)
@@ -93,9 +93,9 @@ struct MemorySettingsView: View {
                 ForEach(Array(store.items.enumerated()), id: \.offset) { _, item in row(item) }
                 HStack { TextField("Add something to remember", text: $form.adding); Button("Add") { let text = form.adding.trimmingCharacters(in: .whitespaces); guard !text.isEmpty else { return }; form.run { try await store.add(String(text.prefix(300))); form.adding = "" } } }
             }
-            HStack {
-                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }; Button("Keep them") { form.confirm = "" } } else { Button("Delete all memories…") { form.confirm = "memories" } }
-                if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }; Button("Keep it") { form.confirm = "" } } else { Button("Delete conversation history…") { form.confirm = "conversations" } }
+            OrbitFlow {
+                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }.orbitDestructive(); Button("Keep them") { form.confirm = "" } } else { Button("Delete all memories…") { form.confirm = "memories" }.orbitDestructive() }
+                if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }.orbitDestructive(); Button("Keep it") { form.confirm = "" } } else { Button("Delete conversation history…") { form.confirm = "conversations" }.orbitDestructive() }
             }.controlSize(.small)
             if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
@@ -111,9 +111,9 @@ struct MemorySettingsView: View {
                 }
             } else { Text((pinned ? "📌 " : "") + (item["text"] as? String ?? "")).font(OrbitTypography.body(12)) }
             caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + (source?["by"] as? String == "learned" ? ((source?["inference"] as? String).map { " " + ((try? HybridTaskModel.bundled())?.label($0) ?? $0).lowercased() } ?? "") : "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
-            HStack {
+            OrbitFlow {
                 if suggested { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }
-                else { Button("Edit") { form.editing = (id, item["text"] as? String ?? "") }; Button(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; Button("Delete") { form.run { try await store.remove(id) } } }
+                else { Button("Edit") { form.editing = (id, item["text"] as? String ?? "") }; Button(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; Button("Delete") { form.run { try await store.remove(id) } }.orbitDestructive() }
             }.controlSize(.small)
         }
     }

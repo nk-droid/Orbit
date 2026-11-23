@@ -34,7 +34,7 @@ struct BrowserSessionCardView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(BrowserSessionModel.describe(action)).font(OrbitTypography.title(13)).textSelection(.enabled)
                 Text("On \(action["origin"] as? String ?? action["url"] as? String ?? "") · expires in \(remaining(action["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-                HStack {
+                OrbitFlow {
                     Button(isDialog ? "Accept" : "Approve") { store.approve(action) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
                     Button(isDialog ? "Dismiss" : "Reject") { store.reject(action) }
                 }.disabled(store.busy).controlSize(.small)
@@ -47,7 +47,7 @@ struct BrowserSessionCardView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Orbit wants to see this page").font(OrbitTypography.title(13))
                 Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-                HStack {
+                OrbitFlow {
                     Button("Let Orbit see this browser") { store.allowScreenshots(true) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
                     Button("Not now") { store.allowScreenshots(false) }
                 }.disabled(store.busy).controlSize(.small)

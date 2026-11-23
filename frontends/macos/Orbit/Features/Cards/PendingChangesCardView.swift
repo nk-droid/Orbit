@@ -26,7 +26,7 @@ struct PendingChangesCardView: View {
                 }.orbitInset()
             }
             if !pending.isEmpty {
-                HStack {
+                OrbitFlow {
                     Button(rules.approveAll) { run { await group.approveAll() } }.orbitPrimary().disabled(state.busy || !pending.contains { $0.member.tap })
                     Button(rules.rejectAll) { run { await group.rejectAll() } }.disabled(state.busy)
                 }.controlSize(.small)

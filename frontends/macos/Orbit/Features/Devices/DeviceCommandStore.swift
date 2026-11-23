@@ -131,7 +131,7 @@ struct DeviceRequestView: View {
             Text(data["url"] as? String ?? "").font(OrbitTypography.mono(12)).textSelection(.enabled)
             if state == "waiting" {
                 Text("Opens in Chrome on this Mac only if you tap Open.").font(OrbitTypography.body(12))
-                HStack { Button("Open in Chrome") { store.answer(data, open: true) }.keyboardShortcut(.defaultAction); Button("Dismiss") { store.answer(data, open: false) } }.controlSize(.small).disabled(store.busy.contains(id))
+                OrbitFlow { Button("Open in Chrome") { store.answer(data, open: true) }.keyboardShortcut(.defaultAction); Button("Dismiss") { store.answer(data, open: false) } }.controlSize(.small).disabled(store.busy.contains(id))
             } else { Text(data["message"] as? String ?? state).font(OrbitTypography.body(12)).foregroundStyle(state == "failed" ? .red : .secondary) }
         }
     }

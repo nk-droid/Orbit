@@ -56,7 +56,7 @@ struct TaskPlanView: View {
             if let failed { Text(failed.errorMessage ?? "").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")); Button("Discard my change") { store.discard(taskId) }.controlSize(.small) }
             if !store.online { Text("Last confirmed \(store.lastConfirmed.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never").").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            HStack {
+            OrbitFlow {
                 if waiting { Button("Approve") { act { try store.approve(taskId) } }.orbitPrimary().disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); Button("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
                 if open && !focusCurrent { Button("Continue here") { act { try store.continueHere(taskId) } }.disabled(!queued.isEmpty) }
                 if open { Button("Cancel task") { act { try store.cancel(taskId) } }.disabled(!queued.isEmpty) }

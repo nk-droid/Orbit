@@ -29,7 +29,7 @@ struct GoogleAccountsCardView: View {
                     Toggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { form.services.contains(id) }, set: { if $0 { form.services.insert(id) } else { form.services.remove(id) } }))
                 }
             }
-            HStack(spacing: 8) {
+            OrbitFlow {
                 Button("Add Google account") { store.connect(Array(form.services)) }.orbitPrimary().disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
                 Button("Refresh") { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
@@ -53,7 +53,7 @@ struct GoogleAccountsCardView: View {
                 TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) }))
                 Button("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
             }.controlSize(.small)
-            HStack {
+            OrbitFlow {
                 Button("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
                 Spacer(minLength: 0)
                 Button("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
@@ -90,7 +90,7 @@ struct WorkspaceActionCardView: View {
             }
             if let result = row["result"], !(result is NSNull) { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
             if status == "pending" {
-                HStack { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                OrbitFlow { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
             }
             if status == "confirmation_required", let confirmation { confirmationView(confirmation) }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
@@ -114,7 +114,7 @@ struct WorkspaceActionCardView: View {
                     if let field = fields[key] { fieldView(key, field) }
                 }
             }
-            HStack {
+            OrbitFlow {
                 Button(value["mode"] as? String == "url" ? "I finished on Google" : "Confirm with Google") {
                     var content: [String: Any] = [:]
                     for (key, field) in fields {

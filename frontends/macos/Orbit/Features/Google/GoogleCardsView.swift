@@ -172,11 +172,11 @@ struct EmailReviewView: View {
             if live.canSend {
                 let seconds = preview["undoSeconds"] as? Int ?? 10
                 note("Nothing is \(draftOnly ? "created" : "sent") until you press \(draftOnly ? "Create draft" : "Send"). After Send you have \(seconds) seconds to undo.")
-                HStack { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                OrbitFlow { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
                 HybridRewriteView(row: row, store: store)
             }
             if status == "sending_scheduled" {
-                HStack { Text("Sending in \(live.undoLeft) s…").font(OrbitTypography.body(12)); Button("Undo") { store.action(row, "cancel") }.disabled(store.busy || !live.canUndo).controlSize(.small) }
+                OrbitFlow { Text("Sending in \(live.undoLeft) s…").font(OrbitTypography.body(12)); Button("Undo") { store.action(row, "cancel") }.disabled(store.busy || !live.canUndo).controlSize(.small) }
             }
             if !live.message.isEmpty { Text(live.message).font(OrbitTypography.body(12)).foregroundStyle(["failed", "unknown"].contains(status) ? Color.red : Color.primary) }
             if live.canCheck { Button("Check Gmail") { store.checkSend(row) }.controlSize(.small).disabled(store.busy) }
@@ -197,7 +197,7 @@ struct ChatReviewView: View {
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
-            if status == "pending" { HStack { Button("Post") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
+            if status == "pending" { OrbitFlow { Button("Post") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
             if status == "executing" { Text("Posting…").font(OrbitTypography.body(12)) }
             if status == "succeeded" { Text("Posted.").font(OrbitTypography.body(12)) }
             if status == "failed" { Text(result["message"] as? String ?? "This message wasn’t posted.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
@@ -213,15 +213,15 @@ struct ConversationPanelView: View {
     var memory: MemoryStore? = nil
     var close: () -> Void
     var body: some View {
+        OrbitPanel(title: "Conversation", eyebrow: "This session", closeLabel: "Close", close: close) {
         VStack(alignment: .leading, spacing: 10) {
-            HStack { Text("Conversation").font(OrbitTypography.title(15)); Spacer(); Button("Close", action: close).keyboardShortcut(.cancelAction) }
             note(memory?.on == true ? "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." : "This session only, kept in memory. It is cleared when the conversation ends or you sign out.")
             if let memory, !memory.notice.isEmpty { note(memory.notice) }
             if let memory, memory.on {
-                HStack { Button("Don’t remember this conversation") { Task { try? await memory.forgetConversation() } }.disabled(!memory.recording); Button("Start fresh") { Task { await memory.startFresh() } } }.controlSize(.small)
+                OrbitFlow { Button("Don’t remember this conversation") { Task { try? await memory.forgetConversation() } }.disabled(!memory.recording); Button("Start fresh") { Task { await memory.startFresh() } } }.controlSize(.small)
             }
             if record.entries.isEmpty { Text("Nothing said yet.").font(OrbitTypography.body(12)) }
-            ScrollView {
+            OrbitCardScroll {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(record.entries) { entry in
                         if entry.role == "divider" { Divider(); note(entry.text) }
@@ -231,15 +231,15 @@ struct ConversationPanelView: View {
                     }
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
-        }.padding(20).frame(width: 440, height: 480)
+        }.padding(20)
+        }.frame(width: 460, height: 500)
     }
 }
 struct AboutGoogleView: View {
     var close: () -> Void
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack { Text("About Google content").font(OrbitTypography.title(15)); Spacer(); Button("Close", action: close).keyboardShortcut(.cancelAction) }
-            Text((try? GoogleModel.bundled().aboutText) ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
-        }.padding(20).frame(width: 440)
+        OrbitPanel(title: "About Google content", eyebrow: "Google Workspace", closeLabel: "Close", close: close) {
+            Text((try? GoogleModel.bundled().aboutText) ?? "").font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(22)
+        }.frame(width: 460)
     }
 }
