@@ -1,0 +1,1023 @@
+{
+ "description": "Light markdown vectors (spec: .kiro/specs/rich-text §5.3) for text the assistant writes: notes, checklists, the reply line, the Conversation panel. Web (lib/rich-text.ts parseLight) is the reference; ORBIT_UPDATE_FIXTURES=1 npm run test:rich-text rewrites `doc` from it. RichText.kt and RichText.swift must produce the same trees.",
+ "vectors": [
+  {
+   "name": "plain sentence",
+   "input": "Your meeting moved to 3 pm.",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Your meeting moved to 3 pm."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "two paragraphs",
+   "input": "First paragraph.\n\nSecond paragraph.",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "First paragraph."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Second paragraph."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "line break inside a paragraph",
+   "input": "Line one\nLine two",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Line one"
+       },
+       {
+        "type": "break"
+       },
+       {
+        "type": "text",
+        "t": "Line two"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bold, italic, strike, code",
+   "input": "Some **bold**, *italic*, ~~old~~ and `code`.",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Some "
+       },
+       {
+        "type": "text",
+        "t": "bold",
+        "marks": [
+         "bold"
+        ]
+       },
+       {
+        "type": "text",
+        "t": ", "
+       },
+       {
+        "type": "text",
+        "t": "italic",
+        "marks": [
+         "italic"
+        ]
+       },
+       {
+        "type": "text",
+        "t": ", "
+       },
+       {
+        "type": "text",
+        "t": "old",
+        "marks": [
+         "strike"
+        ]
+       },
+       {
+        "type": "text",
+        "t": " and "
+       },
+       {
+        "type": "text",
+        "t": "code",
+        "marks": [
+         "code"
+        ]
+       },
+       {
+        "type": "text",
+        "t": "."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bold and italic together",
+   "input": "***both*** done",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "both",
+        "marks": [
+         "bold",
+         "italic"
+        ]
+       },
+       {
+        "type": "text",
+        "t": " done"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "underscores inside words stay text",
+   "input": "Use snake_case_name here",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Use snake_case_name here"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "asterisks inside words are emphasis",
+   "input": "a*b*c",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "a"
+       },
+       {
+        "type": "text",
+        "t": "b",
+        "marks": [
+         "italic"
+        ]
+       },
+       {
+        "type": "text",
+        "t": "c"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "underscore emphasis",
+   "input": "_italic_ and __bold__",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "italic",
+        "marks": [
+         "italic"
+        ]
+       },
+       {
+        "type": "text",
+        "t": " and "
+       },
+       {
+        "type": "text",
+        "t": "bold",
+        "marks": [
+         "bold"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "unclosed bold stays text",
+   "input": "**not closed",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "**not closed"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "escaped markers",
+   "input": "\\*not italic\\* and \\# not a heading",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "*not italic* and # not a heading"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "code keeps markers literal",
+   "input": "Run `a*b*` now",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Run "
+       },
+       {
+        "type": "text",
+        "t": "a*b*",
+        "marks": [
+         "code"
+        ]
+       },
+       {
+        "type": "text",
+        "t": " now"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "links: safe and unsafe",
+   "input": "Read [Orbit](https://orbit.example/docs) not [this](javascript:void).",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Read "
+       },
+       {
+        "type": "link",
+        "url": "https://orbit.example/docs",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Orbit"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "t": " not this."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bare URL drops trailing punctuation",
+   "input": "Visit https://example.com/path.",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Visit "
+       },
+       {
+        "type": "link",
+        "url": "https://example.com/path",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "https://example.com/path"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "t": "."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "URL in parentheses",
+   "input": "(see https://example.com/a)",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "(see "
+       },
+       {
+        "type": "link",
+        "url": "https://example.com/a",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "https://example.com/a"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "t": ")"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "formatted link label",
+   "input": "[**Bold** link](https://x.example)",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "link",
+        "url": "https://x.example",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Bold",
+          "marks": [
+           "bold"
+          ]
+         },
+         {
+          "type": "text",
+          "t": " link"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hidden characters in link label",
+   "input": "[pay​pal](https://x.example)",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "link",
+        "url": "https://x.example",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "paypal"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "headings 1 to 4",
+   "input": "# One\n## Two\n### Three\n#### Four",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "heading",
+      "level": 1,
+      "inlines": [
+       {
+        "type": "text",
+        "t": "One"
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "level": 2,
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Two"
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "level": 3,
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Three"
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "level": 3,
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Four"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "heading with closing hashes",
+   "input": "## Title ##",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "heading",
+      "level": 2,
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Title"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "bullet list",
+   "input": "- milk\n- eggs\n* bread",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "list",
+      "ordered": false,
+      "items": [
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "milk"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "eggs"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "bread"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "task list",
+   "input": "- [x] Book flights\n- [ ] Pack",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "list",
+      "ordered": false,
+      "items": [
+       {
+        "checked": true,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Book flights"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "checked": false,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Pack"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "ordered list from 3",
+   "input": "3. third\n4. fourth",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "list",
+      "ordered": true,
+      "start": 3,
+      "items": [
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "third"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "fourth"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "nested list",
+   "input": "- parent\n  - child one\n  - child two\n- next",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "list",
+      "ordered": false,
+      "items": [
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "parent"
+           }
+          ]
+         },
+         {
+          "type": "list",
+          "ordered": false,
+          "items": [
+           {
+            "blocks": [
+             {
+              "type": "paragraph",
+              "inlines": [
+               {
+                "type": "text",
+                "t": "child one"
+               }
+              ]
+             }
+            ]
+           },
+           {
+            "blocks": [
+             {
+              "type": "paragraph",
+              "inlines": [
+               {
+                "type": "text",
+                "t": "child two"
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "next"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "paragraph then list without a blank line",
+   "input": "Here are the steps:\n1. Open\n2. Save",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Here are the steps:"
+       }
+      ]
+     },
+     {
+      "type": "list",
+      "ordered": true,
+      "items": [
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Open"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Save"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "quote",
+   "input": "> Keep it **short**\n> and kind",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "quote",
+      "blocks": [
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Keep it "
+         },
+         {
+          "type": "text",
+          "t": "short",
+          "marks": [
+           "bold"
+          ]
+         },
+         {
+          "type": "break"
+         },
+         {
+          "type": "text",
+          "t": "and kind"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "fenced code with a language",
+   "input": "```python\nprint('hi')\n```",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "code",
+      "language": "python",
+      "text": "print('hi')"
+     }
+    ]
+   }
+  },
+  {
+   "name": "unclosed fence runs to the end",
+   "input": "```\nline 1\nline 2",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "code",
+      "text": "line 1\nline 2"
+     }
+    ]
+   }
+  },
+  {
+   "name": "horizontal rule",
+   "input": "Above\n\n---\n\nBelow",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Above"
+       }
+      ]
+     },
+     {
+      "type": "rule"
+     },
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Below"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "tables stay text",
+   "input": "| a | b |\n|---|---|\n| 1 | 2 |",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "| a | b |"
+       },
+       {
+        "type": "break"
+       },
+       {
+        "type": "text",
+        "t": "|---|---|"
+       },
+       {
+        "type": "break"
+       },
+       {
+        "type": "text",
+        "t": "| 1 | 2 |"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "HTML stays text",
+   "input": "<b>hi</b> <script>x</script>",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "<b>hi</b> <script>x</script>"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "whitespace only",
+   "input": "",
+   "doc": {
+    "v": 1,
+    "blocks": []
+   }
+  },
+  {
+   "name": "emoji and non-Latin text",
+   "input": "Café ☕ **日本語** done",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "Café ☕ "
+       },
+       {
+        "type": "text",
+        "t": "日本語",
+        "marks": [
+         "bold"
+        ]
+       },
+       {
+        "type": "text",
+        "t": " done"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "opener-like lines are text",
+   "input": "# \n```a b\nend",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "#"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "```a b"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "end"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "name": "hash without space is text",
+   "input": "#hashtag stays",
+   "doc": {
+    "v": 1,
+    "blocks": [
+     {
+      "type": "paragraph",
+      "inlines": [
+       {
+        "type": "text",
+        "t": "#hashtag stays"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

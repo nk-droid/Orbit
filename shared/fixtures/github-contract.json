@@ -343,6 +343,20 @@
       "bug"
      ],
      "body": "PR body",
+     "bodyDoc": {
+      "v": 1,
+      "blocks": [
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "PR body"
+         }
+        ]
+       }
+      ]
+     },
      "url": "https://github.com/ada/site/pull/4",
      "untrustedData": true,
      "comments": [],
@@ -443,6 +457,31 @@
      "ref": null,
      "title": "README.md",
      "text": "# Site\nOld line\n",
+     "doc": {
+      "v": 1,
+      "blocks": [
+       {
+        "type": "heading",
+        "level": 1,
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Site"
+         }
+        ]
+       },
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Old line"
+         }
+        ]
+       }
+      ]
+     },
+     "language": "markdown",
      "truncated": false,
      "url": "https://github.com/ada/site/blob/main/README.md",
      "untrustedData": true
@@ -529,7 +568,27 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Fixed in #4"
+      "body": "Fixed in #4",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Fixed in "
+          },
+          {
+           "type": "mention",
+           "kind": "issue",
+           "label": "#4",
+           "url": "https://github.com/ada/site/issues/4"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-4",
      "readOnly": false,
@@ -607,7 +666,27 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Fixed in #4"
+      "body": "Fixed in #4",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Fixed in "
+          },
+          {
+           "type": "mention",
+           "kind": "issue",
+           "label": "#4",
+           "url": "https://github.com/ada/site/issues/4"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-4",
      "readOnly": false,
@@ -664,7 +743,27 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Fixed in #4"
+      "body": "Fixed in #4",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Fixed in "
+          },
+          {
+           "type": "mention",
+           "kind": "issue",
+           "label": "#4",
+           "url": "https://github.com/ada/site/issues/4"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-4",
      "readOnly": false,
@@ -781,12 +880,46 @@
      "author": "bob",
      "labels": [],
      "body": "Body",
+     "bodyDoc": {
+      "v": 1,
+      "blocks": [
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Body"
+         }
+        ]
+       }
+      ]
+     },
      "url": "https://github.com/ada/site/issues/3",
      "untrustedData": true,
      "comments": [
       {
        "author": "ada",
        "body": "Fixed in #4",
+       "doc": {
+        "v": 1,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Fixed in "
+           },
+           {
+            "type": "mention",
+            "kind": "issue",
+            "label": "#4",
+            "url": "https://github.com/ada/site/issues/4"
+           }
+          ]
+         }
+        ]
+       },
        "createdAt": "2026-11-22T00:00:00Z"
       }
      ]
@@ -881,6 +1014,20 @@
      "author": "bob",
      "labels": [],
      "body": "Body",
+     "bodyDoc": {
+      "v": 1,
+      "blocks": [
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Body"
+         }
+        ]
+       }
+      ]
+     },
      "url": "https://github.com/ada/site/issues/5",
      "untrustedData": true,
      "comments": []
@@ -942,7 +1089,21 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-8",
      "readOnly": false,
@@ -1011,7 +1172,21 @@
        "url": "https://github.com/ada/site/issues/5",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-9",
      "readOnly": false,
@@ -1072,7 +1247,21 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-8",
      "readOnly": false,
@@ -1132,7 +1321,21 @@
        "url": "https://github.com/ada/site/issues/5",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-9",
      "readOnly": false,
@@ -1189,7 +1392,21 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-8",
      "readOnly": false,
@@ -1262,7 +1479,21 @@
        "url": "https://github.com/ada/site/issues/5",
        "isPullRequest": false
       },
-      "body": "Shipped"
+      "body": "Shipped",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "Shipped"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-9",
      "readOnly": false,
@@ -1805,6 +2036,20 @@
      "author": "bob",
      "labels": [],
      "body": "Body",
+     "bodyDoc": {
+      "v": 1,
+      "blocks": [
+       {
+        "type": "paragraph",
+        "inlines": [
+         {
+          "type": "text",
+          "t": "Body"
+         }
+        ]
+       }
+      ]
+     },
      "url": "https://github.com/ada/secret/issues/1",
      "untrustedData": true,
      "comments": []
@@ -1867,7 +2112,21 @@
        "url": "https://github.com/ada/site/issues/3",
        "isPullRequest": false
       },
-      "body": "hello"
+      "body": "hello",
+      "bodyDoc": {
+       "v": 1,
+       "blocks": [
+        {
+         "type": "paragraph",
+         "inlines": [
+          {
+           "type": "text",
+           "t": "hello"
+          }
+         ]
+        }
+       ]
+      }
      },
      "digest": "digest-14",
      "readOnly": false,
@@ -2115,7 +2374,21 @@
         "url": "https://github.com/ada/site/issues/3",
         "isPullRequest": false
        },
-       "body": "hello"
+       "body": "hello",
+       "bodyDoc": {
+        "v": 1,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "hello"
+           }
+          ]
+         }
+        ]
+       }
       },
       "digest": "digest-14",
       "readOnly": false,

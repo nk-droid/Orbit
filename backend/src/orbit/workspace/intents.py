@@ -6,6 +6,7 @@ import re
 import time
 from email.utils import parseaddr
 from html.parser import HTMLParser
+from orbit import richtext
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import uuid4
@@ -122,8 +123,10 @@ def thread(data):
     messages = []
     for message in [m for m in (data.get("messages") or []) if isinstance(m, dict)][-10:]:
         body = message.get("plaintextBody") or html_to_text(message.get("htmlBody") or "") or message.get("snippet") or ""
+        # The card renders the HTML through the allow-list when there is one (quoted history collapsed, no images loaded).
+        doc = richtext.from_html(message["htmlBody"][:200_000]) if isinstance(message.get("htmlBody"), str) and message["htmlBody"].strip() else richtext.from_plain(str(body)[: LIMITS["body"]])
         messages.append({"messageId": str(message.get("id", ""))[:64], "from": person(message.get("sender")), "to": [person(x) for x in (message.get("toRecipients") or [])[:10]], "cc": [person(x) for x in (message.get("ccRecipients") or [])[:10]],
-                         "subject": str(message.get("subject") or "")[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10]})
+                         "subject": str(message.get("subject") or "")[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "doc": doc, "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10]})
     return {"kind": "mail_thread", "threadId": str(data.get("id", ""))[:64], "messages": messages}
 def recipients(data, query: str, own: str):
     tokens = [t for t in re.split(r"[\s@._-]+", query.lower()) if len(t) > 1]
@@ -156,7 +159,7 @@ def chat_messages(data):
         if not isinstance(item, dict): continue
         sender = item.get("sender") if isinstance(item.get("sender"), dict) else {}
         rows.append({"messageId": str(item.get("messageId") or "")[:200], "threadId": str(item.get("threadId") or "")[:200], "sender": str(sender.get("displayName") or sender.get("email") or "")[:80],
-                     "text": str(item.get("plaintextBody") or "")[: LIMITS["chatText"]], "time": str(item.get("createTime") or "")[:40]})
+                     "text": str(item.get("plaintextBody") or "")[: LIMITS["chatText"]], "doc": richtext.from_chat(str(item.get("plaintextBody") or "")[: LIMITS["chatText"]]), "time": str(item.get("createTime") or "")[:40]})
     return {"kind": "chat_messages", "messages": rows}
 def conversation_name(uid, connection_id, conversation_id):
     with database() as db: row = db.execute("SELECT name FROM chat_conversations WHERE uid=? AND connection_id=? AND conversation_id=?", (uid, connection_id, conversation_id)).fetchone()

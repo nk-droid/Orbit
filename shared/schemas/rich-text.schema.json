@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://orbit.local/schemas/rich-text.schema.json",
+  "title": "Orbit rich text document",
+  "description": "The only form in which rich text reaches a card renderer (spec: .kiro/specs/rich-text §4). No HTML, styles or colours from content.",
+  "type": "object",
+  "required": ["v", "blocks"],
+  "additionalProperties": false,
+  "properties": {
+    "v": { "const": 1 },
+    "blocks": { "$ref": "#/$defs/blocks" },
+    "truncated": { "type": "object", "additionalProperties": false, "properties": { "blocks": { "type": "integer", "minimum": 0 }, "chars": { "type": "integer", "minimum": 0 } } }
+  },
+  "$defs": {
+    "blocks": { "type": "array", "items": { "$ref": "#/$defs/block" } },
+    "inlines": { "type": "array", "items": { "$ref": "#/$defs/inline" } },
+    "url": { "type": "string", "pattern": "^(https?:|mailto:)", "maxLength": 2000 },
+    "block": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "level", "inlines"], "additionalProperties": false, "properties": { "type": { "const": "heading" }, "level": { "enum": [1, 2, 3] }, "inlines": { "$ref": "#/$defs/inlines" } } },
+        { "type": "object", "required": ["type", "inlines"], "additionalProperties": false, "properties": { "type": { "const": "paragraph" }, "inlines": { "$ref": "#/$defs/inlines" } } },
+        { "type": "object", "required": ["type", "ordered", "items"], "additionalProperties": false, "properties": { "type": { "const": "list" }, "ordered": { "type": "boolean" }, "start": { "type": "integer" },
+          "items": { "type": "array", "items": { "type": "object", "required": ["blocks"], "additionalProperties": false, "properties": { "checked": { "type": "boolean" }, "blocks": { "$ref": "#/$defs/blocks" } } } } } },
+        { "type": "object", "required": ["type", "blocks"], "additionalProperties": false, "properties": { "type": { "const": "quote" }, "blocks": { "$ref": "#/$defs/blocks" } } },
+        { "type": "object", "required": ["type", "tone", "blocks"], "additionalProperties": false, "properties": { "type": { "const": "callout" }, "tone": { "enum": ["info", "warn", "alert", "ok"] }, "blocks": { "$ref": "#/$defs/blocks" } } },
+        { "type": "object", "required": ["type", "summary", "blocks"], "additionalProperties": false, "properties": { "type": { "const": "details" }, "summary": { "$ref": "#/$defs/inlines" }, "blocks": { "$ref": "#/$defs/blocks" } } },
+        { "type": "object", "required": ["type", "text"], "additionalProperties": false, "properties": { "type": { "const": "code" }, "language": { "type": "string", "maxLength": 20 }, "text": { "type": "string" }, "lines": { "type": "boolean" } } },
+        { "type": "object", "required": ["type", "header", "rows"], "additionalProperties": false, "properties": { "type": { "const": "table" },
+          "header": { "type": "array", "items": { "$ref": "#/$defs/inlines" } }, "rows": { "type": "array", "items": { "type": "array", "items": { "$ref": "#/$defs/inlines" } } },
+          "align": { "type": "array", "items": { "enum": ["left", "center", "right", null] } } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "rule" } } },
+        { "type": "object", "required": ["type", "columns"], "additionalProperties": false, "properties": { "type": { "const": "columns" }, "columns": { "type": "array", "items": { "$ref": "#/$defs/blocks" } } } },
+        { "type": "object", "required": ["type", "kind", "title"], "additionalProperties": false, "properties": { "type": { "const": "ref" }, "kind": { "enum": ["page", "database", "file", "image", "embed"] }, "title": { "type": "string" }, "url": { "$ref": "#/$defs/url" } } }
+      ]
+    },
+    "inline": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "t"], "additionalProperties": false, "properties": { "type": { "const": "text" }, "t": { "type": "string" }, "marks": { "type": "array", "items": { "enum": ["bold", "italic", "strike", "code", "underline"] }, "uniqueItems": true } } },
+        { "type": "object", "required": ["type", "url", "inlines"], "additionalProperties": false, "properties": { "type": { "const": "link" }, "url": { "$ref": "#/$defs/url" }, "inlines": { "$ref": "#/$defs/inlines" } } },
+        { "type": "object", "required": ["type", "kind", "label"], "additionalProperties": false, "properties": { "type": { "const": "mention" }, "kind": { "enum": ["user", "page", "issue", "date"] }, "label": { "type": "string" }, "url": { "$ref": "#/$defs/url" } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "break" } } }
+      ]
+    }
+  }
+}

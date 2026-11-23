@@ -13,7 +13,7 @@ from urllib.parse import quote, urlsplit
 from uuid import uuid4
 from orbit.workspace.gateway import canonical, digest, validate_schema as _validate
 from orbit.workspace.config import WorkspaceError
-from orbit import limiter
+from orbit import limiter, richtext
 from . import policy, transport
 from .config import POLICY, GitHubError, seal, unseal, web_base
 from .screening import screen
@@ -156,7 +156,7 @@ def build_preview(tool, arguments, info, extra, details, tier, warnings, account
     return {"summary": summary, "account": account, "repo": repo.get("fullName") or policy.repo_of(arguments), "visibility": repo.get("visibility") or "unknown",
             "repoUrl": repo.get("url"), "tier": tier, "warnings": list(dict.fromkeys(warnings)), "confirmationText": confirmation,
             **({"target": target} if target else {}), **({"pull": pull} if pull else {}), **({"diff": details["diff"]} if details.get("diff") else {}),
-            **({"body": clip(body, LIMITS["reviewBody"])} if body else {}), **({"method": arguments["method"]} if isinstance(arguments.get("method"), str) else {})}
+            **({"body": clip(body, LIMITS["reviewBody"]), "bodyDoc": richtext.from_markdown(clip(body, LIMITS["reviewBody"]), github_repo=policy.repo_of(arguments))} if body else {}), **({"method": arguments["method"]} if isinstance(arguments.get("method"), str) else {})}
 async def invoke(uid, connection_id, tool_name, arguments, operation_id, intent=None, summary=None):
     row = resolve_connection(uid, connection_id)
     fingerprint = digest({"connection": row["id"], "tool": tool_name, "arguments": arguments, "intent": intent})

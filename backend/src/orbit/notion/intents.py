@@ -3,6 +3,7 @@ import asyncio
 import re
 from uuid import uuid5
 from urllib.parse import urlsplit
+from orbit import richtext
 from orbit.limiter import CONFIG as PARALLEL
 from .config import INTENTS, POLICY, NotionError
 from . import gateway
@@ -82,8 +83,9 @@ def card(name, result):
     if name == "page":
         info = gateway.page_info(data) or {}
         body = (data or {}).get("text") or (data or {}).get("content") or (data or {}).get("markdown") or gateway.text_of(value)
+        source = body if isinstance(body, str) else str(body)
         return {"kind": "notion_page", "title": info.get("title") or "Notion page", "url": info.get("url"), "path": info.get("path"), "lastEdited": info.get("lastEdited"),
-                "markdown": _clip(body if isinstance(body, str) else str(body), LIMITS["pageMarkdown"]), "untrustedData": True}
+                "markdown": _clip(source, LIMITS["pageMarkdown"]), "doc": richtext.from_notion(source, info.get("title"), info.get("url")), "untrustedData": True}
     if name == "comments":
         comments = []
         for item in _items(data)[-LIMITS["comments"]:]:
@@ -105,7 +107,7 @@ async def pages(uid, body, params, connection_id):
             shaped = card("page", row["result"]) or {}
             markdown = shaped.get("markdown") or ""
             return row["id"], {"id": target, "status": "succeeded", "title": shaped.get("title"), "url": shaped.get("url"), "path": shaped.get("path"), "lastEdited": shaped.get("lastEdited"),
-                               "markdown": _clip(markdown, BATCH_CHARS), **({"truncated": True} if len(markdown) > BATCH_CHARS else {})}
+                               "markdown": _clip(markdown, BATCH_CHARS), **({"doc": shaped["doc"]} if shaped.get("doc") else {}), **({"truncated": True} if len(markdown) > BATCH_CHARS else {})}
         result = row["result"] if isinstance(row["result"], dict) else {}
         return row["id"], {"id": target, "status": row["status"] if row["status"] != "succeeded" else "failed", "taskId": row["id"], **({"code": result["code"], "message": result.get("message")} if result.get("code") else {})}
     done = await asyncio.gather(*(one(index, target) for index, target in enumerate(targets)))

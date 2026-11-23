@@ -1,5 +1,6 @@
 """Curated GitHub intents (spec §5.4): simple parameters → GitHub tools, plus card shaping for reads (lists ≤ 20, bodies ≤ 4000,
 files ≤ 16,000 characters, logs = last 200 lines). Some reads combine several tool calls; each is its own read action."""
+from orbit import richtext
 import re
 from urllib.parse import urlsplit
 from .config import INTENTS, POLICY, GitHubError
@@ -99,16 +100,16 @@ def card(name, params, values):
         return {"kind": "github_list", "intent": name, "items": items[:cap], "untrustedData": True}
     if name == "repo":
         item = next((entry for entry in _items(datas[0]) if isinstance(entry, dict)), {}) if datas else {}
-        return {"kind": "github_item", "itemKind": "repo", "repo": item.get("full_name") or params["repo"], "title": item.get("full_name") or params["repo"], "body": _clip(str(item.get("description") or ""), L["body"]),
+        return {"kind": "github_item", "itemKind": "repo", "repo": item.get("full_name") or params["repo"], "title": item.get("full_name") or params["repo"], "body": _clip(str(item.get("description") or ""), L["body"]), "bodyDoc": richtext.from_markdown(str(item.get("description") or ""), github_repo=item.get("full_name") or params["repo"]),
                 "visibility": item.get("visibility") or ("private" if item.get("private") else "public" if item else None), "stars": item.get("stargazers_count"), "defaultBranch": item.get("default_branch"),
                 "url": gateway.safe_url(item.get("html_url")), "untrustedData": True}
     if name in ("issue", "pr"):
         main = datas[0] if datas and isinstance(datas[0], dict) else {}
         value = {"kind": "github_item", "itemKind": name, "repo": params["repo"], "number": params["number"], "title": _clip(str(main.get("title") or f"#{params['number']}"), 300), "state": main.get("state"),
                  "author": (main.get("user") or {}).get("login"), "labels": [label.get("name") if isinstance(label, dict) else str(label) for label in main.get("labels") or []][:20],
-                 "body": _clip(str(main.get("body") or ""), L["body"]), "url": gateway.safe_url(main.get("html_url")), "untrustedData": True}
+                 "body": _clip(str(main.get("body") or ""), L["body"]), "bodyDoc": richtext.from_markdown(str(main.get("body") or ""), github_repo=params["repo"]), "url": gateway.safe_url(main.get("html_url")), "untrustedData": True}
         comments_data = datas[1] if name == "issue" and len(datas) > 1 else datas[3] if name == "pr" and len(datas) > 3 else None
-        value["comments"] = [{"author": (item.get("user") or {}).get("login"), "body": _clip(str(item.get("body") or ""), 1000), "createdAt": item.get("created_at")} for item in _items(comments_data) if isinstance(item, dict)][-L["comments"]:]
+        value["comments"] = [{"author": (item.get("user") or {}).get("login"), "body": _clip(str(item.get("body") or ""), 1000), "doc": richtext.from_markdown(str(item.get("body") or ""), github_repo=params["repo"]), "createdAt": item.get("created_at")} for item in _items(comments_data) if isinstance(item, dict)][-L["comments"]:]
         if name == "pr":
             value.update({"base": (main.get("base") or {}).get("ref"), "head": (main.get("head") or {}).get("ref"), "mergeable": main.get("mergeable"), "mergeableState": main.get("mergeable_state"), "draft": main.get("draft")})
             checks = {"passing": 0, "failing": 0, "pending": 0}
@@ -119,16 +120,16 @@ def card(name, params, values):
                 else: checks["failing"] += 1
             value["checks"] = checks
             value["reviews"] = [{"author": (item.get("user") or {}).get("login"), "state": item.get("state")} for item in _items(datas[2] if len(datas) > 2 else None) if isinstance(item, dict)][-10:]
-            if len(datas) > 4: value["extra"] = _clip(gateway.text_of(values[4]), L["fileChars"])
+            if len(datas) > 4: value["extra"], value["extraLanguage"] = _clip(gateway.text_of(values[4]), L["fileChars"]), "diff"
         return value
     if name == "ci":
         runs = [{"name": run.get("name") or run.get("display_title"), "status": run.get("status"), "conclusion": run.get("conclusion"), "branch": run.get("head_branch"), "id": run.get("id"), "url": gateway.safe_url(run.get("html_url"))}
                 for run in _items(datas[0] if datas else None) if isinstance(run, dict)][:10]
         return {"kind": "github_item", "itemKind": "ci", "repo": params["repo"], "title": f"CI · {params['repo']}", "runs": runs, "untrustedData": True}
     if name == "job_log":
-        text = gateway.text_of(values[0]) if values else ""
+        text = richtext.strip_ansi(gateway.text_of(values[0]) if values else "")  # terminal colour codes never reach a card
         lines = text.splitlines()
-        return {"kind": "github_code", "codeKind": "log", "repo": params["repo"], "title": f"Job {params['jobId']} log", "text": "\n".join(lines[-L["logLines"]:]), "truncated": len(lines) > L["logLines"], "untrustedData": True}
+        return {"kind": "github_code", "codeKind": "log", "language": "log", "repo": params["repo"], "title": f"Job {params['jobId']} log", "text": "\n".join(lines[-L["logLines"]:]), "truncated": len(lines) > L["logLines"], "untrustedData": True}
     if name == "file":
         data = datas[0] if datas else None
         text = data.get("content") if isinstance(data, dict) and isinstance(data.get("content"), str) and data.get("encoding") != "base64" else gateway.text_of(values[0]) if values else ""
@@ -136,7 +137,9 @@ def card(name, params, values):
             import base64
             try: text = base64.b64decode(data["content"]).decode("utf-8")
             except (ValueError, UnicodeDecodeError): text = "[binary file omitted]"
-        return {"kind": "github_code", "codeKind": "file", "repo": params["repo"], "path": params["path"], "ref": params.get("ref"), "title": params["path"], "text": _clip(text, L["fileChars"]),
+        doc = {"doc": richtext.from_markdown(_clip(text, L["fileChars"]), soft_breaks=False, github_repo=params["repo"])} if richtext.is_markdown(params["path"]) else {}
+        return {"kind": "github_code", "codeKind": "file", "repo": params["repo"], "path": params["path"], "ref": params.get("ref"), "title": params["path"], "text": _clip(text, L["fileChars"]), **doc,
+                **({"language": richtext.code_language(params["path"])} if richtext.code_language(params["path"]) else {}),
                 "truncated": len(text or "") > L["fileChars"], "url": gateway.safe_url((data or {}).get("html_url")) if isinstance(data, dict) else None, "untrustedData": True}
     return None
 async def run(uid, body):

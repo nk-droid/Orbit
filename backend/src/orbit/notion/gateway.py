@@ -10,7 +10,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 from orbit.workspace.gateway import canonical, digest, validate_schema as _validate
 from orbit.workspace.config import WorkspaceError
-from orbit import limiter
+from orbit import limiter, richtext
 from . import policy, transport
 from .config import POLICY, NotionError, seal, unseal
 from .screening import screen
@@ -90,7 +90,7 @@ def build_preview(tool, arguments, infos, tier, warnings, extra=None):
     prompt = f"{summary.rstrip('.')}{named}.{' Note: ' + warnings[0].rstrip('.') + '.' if warnings else ''} Should I go ahead? Say yes or no."
     preview = {"summary": summary, "approvalPrompt": prompt,
                "targets": found, "count": affected, "tier": tier, "warnings": warnings,
-               **({"body": _clip(body, POLICY["limits"]["reviewBody"])} if body else {}), **({"properties": properties} if properties else {}),
+               **({"body": _clip(body, POLICY["limits"]["reviewBody"]), "bodyDoc": richtext.from_notion(_clip(body, POLICY["limits"]["reviewBody"]))} if body else {}), **({"properties": properties} if properties else {}),
                **({"attendees": policy.attendees(arguments)} if tool.name in POLICY["calendarAttendeeTools"] else {})}
     if extra: preview.update({key: value for key, value in extra.items() if key != "summary"})
     return preview

@@ -464,6 +464,44 @@
        "subject": "Review time",
        "date": "2026-11-19T08:30:00Z",
        "text": "Hi,\nCan we move the review to Friday at 3?\nThanks, Priya",
+       "doc": {
+        "v": 1,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Hi,"
+           },
+           {
+            "type": "break"
+           },
+           {
+            "type": "text",
+            "t": "Can we move the review to "
+           },
+           {
+            "type": "text",
+            "t": "Friday",
+            "marks": [
+             "bold"
+            ]
+           },
+           {
+            "type": "text",
+            "t": " at 3?"
+           }
+          ]
+         },
+         {
+          "type": "ref",
+          "kind": "image",
+          "title": "Image not loaded",
+          "url": "https://tracker.example/pixel.gif"
+         }
+        ]
+       },
        "attachments": []
       }
      ]
@@ -1158,6 +1196,20 @@
        "threadId": "spaces/AAAADesign/threads/9",
        "sender": "Sam Example",
        "text": "Mockups are ready for review.",
+       "doc": {
+        "v": 1,
+        "blocks": [
+         {
+          "type": "paragraph",
+          "inlines": [
+           {
+            "type": "text",
+            "t": "Mockups are ready for review."
+           }
+          ]
+         }
+        ]
+       },
        "time": "2026-11-19T07:00:00Z"
       }
      ]

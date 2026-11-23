@@ -1,0 +1,18 @@
+{
+  "description": "Rich text in cards (spec: .kiro/specs/rich-text). The backend turns markdown, Notion markdown, Google Chat markup and email HTML into a small block tree (shared/schemas/rich-text.schema.json); each client renders the tree natively and parses a light markdown subset for model-written text. Nothing from content runs or loads.",
+  "version": 1,
+  "limits": { "nodes": 2000, "depth": 8, "tableColumns": 12, "tableRows": 100, "codeLines": 400, "chars": 40000, "headingLevel": 3, "cellChars": 600 },
+  "linkSchemes": ["https", "http", "mailto"],
+  "calloutTones": ["info", "warn", "alert", "ok"],
+  "codeLanguages": { "diff": ["diff", "patch"], "json": ["json"], "log": ["log"], "markdown": ["md", "markdown", "mdx"] },
+  "labels": {
+    "copy": "Copy",
+    "copied": "Copied",
+    "quoted": "Quoted text",
+    "imageNotLoaded": "Image not loaded",
+    "more": "…and {count} more",
+    "moreLines": "…and {count} more lines",
+    "opensHost": "Opens {host}",
+    "refKinds": { "page": "Page", "database": "Database", "file": "File", "image": "Image", "embed": "Embed" }
+  }
+}
