@@ -1,5 +1,5 @@
 // Replays shared/fixtures/notion-contract.json through the macOS Notion model and the shared card rules. From the repo root:
-// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/Notion/NotionModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift scripts/check-notion.swift -o .cache/kiro-checks/check-notion
+// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/Cards/RichText.swift frontends/macos/Orbit/Features/Notion/NotionModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift scripts/check-notion.swift -o .cache/kiro-checks/check-notion
 import Foundation
 @main struct CheckNotion {
     static func load(_ path: String) -> [String: Any] { (try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path)))) as! [String: Any] }
@@ -224,6 +224,29 @@ import Foundation
         precondition(model.locationLabel("shared") == "Shared or teamspace" && model.locationLabel(nil) == "Sharing unknown")
         let notice = status["disclosure"] as! [String: Any], disclosure = load("shared/config/notion-intents.json")["disclosure"] as! [String: Any]
         precondition(notice["version"] as? String == disclosure["version"] as? String && notice["accepted"] as? Bool == true)
+        // ---- rich text (spec: rich-text): recorded Notion steps carry render trees; they decode, plan as documents with safe links, and never reach the model ----
+        func trees(_ value: Any, _ found: inout [(key: String, doc: RichDoc)]) {
+            if let object = value as? [String: Any] {
+                for (key, child) in object {
+                    if key == "doc" || key == "bodyDoc" { precondition(RichTree.decode(child) != nil, "\(key) is a render tree"); found.append((key, RichTree.decode(child)!)) } else { trees(child, &found) }
+                }
+            } else if let list = value as? [Any] { list.forEach { trees($0, &found) } }
+        }
+        var found: [(key: String, doc: RichDoc)] = []
+        for step in steps { trees(step["response"] as Any, &found) }
+        precondition(found.count >= 3, "recorded steps carry at least 3 render trees, found \(found.count)")
+        precondition(Set(found.map(\.key)).isSuperset(of: ["doc", "bodyDoc"]), "recorded trees cover doc and bodyDoc")
+        for (key, doc) in found {
+            let plan = RichPlan.build(doc)
+            precondition(!plan.blocks.isEmpty, "\(key) plans as a document")
+            for run in plan.runs { if let link = run.link { precondition(RichURL.safe(link) == link, "unsafe link target \(link)") } }
+            for block in plan.all { if case let .heading(level, _) = block { precondition(level <= 3) }; if case let .ref(ref) = block, ref.kind == "image" { precondition(ref.link == nil) } }
+        }
+        for step in steps {
+            var after: [(key: String, doc: RichDoc)] = []
+            trees(withoutDocs(step["response"] as Any), &after)
+            precondition(after.isEmpty, "the model's copy of “\(step["name"] ?? "")” still carries a render tree")
+        }
         print("ORBIT_NOTION_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, read cards, review_required for writes, pending reviews that need the user, digest-bound approval body, the user\'s own yes/no by voice or typing (shared vectors), pages read in parallel, one yes approving a group of three with their own digests, refusal codes, safe Notion URLs, shared labels).")
     }
 }

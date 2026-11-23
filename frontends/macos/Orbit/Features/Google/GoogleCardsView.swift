@@ -120,7 +120,7 @@ struct MailThreadCardView: View {
                     HStack { Text(who(message["from"])).font(OrbitTypography.body(12)).fontWeight(.medium); note(when(message["date"])) }
                     if let to = message["to"] as? [[String: Any]], !to.isEmpty { note("To " + to.map(who).joined(separator: ", ")) }
                     Text(message["subject"] as? String ?? "").font(OrbitTypography.body(12))
-                    Text(message["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
+                    DocOrText(doc: message["doc"], text: message["text"] as? String, fallback: OrbitTypography.body(12))
                     if let files = message["attachments"] as? [String], !files.isEmpty { note("Attachments: \(files.joined(separator: ", ")) (not opened)") }
                 }.textSelection(.enabled)
             }
@@ -139,7 +139,7 @@ struct ChatMessagesCardView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Divider()
                     HStack { Text(message["sender"] as? String ?? "Someone").font(OrbitTypography.body(12)).fontWeight(.medium); note(when(message["time"])) }
-                    Text(message["text"] as? String ?? "").font(OrbitTypography.body(12))
+                    DocOrText(doc: message["doc"], text: message["text"] as? String, fallback: OrbitTypography.body(12))
                 }.textSelection(.enabled)
             }
             HybridSummaryView(text: messages.map { "\($0["sender"] as? String ?? "Someone") (\(when($0["time"]))): \($0["text"] as? String ?? "")" }.joined(separator: "\n"))
@@ -225,6 +225,13 @@ struct ConversationPanelView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(record.entries) { entry in
                         if entry.role == "divider" { Divider(); note(entry.text) }
+                        else if entry.role == "orbit" {
+                            // Orbit's lines can carry light markdown (spec: rich-text §5.3); the user's own words stay as typed.
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Orbit" + (entry.device.map { " · \($0)" } ?? "")).font(OrbitTypography.body(entry.replayed ? 11 : 12).weight(.semibold)).foregroundStyle(entry.replayed ? OrbitGlassDesign.color("muted") : OrbitGlassDesign.color("ink"))
+                                LightTextView(text: entry.text).opacity(entry.replayed ? 0.7 : 1)
+                            }
+                        }
                         else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { " · \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                         else if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(OrbitGlassDesign.color("muted")) }
                         else { (Text(entry.role == "user" ? "You  " : "Orbit  ").fontWeight(.semibold) + Text(entry.text)).font(OrbitTypography.body(12)) }

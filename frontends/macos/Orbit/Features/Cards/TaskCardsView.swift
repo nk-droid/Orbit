@@ -134,7 +134,10 @@ struct TaskCardsView: View {
             if let data = card.data, card.kind == "github_item" { GitHubItemCardView(data: data, stopVoice: stopVoice) }
             if let data = card.data, card.kind == "github_code" { GitHubCodeCardView(data: data, stopVoice: stopVoice) }
             if card.kind == "workspace", let row = card.workspace { WorkspaceActionCardView(row: row, store: workspace, stopVoice: stopVoice).id((row["confirmation"] as? [String: Any])?["challengeId"] as? String ?? card.id) }
-            if !card.body.isEmpty { Text(card.body).font(OrbitTypography.body(13)).textSelection(.enabled).foregroundStyle(card.status == "error" || card.status == "conflict" ? .red : .primary) }
+            if !card.body.isEmpty {
+                if ["note", "checklist", "chart"].contains(card.kind) { LightTextView(text: card.body) }
+                else { Text(card.body).font(OrbitTypography.body(13)).textSelection(.enabled).foregroundStyle(card.status == "error" || card.status == "conflict" ? .red : .primary) }
+            }
             if card.kind == "chart", let graph = card.chart { ChartCardView(graph: graph) }
             if card.kind == "checklist" {
                 ForEach(card.items.indices, id: \.self) { index in

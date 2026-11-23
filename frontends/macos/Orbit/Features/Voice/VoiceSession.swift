@@ -199,6 +199,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             if ["google_maps", "google_workspace"].contains(call.name) { let shown = (output["kind"] as? String) ?? ((output["card"] as? [String: Any])?["kind"] as? String) ?? ((output["action"] as? [String: Any])?["tool"] as? String) ?? ""; if !shown.isEmpty { onCardShown?(shown.replacingOccurrences(of: "_", with: " ")) } }
             // Several reads to one tool in a turn: the model's copy is cut to batchChars; the cards keep the full text.
             if budget.contains(call.name), let trimmed = ToolScheduler.trimForModel(call.name, output) as? [String: Any] { output = trimmed }
+            // The model's copy never carries render trees (spec: rich-text §5.2); cards already took the full result above.
+            if let plain = withoutDocs(output) as? [String: Any] { output = plain }
             fresh.append((index, call.name, output))
         }
         // Two or more reviews prepared in this turn: the last one carries the group's question (spec §4.5).

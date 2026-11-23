@@ -98,7 +98,7 @@ struct WorkspaceActionCardView: View {
         }
     }
     private func dataBlock(_ value: Any) -> some View {
-        ScrollView { Text(workspaceJSON(value)).font(OrbitTypography.mono(11)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 220).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+        ScrollView { JSONCodeView(text: workspaceJSON(value)) }.frame(maxHeight: 220)
     }
     @ViewBuilder private func confirmationView(_ value: [String: Any]) -> some View {
         let schema = value["requestedSchema"] as? [String: Any] ?? [:]

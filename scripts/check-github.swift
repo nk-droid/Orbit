@@ -1,5 +1,5 @@
 // Replays shared/fixtures/github-contract.json through the macOS GitHub model and the shared card rules. From the repo root:
-// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/GitHub/GitHubModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift frontends/macos/Orbit/Features/Notion/NotionModel.swift scripts/check-github.swift -o .cache/kiro-checks/check-github
+// swiftc -module-cache-path .cache/kiro-checks/mod -parse-as-library frontends/macos/Orbit/Features/Cards/RichText.swift frontends/macos/Orbit/Features/GitHub/GitHubModel.swift frontends/macos/Orbit/Features/Cards/CardDeck.swift frontends/macos/Orbit/Features/Voice/ToolScheduler.swift frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift frontends/macos/Orbit/Features/Notion/NotionModel.swift scripts/check-github.swift -o .cache/kiro-checks/check-github
 import Foundation
 @main struct CheckGitHub {
     static func load(_ path: String) -> [String: Any] { (try! JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: path)))) as! [String: Any] }
@@ -201,6 +201,29 @@ import Foundation
         let carried = GitHubModel.carryInstallations(["connections": [["id": "c1", "installations": [["account": "ada"]]], ["id": "c2"]]], ["configured": true, "connections": [["id": "c1"], ["id": "c2"]]])
         let carriedRows = carried["connections"] as? [[String: Any]] ?? []
         precondition(((carriedRows.first?["installations"] as? [[String: Any]])?.first?["account"] as? String) == "ada" && carriedRows.last?["installations"] == nil && carried["configured"] as? Bool == true, "polling keeps the last installations")
+        // ---- rich text (spec: rich-text): recorded GitHub steps carry render trees; they decode, plan as documents with safe links, and never reach the model ----
+        func trees(_ value: Any, _ found: inout [(key: String, doc: RichDoc)]) {
+            if let object = value as? [String: Any] {
+                for (key, child) in object {
+                    if key == "doc" || key == "bodyDoc" { precondition(RichTree.decode(child) != nil, "\(key) is a render tree"); found.append((key, RichTree.decode(child)!)) } else { trees(child, &found) }
+                }
+            } else if let list = value as? [Any] { list.forEach { trees($0, &found) } }
+        }
+        var found: [(key: String, doc: RichDoc)] = []
+        for step in steps { trees(step["response"] as Any, &found) }
+        precondition(found.count >= 2, "recorded steps carry at least 2 render trees, found \(found.count)")
+        precondition(Set(found.map(\.key)).isSuperset(of: ["doc", "bodyDoc"]), "recorded trees cover doc and bodyDoc")
+        for (key, doc) in found {
+            let plan = RichPlan.build(doc)
+            precondition(!plan.blocks.isEmpty, "\(key) plans as a document")
+            for run in plan.runs { if let link = run.link { precondition(RichURL.safe(link) == link, "unsafe link target \(link)") } }
+            for block in plan.all { if case let .heading(level, _) = block { precondition(level <= 3) }; if case let .ref(ref) = block, ref.kind == "image" { precondition(ref.link == nil) } }
+        }
+        for step in steps {
+            var after: [(key: String, doc: RichDoc)] = []
+            trees(withoutDocs(step["response"] as Any), &after)
+            precondition(after.isEmpty, "the model's copy of “\(step["name"] ?? "")” still carries a render tree")
+        }
         print("ORBIT_GITHUB_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, inbox/PR/file cards, review_required for writes, pending reviews that need the user, digest-only write approval, a group of two approved with Approve all and never by voice, exact typed owner/name for merges, push diff, private-to-public guard, Check GitHub reconcile, refusal codes, github.com-only links, shared labels).")
     }
 }

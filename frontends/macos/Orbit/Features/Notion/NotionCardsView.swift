@@ -100,8 +100,8 @@ struct NotionReviewCardView: View {
                 }
             }
             ForEach(preview["warnings"] as? [String] ?? [], id: \.self) { Text($0).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            if let body = preview["body"] as? String, !body.isEmpty { Text(body).font(OrbitTypography.mono(10)).textSelection(.enabled) }
-            if let properties = preview["properties"] as? [String: Any] { Text(workspaceJSON(properties)).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+            if let body = preview["body"] as? String, !body.isEmpty { DocOrText(doc: preview["bodyDoc"], text: body, open: { stopVoice(); RichOpen.standard($0) }) }
+            if let properties = preview["properties"] as? [String: Any] { JSONCodeView(text: workspaceJSON(properties)) }
             if let attendees = preview["attendees"] as? [String], !attendees.isEmpty { Text("Attendees: " + attendees.joined(separator: ", ")).font(OrbitTypography.body(12)) }
             if row["intent"] as? String == "trash" { Text(L("restorable")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if status == "pending" {
@@ -118,9 +118,9 @@ struct NotionReviewCardView: View {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
                 Button(L("checkNotion")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
-            DisclosureGroup(L("exactArguments")) { Text(workspaceJSON(row["arguments"] as? [String: Any] ?? [:])).font(OrbitTypography.mono(10)).textSelection(.enabled) }.font(OrbitTypography.body(12))
+            DisclosureGroup(L("exactArguments")) { JSONCodeView(text: workspaceJSON(row["arguments"] as? [String: Any] ?? [:])) }.font(OrbitTypography.body(12))
             if let result = row["result"], !(result is NSNull) {
-                DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { Text(workspaceJSON(result)).font(OrbitTypography.mono(10)).textSelection(.enabled) }.font(OrbitTypography.body(12))
+                DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { JSONCodeView(text: workspaceJSON(result)) }.font(OrbitTypography.body(12))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -155,7 +155,7 @@ struct NotionPageCardView: View {
         let path = NotionModel.pathText(data["path"]), edited = data["lastEdited"] as? String ?? ""
         VStack(alignment: .leading, spacing: 10) {
             if !path.isEmpty || !edited.isEmpty { Text(path + (edited.isEmpty ? "" : " · edited \(edited)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-            if let markdown = data["markdown"] as? String, !markdown.isEmpty { Text(markdown).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+            DocOrText(doc: data["doc"], text: data["markdown"] as? String, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInNotion"))
             ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
                 Text("\(comment["byYou"] as? Bool == true ? "You" : comment["author"] as? String ?? "Someone"): \(comment["text"] as? String ?? "")").font(OrbitTypography.body(12))
             }
@@ -178,7 +178,7 @@ struct NotionPagesCardView: View {
                     Text((item["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (item["id"] as? String) ?? "Notion page").font(OrbitTypography.body(13)).fontWeight(.semibold)
                     if item["status"] as? String == "succeeded" {
                         if !path.isEmpty || !edited.isEmpty { Text(path + (edited.isEmpty ? "" : " · edited \(edited)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-                        if let markdown = item["markdown"] as? String, !markdown.isEmpty { Text(markdown).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+                        DocOrText(doc: item["doc"], text: item["markdown"] as? String, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInNotion"))
                     } else {
                         Text(L("pageFailed") + ((item["message"] as? String).flatMap { $0.isEmpty ? nil : ": \($0)" } ?? ".")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
                     }

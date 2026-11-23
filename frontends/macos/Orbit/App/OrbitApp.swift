@@ -36,6 +36,25 @@ enum OrbitLauncher {
                 #endif
                 cards.recordNotion(["connections": []]); cards.recordGitHub(["connections": []]); cards.recordWorkspace(["connections": []])
                 _ = cards.present(["kind": "checklist", "title": "Launch prep", "body": "Before Friday's release.", "items": ["Freeze the API", "Record the demo", "Write release notes"]])
+            } else if ProcessInfo.processInfo.environment["ORBIT_STAGE_SAMPLE"] == "richtext" {
+                // Rich text cards built from the recorded cases in shared/fixtures/rich-text.json (spec: rich-text §6); no network, no account.
+                OrbitRender.flat = true
+                func fixture() -> [[String: Any]] {
+                    var roots: [URL] = []
+                    if let path = ProcessInfo.processInfo.environment["ORBIT_RICH_TEXT_FIXTURE"] { roots.append(URL(fileURLWithPath: path)) }
+                    for start in [Bundle.main.executableURL, URL(fileURLWithPath: FileManager.default.currentDirectoryPath)].compactMap({ $0 }) {
+                        var directory = start
+                        for _ in 0..<10 { directory.deleteLastPathComponent(); roots.append(directory.appendingPathComponent("shared/fixtures/rich-text.json")) }
+                    }
+                    for url in roots { if let data = try? Data(contentsOf: url), let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let cases = root["cases"] as? [[String: Any]] { return cases } }
+                    return []
+                }
+                let cases = fixture()
+                func doc(_ name: String) -> [String: Any] { cases.first { $0["name"] as? String == name }?["doc"] as? [String: Any] ?? [:] }
+                cards.recordNotion(["card": ["kind": "notion_page", "title": "Launch plan", "path": ["Engineering"], "lastEdited": "2 Dec", "url": "https://www.notion.so/launch", "doc": doc("Notion page envelope"), "comments": []]])
+                cards.recordGoogle(kind: "mail_thread", title: "Q3 report", data: ["kind": "mail_thread", "messages": [["messageId": "m1", "subject": "Q3 report", "from": ["name": "Bob", "email": "bob@example.com"], "to": [["name": "Ada", "email": "ada@example.com"]], "date": "2026-12-01T09:30:00Z", "text": "Hi Ada, the report is ready.", "doc": doc("email HTML"), "attachments": []]]])
+                cards.recordGitHub(["card": ["kind": "github_item", "itemKind": "issue", "repo": "ada/site", "state": "open", "author": "ada", "title": "Fix the build", "number": 12, "url": "https://github.com/ada/site/issues/12", "body": "Thanks @ada", "bodyDoc": doc("GitHub: mentions, issues, soft breaks"), "labels": ["bug"], "comments": [["author": "bob", "body": "Looks good", "doc": doc("quote, code, rule, table, image")]]]])
+                _ = cards.present(["kind": "note", "title": "Standup", "body": "## Today\n- **Ship** the beta to `Ada`\n- [x] Write the spec\n- [ ] Record the demo\n\n> Remember: freeze the API first.\n\nSee [the plan](https://example.com/plan) or https://example.com/docs."])
             } else if ProcessInfo.processInfo.environment["ORBIT_STAGE_SAMPLE"] == "lists" {
                 let repos = ["se-project-analysis", "ModelMesh", "ResearchHub", "Image-Classification", "SE-TAship-Materials", "organizer-v2"]
                 cards.recordGitHub(["card": ["kind": "github_list", "intent": "search", "items": repos.map { ["title": "nk-droid/\($0)", "repo": "nk-droid/\($0)", "url": "https://github.com/nk-droid/\($0)"] }]])
@@ -398,7 +417,7 @@ struct OrbitApp: App {
                 VStack(spacing: 10) {
                     label
                     if let error = voice.error ?? account.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")).font(OrbitTypography.body()).textSelection(.enabled) }
-                    else if !voice.reply.isEmpty { Text(voice.reply).font(OrbitTypography.title(14)).textSelection(.enabled).multilineTextAlignment(.leading) }
+                    else if !voice.reply.isEmpty { LightTextView(text: voice.reply).frame(maxWidth: 560) }
                     else if cards.cards.isEmpty { Text("Type a thought. Or tap Orbit to talk.").font(OrbitTypography.body(13)).foregroundStyle(.secondary) }
                     if browser.needsProfileAccess { Button("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }.controlSize(.small) }
                     if !browser.message.isEmpty { Text(browser.message).font(OrbitTypography.body(11)).foregroundStyle(.secondary).textSelection(.enabled) }

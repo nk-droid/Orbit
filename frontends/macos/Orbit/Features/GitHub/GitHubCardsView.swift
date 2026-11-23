@@ -116,9 +116,9 @@ struct GitHubReviewCardView: View {
                 }
             }
             ForEach(preview["warnings"] as? [String] ?? [], id: \.self) { Text($0).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            if let body = preview["body"] as? String, !body.isEmpty { Text(body).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+            if let body = preview["body"] as? String, !body.isEmpty { DocOrText(doc: preview["bodyDoc"], text: body, open: { stopVoice(); RichOpen.standard($0) }) }
             if let diff = preview["diff"] as? String, !diff.isEmpty {
-                DisclosureGroup(L("diff"), isExpanded: .constant(true)) { Text(diff).font(.system(size: 10, design: .monospaced)).textSelection(.enabled) }.font(OrbitTypography.body(12))
+                DisclosureGroup(L("diff"), isExpanded: .constant(true)) { CodeBlockView(text: diff, language: "diff") }.font(OrbitTypography.body(12))
             }
             if status == "pending" {
                 Text(L("pendingNote") + expiry).font(OrbitTypography.body(12))
@@ -136,9 +136,9 @@ struct GitHubReviewCardView: View {
                 Button(L("checkGithub")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
             if let result = row["result"] as? [String: Any] { OpenInGitHubButton(url: result["url"], stopVoice: stopVoice) }
-            DisclosureGroup(L("exactArguments")) { Text(workspaceJSON(row["arguments"] as? [String: Any] ?? [:])).font(OrbitTypography.mono(10)).textSelection(.enabled) }.font(OrbitTypography.body(12))
+            DisclosureGroup(L("exactArguments")) { JSONCodeView(text: workspaceJSON(row["arguments"] as? [String: Any] ?? [:])) }.font(OrbitTypography.body(12))
             if let result = row["result"], !(result is NSNull) {
-                DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { Text(workspaceJSON(result)).font(OrbitTypography.mono(10)).textSelection(.enabled) }.font(OrbitTypography.body(12))
+                DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { JSONCodeView(text: workspaceJSON(result)) }.font(OrbitTypography.body(12))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -187,7 +187,7 @@ struct GitHubItemCardView: View {
                 Text("\(data["head"] as? String ?? "") → \(data["base"] as? String ?? "") · \(data["mergeableState"] as? String ?? "") · " + (githubModel?.checksLine(data["checks"] as? [String: Any]) ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if !labels.isEmpty { Text(labels.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-            if let body = data["body"] as? String, !body.isEmpty { Text(body).font(OrbitTypography.mono(10)).textSelection(.enabled) }
+            if let body = data["body"] as? String, !body.isEmpty { DocOrText(doc: data["bodyDoc"], text: body, open: { stopVoice(); RichOpen.standard($0) }) }
             if !reviews.isEmpty { Text("Reviews: " + reviews.map { "@\($0["author"] as? String ?? "") \(($0["state"] as? String ?? "").lowercased())" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if let runs {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
@@ -197,8 +197,13 @@ struct GitHubItemCardView: View {
                     }
                 }
             }
-            ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in Text("@\(comment["author"] as? String ?? ""): \(comment["body"] as? String ?? "")").font(OrbitTypography.body(12)) }
-            if let extra = data["extra"] as? String, !extra.isEmpty { Text(extra).font(.system(size: 10, design: .monospaced)).textSelection(.enabled) }
+            ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("@\(comment["author"] as? String ?? "")").font(OrbitTypography.body(11).weight(.semibold)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                    DocOrText(doc: comment["doc"], text: comment["body"] as? String, open: { stopVoice(); RichOpen.standard($0) }, fallback: OrbitTypography.body(12))
+                }
+            }
+            if let extra = data["extra"] as? String, !extra.isEmpty { CodeBlockView(text: extra, language: data["extraLanguage"] as? String ?? "diff") }
             OpenInGitHubButton(url: data["url"], stopVoice: stopVoice)
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
@@ -211,7 +216,8 @@ struct GitHubCodeCardView: View {
         let head = ([data["repo"], data["path"], data["ref"]] as [Any?]).compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " · ") + (data["truncated"] as? Bool == true ? " · clipped" : "")
         VStack(alignment: .leading, spacing: 10) {
             Text(head).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-            Text(data["text"] as? String ?? "").font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+            if data["doc"] is [String: Any] { DocOrText(doc: data["doc"], text: nil, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInGithub")) }
+            else { CodeBlockView(text: data["text"] as? String ?? "", language: data["language"] as? String, lines: data["codeKind"] as? String == "file") }
             OpenInGitHubButton(url: data["url"], stopVoice: stopVoice)
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
