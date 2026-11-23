@@ -197,3 +197,5 @@ The assistant also has `operation=intent` on `google_workspace`, with the intent
 - **Disclosure.** Before the first Google connection a one-time notice (`POST /api/google/disclosure`, stored per user) explains how Google content is used. The gateway refuses Google calls until it is accepted. The catalog of MCP tools is cached for 10 minutes. Approval always lists tools fresh.
 - Model Armor screening stays optional and off (D4).
 Calendar changes are not part of this work and remain as before.
+
+**How content looks in cards.** Pages, issues, comments, files and messages are rendered as documents, not raw markdown or HTML. Images never load and links show their real host. See [rich text in cards](../features/rich-text.md).

@@ -51,6 +51,7 @@ Closing a card does not delete a reminder or cancel an already executing Google 
 | Google accounts | Authenticated connection status | Add/select/label/reconnect/disconnect several accounts; unavailable until backend configuration |
 | Google task/result | Authenticated MCP action bound to exact account/arguments | Review and approve a write, cancel a pending review, answer Google confirmation, and read the actual result |
 | Pending changes | Reviews the assistant prepared in one turn, from any integration ([parallel tool calls](parallel-tools.md)) | Lists every change; **Approve all** (changes a tap can approve) and **Reject all**; each change keeps its own card. Needs the user while any change is pending, so it's never evicted or closed by the assistant |
+| Rich text in any card | Markdown, Notion pages, GitHub text, email HTML, Chat markup ([rich text](rich-text.md)) | Rendered as documents: headings, lists, task lists (read-only), tables, callouts, code with Copy; images never load |
 | Notion pages | Authenticated `notion` `intent=pages` result | One section per page (3,000 characters), failed pages say so, Open in Notion |
 | Action result | A real reminder error or revision conflict | Shows the reason; an inline conflict offers **Use latest saved version** |
 

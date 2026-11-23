@@ -46,6 +46,8 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 | `task-contract.json` | `tests/test_task_contract.py` | `test:tasks`, `TaskContractTest.kt`, `check-tasks.swift` |
 | `notion-contract.json` | `tests/test_notion_contract.py` | `test:notion`, `NotionContractTest.kt`, `check-notion.swift` |
 | `github-contract.json` | `tests/test_github_contract.py` | `test:github`, `GitHubContractTest.kt`, `check-github.swift` |
+| `rich-text.json` | `tests/test_richtext.py` | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
+| `rich-text-light.json` | the web parser (`ORBIT_UPDATE_FIXTURES=1 npm run test:rich-text`), reviewed by hand | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
 | `tool-scheduler.json`, `voice-approval.json` (`group`) | hand-maintained vectors | `test:tool-scheduler`, `ToolSchedulerTest.kt`, `check-tool-scheduler.swift` |
 | `card-deck.json`, `card-layout.json` | `scripts/generate-card-*-fixture.py` | card checks on all clients |
 | `setup.json`, `screen-consent.json`, `charts.json`, `timezones.json`, `browser-requests.json` | hand-maintained vectors | the matching check on each client |

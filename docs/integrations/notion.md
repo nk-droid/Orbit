@@ -93,3 +93,5 @@ Everything above runs against `backend/tests/notion_fake.py`. Against the real s
 - the real tool schemas. `shared/fixtures/mcp-schemas/notion.json` is built from Notion's published reference (`scripts/build-notion-fixtures.py`, `recorded: false`). The curated intents' argument names (for example `page_id`, `markdown`, `page_ids`) follow that reference; if a real schema differs, the intent returns `invalid_arguments` and the model can fall back to discovery;
 - which `notion-fetch` fields show whether a page is private or shared. Orbit reads `path` (`Private` as the first segment means private) and treats anything it can't place as shared;
 - how guests, admin blocks and plan limits are reported.
+
+**How content looks in cards.** Pages, issues, comments, files and messages are rendered as documents, not raw markdown or HTML. Images never load and links show their real host. See [rich text in cards](../features/rich-text.md).

@@ -130,3 +130,5 @@ Everything above runs against `backend/tests/github_fake.py`. Against the real s
 - the `method` values of the Actions and review tools, which the README doesn't list;
 - whether errors (SSO, missing installation, rate limits) arrive as HTTP statuses or as tool results. Orbit maps both;
 - whether the server uses MCP elicitation. Orbit doesn't wire it, so a confirmation request is declined (spec Requirement 4.11 is not met yet).
+
+**How content looks in cards.** Pages, issues, comments, files and messages are rendered as documents, not raw markdown or HTML. Images never load and links show their real host. See [rich text in cards](../features/rich-text.md).
