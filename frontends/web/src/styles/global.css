@@ -360,3 +360,17 @@ button.quiet { background:transparent; border-color:transparent; color:var(--oc-
 @media (max-width:700px), (pointer:coarse) {
   .task-card { background:linear-gradient(180deg,#ffffff0d,#ffffff00 46%),#070d15f2; backdrop-filter:blur(30px) saturate(150%); -webkit-backdrop-filter:blur(30px) saturate(150%); }
 }
+
+/* Working (a typed or spoken request is being handled): unmistakably different from idle and standby. A comet circles the
+   ring once every 1.6 s, a bright sweep runs through the bars behind it, the ring brightens and the core pulses faster.
+   Same animation on macOS (OrbitPresence.swift) and Android (OrbitPresence.kt). */
+.orb-comet { display:none; transform-origin:100px 100px; }
+.orb-comet circle { stroke-width:2; stroke-linecap:round; } .orb-comet .orb-comet-head { fill:currentColor; stroke:none; filter:drop-shadow(0 0 3px var(--energy)); }
+.orbit-orb[data-phase=working] .orb-comet { display:block; animation:orb-spin 1.6s linear infinite; }
+.orbit-orb[data-phase=working] .orb-ring { opacity:.34; }
+.orbit-orb[data-phase=working] .orb-bar { animation:orb-scan 1.6s linear infinite; animation-delay:var(--scan-delay); }
+.orbit-orb[data-phase=working] .orb-center { opacity:1; animation-duration:1.6s; }
+.orbit-orb[data-phase=working] .orb-halo { background:radial-gradient(circle,color-mix(in srgb,var(--energy) 26%,transparent),transparent 66%); }
+.orb-small .orb-comet .orb-comet-head { r:4; } .orb-small .orb-comet circle { stroke-width:3; }
+@keyframes orb-scan { 0% { opacity:.95; transform:scaleY(.62); } 30% { opacity:.3; transform:scaleY(.14); } 100% { opacity:.3; transform:scaleY(.14); } }
+@media (prefers-reduced-motion:reduce) { .orbit-orb[data-phase=working] .orb-comet { display:block; } .orbit-orb[data-phase=working] .orb-bar { opacity:.55; } }
