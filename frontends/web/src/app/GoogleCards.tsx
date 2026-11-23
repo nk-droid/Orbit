@@ -4,6 +4,7 @@ import { mapsUrl, type MapsCard } from '../lib/maps'
 import { safeMailURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
 import type { ConversationLog } from '../lib/conversation'
 import { CardSummary, DraftRewrite } from './HybridActions'
+import { OrbitPanel } from './OrbitPanel'
 const when = (value?: string) => { const date = value ? new Date(value) : null; return date && !Number.isNaN(+date) ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : value || '' }
 const who = (person?: { name?: string; email?: string }) => person?.name ? `${person.name} <${person.email}>` : person?.email || 'Unknown sender'
 /** Sources go directly after the text they support and need no further navigation (Maps requirement 6.1). */
@@ -105,15 +106,14 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
 }
 export function ConversationPanel({ log, onClose, memory }: { log: ConversationLog; onClose: () => void; memory?: { on: boolean; recording: boolean; notice: string; forget: () => void; fresh: () => void } }) {
   const entries = useSyncExternalStore(log.subscribe, log.snapshot)
-  return <aside className="conversation-panel" role="dialog" aria-label="Conversation">
-    <header><h2>Conversation</h2><button className="icon-button sm" aria-label="Close conversation" onClick={onClose}>×</button></header>
+  return <OrbitPanel title="Conversation" eyebrow="This session" closeLabel="Close" className="conversation-panel" onClose={onClose}>
     <p className="task-card-meta">{memory?.on ? 'Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory.' : 'This session only, kept in memory. It is cleared when the conversation ends or you sign out.'}</p>
     {memory?.notice && <p className="task-card-meta" role="status">{memory.notice}</p>}
     {memory?.on && <div className="task-card-actions"><button onClick={memory.forget} disabled={!memory.recording}>Don’t remember this conversation</button><button onClick={memory.fresh}>Start fresh</button></div>}
     {!entries.length && <p>Nothing said yet.</p>}
     <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta"> · {entry.device}</span>} {entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
-  </aside>
+  </OrbitPanel>
 }
 export function AboutGoogle({ onClose }: { onClose: () => void }) {
-  return <aside className="conversation-panel" role="dialog" aria-label="About Google content"><header><h2>About Google content</h2><button className="icon-button sm" aria-label="Close" onClick={onClose}>×</button></header><p>{maps.disclosure.about}</p></aside>
+  return <OrbitPanel title="About Google content" eyebrow="Google Workspace" closeLabel="Close" onClose={onClose}><div className="orbit-panel-inset"><p>{maps.disclosure.about}</p></div></OrbitPanel>
 }

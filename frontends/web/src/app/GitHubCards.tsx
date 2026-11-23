@@ -79,7 +79,7 @@ export function GitHubListCard({ data, stopVoice }: { data: Record<string, any>;
   return <div className="workspace-content github-list">
     {items.length === 0 && <p>Nothing found.</p>}
     <ul>{items.map((item, index) => <li key={item.url || index}>
-      <strong>{item.title}</strong> <span className="task-card-meta">· {[item.repo, item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(' · ')}</span>
+      <strong>{item.title}</strong>{(() => { const meta = [item.repo !== item.title ? item.repo : '', item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(' · '); return meta ? <span className="task-card-meta"> · {meta}</span> : null })()}
       {item.url && <> · <OpenInGitHub url={item.url} stopVoice={stopVoice} /></>}
     </li>)}</ul>
     <p className="task-card-meta">{L.untrusted}</p>
