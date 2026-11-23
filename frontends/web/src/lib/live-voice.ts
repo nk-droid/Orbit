@@ -1,5 +1,6 @@
 import { UserAnswer } from './voice-approval'
 import { budgetedTools, runBatch, trimForModel } from './tool-scheduler'
+import { withoutDocs } from './rich-text'
 import { GROUP, type ApprovalGroup, type GroupSource } from './approval-group'
 import { type LiveSession, type FunctionResponse } from 'firebase/ai'
 import config from './firebase-config.json'
@@ -139,7 +140,8 @@ export class LiveVoice {
             if (call.name === 'google_workspace') { const value = response as { card?: { kind?: string }; action?: { tool?: string } }; const label = value.card?.kind ?? (value.action ? value.action.tool : undefined); if (label) this.conversation?.card(String(label).replace('_', ' ')) }
             if (call.name === 'manage_reminders') this.cards?.recordReminder(call.args as Record<string, unknown>, response, this.reminders)
             // Several reads to one tool in a turn: the model's copy is cut to batchChars; the cards keep the full text.
-            const model = { ...result, response: call.name && budget.has(call.name) ? trimForModel(call.name, response) : response }
+            // Render trees (`doc`) are for cards only; the model's copy never carries them (spec: rich-text §5.2).
+            const model = { ...result, response: withoutDocs(call.name && budget.has(call.name) ? trimForModel(call.name, response) : response) }
             if (call.id) handled.set(call.id, model)
             responses.push(model)
           }

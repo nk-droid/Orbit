@@ -73,6 +73,7 @@ try {
   assert.match(container.textContent, /1 failing/)
   queue = ['file']
   const file = await github.tool({ operation: 'intent', intent: 'file', paramsJson: JSON.stringify({ repo: 'ada/site', path: 'README.md' }) })
+  assert.ok(file.card.doc?.blocks && file.card.language === 'markdown', 'a markdown file arrives as a render tree (spec: rich-text)')
   await render(createElement(GitHubCodeCard, { data: file.card, stopVoice: () => {} }))
   assert.match(container.textContent, /Old line/)
   await act(async () => root.render(null))

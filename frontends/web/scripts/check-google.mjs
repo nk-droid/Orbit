@@ -132,7 +132,11 @@ try {
   assert.ok(text().includes('Priya') && text().includes('Review time') && text().includes('Untrusted content'))
   nextRoute = ['mail read']; await workspace.tool({ operation: 'intent', intent: 'mail.read', connectionId: 'c1', paramsJson: '{"threadId":"t1"}' })
   const thread = workspaceCards.snapshot().find(card => card.kind === 'mail_thread')
-  await render(createElement(G.MailThreadCard, { data: { messages: [{ ...thread.data.messages[0], text: '<img src=x onerror=alert(1)> plain text' }] } }))
+  assert.ok(thread.data.messages[0].doc?.blocks, 'the backend sends a render tree with each message (spec: rich-text)')
+  await render(createElement(G.MailThreadCard, { data: thread.data }))
+  assert.equal(container.querySelector('img'), null, 'a rendered message never loads images')
+  // Without a tree (older backend), the text is shown as text, never as HTML.
+  await render(createElement(G.MailThreadCard, { data: { messages: [{ ...thread.data.messages[0], doc: undefined, text: '<img src=x onerror=alert(1)> plain text' }] } }))
   assert.equal(container.querySelector('img'), null, 'mail text is rendered as text, never as HTML'); assert.ok(text().includes('<img src=x'))
   nextRoute = ['mail recipients']; const people = await workspace.tool({ operation: 'intent', intent: 'mail.resolve_recipient', connectionId: 'c1', paramsJson: '{"name":"Alex"}' })
   assert.equal(people.card.candidates[0].email, 'alex.kim@example.test')

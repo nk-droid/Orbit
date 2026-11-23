@@ -68,6 +68,11 @@ try {
   queue = ['page']
   const page = await notion.tool({ operation: 'intent', intent: 'page', paramsJson: JSON.stringify({ pageId: 'x' }) })
   assert.equal(page.card.kind, 'notion_page')
+  { const { NotionPageCard } = await server.ssrLoadModule('/src/app/NotionCards.tsx')
+    assert.ok(page.card.doc?.blocks, 'pages arrive with a render tree (spec: rich-text)')
+    await render(createElement(NotionPageCard, { data: page.card, stopVoice: () => {} }))
+    assert.ok(container.querySelector('.rt') && !container.querySelector('pre.notion-body'), 'the page renders as a document, not raw markdown')
+    await act(async () => root.render(null)) }
   queue = ['recent rate limited']
   const limited = await notion.tool({ operation: 'intent', intent: 'recent' })
   assert.equal(limited.code, 'rate_limited')

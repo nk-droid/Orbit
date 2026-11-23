@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import config from '../../../../shared/config/github-intents.json'
 import { safeGitHubURL, type GitHubAction, type GitHubStore } from '../lib/github'
+import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
 
 /** GitHub cards (spec §9). Labels come from github-intents.json so web, Android and macOS show the same words in the same order. */
 const L = config.labels
@@ -60,16 +61,16 @@ export function GitHubReviewCard({ row, store, stopVoice }: { row: GitHubAction;
     {pull && <p>#{pull.number} {pull.title} <span className="task-card-meta">· {pull.headRef} → {pull.baseRef} · {(pull.headSha || '').slice(0, 7)} · {pull.mergeableState || (pull.mergeable === false ? 'not mergeable' : 'mergeable')}</span>
       <br /><span className="task-card-meta">{L.checks}: {pull.checks.passing} passing · {pull.checks.failing} failing · {pull.checks.pending} pending</span> <OpenInGitHub url={pull.url} stopVoice={stopVoice} /></p>}
     {(preview.warnings || []).map(warning => <p className="orbit-error" key={warning}>{warning}</p>)}
-    {preview.body && <pre className="notion-body">{preview.body}</pre>}
-    {preview.diff && <details open><summary>{L.diff}</summary><pre className="github-diff">{preview.diff}</pre></details>}
+    {preview.body && <DocOr doc={(preview as any).bodyDoc} text={preview.body} open={url => { stopVoice(); defaultOpen(url) }} />}
+    {preview.diff && <details open><summary>{L.diff}</summary><CodeBlock text={preview.diff} language="diff" /></details>}
     {row.status === 'pending' && <p>{L.pendingNote} Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'pending' && row.requiresTypedConfirmation && <label className="notion-typed">{L.typedPrompt.replace('{text}', row.confirmationText || '')}
       <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" spellCheck={false} aria-label={L.typedPrompt.replace('{text}', row.confirmationText || '')} /></label>}
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy || !ready} onClick={() => { void store.approve(row, typed) }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkGithub}</button></div></>}
     {row.result?.url && <OpenInGitHub url={row.result.url} stopVoice={stopVoice} />}
-    <details><summary>{L.exactArguments}</summary><pre>{json(row.arguments)}</pre></details>
-    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><pre>{json(row.result)}</pre></details>}
+    <details><summary>{L.exactArguments}</summary><CodeBlock text={json(row.arguments)} language="json" /></details>
+    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><CodeBlock text={json(row.result)} language="json" /></details>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
@@ -91,11 +92,11 @@ export function GitHubItemCard({ data, stopVoice }: { data: Record<string, any>;
     <p className="task-card-meta">{[data.repo, data.state, data.author ? `@${data.author}` : '', data.visibility ? visibility(data.visibility) : ''].filter(Boolean).join(' · ')}</p>
     {data.itemKind === 'pr' && <p className="task-card-meta">{data.head} → {data.base} · {data.mergeableState || ''} · {L.checks}: {data.checks?.passing ?? 0} passing · {data.checks?.failing ?? 0} failing · {data.checks?.pending ?? 0} pending</p>}
     {Array.isArray(data.labels) && data.labels.length > 0 && <p className="task-card-meta">{data.labels.join(' · ')}</p>}
-    {data.body && <pre className="notion-body">{data.body}</pre>}
+    {data.body && <DocOr doc={data.bodyDoc} text={data.body} open={url => { stopVoice(); defaultOpen(url) }} />}
     {Array.isArray(data.reviews) && data.reviews.length > 0 && <p className="task-card-meta">Reviews: {data.reviews.map((review: any) => `@${review.author} ${String(review.state || '').toLowerCase()}`).join(' · ')}</p>}
     {Array.isArray(data.runs) && <ul>{data.runs.map((run: any, index: number) => <li key={run.id || index}>{run.name} · {run.conclusion || run.status} · {run.branch} {run.url && <OpenInGitHub url={run.url} stopVoice={stopVoice} />}</li>)}</ul>}
-    {comments.length > 0 && <ul>{comments.map((comment, index) => <li key={index}><strong>@{comment.author}</strong>: {comment.body}</li>)}</ul>}
-    {data.extra && <pre className="github-diff">{data.extra}</pre>}
+    {comments.length > 0 && <ul className="github-comments">{comments.map((comment, index) => <li key={index}><p className="task-card-meta"><strong>@{comment.author}</strong></p><DocOr doc={comment.doc} text={comment.body} open={url => { stopVoice(); defaultOpen(url) }} /></li>)}</ul>}
+    {data.extra && <CodeBlock text={data.extra} language={data.extraLanguage || "diff"} />}
     <OpenInGitHub url={data.url} stopVoice={stopVoice} />
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
@@ -103,7 +104,7 @@ export function GitHubItemCard({ data, stopVoice }: { data: Record<string, any>;
 export function GitHubCodeCard({ data, stopVoice }: { data: Record<string, any>; stopVoice: () => void }) {
   return <div className="workspace-content github-code">
     <p className="task-card-meta">{[data.repo, data.path, data.ref].filter(Boolean).join(' · ')}{data.truncated ? ' · clipped' : ''}</p>
-    <pre className="github-diff">{data.text}</pre>
+    {data.doc ? <DocOr doc={data.doc} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInGithub} /> : <CodeBlock text={data.text ?? ""} language={data.language} lines={data.codeKind === "file"} />}
     <OpenInGitHub url={data.url} stopVoice={stopVoice} />
     <p className="task-card-meta">{L.untrusted}</p>
   </div>

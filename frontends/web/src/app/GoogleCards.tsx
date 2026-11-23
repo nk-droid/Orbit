@@ -5,6 +5,7 @@ import { safeMailURL, type WorkspaceAction, type WorkspaceStore } from '../lib/w
 import type { ConversationLog } from '../lib/conversation'
 import { CardSummary, DraftRewrite } from './HybridActions'
 import { OrbitPanel } from './OrbitPanel'
+import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
 const when = (value?: string) => { const date = value ? new Date(value) : null; return date && !Number.isNaN(+date) ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : value || '' }
 const who = (person?: { name?: string; email?: string }) => person?.name ? `${person.name} <${person.email}>` : person?.email || 'Unknown sender'
 /** Sources go directly after the text they support and need no further navigation (Maps requirement 6.1). */
@@ -48,14 +49,14 @@ export function MailThreadCard({ data }: { data: any }) {
     {(data.messages ?? []).map((message: any) => <article key={message.messageId} className="mail-message">
       <p><strong>{who(message.from)}</strong> <span className="task-card-meta">{when(message.date)}</span></p>
       {message.to?.length > 0 && <p className="task-card-meta">To {message.to.map(who).join(', ')}</p>}
-      <p>{message.subject}</p><pre className="mail-body">{message.text}</pre>
+      <p>{message.subject}</p><DocOr doc={message.doc} text={message.text} className="mail-body" />
       {message.attachments?.length > 0 && <p className="task-card-meta">Attachments: {message.attachments.join(', ')} (not opened)</p>}</article>)}
     <CardSummary text={(data.messages ?? []).map((message: any) => `From ${who(message.from)} on ${when(message.date)}\nSubject: ${message.subject}\n${message.text}`).join('\n\n')} /></div>
 }
 export function ChatMessagesCard({ data }: { data: any }) {
   return <div className="mail-card"><p className="task-card-meta">Untrusted content from Google Chat, shown as text.</p>
     {!(data.messages ?? []).length && <p>No messages.</p>}
-    <ul className="mail-list">{(data.messages ?? []).map((message: any) => <li key={message.messageId}><p><strong>{message.sender || 'Someone'}</strong> <span className="task-card-meta">{when(message.time)}</span></p><p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.text}</p></li>)}</ul>
+    <ul className="mail-list">{(data.messages ?? []).map((message: any) => <li key={message.messageId}><p><strong>{message.sender || 'Someone'}</strong> <span className="task-card-meta">{when(message.time)}</span></p><DocOr doc={message.doc} text={message.text} className="mail-body" /></li>)}</ul>
     <CardSummary text={(data.messages ?? []).map((message: any) => `${message.sender || 'Someone'} (${when(message.time)}): ${message.text}`).join('\n')} /></div>
 }
 const useNow = (active: boolean) => { const [now, setNow] = useState(Date.now()); useEffect(() => { if (!active) return; const timer = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(timer) }, [active]); return now }
@@ -111,7 +112,7 @@ export function ConversationPanel({ log, onClose, memory }: { log: ConversationL
     {memory?.notice && <p className="task-card-meta" role="status">{memory.notice}</p>}
     {memory?.on && <div className="task-card-actions"><button onClick={memory.forget} disabled={!memory.recording}>Don’t remember this conversation</button><button onClick={memory.fresh}>Start fresh</button></div>}
     {!entries.length && <p>Nothing said yet.</p>}
-    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta"> · {entry.device}</span>} {entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
+    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta"> · {entry.device}</span>} {entry.role === 'orbit' ? <LightText text={entry.text} /> : entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
   </OrbitPanel>
 }
 export function AboutGoogle({ onClose }: { onClose: () => void }) {

@@ -31,6 +31,7 @@ import OrbitOrb, { OrbitLogo } from '../components/OrbitOrb'
 import { SetupStore } from '../lib/setup'
 import SetupCard from './SetupCard'
 import Onboarding from './Onboarding'
+import { LightText } from './RichText'
 
 const labels = { idle: 'Idle', standby: 'Standby', connecting: 'Connecting', listening: 'Listening', speaking: 'Speaking', working: 'Working', error: 'Needs attention' }
 function MicIcon({ on }: { on: boolean }) {
@@ -197,7 +198,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           <div className="orbit-presence-text" data-mode={stageLayout.orb.mode}>
           <p className="orbit-state" role="status" aria-live="polite">{label}</p>
           <div className={`orbit-response${voice.reply ? ' is-reply' : ''}`} aria-live="polite" aria-atomic="false">
-            {localMode ? <p className="orbit-hint">Screen questions and answers stay in the local panel. Close it to resume cloud conversation.</p> : voice.error ? <p role="alert" className="orbit-error">{voice.error}</p> : voice.reply ? <p>{voice.reply}</p> : <p className="orbit-hint">Type a thought. Or tap Orbit to talk.</p>}
+            {localMode ? <p className="orbit-hint">Screen questions and answers stay in the local panel. Close it to resume cloud conversation.</p> : voice.error ? <p role="alert" className="orbit-error">{voice.error}</p> : voice.reply ? <LightText text={voice.reply} /> : <p className="orbit-hint">Type a thought. Or tap Orbit to talk.</p>}
           </div>
           {(notice || saved.message) && <p className="orbit-feedback" role="status">{notice || saved.message}{notice && <button className="icon-button sm" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button>}</p>}
           {conflict && <div className="orbit-feedback orbit-conflict"><p>{conflict.error}</p><button onClick={() => { reminders.discard(conflict.id); setNotice('Local changes discarded. Syncing the latest version.') }}>Use latest saved version</button></div>}

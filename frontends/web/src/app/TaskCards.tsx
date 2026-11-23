@@ -23,6 +23,7 @@ import { deviceTimezone, reminderTime, type Reminder, type ReminderStore } from 
 import { cardNeedsAttention, type TaskCard, type TaskCardStore } from '../lib/task-cards'
 import type { Box, Orb } from '../lib/card-layout'
 import animation from '../../../../shared/config/card-layout.json'
+import { LightText } from './RichText'
 
 const motion = animation.animation
 const batch = { at: 0, count: 0 }
@@ -182,7 +183,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {card.data && card.kind === 'github_item' && <GitHubItemCard data={card.data} stopVoice={stopVoice} />}
         {card.data && card.kind === 'github_code' && <GitHubCodeCard data={card.data} stopVoice={stopVoice} />}
         {workspace && card.kind === 'workspace' && card.workspace && <WorkspaceActionCard key={card.workspace.confirmation?.challengeId || card.id} row={card.workspace} store={workspace} stopVoice={stopVoice} />}
-        {card.body && <p className={card.status === 'error' || card.status === 'conflict' ? 'orbit-error' : ''}>{card.body}</p>}
+        {card.body && (['note', 'checklist', 'chart'].includes(card.kind) ? <LightText text={card.body} /> : <p className={card.status === 'error' || card.status === 'conflict' ? 'orbit-error' : ''}>{card.body}</p>)}
         {card.kind === 'chart' && card.chart && <Suspense fallback={<p role="status">Loading graph…</p>}><ChartCard chart={card.chart} expanded={big} /></Suspense>}
         {card.kind === 'checklist' && <ul className="task-checklist">{card.items.map((text, index) => <li key={index}><label><input type="checkbox" checked={card.checked.includes(index)} onChange={() => store.toggle(card.id, index)} /><span className={card.checked.includes(index) ? 'checked' : ''}>{text}</span></label></li>)}</ul>}
         {card.kind === 'checklist' && <p className="task-card-meta">{card.checked.length} of {card.items.length} checked · this session</p>}

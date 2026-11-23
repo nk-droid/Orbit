@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import config from '../../../../shared/config/notion-intents.json'
 import { safeNotionURL, type NotionAction, type NotionStore, type NotionTarget } from '../lib/notion'
+import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
 
 /** Notion cards (spec §9). Labels come from notion-intents.json so web, Android and macOS show the same words in the same order. */
 const L = config.labels
@@ -58,8 +59,8 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
       {target.url && <> · <OpenInNotion url={target.url} stopVoice={stopVoice} /></>}
     </li>)}</ul>}
     {(preview.warnings || []).map(warning => <p className="orbit-error" key={warning}>{warning}</p>)}
-    {preview.body && <pre className="notion-body">{preview.body}</pre>}
-    {preview.properties && <pre>{json(preview.properties)}</pre>}
+    {preview.body && <DocOr doc={(preview as any).bodyDoc} text={preview.body} open={url => { stopVoice(); defaultOpen(url) }} />}
+    {preview.properties && <CodeBlock text={json(preview.properties)} language="json" />}
     {preview.attendees && preview.attendees.length > 0 && <p>Attendees: {preview.attendees.join(', ')}</p>}
     {row.intent === 'trash' && <p className="task-card-meta">{L.restorable}</p>}
     {row.status === 'pending' && <p>{L.pendingNote} Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
@@ -68,8 +69,8 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
     {row.approvedVia && row.status !== 'pending' && <p className="task-card-meta">{(L.approvedVia as Record<string, string>)[row.approvedVia]}</p>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkNotion}</button></div></>}
-    <details><summary>{L.exactArguments}</summary><pre>{json(row.arguments)}</pre></details>
-    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><pre>{json(row.result)}</pre></details>}
+    <details><summary>{L.exactArguments}</summary><CodeBlock text={json(row.arguments)} language="json" /></details>
+    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><CodeBlock text={json(row.result)} language="json" /></details>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
@@ -90,7 +91,7 @@ export function NotionPageCard({ data, stopVoice }: { data: Record<string, any>;
   const comments: any[] = Array.isArray(data.comments) ? data.comments : []
   return <div className="workspace-content notion-page">
     {(path(data.path) || data.lastEdited) && <p className="task-card-meta">{path(data.path)}{data.lastEdited ? ` · edited ${data.lastEdited}` : ''}</p>}
-    {data.markdown && <pre className="notion-body">{data.markdown}</pre>}
+    <DocOr doc={data.doc} text={data.markdown} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInNotion} />
     {comments.length > 0 && <ul>{comments.map((comment, index) => <li key={index}><strong>{comment.byYou ? 'You' : comment.author || 'Someone'}</strong>: {comment.text}</li>)}</ul>}
     <OpenInNotion url={data.url} stopVoice={stopVoice} />
     <p className="task-card-meta">{L.untrusted}</p>
@@ -104,7 +105,7 @@ export function NotionPagesCard({ data, stopVoice }: { data: Record<string, any>
       <h3>{item.title || item.id || 'Notion page'}</h3>
       {item.status === 'succeeded' ? <>
         {(path(item.path) || item.lastEdited) && <p className="task-card-meta">{path(item.path)}{item.lastEdited ? ` · edited ${item.lastEdited}` : ''}</p>}
-        {item.markdown && <pre className="notion-body">{item.markdown}</pre>}
+        <DocOr doc={item.doc} text={item.markdown} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInNotion} />
       </> : <p className="orbit-error">{L.pageFailed}{item.message ? `: ${item.message}` : '.'}</p>}
       <OpenInNotion url={item.url} stopVoice={stopVoice} />
     </section>)}
