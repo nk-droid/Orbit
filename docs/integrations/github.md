@@ -12,7 +12,7 @@ On GitHub: **Settings → Developer settings → GitHub Apps → New GitHub App*
 
 - **Name:** anything, for example "Orbit (Ada)". The URL name becomes the app's *slug*.
 - **Homepage URL:** any URL, for example `http://localhost:5173`.
-- **Callback URL:** `http://localhost:8000/api/github/oauth/callback`. It must match `ORBIT_GITHUB_REDIRECT_URI` exactly if you change it. If GitHub won't accept localhost, use an HTTPS tunnel (ngrok, Cloudflare Tunnel) and set the variable to `https://<tunnel>/api/github/oauth/callback`.
+- **Redirect URI** (called "Callback URL" on older versions of the form), under **Identifying and authorizing users**: `http://localhost:8000/api/github/oauth/callback`. Leave **Allow wildcard matching** off, and save the app. It must match `ORBIT_GITHUB_REDIRECT_URI` exactly if you change it. If GitHub won't accept localhost, use an HTTPS tunnel (ngrok, Cloudflare Tunnel) and set the variable to `https://<tunnel>/api/github/oauth/callback`.
 - **Expire user authorization tokens:** on. Tokens then last 8 hours and are refreshed automatically.
 - **Webhook:** off (untick **Active**).
 - **Permissions** (design §6.3):
