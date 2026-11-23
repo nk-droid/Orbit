@@ -1,5 +1,10 @@
 package com.orbit.app
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -74,46 +79,50 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
     fun run(work: suspend () -> Unit) { error = ""; scope.launch { try { work() } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } } }
     LaunchedEffect(store.enabled, filter) { if (store.enabled) runCatching { store.refresh(query, filter) } }
     if (!store.loaded) { Text("Loading memory settings…"); return }
-    if (!store.available) { Text("Memory isn’t set up on this Orbit server yet. It needs an encryption key (ORBIT_DATA_KEY).", style = MaterialTheme.typography.bodySmall); return }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { Text("Remember conversations and facts across my devices", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); Switch(store.enabled, { on -> run { store.configure(enabled = on, offered = true) } }) }
-        if (store.enabled) Row(verticalAlignment = Alignment.CenterVertically) { Text("Learn from conversations", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); Switch(store.learn, { on -> run { store.configure(learn = on) } }) }
-        Text("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is sent to Gemini once more afterwards to find lasting facts. Health, money, beliefs, credentials and exact addresses are never learned automatically.", style = MaterialTheme.typography.bodySmall)
-        if (!store.enabled) Text("Memory is off. Anything already saved stays until you delete it.", style = MaterialTheme.typography.bodySmall)
+    if (!store.available) { OrbitHint("Memory isn’t set up on this Orbit server yet. It needs an encryption key (ORBIT_DATA_KEY)."); return }
+    val glass = orbitGlassPalette()
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OrbitSwitchRow("Remember conversations and facts across my devices", store.enabled, { on -> run { store.configure(enabled = on, offered = true) } })
+        if (store.enabled) OrbitSwitchRow("Learn from conversations", store.learn, { on -> run { store.configure(learn = on) } })
+        OrbitHint("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is sent to Gemini once more afterwards to find lasting facts. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
+        if (!store.enabled) OrbitHint("Memory is off. Anything already saved stays until you delete it.")
         if (store.enabled) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(query, { query = it }, Modifier.weight(1f), label = { Text("Search memories") }, singleLine = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OrbitTextField(query, { query = it }, Modifier.weight(1f), label = { Text("Search memories") }, singleLine = true)
                 OrbitButton(onClick = { run { store.refresh(query, filter) } }) { Text("Search") }
             }
-            Row { listOf("" to "All", "learned" to "Learned", "suggested" to "Suggestions").forEach { (value, label) -> FilterChip(filter == value, { filter = value }, { Text(label) }, Modifier.padding(end = 6.dp)) } }
-            if (store.items.isEmpty()) Text("Nothing remembered yet.", style = MaterialTheme.typography.bodySmall)
+            OrbitButtonRow { listOf("" to "All", "learned" to "Learned", "suggested" to "Suggestions").forEach { (value, label) -> OrbitButton(kind = if (filter == value) OrbitButtonKind.Secondary else OrbitButtonKind.Quiet, onClick = { filter = value }) { Text(label) } } }
+            if (store.items.isEmpty()) OrbitHint("Nothing remembered yet.")
             store.items.forEach { item ->
                 val id = str(item, "id")!!; val suggested = str(item, "status") == "suggested"
-                HorizontalDivider()
-                if (editing?.first == id) {
-                    OutlinedTextField(editing!!.second, { editing = id to it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Memory") })
-                    Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.edit(id, text = editing!!.second); editing = null } }) { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { editing = null }) { Text("Cancel") } }
-                } else Text((if (item["pinned"]?.jsonPrimitive?.boolean == true) "📌 " else "") + str(item, "text").orEmpty())
-                val source = item["source"] as? JsonObject
-                Text((if (suggested) "Suggested · not saved yet" else str(item, "label").orEmpty()) + (if (str(source, "by") == "learned") str(source, "inference")?.let { " " + HybridTaskModel.label(it).lowercase() } ?: "" else "") + (str(source, "deviceName")?.let { " · from $it" } ?: "") + " · " + str(item, "createdAt").orEmpty().take(10), style = MaterialTheme.typography.bodySmall)
-                Row {
-                    if (suggested) { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.confirm(id) } }) { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { run { store.dismiss(id) } }) { Text("Not now") } }
-                    else {
-                        OrbitButton(onClick = { editing = id to str(item, "text").orEmpty() }) { Text("Edit") }
-                        OrbitButton(onClick = { run { store.edit(id, pinned = item["pinned"]?.jsonPrimitive?.boolean != true) } }) { Text(if (item["pinned"]?.jsonPrimitive?.boolean == true) "Unpin" else "Pin") }
-                        OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.remove(id) } }) { Text("Delete") }
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.03f)).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (editing?.first == id) {
+                        OrbitTextField(editing!!.second, { editing = id to it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Memory") })
+                        OrbitButtonRow { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.edit(id, text = editing!!.second); editing = null } }) { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { editing = null }) { Text("Cancel") } }
+                    } else Text((if (item["pinned"]?.jsonPrimitive?.boolean == true) "📌 " else "") + str(item, "text").orEmpty())
+                    val source = item["source"] as? JsonObject
+                    OrbitHint((if (suggested) "Suggested · not saved yet" else str(item, "label").orEmpty()) + (if (str(source, "by") == "learned") str(source, "inference")?.let { " " + HybridTaskModel.label(it).lowercase() } ?: "" else "") + (str(source, "deviceName")?.let { " · from $it" } ?: "") + " · " + str(item, "createdAt").orEmpty().take(10))
+                    OrbitButtonRow {
+                        if (suggested) { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.confirm(id) } }) { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { run { store.dismiss(id) } }) { Text("Not now") } }
+                        else {
+                            OrbitButton(onClick = { editing = id to str(item, "text").orEmpty() }) { Text("Edit") }
+                            OrbitButton(onClick = { run { store.edit(id, pinned = item["pinned"]?.jsonPrimitive?.boolean != true) } }) { Text(if (item["pinned"]?.jsonPrimitive?.boolean == true) "Unpin" else "Pin") }
+                            OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.remove(id) } }) { Text("Delete") }
+                        }
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(adding, { adding = it.take(300) }, Modifier.weight(1f), label = { Text("Add something to remember") }, singleLine = true)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OrbitTextField(adding, { adding = it.take(300) }, Modifier.weight(1f), label = { Text("Add something to remember") }, singleLine = true)
                 OrbitButton(onClick = { if (adding.isNotBlank()) run { store.add(adding.trim()); adding = "" } }) { Text("Add") }
             }
         }
-        if (confirm == "memories") Row { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.removeAll(); confirm = "" } }) { Text("Delete all memories") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep them") } }
-        else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "memories" }) { Text("Delete all memories…") }
-        if (confirm == "conversations") Row { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.forgetAllConversations(); confirm = "" } }) { Text("Delete conversation history") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep it") } }
-        else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "conversations" }) { Text("Delete conversation history…") }
-        if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
+        OrbitButtonRow {
+            if (confirm == "memories") { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.removeAll(); confirm = "" } }) { Text("Delete all memories") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep them") } }
+            else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "memories" }) { Text("Delete all memories…") }
+            if (confirm == "conversations") { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.forgetAllConversations(); confirm = "" } }) { Text("Delete conversation history") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep it") } }
+            else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "conversations" }) { Text("Delete conversation history…") }
+        }
+        if (error.isNotEmpty()) OrbitHint(error, error = true)
     }
 }

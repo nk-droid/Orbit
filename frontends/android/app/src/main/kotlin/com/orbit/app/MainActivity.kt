@@ -175,34 +175,35 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     if (panel == "conversation") ConversationDialog(runtime.record, runtime.memory) { panel = null }
     if (panel == "about") AboutGoogleDialog { panel = null }
-    if (panel == "settings") androidx.compose.ui.window.Dialog(onDismissRequest = { panel = null }, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Settings", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { panel = null }) { Text("Done") } }
-                SettingsGroup("Account")
-                Text("Signed in as ${account.email}", style = MaterialTheme.typography.bodyMedium)
-                OrbitButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") }
-                runtime.memory?.let { store -> SettingsGroup("Memory"); MemorySettingsSection(store, memoryFilter) }
-                SettingsGroup("Voice")
-                SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
-                SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
-                SettingsSwitch("Hey Orbit · local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
-                SettingsGroup("Notifications and sync")
+    if (panel == "settings") OrbitPanelDialog("Settings", onClose = { panel = null }) {
+        OrbitSection("Account") {
+            OrbitValueRow("Signed in as", account.email)
+            OrbitButtonRow { OrbitButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") } }
+        }
+        runtime.memory?.let { store -> OrbitSection("Memory") { MemorySettingsSection(store, memoryFilter) } }
+        OrbitSection("Voice") {
+            SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
+            SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
+            SettingsSwitch("Hey Orbit · local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
+        }
+        OrbitSection("Notifications and sync") {
+            OrbitButtonRow {
                 OrbitButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
                 OrbitButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
                 if (!ReminderNotifications.precise(context)) OrbitButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
                 OrbitButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
-                SettingsGroup("Privacy")
-                val hybridContext = androidx.compose.ui.platform.LocalContext.current
-                var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
-                SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + if (hybridFallback) " This phone has no on-device model for these yet, so they run in the cloud and say so." else " Off: these features don’t run on this phone.", hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
-                SettingsGroup("Screen")
-                Text(if (screen.sessionApproved) "Screen access: on for this session" else "Screen access: off", style = MaterialTheme.typography.bodyMedium)
-                if (screen.sessionApproved) OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { screen.stop() }) { Text("Stop screen access") }
-                SettingsGroup("Google content")
-                Text(GoogleModel.aboutText, style = MaterialTheme.typography.bodySmall)
             }
         }
+        OrbitSection("Privacy") {
+            val hybridContext = androidx.compose.ui.platform.LocalContext.current
+            var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
+            SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + if (hybridFallback) " This phone has no on-device model for these yet, so they run in the cloud and say so." else " Off: these features don’t run on this phone.", hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
+        }
+        OrbitSection("Screen") {
+            OrbitValueRow("Screen access", if (screen.sessionApproved) "on for this session" else "off")
+            if (screen.sessionApproved) OrbitButtonRow { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { screen.stop() }) { Text("Stop screen access") } }
+        }
+        OrbitSection("Google content") { OrbitHint(GoogleModel.aboutText) }
     }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
@@ -316,12 +317,6 @@ private fun MicGlyph(on: Boolean, color: Color) {
 @Composable private fun MenuGroup(title: String) {
     Text(title.uppercase(), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
-@Composable private fun SettingsGroup(title: String) {
-    Text(title.uppercase(), Modifier.padding(top = 18.dp), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
 @Composable private fun SettingsSwitch(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.bodyMedium); Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Switch(checked, onChange)
-    }
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { OrbitSwitchRow(title, checked, onChange); OrbitHint(detail) }
 }

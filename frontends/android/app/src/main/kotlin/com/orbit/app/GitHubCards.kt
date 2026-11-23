@@ -152,7 +152,7 @@ fun GitHubListCard(data: JsonObject, stopVoice: () -> Unit) {
             val author = text(item, "author")?.takeIf { it.isNotEmpty() }?.let { "@$it" }
             Column {
                 Text(text(item, "title") ?: "", style = MaterialTheme.typography.titleSmall)
-                Text(listOfNotNull(text(item, "repo"), number, text(item, "state"), author).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                Text(listOfNotNull(text(item, "repo")?.takeIf { it != text(item, "title") }, number, text(item, "state"), author).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
                 OpenInGitHub(text(item, "url"), stopVoice)
             }
         }
