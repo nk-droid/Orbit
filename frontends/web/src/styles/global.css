@@ -354,3 +354,9 @@ button.quiet { background:transparent; border-color:transparent; color:var(--oc-
 .rt-ref-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .rt-link:has(.rt-ref) { border-bottom:0; } .rt-link:hover .rt-ref { background:#ffffff14; }
 .rt-more { margin:6px 0 0; color:var(--oc-muted); font-size:11px; }
+
+/* Phones and narrow windows: cards cascade over each other, so a see-through card shows the text of the cards behind it.
+   Make the glass nearly opaque there and blur harder; desktop keeps the lighter glass. */
+@media (max-width:700px), (pointer:coarse) {
+  .task-card { background:linear-gradient(180deg,#ffffff0d,#ffffff00 46%),#070d15f2; backdrop-filter:blur(30px) saturate(150%); -webkit-backdrop-filter:blur(30px) saturate(150%); }
+}

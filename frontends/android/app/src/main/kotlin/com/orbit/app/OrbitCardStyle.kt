@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -77,7 +78,9 @@ val LocalOrbitSolidSurfaces = compositionLocalOf { false }
     return this
         .shadow(if (lifted) 34.dp else 26.dp, shape, clip = false, ambientColor = Color.Black.copy(alpha = if (lifted) 0.5f else 0.34f), spotColor = Color.Black.copy(alpha = if (lifted) 0.5f else 0.34f))
         .clip(shape)
-        .background(if (solid) glass.surface else glass.canvas.copy(alpha = 0.6f))
+        // Android has no backdrop blur, so a see-through card shows the text of the cards behind it when they overlap on a
+        // phone. The glass is a near-opaque tint between canvas and surface; the highlight and border keep the glass look.
+        .background(if (solid) glass.surface else lerp(glass.canvas, glass.surface, 0.55f).copy(alpha = CARD_GLASS_ALPHA))
         .then(if (solid) Modifier else Modifier.background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent, tone.copy(alpha = 0.04f)))))
         .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = highlight), Color.White.copy(alpha = 0.05f), tone.copy(alpha = 0.28f)), start = Offset.Zero, end = Offset.Infinite), shape)
         .drawWithContent {  // a thin specular line along the top edge, coloured by state
@@ -235,3 +238,5 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
     val glass = orbitGlassPalette()
     return androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = glass.accent, unselectedColor = glass.muted, disabledSelectedColor = glass.accent.copy(alpha = 0.4f), disabledUnselectedColor = glass.muted.copy(alpha = 0.4f))
 }
+/** Card opacity on Android (no backdrop blur): high enough that overlapping cards never show each other's text. */
+const val CARD_GLASS_ALPHA = 0.95f
