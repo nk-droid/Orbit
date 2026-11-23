@@ -36,6 +36,7 @@ val githubTool = JsonSlurper().parse(rootProject.file("../../shared/config/githu
 val githubIntents = JsonSlurper().parse(rootProject.file("../../shared/config/github-intents.json"))
 val githubPolicy = JsonSlurper().parse(rootProject.file("../../shared/config/github-tools.json"))
 val parallelTools = JsonSlurper().parse(rootProject.file("../../shared/config/parallel.json"))
+val richTextConfig = JsonSlurper().parse(rootProject.file("../../shared/config/rich-text.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -87,6 +88,7 @@ android {
         buildConfigField("String", "GITHUB_INTENTS", JsonOutput.toJson(JsonOutput.toJson(githubIntents)))
         buildConfigField("String", "GITHUB_TOOLS", JsonOutput.toJson(JsonOutput.toJson(githubPolicy)))
         buildConfigField("String", "PARALLEL", JsonOutput.toJson(JsonOutput.toJson(parallelTools)))
+        buildConfigField("String", "RICH_TEXT", JsonOutput.toJson(JsonOutput.toJson(richTextConfig)))
     }
 
     buildTypes {
@@ -198,6 +200,12 @@ tasks.withType<Test>().configureEach {
     val toolScheduler = rootProject.file("../../shared/fixtures/tool-scheduler.json")
     inputs.file(toolScheduler)
     systemProperty("orbit.toolScheduler", toolScheduler.absolutePath)
+    val richTextFixture = rootProject.file("../../shared/fixtures/rich-text.json")
+    val richTextLight = rootProject.file("../../shared/fixtures/rich-text-light.json")
+    inputs.files(richTextFixture, richTextLight)
+    systemProperty("orbit.richText", richTextFixture.absolutePath)
+    systemProperty("orbit.richTextLight", richTextLight.absolutePath)
+    systemProperty("orbit.cardSources", file("src/main/kotlin/com/orbit/app").absolutePath)
     val taskContract = rootProject.file("../../shared/fixtures/task-contract.json")
     val taskTransitions = rootProject.file("../../shared/fixtures/task-transitions.json")
     inputs.files(taskContract, taskTransitions)

@@ -14,7 +14,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.*
 import org.json.JSONObject
@@ -74,7 +76,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
         Text("Untrusted content from your mail, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         list(data, "messages").forEach { message -> SelectionContainer { Column {
             Text(person(message.jsonObject["from"]) + "  " + str(message, "date"), style = MaterialTheme.typography.titleSmall); Text(str(message, "subject"))
-            Text(str(message, "text"), style = MaterialTheme.typography.bodyMedium)
+            DocOr(message.jsonObject["doc"], str(message, "text"))
             list(message, "attachments").takeIf { it.isNotEmpty() }?.let { Text("Attachments: ${it.joinToString { a -> a.jsonPrimitive.content }} (not opened)", style = MaterialTheme.typography.labelSmall, color = glass.muted) }
         } } }
         HybridSummary(list(data, "messages").joinToString("\n\n") { m -> "From ${person(m.jsonObject["from"])} on ${str(m, "date")}\nSubject: ${str(m, "subject")}\n${str(m, "text")}" })
@@ -85,7 +87,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Untrusted content from Google Chat, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (list(data, "messages").isEmpty()) Text("No messages.")
-        list(data, "messages").forEach { m -> SelectionContainer { Column { Text(str(m, "sender").ifBlank { "Someone" } + "  " + str(m, "time"), style = MaterialTheme.typography.titleSmall); Text(str(m, "text")) } } }
+        list(data, "messages").forEach { m -> SelectionContainer { Column { Text(str(m, "sender").ifBlank { "Someone" } + "  " + str(m, "time"), style = MaterialTheme.typography.titleSmall); DocOr(m.jsonObject["doc"], str(m, "text")) } } }
         HybridSummary(list(data, "messages").joinToString("\n") { m -> "${str(m, "sender").ifBlank { "Someone" }} (${str(m, "time")}): ${str(m, "text")}" })
     }
 }
@@ -146,6 +148,10 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
             if (record.entries.isEmpty()) Text("Nothing said yet.")
             record.entries.forEach {
                 if (it.role == "divider") { OrbitCardDivider(); OrbitHint(it.text) }
+                else if (it.role == "orbit") Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Orbit" + (it.device?.let { device -> " · $device" } ?: ""), fontWeight = FontWeight.Bold, color = if (it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink)
+                    LightText(it.text, ink = if (it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink, size = 14.sp)
+                }
                 else SelectionContainer { Text((if (it.role == "card") "Card shown: ${it.text}" else (if (it.role == "user") "You" else "Orbit") + (it.device?.let { device -> " · $device" } ?: "") + ": " + it.text), color = if (it.role == "card" || it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink) }
             }
         }

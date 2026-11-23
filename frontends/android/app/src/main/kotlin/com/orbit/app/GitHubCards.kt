@@ -28,10 +28,10 @@ private fun OpenInGitHub(url: String?, stopVoice: () -> Unit, label: String = L(
     OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(label) }
 }
 @Composable
-private fun Details(title: String, body: String, open: Boolean = false) {
+private fun Details(title: String, body: String, open: Boolean = false, language: String? = null) {
     var shown by remember(title, open) { mutableStateOf(open) }
     OrbitButton(onClick = { shown = !shown }) { Text((if (shown) "▾ " else "▸ ") + title) }
-    if (shown) SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) }
+    if (shown) { if (language != null) CodeBlock(body, language) else SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) } }
 }
 @Composable
 fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
@@ -119,8 +119,8 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
             }
         }
         GitHubModel.list(preview, "warnings").forEach { warning -> Text((warning as? JsonPrimitive)?.contentOrNull ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        text(preview, "body")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
-        text(preview, "diff")?.takeIf { it.isNotEmpty() }?.let { Details(L("diff"), it, open = true) }
+        text(preview, "body")?.takeIf { it.isNotEmpty() }?.let { DocOr(preview?.get("bodyDoc"), it, open = rememberRichOpen(stopVoice)) }
+        text(preview, "diff")?.takeIf { it.isNotEmpty() }?.let { Details(L("diff"), it, open = true, language = "diff") }
         if (status == "pending") {
             val expires = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.MEDIUM).format(Instant.ofEpochSecond(it.toLong()).atZone(ZoneId.systemDefault())) }
             Text(L("pendingNote") + (expires?.let { " Review expires $it." } ?: ""), style = MaterialTheme.typography.bodySmall)
@@ -136,8 +136,8 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
             OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkGithub")) }
         }
         OpenInGitHub(text(GitHubModel.obj(row, "result"), "url"), stopVoice)
-        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it)) }
-        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded") }
+        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it), language = "json") }
+        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded", language = "json") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }
@@ -168,13 +168,18 @@ fun GitHubItemCard(data: JsonObject, stopVoice: () -> Unit) {
         Text(listOfNotNull(text(data, "repo"), text(data, "state"), text(data, "author")?.takeIf { it.isNotEmpty() }?.let { "@$it" }, text(data, "visibility")?.takeIf { it.isNotEmpty() }?.let { visibility(it) }).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
         if (text(data, "itemKind") == "pr") Text("${text(data, "head") ?: ""} → ${text(data, "base") ?: ""} · ${text(data, "mergeableState") ?: ""} · ${L("checks")}: ${text(checks, "passing") ?: 0} passing · ${text(checks, "failing") ?: 0} failing · ${text(checks, "pending") ?: 0} pending", style = MaterialTheme.typography.labelSmall)
         if (labelsList.isNotEmpty()) Text(labelsList.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-        text(data, "body")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+        text(data, "body")?.takeIf { it.isNotEmpty() }?.let { DocOr(data["bodyDoc"], it, open = rememberRichOpen(stopVoice)) }
         if (reviews.isNotEmpty()) Text("Reviews: " + reviews.joinToString(" · ") { "@${text(it, "author") ?: ""} ${(text(it, "state") ?: "").lowercase()}" }, style = MaterialTheme.typography.labelSmall)
         GitHubModel.list(data, "runs").forEach { run ->
             Column { Text("${text(run, "name") ?: ""} · ${text(run, "conclusion") ?: text(run, "status") ?: ""} · ${text(run, "branch") ?: ""}", style = MaterialTheme.typography.bodySmall); OpenInGitHub(text(run, "url"), stopVoice) }
         }
-        GitHubModel.list(data, "comments").forEach { comment -> Text("@${text(comment, "author") ?: ""}: ${text(comment, "body") ?: ""}", style = MaterialTheme.typography.bodySmall) }
-        text(data, "extra")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+        GitHubModel.list(data, "comments").forEach { comment ->
+            Column {
+                Text("@${text(comment, "author") ?: ""}", style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                DocOr((comment as? JsonObject)?.get("doc"), text(comment, "body"), open = rememberRichOpen(stopVoice))
+            }
+        }
+        text(data, "extra")?.takeIf { it.isNotEmpty() }?.let { CodeBlock(it, text(data, "extraLanguage")?.takeIf { language -> language.isNotEmpty() } ?: "diff") }
         OpenInGitHub(text(data, "url"), stopVoice)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }
@@ -183,7 +188,9 @@ fun GitHubItemCard(data: JsonObject, stopVoice: () -> Unit) {
 fun GitHubCodeCard(data: JsonObject, stopVoice: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(listOfNotNull(text(data, "repo"), text(data, "path"), text(data, "ref")).filter { it.isNotEmpty() }.joinToString(" · ") + if (GitHubModel.flag(data, "truncated")) " · clipped" else "", style = MaterialTheme.typography.labelSmall)
-        SelectionContainer { Text(text(data, "text") ?: "", style = MaterialTheme.typography.bodySmall) }
+        val doc = RichText.docOf(data["doc"])
+        if (doc != null) RichText(doc, open = rememberRichOpen(stopVoice), moreHint = L("openInGithub"))
+        else CodeBlock(text(data, "text") ?: "", text(data, "language"), lines = text(data, "codeKind") == "file")
         OpenInGitHub(text(data, "url"), stopVoice)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }

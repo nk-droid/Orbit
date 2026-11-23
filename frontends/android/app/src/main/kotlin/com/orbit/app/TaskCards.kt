@@ -98,7 +98,8 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                     if (card.kind == "github_code") card.data?.let { GitHubCodeCard(it, stopVoice) }
                     if (card.kind == "google_accounts") GoogleAccountsCard(workspace, stopVoice)
                     if (card.kind == "workspace") card.workspace?.let { WorkspaceActionCard(it, workspace, stopVoice) }
-                    if (card.body.isNotEmpty()) Text(card.body, style = MaterialTheme.typography.bodyMedium, color = if (card.status in listOf("error", "conflict")) MaterialTheme.colorScheme.error else glass.ink)
+                    if (card.body.isNotEmpty() && card.kind in listOf("note", "checklist", "chart")) LightText(card.body, ink = glass.ink, size = 14.sp)
+                    else if (card.body.isNotEmpty()) Text(card.body, style = MaterialTheme.typography.bodyMedium, color = if (card.status in listOf("error", "conflict")) MaterialTheme.colorScheme.error else glass.ink)
                     if (card.kind == "chart") card.chart?.let { ChartCard(it) }
                     if (card.kind == "checklist") {
                         card.items.forEachIndexed { index, text ->

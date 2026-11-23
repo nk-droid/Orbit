@@ -106,7 +106,12 @@ class NotionContractTest {
         assertEquals("the selected workspace is sent explicitly", r.store.selected, text(body, "connectionId"))
         assertEquals("op-1", text(body, "operationId")); assertEquals("plan", text(body["params"], "query"))
         r.queue.add("page")
-        assertEquals("notion_page", text(r.store.tool(obj("""{"operation":"intent","intent":"page","paramsJson":"{\"pageId\":\"x\"}"}""")).get("card"), "kind"))
+        val pageResult = r.store.tool(obj("""{"operation":"intent","intent":"page","paramsJson":"{\"pageId\":\"x\"}"}"""))
+        assertEquals("notion_page", text(pageResult.get("card"), "kind"))
+        // rich text (spec: rich-text): the page arrives with a render tree and the card plans it as a document, not raw markdown
+        val pageDoc = RichText.docOf((pageResult["card"] as JsonObject)["doc"])
+        assertNotNull("a page arrives with a render tree", pageDoc)
+        assertTrue("the page plans as a document", RichTextPlan.of(pageDoc!!).isNotEmpty() && RichTextPlan.of(pageDoc).none { it.kind == "code" && it.text.startsWith("{") })
         r.queue.add("recent rate limited")
         assertEquals("rate_limited", text(r.store.tool(obj("""{"operation":"intent","intent":"recent"}""")), "code"))
         r.queue.add("invalid params")
@@ -124,6 +129,7 @@ class NotionContractTest {
         assertFalse("the model never sees the digest or the review", prepared.containsKey("action") || prepared.toString().contains("digest"))
         val id = "notion:" + text(prepared, "taskId")
         val review = r.deck.plans.first { it.id == id }
+        assertNotNull("a review preview carries its body as a render tree", RichText.docOf(NotionModel.obj(review.notion, "preview")?.get("bodyDoc")))
         assertEquals("pending", review.status)
         assertTrue("a pending review needs the user", r.deck.deck.items.first { it.id == id }.attention)
         assertEquals("the assistant can't close a pending review", "needs_user", r.deck.deck.close(id, CloseBy.Model).result)
@@ -176,6 +182,7 @@ class NotionContractTest {
         assertEquals(listOf("succeeded", "succeeded", "failed"), NotionModel.list(pages["card"], "items").map { text(it, "status") })
         assertEquals("the intent's params reach the backend as sent", listOf("a", "b", "c"), NotionModel.list(r.sent.last().body!!["params"], "pageIds").map { (it as JsonPrimitive).content })
         val pagesCard = r.deck.plans.first { it.kind == "notion_pages" }
+        NotionModel.list(pagesCard.data, "items").filter { text(it, "status") == "succeeded" }.forEach { item -> assertNotNull("each read page carries a render tree", RichText.docOf((item as JsonObject)["doc"])) }
         assertEquals("${labels.getValue("pagesTitle").jsonPrimitive.content} (3)", pagesCard.title)
         assertEquals("no_access", text(NotionModel.list(pagesCard.data, "items")[2], "code"))
         assertTrue(NotionModel.label("pageFailed").isNotBlank() && NotionModel.label("pageFailed") != "pageFailed" && NotionModel.label("pagesTitle") != "pagesTitle")

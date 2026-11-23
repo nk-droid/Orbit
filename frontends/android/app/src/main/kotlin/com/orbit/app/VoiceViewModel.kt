@@ -275,7 +275,8 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                 if (current == generation) { val shown = result.optString("kind").ifBlank { result.optJSONObject("card")?.optString("kind") ?: result.optJSONObject("action")?.optString("tool") ?: "" }; if (shown.isNotBlank() && call.name in listOf(GoogleModel.mapsName, "google_workspace")) onCardShown(shown.replace('_', ' ')) }
                                 // Several reads to one tool in a turn: the model's copy is cut to batchChars; the cards keep the full text.
                                 val parsed = Json.parseToJsonElement(result.toString()).jsonObject
-                                val model = if (call.name != null && call.name in budget) ToolScheduler.trimForModel(call.name, parsed).jsonObject else parsed
+                                // Render trees (`doc`, `bodyDoc`) are for the cards only; the model's copy never carries them (rich-text spec §5.2).
+                                val model = RichText.withoutDocs(if (call.name != null && call.name in budget) ToolScheduler.trimForModel(call.name, parsed).jsonObject else parsed)
                                 items.add(call.name to model); order.add(run)
                             }
                             // Two or more reviews in this turn: the last carries the group's question, built here from the reviews.

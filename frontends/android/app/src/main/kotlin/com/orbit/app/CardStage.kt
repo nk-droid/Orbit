@@ -53,7 +53,8 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
                         Spacer(Modifier.height(16.dp))
                     }
                     Box(Modifier.heightIn(max = if (docked) 40.dp else 150.dp).then(if (docked) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
-                        Text(error ?: reply.ifBlank { "Type a thought. Or tap Orbit to talk." }, fontFamily = if (reply.isNotEmpty() && error == null) orbitDisplay else orbitBody, fontSize = if (docked || reply.isEmpty()) 13.sp else 16.sp,
+                        if (error == null && reply.isNotBlank() && !docked) LightText(reply, size = 16.sp)
+                        else Text(error ?: if (reply.isBlank()) "Type a thought. Or tap Orbit to talk." else RichText.plainText(RichText.parseLight(reply)).ifBlank { reply }, fontFamily = if (reply.isNotEmpty() && error == null) orbitDisplay else orbitBody, fontSize = if (docked || reply.isEmpty()) 13.sp else 16.sp,
                             maxLines = if (docked) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, textAlign = if (docked || reply.isNotEmpty()) TextAlign.Start else TextAlign.Center,
                             color = if (error != null) glass.alert else if (reply.isEmpty()) glass.muted else glass.ink)
                     }

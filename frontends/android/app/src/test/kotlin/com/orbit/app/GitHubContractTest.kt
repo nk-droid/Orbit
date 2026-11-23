@@ -130,6 +130,11 @@ class GitHubContractTest {
         val file = r.store.tool(obj("""{"operation":"intent","intent":"file","paramsJson":"{\"repo\":\"ada/site\",\"path\":\"README.md\"}"}"""))
         assertEquals("github_code", text(file["card"], "kind")); assertTrue(text(file["card"], "text")!!.contains("Old line"))
         assertEquals("README.md", r.deck.plans.first { it.kind == "github_code" }.title)
+        // rich text (spec: rich-text): a markdown file arrives as a render tree and plans as a document; other files stay code
+        assertEquals("markdown", text(file["card"], "language"))
+        val fileDoc = RichText.docOf((file["card"] as JsonObject)["doc"])
+        assertNotNull("a markdown file arrives with a render tree", fileDoc)
+        assertTrue("the file plans as a document", RichTextPlan.of(fileDoc!!).any { it.kind == "paragraph" } && RichTextPlan.of(fileDoc).none { it.kind == "code" })
         r.queue.add("invalid params")
         val invalid = r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"repo\":\"not a repo\",\"number\":1,\"body\":\"x\"}"}"""))
         assertEquals("error", text(invalid, "status")); assertEquals("invalid_params", text(invalid, "code"))
@@ -143,6 +148,7 @@ class GitHubContractTest {
         assertFalse("the model never sees the digest or the review", prepared.containsKey("action") || prepared.toString().contains("digest"))
         val id = "github:" + text(prepared, "taskId")
         val review = r.deck.plans.first { it.id == id }
+        assertNotNull("a review preview carries its body as a render tree", RichText.docOf(GitHubModel.obj(review.github, "preview")?.get("bodyDoc")))
         assertEquals("pending", review.status)
         assertTrue("a pending review needs the user", r.deck.deck.items.first { it.id == id }.attention)
         assertEquals("the assistant can't close a pending review", "needs_user", r.deck.deck.close(id, CloseBy.Model).result)

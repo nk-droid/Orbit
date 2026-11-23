@@ -27,10 +27,10 @@ private fun OpenInNotion(url: String?, stopVoice: () -> Unit) {
     OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("openInNotion")) }
 }
 @Composable
-private fun Details(title: String, body: String, open: Boolean = false) {
+private fun Details(title: String, body: String, open: Boolean = false, language: String? = null) {
     var shown by remember(title, open) { mutableStateOf(open) }
     OrbitButton(onClick = { shown = !shown }) { Text((if (shown) "▾ " else "▸ ") + title) }
-    if (shown) SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) }
+    if (shown) { if (language != null) CodeBlock(body, language) else SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) } }
 }
 @Composable
 fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
@@ -105,8 +105,8 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
             }
         }
         NotionModel.list(preview, "warnings").forEach { warning -> Text((warning as? JsonPrimitive)?.contentOrNull ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        text(preview, "body")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
-        (preview?.get("properties") as? JsonObject)?.let { SelectionContainer { Text(pretty.encodeToString(JsonObject.serializer(), it), style = MaterialTheme.typography.bodySmall) } }
+        text(preview, "body")?.takeIf { it.isNotEmpty() }?.let { DocOr(preview?.get("bodyDoc"), it, open = rememberRichOpen(stopVoice)) }
+        (preview?.get("properties") as? JsonObject)?.let { CodeBlock(pretty.encodeToString(JsonObject.serializer(), it), "json") }
         NotionModel.list(preview, "attendees").takeIf { it.isNotEmpty() }?.let { Text("Attendees: " + it.joinToString(", ") { a -> (a as? JsonPrimitive)?.contentOrNull ?: "" }, style = MaterialTheme.typography.bodySmall) }
         if (text(row, "intent") == "trash") Text(L("restorable"), style = MaterialTheme.typography.labelSmall)
         if (status == "pending") {
@@ -125,8 +125,8 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkNotion")) }
         }
-        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it)) }
-        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded") }
+        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it), language = "json") }
+        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded", language = "json") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }
@@ -160,7 +160,7 @@ fun NotionPagesCard(data: JsonObject, stopVoice: () -> Unit) {
                 if (text(item, "status") == "succeeded") {
                     val path = NotionModel.pathText((item as? JsonObject)?.get("path")); val edited = text(item, "lastEdited")
                     if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
-                    text(item, "markdown")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+                    DocOr((item as? JsonObject)?.get("doc"), text(item, "markdown")?.takeIf { it.isNotEmpty() }, open = rememberRichOpen(stopVoice), moreHint = L("openInNotion"))
                 } else Text(L("pageFailed") + (text(item, "message")?.let { ": $it" } ?: "."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OpenInNotion(text(item, "url"), stopVoice)
             }
@@ -173,7 +173,7 @@ fun NotionPageCard(data: JsonObject, stopVoice: () -> Unit) {
     val path = NotionModel.pathText(data["path"]); val edited = text(data, "lastEdited")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
-        text(data, "markdown")?.takeIf { it.isNotEmpty() }?.let { SelectionContainer { Text(it, style = MaterialTheme.typography.bodySmall) } }
+        DocOr(data["doc"], text(data, "markdown")?.takeIf { it.isNotEmpty() }, open = rememberRichOpen(stopVoice), moreHint = L("openInNotion"))
         NotionModel.list(data, "comments").forEach { comment ->
             val author = if (NotionModel.flag(comment, "byYou")) "You" else text(comment, "author") ?: "Someone"
             Text("$author: ${text(comment, "text") ?: ""}", style = MaterialTheme.typography.bodySmall)
