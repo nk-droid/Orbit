@@ -34,11 +34,11 @@ export function rewriteTarget(row: WorkspaceAction): { intent: string; text: str
     return { intent: 'chat.send', text: args.messageText, params: text => ({ conversationId: args.conversationId, text, ...(args.threadId ? { threadId: args.threadId } : {}) }) }
   return null
 }
-export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: 'Google Calendar', docs: 'Google Docs', sheets: 'Google Sheets' }
+export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: 'Google Calendar', docs: 'Google Docs', sheets: 'Google Sheets', drive: 'Google Drive' }
 export function safeGoogleURL(raw: string, authorization = false) {
   try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
 }
-const viewHosts = ['calendar.google.com', 'www.google.com', 'docs.google.com', 'mail.google.com', 'meet.google.com']
+const viewHosts = ['calendar.google.com', 'www.google.com', 'docs.google.com', 'drive.google.com', 'mail.google.com', 'meet.google.com']
 /** Links in a Google result view open only on these hosts, over https, with no user info and the default port. */
 export function safeViewURL(raw: unknown): string | null {
   try { const url = new URL(String(raw)); return url.protocol === 'https:' && viewHosts.includes(url.hostname) && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null }

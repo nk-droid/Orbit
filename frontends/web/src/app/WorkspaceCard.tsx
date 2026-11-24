@@ -93,7 +93,7 @@ function GoogleView({ view }: { view: any }) {
     {view.truncated && <p className="task-card-meta">Showing the first 50.</p>}</div>
   if (view.kind === 'text') return <div className="google-view">
     <p className="google-view-text">{String(view.text ?? '')}</p>
-    {safeViewURL(view.url) && <a href={safeViewURL(view.url)!} target="_blank" rel="noopener noreferrer">Open in Google Docs ↗</a>}
+    {safeViewURL(view.url) && <a href={safeViewURL(view.url)!} target="_blank" rel="noopener noreferrer">{typeof view.linkLabel === 'string' && view.linkLabel ? view.linkLabel : 'Open in Google Docs'} ↗</a>}
     {view.truncated && <p className="task-card-meta">Showing the start of the document.</p>}</div>
   const rows: unknown[][] = Array.isArray(view.rows) ? view.rows.map((row: unknown) => Array.isArray(row) ? row : []) : []
   return <div className="google-view">
