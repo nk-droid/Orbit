@@ -220,6 +220,12 @@ async def run(uid, identifier):
             async with limiter.approved("google",uid,row["connection_id"]): result=await attempt()  # approved changes are never retried
         value=transport.public_result(result)
         status="failed" if value["isError"] else "succeeded"
+        if status=="succeeded" and row["read_only"]:
+            # A display view (mail, events, chat, text, cells) so the card doesn't show raw JSON; see views.py.
+            from . import views
+            try: shown=views.build(uid,row["connection_id"],row["service"],row["tool"],value.get("structuredContent"))
+            except WorkspaceError: shown=None  # screening refused the shaped view: the card keeps the raw data
+            if shown: value={**value,"view":shown}
         if status=="failed" and row["service"]=="chat" and re.search(r"chat app|app (?:is )?not (?:configured|found)|no app|configure.{0,20}app",json.dumps(value.get("content",[])),re.I):
             value={**value,"code":"chat_app_missing","message":"Google Chat needs a Chat app configured for this project before Orbit can post. Nothing was posted. Add it in Google Cloud, then try again."}
     except asyncio.CancelledError:
