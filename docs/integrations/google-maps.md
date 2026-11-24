@@ -18,7 +18,7 @@ Routes return distance and time only. Orbit does not read turn-by-turn steps alo
 
 ## Setup
 
-Set `ORBIT_MAPS_API_KEY` in `backend/.env` (an API key for a project with the Maps Grounding Lite API enabled, restricted to that API). Without it, `/api/maps/tool` answers `not_configured` (HTTP 503) and the assistant says Maps is not set up. Override the endpoint with `ORBIT_MAPS_ENDPOINT` if Google changes it.
+Set `ORBIT_MAPS_API_KEY` in `backend/.env` (an API key for a project with **Maps Experience agent tools** (`mapstools.googleapis.com`, formerly Maps Grounding Lite) enabled and billing on, restricted to that API). Without it, `/api/maps/tool` answers `not_configured` (HTTP 503) and the assistant says Maps is not set up. Override the endpoint with `ORBIT_MAPS_ENDPOINT` if Google changes it.
 
 Limits, from `shared/config/maps.json`: 60 requests per hour and 300 per day per account, 4 at once, at most 10 places, 5 stops, and 300 characters per text field.
 
@@ -34,12 +34,10 @@ Every Maps card shows **From Google Maps** and its sources right after the text 
 
 Only `https` links on `www.google.com/maps`, `google.com/maps`, `maps.google.com` and `maps.app.goo.gl` open from a card. The assistant can't open a link that did not come from a Maps result.
 
-## What is not verified
+## Verification
 
-No live Maps key was available when this was built. The tool schemas and sample responses in `shared/fixtures/mcp-schemas/` and `mcp-samples/` were written from Google's published reference by `scripts/build-mcp-fixtures.py` and are marked `"recorded": false`.
+Checked live on 24 Nov 2026 from the iOS Simulator against `mapstools.googleapis.com` with a real key: weather with air quality (Bengaluru, Mysuru), a coffee-shop search and a drive time (airport to MG Road, 54 min, 34.7 km). Pollen isn't available in India; Google's message is shown instead.
 
-- Field names are assumed camelCase, and the backend renames them to snake_case if the live schema declares that.
-- The published place view has no name field, so names are read from the summary's `[n]` citations.
-- Hash checks against the fixtures only warn until a live recording flips `recorded` to `true`.
-
-Run the first live answer, then re-record the fixtures and re-run `backend/tests/test_maps.py` and `test_google_contract.py`.
+- Weather cards show readable facts (Conditions, Temperature, Feels like, Chance of rain, Humidity, Wind, UV index, AQI and Google's advice) built from the live response shape. Unknown shapes fall back to generic labels.
+- Place summaries drop Google's `**bold**` markers; the `[n]` citations stay and match each place's citation index.
+- `shared/fixtures/mcp-samples/lookup_weather.json` is a trimmed live recording. The other samples and the schemas in `mcp-schemas/` still come from Google's published reference (`scripts/build-mcp-fixtures.py`, `"recorded": false`), so the backend logs a schema-difference warning instead of refusing.
