@@ -1,15 +1,104 @@
 {
- "weather": {
-  "current": {
-   "temperature": {
-    "degrees": 24.1,
-    "unit": "CELSIUS"
-   },
-   "conditionDescription": "Partly cloudy"
-  }
+ "airQuality": {
+  "attribution": {
+   "title": "Google Maps Platform Air Quality API",
+   "url": "https://developers.google.com/maps/documentation/air-quality"
+  },
+  "hourlyResults": [
+   {
+    "dateTime": {
+     "day": 24,
+     "hours": 21,
+     "month": 11,
+     "utcOffset": "19800s",
+     "year": 2026
+    },
+    "indexes": [
+     {
+      "category": "Moderate air quality",
+      "displayName": "Universal AQI",
+      "dominantPollutant": "pm10",
+      "value": 45,
+      "valueDisplay": "45"
+     },
+     {
+      "category": "Satisfactory air quality",
+      "displayName": "NAQI (IN)",
+      "dominantPollutant": "pm10",
+      "value": 60,
+      "valueDisplay": "60"
+     }
+    ],
+    "healthRecommendations": {
+     "generalPopulation": "If you start to feel respiratory discomfort such as coughing or breathing difficulties, consider reducing the intensity of your outdoor activities. Try to limit the time you spend near busy roads, construction sites, open fires and other sources of smoke."
+    }
+   }
+  ]
  },
- "attribution": {
-  "title": "Google Maps",
-  "url": "https://www.google.com/maps"
+ "returnedLocation": {
+  "address": "Bengaluru, Karnataka, India"
+ },
+ "timeZone": "Asia/Calcutta",
+ "weather": {
+  "airPressure": {
+   "meanSeaLevelMillibars": 1018.19
+  },
+  "attribution": {
+   "title": "Weather for Bengaluru, Karnataka, India - Google",
+   "url": "https://www.google.com/search?q=Weather+for+Bengaluru%2C%20Karnataka%2C%20India"
+  },
+  "cloudCover": 99,
+  "dateTime": "2026-11-24T15:47:07.019050736Z",
+  "feelsLikeTemperature": {
+   "degrees": 24.4,
+   "unit": "CELSIUS"
+  },
+  "heatIndex": {
+   "degrees": 24.4,
+   "unit": "CELSIUS"
+  },
+  "precipitation": {
+   "probability": {
+    "percent": 13,
+    "type": "RAIN"
+   },
+   "qpf": {
+    "quantity": 0,
+    "unit": "MILLIMETERS"
+   },
+   "snowQpf": {
+    "quantity": 0,
+    "unit": "MILLIMETERS"
+   }
+  },
+  "relativeHumidity": 89,
+  "temperature": {
+   "degrees": 21.9,
+   "unit": "CELSIUS"
+  },
+  "thunderstormProbability": 6,
+  "uvIndex": 0,
+  "weatherCondition": {
+   "description": {
+    "languageCode": "en",
+    "text": "Cloudy"
+   },
+   "iconBaseUri": "https://maps.gstatic.com/weather/v1/cloudy",
+   "type": "CLOUDY"
+  },
+  "wind": {
+   "direction": {
+    "cardinal": "EAST",
+    "degrees": 93
+   },
+   "gust": {
+    "unit": "KILOMETERS_PER_HOUR",
+    "value": 20
+   },
+   "speed": {
+    "unit": "KILOMETERS_PER_HOUR",
+    "value": 11
+   }
+  }
  }
 }

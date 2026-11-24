@@ -164,3 +164,20 @@ def test_only_https_google_maps_urls_pass(value):
 def test_known_maps_urls():
     assert shape.maps_url("https://www.google.com/maps/place/?q=place_id:X") and shape.maps_url("https://maps.app.goo.gl/abc") and shape.maps_url("https://maps.google.com/?q=1")
     for bad in ("http://www.google.com/maps", "https://www.google.com/search?q=maps", "https://www.google.com.evil.example/maps", "https://evil.example/maps", "javascript:alert(1)", "https://user@www.google.com/maps", None, 5): assert shape.maps_url(bad) is None
+def test_weather_card_reads_the_live_shape_as_plain_facts(maps):
+    """lookup_weather sample is a live recording (24 Nov 2026): labels are words, values carry units, no raw key paths."""
+    client, _ = maps
+    card = ask(client, "weather", {"place": "Bengaluru", "kinds": ["WEATHER", "AIR_QUALITY"]}).json()["card"]
+    facts = {row["label"]: row["value"] for row in card["facts"]}
+    assert facts["Temperature"] == "21.9 °C" and facts["Conditions"] == "Cloudy" and facts["Humidity"] == "89%"
+    assert facts["Wind"].startswith("11 km/h from the east") and facts["Universal AQI"].startswith("45 · Moderate")
+    assert card["summary"].startswith("Cloudy, 21.9 °C")
+    assert not any(label.startswith("weather ") or "millibars" in label for label in facts)
+def test_weather_without_known_fields_falls_back_to_generic_facts():
+    card = shape.weather({"somethingNew": {"valueA": 1}}, ["WEATHER"])
+    assert card["facts"] == [{"label": "something new value a", "value": "1"}]
+def test_place_summaries_drop_markdown_but_keep_citations():
+    """Live search_places summaries (24 Nov 2026) look like '**Paper & Pie** [0] (4.2★)'."""
+    card = shape.places({"summary": "**Paper & Pie** [0] (4.2★). __Third Wave__ [1].", "places": [{"id": "A"}, {"id": "B"}]})
+    assert card["summary"] == "Paper & Pie [0] (4.2★). Third Wave [1]."
+    assert [row["name"] for row in card["places"]] == ["Paper & Pie", "Third Wave"]

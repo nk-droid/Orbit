@@ -18,7 +18,10 @@ import Foundation
         precondition(((card["sources"] as! [[String: Any]])[0]["title"] as? String) == "Google Maps")
         let route = response("maps route")["card"] as! [String: Any]
         precondition(route["duration"] as? String == "31 min" && route["distance"] as? String == "18.4 km" && model.mapsUrl(route["openUrl"] as? String) != nil)
-        precondition((response("maps weather")["card"] as! [String: Any])["kind"] as? String == "weather")
+        let weather = response("maps weather")["card"] as! [String: Any]
+        precondition(weather["kind"] as? String == "weather")
+        // Readable facts from the live lookup_weather shape: words for labels, units on values.
+        precondition((weather["facts"] as? [[String: Any]] ?? []).contains { $0["label"] as? String == "Temperature" && $0["value"] as? String == "21.9 °C" })
         precondition(code("maps places need an area") == "needs_area" && code("maps not configured") == "not_configured" && step("maps invalid")["status"] as? Int == 422)
         // The assistant hears names and facts, and the disclosure once.
         let summary = response("maps places")["summary"] as? String

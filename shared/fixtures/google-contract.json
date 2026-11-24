@@ -220,29 +220,69 @@
      "kinds": [
       "WEATHER"
      ],
-     "summary": "",
+     "summary": "Cloudy, 21.9 °C (feels like 24.4 °C)",
      "facts": [
       {
-       "label": "weather current temperature degrees",
-       "value": "24.1"
+       "label": "Place",
+       "value": "Bengaluru, Karnataka, India"
       },
       {
-       "label": "weather current temperature unit",
-       "value": "CELSIUS"
+       "label": "Conditions",
+       "value": "Cloudy"
       },
       {
-       "label": "weather current condition description",
-       "value": "Partly cloudy"
+       "label": "Temperature",
+       "value": "21.9 °C"
+      },
+      {
+       "label": "Feels like",
+       "value": "24.4 °C"
+      },
+      {
+       "label": "Chance of rain",
+       "value": "13%"
+      },
+      {
+       "label": "Humidity",
+       "value": "89%"
+      },
+      {
+       "label": "Wind",
+       "value": "11 km/h from the east, gusts 20 km/h"
+      },
+      {
+       "label": "UV index",
+       "value": "0"
+      },
+      {
+       "label": "Cloud cover",
+       "value": "99%"
+      },
+      {
+       "label": "Chance of thunderstorms",
+       "value": "6%"
+      },
+      {
+       "label": "Universal AQI",
+       "value": "45 · Moderate air quality (mostly PM10)"
+      },
+      {
+       "label": "NAQI (IN)",
+       "value": "60 · Satisfactory air quality (mostly PM10)"
+      },
+      {
+       "label": "Air quality advice",
+       "value": "If you start to feel respiratory discomfort such as coughing or breathing difficulties, consider reducing the intensity "
       }
      ],
      "sources": [
       {
-       "title": "Google Maps",
-       "url": "https://www.google.com/maps"
+       "title": "Weather for Bengaluru, Karnataka, India - Google",
+       "url": null
       }
      ]
     },
-    "summary": "",
+    "summary": "Cloudy, 21.9 °C (feels like 24.4 °C)",
     "disclosure": "From Google Maps",
     "untrustedData": true,
     "sourcesOnCard": true

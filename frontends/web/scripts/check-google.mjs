@@ -73,7 +73,10 @@ try {
   // Missing area, missing key and bad requests are explained, never guessed.
   assert.equal((await maps.tool({ operation: 'places', query: 'coffee', nearMe: true })).status, 'needs_area')
   assert.equal((await maps.tool({ operation: 'places', query: 'x' })).code, 'not_configured')
-  assert.equal((await maps.tool({ operation: 'weather', place: 'Pune', kinds: ['WEATHER'] })).kind, 'weather')
+  const weather = await maps.tool({ operation: 'weather', place: 'Pune', kinds: ['WEATHER'] })
+  assert.equal(weather.kind, 'weather')
+  // Readable facts from the live lookup_weather shape: words for labels, units on values.
+  assert.ok(weather.facts.some(fact => fact.label === 'Temperature' && fact.value === '21.9 °C'))
   assert.equal((await maps.tool({ operation: 'weather', place: 'Pune', kinds: [] })).status, 'error')
   const before = requests.length
   for (const bad of [{ operation: 'places', query: 'x', apiKey: 'k' }, { operation: 'delete' }, { operation: 'places', query: 'x', location: '1,2' }]) assert.equal((await maps.tool(bad)).status, 'error')

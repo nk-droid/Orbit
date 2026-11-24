@@ -20,7 +20,10 @@ class GoogleContractTest {
         assertEquals("Google Maps", GoogleModel.text(card.getValue("sources").jsonArray[0].jsonObject, "title"))
         val route = response("maps route").getValue("card").jsonObject
         assertEquals("31 min", GoogleModel.text(route, "duration")); assertEquals("18.4 km", GoogleModel.text(route, "distance")); assertNotNull(GoogleModel.mapsUrl(GoogleModel.text(route, "openUrl")))
-        assertEquals("weather", GoogleModel.text(response("maps weather").getValue("card").jsonObject, "kind"))
+        val weather = response("maps weather").getValue("card").jsonObject
+        assertEquals("weather", GoogleModel.text(weather, "kind"))
+        // Readable facts from the live lookup_weather shape: words for labels, units on values.
+        assertTrue(weather.getValue("facts").jsonArray.any { GoogleModel.text(it.jsonObject, "label") == "Temperature" && GoogleModel.text(it.jsonObject, "value") == "21.9 °C" })
         assertEquals("needs_area", code("maps places need an area")); assertEquals("not_configured", code("maps not configured"))
         assertEquals(422, step("maps invalid").getValue("status").jsonPrimitive.int)
     }
