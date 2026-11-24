@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+import os
 from datetime import timedelta
 import json
 import httpx
@@ -8,6 +9,18 @@ from orbit import limiter
 from . import auth
 from .screening import screen
 from .config import SERVICES, WorkspaceError
+from . import rest
+
+
+def mode() -> str:
+    """rest (default): Google's generally available REST APIs through rest.py. mcp: Google's remote MCP servers, which need
+    the project to be in the Google Workspace Developer Preview."""
+    return "mcp" if os.getenv("ORBIT_GOOGLE_TRANSPORT", "rest").strip().lower() == "mcp" else "rest"
+@asynccontextmanager
+async def slot(uid, connection_id):
+    """The account's Google slot (spec: parallel-tools §4.3); an approved run already holds its own."""
+    if limiter.in_approved_run("google"): yield; return
+    async with limiter.slot("google", uid, connection_id): yield
 
 
 def safe_error(error):
@@ -44,6 +57,7 @@ async def _session(uid, connection_id, service, elicitation):
     except Exception as error: raise safe_error(error) from None
 
 async def catalog(uid, connection_id, service):
+    if mode() == "rest": return rest.catalog(service)
     tools = []
     async with session(uid,connection_id,service) as mcp:
         cursor = None
@@ -56,6 +70,8 @@ async def catalog(uid, connection_id, service):
     raise WorkspaceError("catalog_too_large", "Google tool discovery did not finish.", 502)
 
 async def call(uid, connection_id, service, name, arguments, elicitation):
+    if mode() == "rest":
+        async with slot(uid, connection_id): return await rest.call(uid, connection_id, service, name, arguments)
     async with session(uid,connection_id,service,elicitation) as mcp:
         return await mcp.call_tool(name,arguments)
 

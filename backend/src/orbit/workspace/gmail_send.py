@@ -1,6 +1,6 @@
 """Gmail send through the REST API (design §6): strict MIME, an Orbit review, a 10 second undo, and reconciliation of uncertain sends.
 
-The Gmail MCP server has no send tool, so Orbit creates and sends a draft with the `gmail.compose` scope it already holds.
+Neither Google's Gmail MCP server nor Orbit's REST tools expose sending as a model tool, so Orbit creates and sends a draft with the `gmail.compose` scope it already holds.
 Nothing is created at Google until the undo window closes. An uncertain send is `unknown` and is never repeated automatically.
 """
 import asyncio

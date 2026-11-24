@@ -1,4 +1,4 @@
-"""Conservative screening around the remote MCP boundary, not a complete DLP system."""
+"""Conservative screening around the Google API boundary (REST or MCP), not a complete DLP system."""
 import json
 import re
 import unicodedata

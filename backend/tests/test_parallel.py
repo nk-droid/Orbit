@@ -223,11 +223,18 @@ class SlowMCP:
         self.seen["now"] += 1; self.seen["peak"] = max(self.seen["peak"], self.seen["now"]); self.seen["calls"] += 1
         try: await asyncio.sleep(DELAY); return {"ok": name}
         finally: self.seen["now"] -= 1
-def test_google_reads_are_capped_per_account_and_approved_runs_skip_the_call_slot(monkeypatch):
+@pytest.mark.parametrize("mode", ["mcp", "rest"])
+def test_google_reads_are_capped_per_account_and_approved_runs_skip_the_call_slot(monkeypatch, mode):
     seen = counter()
-    @asynccontextmanager
-    async def session(uid, connection_id, service, elicitation): yield SlowMCP(seen)
-    monkeypatch.setattr(workspace_transport, "_session", session)
+    monkeypatch.setenv("ORBIT_GOOGLE_TRANSPORT", mode)
+    if mode == "mcp":
+        @asynccontextmanager
+        async def session(uid, connection_id, service, elicitation): yield SlowMCP(seen)
+        monkeypatch.setattr(workspace_transport, "_session", session)
+    else:
+        slow = SlowMCP(seen)
+        async def rest_call(uid, connection_id, service, name, arguments): return await slow.call_tool(name, arguments)
+        monkeypatch.setattr(workspace_transport.rest, "call", rest_call)
     async def main():
         started = time.monotonic()
         await asyncio.gather(*(workspace_transport.call("alice", "g1", "gmail", "get_message", {}, None) for _ in range(10)))
