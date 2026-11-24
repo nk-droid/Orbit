@@ -163,20 +163,21 @@ def weather(data: dict, kinds: list[str]) -> dict:
     """A readable weather card from the live lookup_weather shape (recorded 24 Nov 2026); unknown shapes fall back to _facts."""
     current = _current(data)
     facts = []
-    def add(label, value):
-        if value: facts.append({"label": label, "value": str(value)[:120]})
-    add("Place", g(g(data, "returnedLocation") or {}, "address"))
+    # "icon" is a semantic name every client maps to its own icon set (`factIcons` in shared/config/maps.json).
+    def add(label, value, icon):
+        if value: facts.append({"label": label, "value": str(value)[:120], "icon": icon})
+    add("Place", g(g(data, "returnedLocation") or {}, "address"), "place")
     if current:
-        add("Conditions", _condition(current))
-        add("Temperature", _measure(g(current, "temperature")))
-        add("Feels like", _measure(g(current, "feelsLikeTemperature")))
-        add("Chance of rain", _percent(g(g(g(current, "precipitation") or {}, "probability") or {}, "percent")))
-        add("Humidity", _percent(g(current, "relativeHumidity")))
-        add("Wind", _wind(current))
-        add("UV index", _number(g(current, "uvIndex")))
-        add("Cloud cover", _percent(g(current, "cloudCover")))
-        add("Chance of thunderstorms", _percent(g(current, "thunderstormProbability")))
-    facts += [{"label": row["label"], "value": row["value"][:120]} for row in _air(data)]
+        add("Conditions", _condition(current), "condition")
+        add("Temperature", _measure(g(current, "temperature")), "temperature")
+        add("Feels like", _measure(g(current, "feelsLikeTemperature")), "feels_like")
+        add("Chance of rain", _percent(g(g(g(current, "precipitation") or {}, "probability") or {}, "percent")), "rain")
+        add("Humidity", _percent(g(current, "relativeHumidity")), "humidity")
+        add("Wind", _wind(current), "wind")
+        add("UV index", _number(g(current, "uvIndex")), "uv")
+        add("Cloud cover", _percent(g(current, "cloudCover")), "cloud")
+        add("Chance of thunderstorms", _percent(g(current, "thunderstormProbability")), "storm")
+    facts += [{"label": row["label"], "value": row["value"][:120], "icon": "advice" if row["label"] == "Air quality advice" else "air"} for row in _air(data)]
     pollen = g(data, "pollen")
     if isinstance(pollen, dict): facts += _facts({k: v for k, v in pollen.items() if k != "summary"}, "pollen")
     if len(facts) <= 1: facts = _facts({k: v for k, v in data.items() if k != "summary"})
@@ -188,4 +189,6 @@ def weather(data: dict, kinds: list[str]) -> dict:
         feels = _measure(g(current, "feelsLikeTemperature"))
         summary = ", ".join(p for p in parts if p) + (f" (feels like {feels})" if feels and feels != parts[1] else "")
     attribution = g(data, "attribution") or g(g(data, "weather") or {}, "attribution") or g(g(data, "airQuality") or {}, "attribution")
-    return {"kind": "weather", "kinds": kinds, "summary": str(summary or "")[: LIMITS["summary"]], "facts": facts[:14], "sources": sources(attribution)}
+    condition = g(g(current or {}, "weatherCondition") or {}, "type")
+    return {"kind": "weather", "kinds": kinds, "summary": str(summary or "")[: LIMITS["summary"]], "facts": facts[:14], "sources": sources(attribution),
+            "condition": condition if isinstance(condition, str) and len(condition) <= 40 else None}

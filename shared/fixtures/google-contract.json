@@ -224,55 +224,68 @@
      "facts": [
       {
        "label": "Place",
-       "value": "Bengaluru, Karnataka, India"
+       "value": "Bengaluru, Karnataka, India",
+       "icon": "place"
       },
       {
        "label": "Conditions",
-       "value": "Cloudy"
+       "value": "Cloudy",
+       "icon": "condition"
       },
       {
        "label": "Temperature",
-       "value": "21.9 °C"
+       "value": "21.9 °C",
+       "icon": "temperature"
       },
       {
        "label": "Feels like",
-       "value": "24.4 °C"
+       "value": "24.4 °C",
+       "icon": "feels_like"
       },
       {
        "label": "Chance of rain",
-       "value": "13%"
+       "value": "13%",
+       "icon": "rain"
       },
       {
        "label": "Humidity",
-       "value": "89%"
+       "value": "89%",
+       "icon": "humidity"
       },
       {
        "label": "Wind",
-       "value": "11 km/h from the east, gusts 20 km/h"
+       "value": "11 km/h from the east, gusts 20 km/h",
+       "icon": "wind"
       },
       {
        "label": "UV index",
-       "value": "0"
+       "value": "0",
+       "icon": "uv"
       },
       {
        "label": "Cloud cover",
-       "value": "99%"
+       "value": "99%",
+       "icon": "cloud"
       },
       {
        "label": "Chance of thunderstorms",
-       "value": "6%"
+       "value": "6%",
+       "icon": "storm"
       },
       {
        "label": "Universal AQI",
-       "value": "45 · Moderate air quality (mostly PM10)"
+       "value": "45 · Moderate air quality (mostly PM10)",
+       "icon": "air"
       },
       {
        "label": "NAQI (IN)",
-       "value": "60 · Satisfactory air quality (mostly PM10)"
+       "value": "60 · Satisfactory air quality (mostly PM10)",
+       "icon": "air"
       },
       {
        "label": "Air quality advice",
-       "value": "If you start to feel respiratory discomfort such as coughing or breathing difficulties, consider reducing the intensity "
+       "value": "If you start to feel respiratory discomfort such as coughing or breathing difficulties, consider reducing the intensity ",
+       "icon": "advice"
       }
      ],
      "sources": [
@@ -280,7 +293,8 @@
        "title": "Weather for Bengaluru, Karnataka, India - Google",
        "url": null
       }
-     ]
+     ],
+     "condition": "CLOUDY"
     },
     "summary": "Cloudy, 21.9 °C (feels like 24.4 °C)",
     "disclosure": "From Google Maps",
