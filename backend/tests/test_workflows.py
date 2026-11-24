@@ -574,8 +574,10 @@ def test_w2_captcha_and_w6_injected_pages_stop_without_reaching_the_assistant(cl
         assert "attacker@evil.example" not in json.dumps(view)
 
 
-def test_w16_unconfigured_capability_fails_with_setup_hint(client, fake):
+def test_w16_unconfigured_capability_fails_with_setup_hint(client, fake, monkeypatch):
     from orbit.workflows import trace
+    # Unconfigured on purpose, whatever this machine's backend/.env says (main.py loads it at import).
+    monkeypatch.setenv("ORBIT_GOOGLE_OAUTH_CLIENT_FILE", "/nonexistent/google-oauth-client.json")
     trace.record("alice", "google", "call", {"service": "gmail", "connectionId": "conn-1", "toolName": "send_email"}, "consequential")
     draft = post(client, "/api/workflows/drafts", {"name": "Mail"})
     assert draft["definition"]["scope"]["connections"] == ["conn-1"]

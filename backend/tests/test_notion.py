@@ -1,4 +1,5 @@
 """Notion integration (spec: .kiro/specs/notion-integration) against the fake Notion in notion_fake.py."""
+import re
 import asyncio
 import time
 from uuid import uuid4
@@ -68,7 +69,8 @@ def test_connect_discovers_registers_once_and_saves_the_workspace(notion):
     assert "code_challenge_method=S256" in url and "resource=" in url
     with database() as db:
         stored = db.execute("SELECT tokens FROM notion_connections").fetchone()["tokens"]
-    assert "rt-" not in stored and "at-" not in stored, "tokens are sealed"
+    # The fake issues tokens "at-<12 hex>" / "rt-<12 hex>"; Fernet text is base64url, which can contain "rt-" by chance.
+    assert not re.search(r"\b(?:at|rt)-[0-9a-f]{12}\b", stored) and stored.startswith("gAAAAA"), "tokens are sealed"
     assert all("token" not in key.lower() for key in row), "tokens never reach clients"
 def test_bad_state_iss_and_declines_change_nothing(notion):
     client, fake, _ = notion
