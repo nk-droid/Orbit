@@ -80,6 +80,10 @@ The deck rules are one pure model per platform (`card-deck.ts`, `CardDeck.kt`, `
 
 Cards are presentation in the current account's workspace. The deck is not a saved conversation history or a synchronized task database. Notes, checklist checkmarks, card order, views and closes are local and disappear when that workspace is recreated or the account signs out. Reconnecting or stopping voice does not itself clear the visible deck. Saved reminders persist in the shared backend and can be shown again by asking.
 
+## Card structure
+
+Every card on every client has a fixed header (icon, eyebrow, title and the maximize, minimize and close buttons) and a body that scrolls inside the card. A card that has a footer keeps it fixed under the body. Only the Google Maps cards (places, route, weather) have one: "From Google Maps", the **About Google content** button and the source links. Other cards have no footer area at all. The rule lives in `MapsSourcesFooter` (macOS and iOS), `MapsSourcesFooter` in `GoogleCards.tsx` (web) and `GoogleModel.cardHasFooter` (Android).
+
 ## Layout and pop-open
 Cards share one stage with the orb (spec: `.kiro/specs/card-layout/`). New cards pop out of the Orbit logo into a slot, and minimized or closed cards shrink back into it. Slots come from `shared/config/card-layout.json`; the reference model is `scripts/generate-card-layout-fixture.py`, replayed by `card-layout.ts`, `CardLayout.kt` and `CardLayout.swift`.
 | Class | Window | Orb | Slots (fill order) |

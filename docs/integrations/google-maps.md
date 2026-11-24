@@ -26,6 +26,15 @@ Limits, from `shared/config/maps.json`: 60 requests per hour and 300 per day per
 
 "Near me" needs a position. Each client asks the OS for an **approximate** location the first time you use it (Android `ACCESS_COARSE_LOCATION`, macOS reduced-accuracy Core Location, browser geolocation), rounds it to two decimals (about 1 km), keeps it in memory for five minutes, and never stores it. If you refuse, Orbit asks for a city or area instead. The setup guide has an optional **location** step after screen awareness. It never blocks finishing setup and the assistant's setup tool cannot grant it.
 
+## Cards
+
+Places, route and weather cards look the same on web, Android, macOS and iOS, and never grow wider than their slot:
+
+- **Places:** the summary, then one row per place with its number, name and details, and round icon buttons for Google Maps, Directions and Reviews.
+- **Route:** a travel-mode icon, the duration, distance and mode, and one directions icon button.
+- **Weather:** a condition icon with the summary, then one row per fact with its own icon. The backend names each fact's icon (`facts[].icon`, listed in `shared/config/maps.json` `factIcons`) and the condition type (`condition`, grouped by `conditionGroups`), and each client draws its own icon set.
+- **Footer** on every Maps card: "From Google Maps", an info button for **About Google content**, and the sources as small wrapping text links, with " - Google Maps" dropped from their titles (`sourceTitleSuffixes`).
+
 ## Attribution and the Conversation panel
 
 Every Maps card shows **From Google Maps** and its sources right after the text they support. The assistant says the same once per voice session. **About Google content** in Settings explains this. The **Conversation** panel shows this session's spoken transcript verbatim with the cards where they appeared. It is memory only and is cleared when the conversation ends or you sign out.
