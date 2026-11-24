@@ -38,6 +38,18 @@ export const googleServices = { gmail: 'Gmail', chat: 'Google Chat', calendar: '
 export function safeGoogleURL(raw: string, authorization = false) {
   try { const url = new URL(raw); return url.protocol === 'https:' && (!url.port || url.port === '443') && !url.username && !url.password && (authorization ? url.hostname === 'accounts.google.com' : ['accounts.google.com', 'myaccount.google.com', 'workspace.google.com', 'console.cloud.google.com'].includes(url.hostname)) ? url.href : null } catch { return null }
 }
+const viewHosts = ['calendar.google.com', 'www.google.com', 'docs.google.com', 'mail.google.com', 'meet.google.com']
+/** Links in a Google result view open only on these hosts, over https, with no user info and the default port. */
+export function safeViewURL(raw: unknown): string | null {
+  try { const url = new URL(String(raw)); return url.protocol === 'https:' && viewHosts.includes(url.hostname) && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null }
+}
+/** The card shows `result.view`; the model must not receive it a second time. */
+export function withoutView<T>(value: T): T {
+  const result = (value as any)?.action?.result
+  if (!result || typeof result !== 'object' || !('view' in result)) return value
+  const { view: _view, ...rest } = result
+  return { ...(value as any), action: { ...(value as any).action, result: rest } }
+}
 export class WorkspaceStore {
   private state = { busy: false, error: '', selected: '', authorizationUrl: '', authorizationServices: [] as string[], status: null as WorkspaceStatus | null }
   private listeners = new Set<() => void>()
@@ -128,7 +140,7 @@ export class WorkspaceStore {
       if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
       const action: WorkspaceAction | undefined = value.action
       if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
-      return this.receive(value)
+      return withoutView(this.receive(value))
     } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google task failed. Check its status before retrying.' } }
   }
   async perform(task: () => Promise<any>) {

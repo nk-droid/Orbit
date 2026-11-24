@@ -217,6 +217,21 @@ try {
   // The generic review card still works for anything that isn't curated.
   const generic = { id: 'g1', connectionId: 'c1', account: 'me@example.invalid', label: 'Work', service: 'sheets', tool: 'update_values', arguments: { value: 'x' }, preview: {}, digest: 'd', readOnly: false, status: 'pending', expiresAt: Date.now() / 1000 + 600, updatedAt: 0 }
   await show(generic); assert.ok(text().includes('Approve change') && text().includes('update_values'))
+  // Google read views: shown instead of the raw block; bad links get no button; unknown kinds fall back.
+  const readRow = view => ({ id: 'v1', connectionId: 'c1', account: 'me@example.invalid', label: 'Work', service: 'calendar', tool: 'list_events', arguments: {}, preview: {}, digest: 'd', readOnly: true, status: 'succeeded', expiresAt: 0, updatedAt: 0, result: { raw: 'RAWDATA', view } })
+  await show(readRow({ kind: 'rows', title: 'Events', rows: [{ title: 'Standup', detail: '9:00', meta: 'Room 1', url: 'https://calendar.google.com/e/1' }, { title: 'Evil', detail: 'x', meta: '', url: 'https://calendar.google.com.evil.invalid/e' }, { title: 'Creds', url: 'https://u:p@docs.google.com/x' }, { title: 'Http', url: 'http://docs.google.com/x' }], truncated: true }))
+  assert.ok(text().includes('Standup') && text().includes('Room 1') && text().includes('Showing the first 50.') && text().includes('Content from Google is shown as data'))
+  assert.ok(!text().includes('Google response') && !text().includes('RAWDATA') && !text().includes('list_events'))
+  assert.ok(container.querySelector('a[aria-label="Open Standup"]'))
+  for (const name of ['Evil', 'Creds', 'Http']) assert.equal(container.querySelector(`a[aria-label="Open ${name}"]`), null)
+  await show(readRow({ kind: 'text', title: 'Plan', text: '<b>hello</b>', url: 'https://docs.google.com/document/d/1', truncated: true }))
+  assert.ok(text().includes('<b>hello</b>') && container.querySelector('b') === null && text().includes('Open in Google Docs') && text().includes('Showing the start of the document.'))
+  await show(readRow({ kind: 'text', title: 'Plan', text: 'hi', url: 'https://evil.invalid/x' })); assert.ok(!text().includes('Open in Google Docs'))
+  await show(readRow({ kind: 'table', title: 'Sheet', rows: [['Name', 'Qty'], ['Apple', 3]], truncated: true }))
+  assert.equal(container.querySelectorAll('th').length, 2); assert.equal(container.querySelectorAll('td').length, 2); assert.ok(container.querySelector('.google-table-scroll') && text().includes('Showing the first 50 rows and 12 columns.') && !text().includes('RAWDATA'))
+  await show(readRow({ kind: 'mail_list', threads: [{ threadId: 't1', subject: 'Lunch plans', snippet: 'noon?', from: { name: 'Sam' }, unread: true, date: '2026-01-01T10:00:00Z' }] }))
+  assert.ok(text().includes('Lunch plans') && text().includes('Mail') && !text().includes('RAWDATA'))
+  await show(readRow({ kind: 'mystery', title: 'X' })); assert.ok(text().includes('Google response') && text().includes('RAWDATA') && text().includes('list_events'))
   console.log('ORBIT_GOOGLE_CHECK success: Maps tool (location rounding and denial, disclosure once per session, sources directly after the text, only Google Maps links, invented links refused), the Conversation panel clearing at session end, mail and chat cards as text, the email review (flags, Send, Undo countdown, unknown and Check Gmail, Open in Gmail), the chat review, the content notice before connecting, and the assistant having no approve or send passed.')
 } finally {
   await act(async () => { root.unmount() }); await server.close()

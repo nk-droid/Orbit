@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
-import { googleServices, safeGoogleURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
-import { ChatReviewCard, EmailReviewCard } from './GoogleCards'
+import { googleServices, safeGoogleURL, safeViewURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { ChatMessagesCard, ChatReviewCard, EmailReviewCard, MailListCard, MailThreadCard } from './GoogleCards'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
@@ -41,6 +41,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
   const [values, setValues] = useState<Record<string, unknown>>({})
   const confirmation = row.confirmation, properties = confirmation?.requestedSchema?.properties || {}
   const url = confirmation?.url && safeGoogleURL(confirmation.url)
+  const view = row.status === 'succeeded' ? knownView((row.result as any)?.view) : null
   function confirm() {
     const content: Record<string, unknown> = {}
     for (const [key, field] of Object.entries(properties) as [string, any][]) {
@@ -52,11 +53,12 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
   }
   return <div className="workspace-content">
     <p className="workspace-source">{googleServices[row.service as keyof typeof googleServices] || row.service} · {row.label} · {row.account}</p>
-    <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
+    {view ? <p><strong>{viewTitle(view)}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p> : <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>}
     {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
     {!row.readOnly && <details open={row.status === 'pending'}><summary>Change to review</summary>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></details>}
-    {row.result != null && <details open><summary>Google response</summary><pre>{json(row.result)}</pre></details>}
+    {view && <GoogleView view={view} />}
+    {row.result != null && !view && <details open><summary>Google response</summary><pre>{json(row.result)}</pre></details>}
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Approve change</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
     {row.status === 'confirmation_required' && confirmation && <div className="workspace-confirm" key={confirmation.challengeId}>
       <p><strong>Google needs confirmation</strong></p><p>{confirmation.message}</p>
@@ -66,4 +68,35 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">Content from Google is shown as data. Dismissing this card does not cancel the task.</p>
   </div>
+}
+
+const viewKinds = ['mail_list', 'mail_thread', 'chat_messages', 'rows', 'text', 'table']
+function knownView(view: any) { return view && typeof view === 'object' && viewKinds.includes(view.kind) ? view : null }
+function viewTitle(view: any) {
+  if (view.kind === 'mail_list') return 'Mail'
+  if (view.kind === 'mail_thread') return String(view.messages?.[0]?.subject || 'Email')
+  if (view.kind === 'chat_messages') return 'Chat messages'
+  return String(view.title || 'Google result')
+}
+function OpenLink({ url, label }: { url: unknown; label: string }) {
+  const safe = safeViewURL(url)
+  return safe ? <a className="icon-button google-view-open" href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>↗</a> : null
+}
+function GoogleView({ view }: { view: any }) {
+  if (view.kind === 'mail_list') return <MailListCard data={view} />
+  if (view.kind === 'mail_thread') return <MailThreadCard data={view} />
+  if (view.kind === 'chat_messages') return <ChatMessagesCard data={view} />
+  if (view.kind === 'rows') return <div className="google-view">
+    <ul className="google-rows">{(Array.isArray(view.rows) ? view.rows : []).map((item: any, index: number) => <li key={index}>
+      <div className="google-row-text"><span className="google-row-title">{String(item.title ?? '')}</span>{item.detail && <span className="task-card-meta">{String(item.detail)}</span>}{item.meta && <span className="task-card-meta google-row-meta">{String(item.meta)}</span>}</div>
+      <OpenLink url={item.url} label={`Open ${String(item.title ?? '')}`} /></li>)}</ul>
+    {view.truncated && <p className="task-card-meta">Showing the first 50.</p>}</div>
+  if (view.kind === 'text') return <div className="google-view">
+    <p className="google-view-text">{String(view.text ?? '')}</p>
+    {safeViewURL(view.url) && <a href={safeViewURL(view.url)!} target="_blank" rel="noopener noreferrer">Open in Google Docs ↗</a>}
+    {view.truncated && <p className="task-card-meta">Showing the start of the document.</p>}</div>
+  const rows: unknown[][] = Array.isArray(view.rows) ? view.rows.map((row: unknown) => Array.isArray(row) ? row : []) : []
+  return <div className="google-view">
+    <div className="google-table-scroll"><table className="google-table"><tbody>{rows.map((cells, r) => <tr key={r}>{cells.map((cell, c) => r === 0 ? <th key={c} scope="col"><span>{String(cell ?? '')}</span></th> : <td key={c}><span>{String(cell ?? '')}</span></td>)}</tr>)}</tbody></table></div>
+    {view.truncated && <p className="task-card-meta">Showing the first 50 rows and 12 columns.</p>}</div>
 }

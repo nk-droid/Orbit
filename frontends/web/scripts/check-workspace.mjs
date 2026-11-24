@@ -20,7 +20,7 @@ globalThis.fetch = async (url, options) => {
  return {ok:value.code===200,status:value.code,json:async()=>value.body}
 }
 try {
- const { WorkspaceStore, safeGoogleURL } = await server.ssrLoadModule('/src/lib/workspace.ts')
+ const { WorkspaceStore, safeGoogleURL, safeViewURL } = await server.ssrLoadModule('/src/lib/workspace.ts')
  const { TaskCardStore } = await server.ssrLoadModule('/src/lib/task-cards.ts')
  const cards = new TaskCardStore(), store = new WorkspaceStore({uid:'alice',getIdToken:async()=> 'firebase-only'}, cards)
  respond = () => ({code:200,body:{status:'ok',configured:false,message:'Not set up',connections:[],services:[]}})
@@ -65,6 +65,14 @@ try {
  const pending=store.tool({operation:'call',service:'sheets',connectionId:'google-1',toolName:'update_values'})
  await new Promise(resolve=>setTimeout(resolve,0)); auth.currentUser={uid:'bob'}; release()
  assert.equal((await pending).status,'error'); assert.equal(cards.snapshot().length,0)
+ for (const bad of ['http://docs.google.com/x','https://docs.google.com.evil.invalid/','https://u@docs.google.com/','https://docs.google.com:8443/','https://accounts.google.com/','javascript:1',undefined]) assert.equal(safeViewURL(bad),null)
+ for (const host of ['calendar.google.com','www.google.com','docs.google.com','mail.google.com','meet.google.com']) assert.ok(safeViewURL('https://'+host+'/x'))
+ auth.currentUser={uid:'alice'}
+ const viewed={...row,readOnly:true,status:'succeeded',result:{raw:1,view:{kind:'rows',title:'T',rows:[]}}}
+ respond = () => ({code:200,body:{status:'task',action:viewed}})
+ const modelSees=await store.tool({operation:'call',service:'sheets',connectionId:'google-1',toolName:'get_values',argumentsJson:'{}'})
+ assert.equal('view' in modelSees.action.result,false,'Model response has no result.view'); assert.equal(modelSees.action.result.raw,1)
+ assert.equal(cards.snapshot().find(r=>r.id==='workspace:task-1').workspace.result.view.kind,'rows','The card keeps the view')
  store.stop()
  console.log('ORBIT_WORKSPACE_CHECK success: unconfigured status, explicit account, reviewed writes, model approval rejection, safe authorization URLs, dismissal, and late-response account isolation passed.')
 } finally { globalThis.fetch=originalFetch; await server.close() }
