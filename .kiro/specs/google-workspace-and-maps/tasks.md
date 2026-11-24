@@ -226,4 +226,6 @@ Built with decisions D1 to D6 as recommended. Open: tasks 2 (live recording), 8,
 - [x] 24. `workspace/rest.py` tools for Gmail, Calendar, Docs, Sheets and Chat; `transport` dispatch with `ORBIT_GOOGLE_TRANSPORT`; `tests/test_google_rest.py`; the limiter test runs in both modes.
 - [x] 25. Live check with two real accounts: reads on every service, curated mail and chat cards, writes stop at a pending review.
 - [ ] 26. One approved write per service against a test resource, from a client's review card.
+- [x] 27. Google Drive with full access (`drive` scope): REST tools, read views, named targets on reviews, clients' service lists and link hosts, tests.
+- [ ] 28. Add the Drive scope and API in Google Cloud, reconnect both accounts, and run one read and one reviewed write on Drive.
 
