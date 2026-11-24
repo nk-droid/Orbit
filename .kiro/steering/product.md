@@ -15,7 +15,7 @@ Orbit is a personal voice and text assistant with web, Android and native macOS 
 - Memory (`memory` tool, Settings → Memory, off by default): conversations continue across devices for 24 h, facts the user asks Orbit to keep or Orbit learns from what they said (server-checked), all encrypted with `ORBIT_DATA_KEY`. See `docs/features/memory.md`.
 - Device commands (`use_device`): show a card on another of the user's signed-in devices, or open a page on their Mac after a tap there. Target must have Orbit open; see `docs/features/device-commands.md`.
 - Cards: note, checklist, chart (line, bar, area, pie, donut) via `show_task_card`; reminder and Google result cards.
-- Google Workspace: Gmail, Chat, Calendar, Docs, Sheets through the backend's remote MCP gateway. Writes require an explicit user review in the UI. Gmail can send with a 10 s undo. `google_maps` answers places, routes and weather through the backend. Needs server configuration: the OAuth client file and `ORBIT_MAPS_API_KEY` in `backend/.env` (both set on this Mac).
+- Google Workspace: Gmail, Chat, Calendar, Docs, Sheets through the backend's Google gateway, which calls Google's generally available REST APIs (`workspace/rest.py`; Google's preview MCP servers only with `ORBIT_GOOGLE_TRANSPORT=mcp`). Checked live against two real accounts on 24 Nov 2026. Writes require an explicit user review in the UI. Gmail can send with a 10 s undo. `google_maps` answers places, routes and weather through the backend. Needs server configuration: the OAuth client file and `ORBIT_MAPS_API_KEY` in `backend/.env` (both set on this Mac).
 - Chrome actions (`open_chrome`): native launch on macOS (profiles, Guest, tabs, windows) and Android (one profile). Web can only show a tap-to-open card or hand off to the native app via `orbit-browser://`.
 - Local screen awareness (`request_screen_awareness`): user-approved once per app session, on-device only, never sent to the cloud conversation.
   - Web: Gemini Nano through Firebase AI Logic `InferenceMode.ONLY_ON_DEVICE` (desktop Chrome Prompt API).
@@ -34,7 +34,7 @@ Orbit is a personal voice and text assistant with web, Android and native macOS 
 
 ## Not implemented (do not claim these exist)
 
-- Slack. Gmail send and the other Google Workspace services are built but not yet checked against a real Google account (the OAuth client is configured on this Mac since 24 Nov 2026; no account connected yet). Maps was checked live on 24 Nov 2026; see `docs/integrations/google-maps.md`.
+- Slack. Approved Google writes (Gmail send and drafts, Calendar, Docs, Sheets, Chat send) are built and their reviews were checked live, but no approved write has run against a real account yet. Maps was checked live on 24 Nov 2026; see `docs/integrations/google-maps.md`.
 - Remote control of the Mac from phone or web (design notes only, in the untracked `docs/pending-tasks.md`).
 - Production deployment, hosting, or release signing for any client.
 

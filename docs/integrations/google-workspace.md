@@ -6,17 +6,23 @@ Orbit now has a shared Google MCP gateway for Gmail, Google Chat, Google Calenda
 
 ## What is available
 
-The backend connects to Google's real remote MCP servers with the official Python MCP SDK and Streamable HTTP. It discovers actual tool names and argument schemas, rather than assuming every REST API operation is exposed through MCP. Google's servers are in **Developer Preview** and require preview eligibility. Their currently documented capabilities include:
+The backend calls Google's generally available REST APIs (Gmail, Calendar, Docs, Sheets, Chat) with the account's OAuth token, through a fixed set of tools Orbit defines in `backend/src/orbit/workspace/rest.py`. No Google Workspace Developer Preview enrollment is needed. Each tool has a name, a description, a JSON input schema and a read-only flag, and returns its result in the shape the gateway, the curated intents and the cards already use, so tool discovery (`operation=tools`), reviews, screening and cards work exactly as before.
 
-| Service | Reads | Writes, subject to discovered tools and permissions |
+| Service | Reads (run at once) | Writes (need approval on the review card) |
 | --- | --- | --- |
-| Gmail | Search threads, retrieve mail, list labels | Create drafts and change labels; sending is available only if Google actually exposes an authorized sending tool |
-| Google Chat | Search conversations/messages, list messages and members | Send messages, update read state and notification settings where exposed; writes require a configured Chat app |
-| Google Calendar | List calendars/events and check availability | Create, update, or delete events where exposed |
-| Google Docs | Read a document by ID, including structure | Update document text/style/structure where exposed |
-| Google Sheets | Read spreadsheet metadata and cell ranges | Change values/formulas and perform structural updates where exposed |
+| Gmail | `search_threads`, `get_thread`, `get_message`, `list_labels`, `list_drafts` | `create_draft`, `modify_labels`. Sending is the separate `mail.send` flow with its 10 s undo |
+| Google Calendar | `list_calendars`, `list_events` (recurring events expanded), `get_event`, `query_free_busy` | `create_event`, `update_event`, `delete_event` (guests aren't emailed unless `sendUpdates` is set) |
+| Google Docs | `read_doc` (title and text, tables as rows) | `append_text`, `replace_text` |
+| Google Sheets | `get_spreadsheet`, `get_values` | `update_values`, `append_values` |
+| Google Chat | `search_conversations`, `list_messages`, `search_messages` | `send_message` |
 
-This is a gateway to each server's actual catalog. It does not fabricate unsupported sending, attachments, new-document creation, Drive search, or arbitrary Google API methods. Docs/Sheets requests can use an explicitly supplied document/spreadsheet ID; a separate Drive integration/file picker is not included. Providers may change preview tools or require further permissions. The service registry and requested scopes live in `shared/config/google-workspace.json`. [Google Workspace configuration](https://developers.google.com/workspace/guides/configure-mcp-servers), [Gmail capabilities](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server), [Chat setup](https://developers.google.com/workspace/chat/api/guides/configure-mcp-server), [Calendar](https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server), [Docs](https://developers.google.com/workspace/docs/api/guides/configure-mcp-server), [Sheets](https://developers.google.com/workspace/sheets/api/guides/configure-mcp-server).
+- Read results show as cards, not raw JSON: when a read succeeds the backend adds `result.view` (`workspace/views.py`). Mail and Chat messages use the mail and chat cards; events, labels, drafts, calendars, busy times, spaces and sheet lists are rows; a Doc is plain text; cell values are a table that scrolls inside the card. Links open only on https Google hosts (`calendar.google.com`, `www.google.com`, `docs.google.com`, `mail.google.com`, `meet.google.com`). Unknown tools keep the raw data view. Clients drop `result.view` from what they send back to the model.
+- Which tools run without review is decided by `readTools` in `shared/config/google-workspace.json`; `tests/test_google_rest.py` fails if a write is ever listed there.
+- Chat has no text search in its REST API, so `search_messages` scans the 50 most recent messages of the 8 most recently active spaces and says so in its result.
+- Chat works only for Google Workspace accounts and needs a Chat app configured under Google Chat API → Configuration; personal Gmail accounts get no spaces.
+- With several connected accounts, a request may name the account by its email, label or email domain instead of its `connectionId`. The backend accepts that only when exactly one of the user's accounts matches; otherwise it asks which account to use.
+- Docs and Sheets need the document or spreadsheet ID (from its link). There is no Drive search or file picker.
+- Google's preview MCP servers are still supported: set `ORBIT_GOOGLE_TRANSPORT=mcp` in `backend/.env` once the Cloud project is enrolled in the Developer Preview. The gateway then discovers Google's own tool catalogs instead.
 
 ## User flow
 
@@ -144,7 +150,7 @@ The selected connection is local UI state, not a global default. The model recei
 
 No credentials are required just to build the clients. Configure **the backend only** when testing Google access:
 
-1. Obtain Google Workspace Developer Preview access. Enable each chosen underlying API and its MCP API in the OAuth project's Google Cloud console. The API names are in the shared service registry. Do not assume Firebase AI Logic enablement enables these APIs.
+1. Enable the REST APIs you need in the OAuth project's Google Cloud console: Gmail API, Google Calendar API, Google Docs API, Google Sheets API and, for Chat, Google Chat API with a configured Chat app. No Developer Preview access is needed (only for the optional `ORBIT_GOOGLE_TRANSPORT=mcp` mode).
 2. Configure Google Auth Platform branding, audience, and consent scopes. Create a **Web application** OAuth client and select **Use this client for an AI-powered agent**. A downloaded desktop/installed client from the old Orbit is not the client type used by this callback flow. [Google's client requirements](https://developers.google.com/workspace/guides/configure-mcp-servers).
 3. For Chat writes, configure a Chat app under Google Chat API → Configuration. Read-only Chat use has fewer setup requirements. [Chat configuration](https://developers.google.com/workspace/chat/api/guides/configure-mcp-server).
 4. Register the exact backend redirect URI. For this Mac's development backend: `http://localhost:8000/api/google/oauth/callback`. On Android over USB, `adb reverse tcp:8000 tcp:8000` must also work for the phone's browser callback. For another computer, a physical phone over LAN, or deployment, use an HTTPS callback reachable from that browser and update the redirect setting. `localhost` always means the device opening the URL.
@@ -186,7 +192,7 @@ Automated backend tests use temporary databases, synthetic OAuth identities, moc
 
 Web checks exercise the actual Live controller and workspace client with isolated identity/network/audio adapters, including account selection, pending reviews, approval binding, tool-call deduplication, safe URLs, dismissals, and responses arriving after account changes. Native macOS and Android are compiled with their real Firebase SDKs. A typed arithmetic request was also verified on the connected S23 FE against the real Live service: audio and a visible answer arrived, the app remained responsive, and the microphone stayed off. The user also confirmed that spoken input now receives a spoken response after the Android receive-loop fix. No personal Google account, email, event, document, sheet, or Chat message was touched by these tests.
 
-Real OAuth consent, preview access, per-service tool discovery/read/write, remote Google confirmation, phone/browser callback handoff, and device interaction remain acceptance tests **after configurations are supplied**. A successful build does not establish that Google preview access is enabled.
+Checked live on 24 Nov 2026 with two real accounts (a personal Gmail account and a Google Workspace account): OAuth consent, every read tool for Gmail, Calendar and Chat, `read_doc`, `get_spreadsheet` and `get_values` on Google's public sample files, the curated `mail.check`, `mail.read`, `chat.spaces`, `chat.read` and `chat.search` cards, and that `mail.draft`, `create_event` and `update_values` stop at a pending review with a digest (then cancelled). On 25 Nov 2026 an email was sent from the iOS app (review card → Send → 10 s undo → succeeded) from the Workspace account to the personal account and found in that inbox. Not yet run: an approved Calendar, Docs, Sheets or Chat write against a real account, a Google confirmation (elicitation, MCP mode only), and the phone browser callback over LAN.
 ## Intents, sending mail, Chat and the disclosure
 The assistant also has `operation=intent` on `google_workspace`, with the intents in `shared/config/workspace-intents.json`: `mail.check`, `mail.search`, `mail.read`, `mail.resolve_recipient`, `mail.draft`, `mail.send`, `chat.spaces`, `chat.read`, `chat.search` and `chat.send`. Each takes a small `paramsJson` object and the backend turns it into the discovered MCP tool call, so the model does not need to know tool names. Reads produce mail and chat result cards (shown as untrusted text). `mail.draft`, `mail.send` and `chat.send` produce review cards and nothing is sent until the user presses the button.
 - **Recipients** come from the person's own Gmail history (`mail.resolve_recipient`). A name that matches several addresses is not guessed. An address Orbit has not seen before is flagged on the review card.

@@ -220,3 +220,10 @@ Built with decisions D1 to D6 as recommended. Open: tasks 2 (live recording), 8,
   - _Requirements: 10.1, 10.2, 10.3_
 - [ ] 23. Real account check on iOS once the OAuth client and Maps key exist
   - _Requirements: 10.1_
+
+## Revision: REST transport (design §16)
+
+- [x] 24. `workspace/rest.py` tools for Gmail, Calendar, Docs, Sheets and Chat; `transport` dispatch with `ORBIT_GOOGLE_TRANSPORT`; `tests/test_google_rest.py`; the limiter test runs in both modes.
+- [x] 25. Live check with two real accounts: reads on every service, curated mail and chat cards, writes stop at a pending review.
+- [ ] 26. One approved write per service against a test resource, from a client's review card.
+

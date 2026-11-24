@@ -362,3 +362,14 @@ The instruction requires the model to ask when there is more than one candidate 
 ## 15. iPhone and iPad
 
 Requirement 10. The Google stores and cards are shared Swift. `LocationHelper` asks for when-in-use authorization on first use. The Google accounts card opened in the simulator (24 Nov 2026); a real connection is untested because this machine has no OAuth client or Maps key.
+
+## 16. Revision: Google's REST APIs instead of the preview MCP servers (24 Nov 2026)
+
+Google's Workspace MCP servers answer `tools/list` for any project but refuse every call unless the Cloud project is enrolled in the Workspace Developer Preview (Gmail, Calendar: "requires ... enrolled in the Google Workspace Developer Preview Program"; Chat: "Chat MCP access is not enabled for this project"). The user chose not to enroll.
+
+- `workspace/rest.py` defines a fixed catalog per service with the MCP tool names the intents use (`search_threads`, `get_thread`, `create_draft`, `search_conversations`, `list_messages`, `search_messages`, `send_message`) plus Calendar, Docs and Sheets tools, and returns MCP-shaped results (`content` text and `structuredContent`). `transport.catalog` and `transport.call` dispatch to it unless `ORBIT_GOOGLE_TRANSPORT=mcp`.
+- Nothing above the transport changed: discovery, schema validation, screening, digest-bound reviews, the approved-run slot, intents and cards.
+- Reads versus writes still come only from `readTools`; a test fails if a REST write is listed there.
+- Google errors become tool errors carrying Google's reason (for example a disabled API or a missing Chat app); 401 asks for a reconnect and 429 goes through the shared limiter.
+- Rejected: a community Google Workspace MCP server run locally (third-party code holding the tokens and defining tool behaviour).
+
