@@ -57,7 +57,8 @@
     "chat",
     "calendar",
     "docs",
-    "sheets"
+    "sheets",
+    "drive"
   ],
   "voiceWelcome": "Continue onboarding from the current question. Briefly greet the user if needed, read onboarding status, and ask only the current integration question. Name, email, and password were handled by the account flow; do not ask for them again. Never request passwords, secrets, or permission approval in speech. Do not change integrations until the user asks."
 }

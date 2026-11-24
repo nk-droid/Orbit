@@ -347,7 +347,148 @@ CHAT_TOOLS = [
     Tool("send_message", "Send a Chat message to a space or thread (needs approval).", obj({"conversationId": SPACE, "messageText": S("Message text", maxLength=4000), "threadId": S("Thread name to reply in", **ID)}, ["conversationId", "messageText"]), False, send_message),
 ]
 
-TOOLS = {"gmail": GMAIL_TOOLS, "calendar": CALENDAR_TOOLS, "docs": DOCS_TOOLS, "sheets": SHEETS_TOOLS, "chat": CHAT_TOOLS}
+# ---------- Drive ----------
+DRIVE = "https://www.googleapis.com/drive/v3"
+UPLOAD = "https://www.googleapis.com/upload/drive/v3/files"
+FILE_FIELDS = "id,name,mimeType,modifiedTime,size,parents,webViewLink,shared,trashed,owners(displayName,emailAddress),lastModifyingUser(displayName)"
+FOLDER = "application/vnd.google-apps.folder"
+EXPORTS = {"application/vnd.google-apps.document": "text/plain", "application/vnd.google-apps.spreadsheet": "text/csv",
+           "application/vnd.google-apps.presentation": "text/plain", "application/vnd.google-apps.drawing": None}
+TEXT_TYPES = ("text/", "application/json", "application/xml", "application/x-yaml", "application/javascript")
+KINDS = {FOLDER: "Folder", "application/vnd.google-apps.document": "Google Doc", "application/vnd.google-apps.spreadsheet": "Google Sheet",
+         "application/vnd.google-apps.presentation": "Google Slides", "application/vnd.google-apps.form": "Google Form", "application/pdf": "PDF"}
+MAX_DOWNLOAD = 1_000_000
+ALL = {"supportsAllDrives": "true"}
+
+
+def _quote(value): return "'" + str(value).replace("\\", "\\\\").replace("'", "\\'") + "'"
+def _file(f):
+    owners = f.get("owners") or []
+    return {"fileId": f.get("id"), "name": f.get("name", ""), "mimeType": f.get("mimeType", ""), "kind": KINDS.get(f.get("mimeType", ""), "File"),
+            "modifiedTime": f.get("modifiedTime"), "size": int(f["size"]) if str(f.get("size", "")).isdigit() else None, "parents": f.get("parents") or [],
+            "url": f.get("webViewLink"), "shared": bool(f.get("shared")), "trashed": bool(f.get("trashed")),
+            "owner": (owners[0].get("displayName") or owners[0].get("emailAddress")) if owners else None}
+def drive_query(a):
+    """Orbit builds the Drive query from typed fields (quotes escaped) so a model can't inject query syntax."""
+    parts = [] if a.get("includeTrashed") else ["trashed = false"]
+    if a.get("text"): parts.append(f"fullText contains {_quote(a['text'])}")
+    if a.get("name"): parts.append(f"name contains {_quote(a['name'])}")
+    if a.get("folderId"): parts.append(f"{_quote(a['folderId'])} in parents")
+    if a.get("mimeType"): parts.append(f"mimeType = {_quote(a['mimeType'])}")
+    if a.get("foldersOnly"): parts.append(f"mimeType = {_quote(FOLDER)}")
+    if a.get("modifiedAfter"): parts.append(f"modifiedTime > {_quote(a['modifiedAfter'])}")
+    if a.get("sharedWithMe"): parts.append("sharedWithMe = true")
+    return " and ".join(parts)
+async def _list(http, query, a, order):
+    data = await http.get(f"{DRIVE}/files", q=query, pageSize=a.get("pageSize", 25), pageToken=a.get("pageToken"), orderBy=order,
+                          fields=f"nextPageToken,files({FILE_FIELDS})", includeItemsFromAllDrives="true", **ALL)
+    return {"files": [_file(f) for f in data.get("files") or []], "nextPageToken": data.get("nextPageToken")}
+async def search_files(http, a): return await _list(http, drive_query(a), a, None if a.get("text") else (a.get("orderBy") or "modifiedTime desc"))
+async def list_folder(http, a):
+    return {**await _list(http, drive_query({**a, "folderId": a.get("folderId") or "root"}), a, "folder,name"), "folderId": a.get("folderId") or "root"}
+async def get_file(http, a): return _file(await http.get(f"{DRIVE}/files/{quote(a['fileId'])}", fields=FILE_FIELDS, **ALL))
+async def read_file(http, a):
+    meta = await get_file(http, a)
+    mime, url = meta["mimeType"], f"{DRIVE}/files/{quote(a['fileId'])}"
+    if mime in EXPORTS:
+        if EXPORTS[mime] is None: return {**meta, "text": "", "readable": False, "note": "This kind of Google file can't be exported as text."}
+        response = await http.client.get(f"{url}/export", params={"mimeType": EXPORTS[mime]})
+    elif mime.startswith(TEXT_TYPES) or mime == "text/csv":
+        if (meta["size"] or 0) > MAX_DOWNLOAD * 5: return {**meta, "text": "", "readable": False, "note": "This file is too large to read here."}
+        response = await http.client.get(url, params={"alt": "media", **ALL})
+    else: return {**meta, "text": "", "readable": False, "note": f"A {meta['kind'].lower()} ({mime}) can't be read as text. Open it in Google Drive."}
+    if response.status_code >= 400: raise GoogleRefused(response)
+    body = response.content[:MAX_DOWNLOAD].decode("utf-8", "replace")
+    return {**meta, "text": body[:MAX_TEXT], "readable": True, "truncated": len(response.content) > MAX_DOWNLOAD or len(body) > MAX_TEXT}
+async def list_permissions(http, a):
+    data = await http.get(f"{DRIVE}/files/{quote(a['fileId'])}/permissions", fields="permissions(id,type,role,emailAddress,displayName,domain)", **ALL)
+    return {"fileId": a["fileId"], "permissions": [{k: p.get(k) for k in ("id", "type", "role", "emailAddress", "displayName", "domain")} for p in data.get("permissions") or []]}
+async def create_folder(http, a):
+    body = {"name": a["name"], "mimeType": FOLDER, **({"parents": [a["parentId"]]} if a.get("parentId") else {})}
+    return {**_file(await http.post(f"{DRIVE}/files", body, fields=FILE_FIELDS, **ALL)), "status": "folder_created"}
+async def create_file(http, a):
+    meta = {"name": a["name"], **({"parents": [a["parentId"]]} if a.get("parentId") else {})}
+    source = a.get("mimeType") or "text/plain"
+    if a.get("asGoogleDoc"): meta["mimeType"] = "application/vnd.google-apps.document"; source = "text/plain"
+    boundary = "orbit-drive-upload"
+    payload = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n"
+               f"--{boundary}\r\nContent-Type: {source}; charset=UTF-8\r\n\r\n{a.get('content', '')}\r\n--{boundary}--").encode()
+    response = await http.client.post(UPLOAD, params={"uploadType": "multipart", "fields": FILE_FIELDS, **ALL}, content=payload,
+                                      headers={"Content-Type": f"multipart/related; boundary={boundary}"})
+    if response.status_code >= 400: raise GoogleRefused(response)
+    return {**_file(response.json()), "status": "file_created"}
+async def update_file_content(http, a):
+    meta = await get_file(http, a)
+    if meta["mimeType"].startswith("application/vnd.google-apps"): return {"fileId": a["fileId"], "status": "unsupported", "note": "Google Docs, Sheets and Slides are edited with the docs and sheets tools."}
+    response = await http.client.patch(f"{UPLOAD}/{quote(a['fileId'])}", params={"uploadType": "media", "fields": FILE_FIELDS, **ALL},
+                                       content=a["content"].encode(), headers={"Content-Type": meta["mimeType"] or "text/plain"})
+    if response.status_code >= 400: raise GoogleRefused(response)
+    return {**_file(response.json()), "status": "content_replaced"}
+async def rename_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"name": a["name"]}, fields=FILE_FIELDS, **ALL)), "status": "renamed"}
+async def move_file(http, a):
+    current = await http.get(f"{DRIVE}/files/{quote(a['fileId'])}", fields="parents", **ALL)
+    moved = await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {}, addParents=a["newParentId"], removeParents=",".join(current.get("parents") or []) or None, fields=FILE_FIELDS, **ALL)
+    return {**_file(moved), "status": "moved"}
+async def copy_file(http, a):
+    body = {k: v for k, v in (("name", a.get("name")), ("parents", [a["parentId"]] if a.get("parentId") else None)) if v}
+    return {**_file(await http.post(f"{DRIVE}/files/{quote(a['fileId'])}/copy", body, fields=FILE_FIELDS, **ALL)), "status": "copied"}
+async def trash_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"trashed": True}, fields=FILE_FIELDS, **ALL)), "status": "trashed"}
+async def restore_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"trashed": False}, fields=FILE_FIELDS, **ALL)), "status": "restored"}
+async def share_file(http, a):
+    permission = await http.post(f"{DRIVE}/files/{quote(a['fileId'])}/permissions", {"type": "user", "role": a["role"], "emailAddress": a["emailAddress"]},
+                                 sendNotificationEmail="true" if a.get("notify", True) else "false", emailMessage=a.get("message") if a.get("notify", True) else None,
+                                 fields="id,type,role,emailAddress", **ALL)
+    return {"fileId": a["fileId"], "permission": permission, "status": "shared"}
+async def unshare_file(http, a):
+    await http.request("DELETE", f"{DRIVE}/files/{quote(a['fileId'])}/permissions/{quote(a['permissionId'])}", params=ALL)
+    return {"fileId": a["fileId"], "permissionId": a["permissionId"], "status": "unshared"}
+
+FILE_ID = S("Drive file or folder ID (the part of its drive.google.com or docs.google.com link)", **ID)
+FOLDER_ID = S("Folder ID; root (My Drive) when omitted", **ID)
+TEXT_MIME = S("Content type of a new file", enum=["text/plain", "text/markdown", "text/csv", "application/json", "text/html"])
+SEARCH = {"text": S("Words to find in file names and contents", maxLength=200), "name": S("Part of the file name", maxLength=200), "folderId": FOLDER_ID,
+          "mimeType": S("Exact MIME type, e.g. application/vnd.google-apps.document or application/pdf", maxLength=120), "foldersOnly": B("Only folders"),
+          "modifiedAfter": S("Only files changed after this " + TIME), "sharedWithMe": B("Only files others shared with the user"), "includeTrashed": B("Include files in the trash"),
+          "orderBy": S("Sort order", enum=["modifiedTime desc", "name", "createdTime desc", "folder,name"]), "pageSize": I("Files to return", 1, 50), "pageToken": S("Page token")}
+DRIVE_TOOLS = [
+    Tool("search_files", "Search Google Drive by words in names or contents, name, folder, type or date. Returns file IDs, names, types, owners, dates and links.", obj(SEARCH), True, search_files),
+    Tool("list_folder", "List what is in a Drive folder (My Drive when folderId is omitted), folders first.", obj({"folderId": FOLDER_ID, "pageSize": I("Items to return", 1, 50), "pageToken": S("Page token")}), True, list_folder),
+    Tool("get_file", "Details of one Drive file or folder: name, type, owner, size, dates, link and whether it is shared.", obj({"fileId": FILE_ID}, ["fileId"]), True, get_file),
+    Tool("read_file", "Read a Drive file's text: Google Docs and Slides as text, Google Sheets as CSV, and text, CSV, JSON or Markdown files. Other types return their details only.", obj({"fileId": FILE_ID}, ["fileId"]), True, read_file),
+    Tool("list_permissions", "Who a Drive file or folder is shared with, and their roles.", obj({"fileId": FILE_ID}, ["fileId"]), True, list_permissions),
+    Tool("create_folder", "Create a Drive folder (needs approval).", obj({"name": S("Folder name", maxLength=200), "parentId": FOLDER_ID}, ["name"]), False, create_folder),
+    Tool("create_file", "Create a Drive file from text, or a Google Doc with asGoogleDoc (needs approval).",
+         obj({"name": S("File name", maxLength=200), "content": S("File contents", maxLength=100000), "mimeType": TEXT_MIME, "asGoogleDoc": B("Create a Google Doc from the text"), "parentId": FOLDER_ID}, ["name", "content"]), False, create_file),
+    Tool("update_file_content", "Replace the whole content of a text file in Drive (needs approval). Google Docs and Sheets use the docs and sheets tools.", obj({"fileId": FILE_ID, "content": S("New contents", maxLength=100000)}, ["fileId", "content"]), False, update_file_content),
+    Tool("rename_file", "Rename a Drive file or folder (needs approval).", obj({"fileId": FILE_ID, "name": S("New name", maxLength=200)}, ["fileId", "name"]), False, rename_file),
+    Tool("move_file", "Move a Drive file or folder into another folder (needs approval).", obj({"fileId": FILE_ID, "newParentId": S("Destination folder ID, or root", **ID)}, ["fileId", "newParentId"]), False, move_file),
+    Tool("copy_file", "Copy a Drive file (needs approval).", obj({"fileId": FILE_ID, "name": S("Name of the copy", maxLength=200), "parentId": FOLDER_ID}, ["fileId"]), False, copy_file),
+    Tool("trash_file", "Move a Drive file or folder to the trash, where it can be restored for 30 days (needs approval). Orbit never deletes permanently.", obj({"fileId": FILE_ID}, ["fileId"]), False, trash_file),
+    Tool("restore_file", "Take a Drive file or folder out of the trash (needs approval).", obj({"fileId": FILE_ID}, ["fileId"]), False, restore_file),
+    Tool("share_file", "Share a Drive file or folder with one person by email (needs approval). Public or anyone-with-the-link sharing is not available.",
+         obj({"fileId": FILE_ID, "emailAddress": S("The person's email address", maxLength=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$"), "role": S("Access to give", enum=["reader", "commenter", "writer"]),
+              "notify": B("Email them about it (default true)"), "message": S("Message in the notification email", maxLength=1000)}, ["fileId", "emailAddress", "role"]), False, share_file),
+    Tool("unshare_file", "Remove one person's access to a Drive file or folder (needs approval). Get the permissionId from list_permissions.", obj({"fileId": FILE_ID, "permissionId": S("Permission ID", **ID)}, ["fileId", "permissionId"]), False, unshare_file),
+]
+
+
+async def describe_drive_target(uid, connection_id, arguments):
+    """Names the Drive file a write would touch, for the review card ("Trash 'Budget.xlsx'" rather than a bare ID)."""
+    found = {}
+    token = await auth.access_token(uid, connection_id)
+    async with httpx.AsyncClient(headers={"Authorization": f"Bearer {token}"}, timeout=httpx.Timeout(10), follow_redirects=False) as client:
+        http = Http(client)
+        for key in ("fileId", "parentId", "newParentId"):
+            value = arguments.get(key)
+            if not isinstance(value, str) or not value: continue
+            if value == "root": found[key] = {"name": "My Drive", "kind": "Folder"}; continue
+            try: meta = _file(await http.get(f"{DRIVE}/files/{quote(value)}", fields="id,name,mimeType,owners(displayName,emailAddress),shared", **ALL))
+            except (GoogleRefused, WorkspaceError, httpx.HTTPError): found[key] = {"name": "(not found)", "kind": "Unknown"}; continue
+            found[key] = {"name": meta["name"], "kind": meta["kind"], "owner": meta["owner"], "shared": meta["shared"]}
+    return found
+
+
+TOOLS = {"gmail": GMAIL_TOOLS, "calendar": CALENDAR_TOOLS, "docs": DOCS_TOOLS, "sheets": SHEETS_TOOLS, "chat": CHAT_TOOLS, "drive": DRIVE_TOOLS}
 
 
 # ---------- transport entry points ----------

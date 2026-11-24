@@ -87,5 +87,21 @@
       "get_sheet",
       "list_sheets"
     ]
+  },
+  "drive": {
+    "label": "Google Drive",
+    "endpoint": null,
+    "api": null,
+    "underlyingApi": "drive.googleapis.com",
+    "scopes": [
+      "https://www.googleapis.com/auth/drive"
+    ],
+    "readTools": [
+      "search_files",
+      "list_folder",
+      "get_file",
+      "read_file",
+      "list_permissions"
+    ]
   }
 }

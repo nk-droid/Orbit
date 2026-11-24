@@ -367,31 +367,37 @@
       "id": "gmail",
       "label": "Gmail",
       "configured": true,
-      "preview": true
+      "preview": false
      },
      {
       "id": "chat",
       "label": "Google Chat",
       "configured": true,
-      "preview": true
+      "preview": false
      },
      {
       "id": "calendar",
       "label": "Google Calendar",
       "configured": true,
-      "preview": true
+      "preview": false
      },
      {
       "id": "docs",
       "label": "Google Docs",
       "configured": true,
-      "preview": true
+      "preview": false
      },
      {
       "id": "sheets",
       "label": "Google Sheets",
       "configured": true,
-      "preview": true
+      "preview": false
+     },
+     {
+      "id": "drive",
+      "label": "Google Drive",
+      "configured": true,
+      "preview": false
      }
     ],
     "connections": [

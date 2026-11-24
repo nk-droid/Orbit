@@ -142,7 +142,7 @@ def test_views_turn_reads_into_cards_instead_of_raw_json():
                                                                            "location": "Room 4", "htmlLink": "https://www.google.com/calendar/event?eid=x"}]})
     assert events == {"kind": "rows", "title": "Events", "truncated": False, "rows": [{"title": "Standup", "detail": "Wed 25 Nov, 09:00–09:30", "meta": "Room 4", "url": "https://www.google.com/calendar/event?eid=x"}]}
     doc = views.build(UID, CID, "docs", "read_doc", {"title": "Notes", "text": "Hello", "url": "https://docs.google.com/document/d/x/edit"})
-    assert doc == {"kind": "text", "title": "Notes", "text": "Hello", "url": "https://docs.google.com/document/d/x/edit", "truncated": False}
+    assert doc == {"kind": "text", "title": "Notes", "text": "Hello", "url": "https://docs.google.com/document/d/x/edit", "linkLabel": "Open in Google Docs", "truncated": False}
     cells = views.build(UID, CID, "sheets", "get_values", {"range": "Sheet1!A1:B2", "values": [["Name", "Age"], ["Ada", 36]], "rows": 2})
     assert cells == {"kind": "table", "title": "Sheet1!A1:B2", "rows": [["Name", "Age"], ["Ada", "36"]], "truncated": False}
     assert views.build(UID, CID, "gmail", "some_future_tool", {"x": 1}) is None
@@ -154,3 +154,61 @@ def test_view_links_are_only_google_https_hosts():
         assert views.link(bad) is None
     row = views.event_row({"summary": "x", "htmlLink": "https://evil.example/event"})
     assert row["url"] is None
+
+
+# ---------- Google Drive ----------
+def test_drive_query_is_built_from_typed_fields_with_quotes_escaped():
+    q = rest.drive_query({"text": "it's \\ done", "folderId": "F1", "foldersOnly": True})
+    assert q == "trashed = false and fullText contains 'it\\'s \\\\ done' and 'F1' in parents and mimeType = 'application/vnd.google-apps.folder'"
+    assert "trashed" not in rest.drive_query({"includeTrashed": True, "name": "x"})
+
+
+def test_drive_search_and_folder_listing(google):
+    google.route("GET", "/drive/v3/files", {"files": [{"id": "f1", "name": "Budget", "mimeType": "application/vnd.google-apps.spreadsheet", "size": "10", "owners": [{"displayName": "Ada"}], "webViewLink": "https://docs.google.com/spreadsheets/d/f1/edit"}]})
+    found = call("drive", "search_files", {"text": "budget"})["structuredContent"]["files"][0]
+    assert found == {"fileId": "f1", "name": "Budget", "mimeType": "application/vnd.google-apps.spreadsheet", "kind": "Google Sheet", "modifiedTime": None, "size": 10, "parents": [],
+                     "url": "https://docs.google.com/spreadsheets/d/f1/edit", "shared": False, "trashed": False, "owner": "Ada"}
+    assert google.requests[-1].url.params["q"] == "trashed = false and fullText contains 'budget'" and google.requests[-1].url.params["supportsAllDrives"] == "true"
+    call("drive", "list_folder", {})
+    assert "'root' in parents" in google.requests[-1].url.params["q"] and google.requests[-1].url.params["orderBy"] == "folder,name"
+
+
+def test_drive_reads_google_files_as_text_and_refuses_binaries(google):
+    google.route("GET", "/drive/v3/files/d1", {"id": "d1", "name": "Notes", "mimeType": "application/vnd.google-apps.document"})
+    google.route("GET", "/drive/v3/files/d1/export", lambda r: {"unused": True})
+    real = google.handler
+    def handler(request):
+        if request.url.path.endswith("/export"): google.requests.append(request); return httpx.Response(200, content=b"Hello from Drive")
+        return real(request)
+    google.handler = handler
+    value = call("drive", "read_file", {"fileId": "d1"})["structuredContent"]
+    assert value["text"] == "Hello from Drive" and value["readable"] and google.requests[-1].url.params["mimeType"] == "text/plain"
+    google.route("GET", "/drive/v3/files/p1", {"id": "p1", "name": "photo.jpg", "mimeType": "image/jpeg"})
+    value = call("drive", "read_file", {"fileId": "p1"})["structuredContent"]
+    assert not value["readable"] and "can't be read as text" in value["note"]
+
+
+def test_drive_sharing_is_per_person_and_never_public():
+    share = next(t for t in rest.DRIVE_TOOLS if t.name == "share_file")
+    assert share.inputSchema["properties"]["role"]["enum"] == ["reader", "commenter", "writer"] and "type" not in share.inputSchema["properties"]
+    names = {t.name for t in rest.DRIVE_TOOLS}
+    assert "delete_file" not in names and {"trash_file", "restore_file"} <= names
+
+
+def test_drive_has_no_mcp_server(monkeypatch):
+    monkeypatch.setenv("ORBIT_GOOGLE_TRANSPORT", "mcp")
+    async def token(uid, cid): return "t"
+    monkeypatch.setattr(transport.auth, "access_token", token)
+    with pytest.raises(WorkspaceError) as caught: asyncio.run(transport.call(UID, CID, "drive", "search_files", {}, None))
+    assert caught.value.detail["code"] == "unsupported" and "REST" in caught.value.detail["message"]
+
+
+def test_drive_views_and_review_targets(google):
+    view = views.build(UID, CID, "drive", "read_file", {"name": "Notes", "readable": True, "text": "Hi", "url": "https://docs.google.com/document/d/d1/edit"})
+    assert view["kind"] == "text" and view["linkLabel"] == "Open in Google Drive"
+    assert views.link("https://drive.google.com/file/d/x/view")
+    people = views.build(UID, CID, "drive", "list_permissions", {"permissions": [{"type": "user", "role": "writer", "displayName": "Ada", "emailAddress": "ada@x.com"}]})
+    assert people["rows"][0] == {"title": "Ada", "detail": "Editor", "meta": "ada@x.com", "url": None}
+    google.route("GET", "/drive/v3/files/f1", {"id": "f1", "name": "Budget", "mimeType": "application/pdf", "owners": [{"displayName": "Ada"}], "shared": True})
+    targets = asyncio.run(rest.describe_drive_target(UID, CID, {"fileId": "f1", "newParentId": "root"}))
+    assert targets == {"fileId": {"name": "Budget", "kind": "PDF", "owner": "Ada", "shared": True}, "newParentId": {"name": "My Drive", "kind": "Folder"}}

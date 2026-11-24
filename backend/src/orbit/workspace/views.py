@@ -4,7 +4,7 @@ Built once when a read succeeds and stored next to the result (`result.view`). M
 (mail_list, mail_thread, chat_messages). Everything else uses three generic kinds every client renders:
 
 - rows:  {"kind": "rows", "title", "rows": [{"title", "detail", "meta", "url"}]}
-- text:  {"kind": "text", "title", "text", "url", "truncated"}
+- text:  {"kind": "text", "title", "text", "url", "linkLabel", "truncated"}
 - table: {"kind": "table", "title", "rows": [[cell, ...], ...], "truncated"}
 
 Links are kept only for https Google hosts the clients also allow (`LINK_HOSTS`). Unknown tools return None and the card
@@ -15,7 +15,7 @@ from urllib.parse import urlparse
 from . import intents
 from .screening import screen
 
-LINK_HOSTS = {"calendar.google.com", "www.google.com", "docs.google.com", "mail.google.com", "meet.google.com"}
+LINK_HOSTS = {"calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com"}
 MAX_ROWS = 50
 TABLE_ROWS, TABLE_COLUMNS, CELL = 50, 12, 200
 
@@ -56,6 +56,19 @@ def event_row(e):
     return {"title": text(e.get("summary")) or "(no title)", "detail": span(e.get("start"), e.get("end")), "meta": meta, "url": link(e.get("htmlLink"))}
 
 
+def size(value):
+    if not isinstance(value, int): return ""
+    for unit in ("B", "KB", "MB", "GB"):
+        if value < 1024 or unit == "GB": return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+
+
+def file_row(f):
+    changed = when({"dateTime": f.get("modifiedTime")}) if f.get("modifiedTime") else ""
+    meta = " · ".join(x for x in (text(f.get("owner"), 80), size(f.get("size")), "Shared" if f.get("shared") else "", "In trash" if f.get("trashed") else "") if x)
+    return {"title": text(f.get("name")) or "(untitled)", "detail": " · ".join(x for x in (text(f.get("kind"), 40), f"changed {changed}" if changed else "") if x), "meta": meta, "url": link(f.get("url"))}
+
+
 def build(uid, connection_id, service, tool, data):
     if not isinstance(data, dict): return None
     view = None
@@ -84,7 +97,7 @@ def build(uid, connection_id, service, tool, data):
             view = rows("Chat spaces", [{"title": s["name"], "detail": kinds.get(s["type"], s["type"].replace("_", " ").title()), "meta": ("Active " + when({"dateTime": s["lastActive"]})) if s["lastActive"] else "", "url": None} for s in spaces])
         elif tool in ("list_messages", "search_messages"): view = intents.chat_messages(data)
     elif service == "docs" and tool == "read_doc":
-        view = {"kind": "text", "title": text(data.get("title")) or "Google Doc", "text": str(data.get("text") or "")[:20000], "url": link(data.get("url")),
+        view = {"kind": "text", "title": text(data.get("title")) or "Google Doc", "text": str(data.get("text") or "")[:20000], "url": link(data.get("url")), "linkLabel": "Open in Google Docs",
                 "truncated": bool(data.get("truncated")) or len(str(data.get("text") or "")) > 20000}
     elif service == "sheets":
         if tool == "get_values":
@@ -93,5 +106,18 @@ def build(uid, connection_id, service, tool, data):
         elif tool == "get_spreadsheet":
             view = rows(text(data.get("title")) or "Spreadsheet", [{"title": text(s.get("title")), "detail": f"{s.get('rows') or 0} rows × {s.get('columns') or 0} columns", "meta": "", "url": None} for s in data.get("sheets") or []])
             view["url"] = link(data.get("url"))
+    elif service == "drive":
+        if tool in ("search_files", "list_folder"):
+            view = rows("Folder" if tool == "list_folder" else "Drive files", [file_row(f) for f in data.get("files") or []])
+        elif tool == "get_file": view = rows(text(data.get("name")) or "Drive file", [file_row(data)])
+        elif tool == "read_file":
+            if data.get("readable"):
+                view = {"kind": "text", "title": text(data.get("name")) or "Drive file", "text": str(data.get("text") or "")[:20000], "url": link(data.get("url")),
+                        "linkLabel": "Open in Google Drive", "truncated": bool(data.get("truncated")) or len(str(data.get("text") or "")) > 20000}
+            else: view = rows(text(data.get("name")) or "Drive file", [{**file_row(data), "meta": text(data.get("note"), 200)}])
+        elif tool == "list_permissions":
+            roles = {"owner": "Owner", "organizer": "Manager", "fileOrganizer": "Content manager", "writer": "Editor", "commenter": "Commenter", "reader": "Viewer"}
+            view = rows("Shared with", [{"title": text(p.get("displayName") or p.get("emailAddress") or p.get("domain") or ("Anyone with the link" if p.get("type") == "anyone" else p.get("type"))),
+                                         "detail": roles.get(p.get("role"), text(p.get("role"))), "meta": text(p.get("emailAddress")) if p.get("displayName") else "", "url": None} for p in data.get("permissions") or []])
     if view is not None: screen(view)
     return view

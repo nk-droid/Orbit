@@ -6,13 +6,13 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from orbit.accounts import Account, current_account
-from . import auth, gateway, gmail_send, intents
+from . import auth, gateway, gmail_send, intents, transport
 from .config import SERVICES, WorkspaceError, ready, unseal
 from .store import action, database, connections, connection, disclosure_accepted
 
 router=APIRouter(prefix="/api",tags=["Google Workspace MCP"])
 Owner=Annotated[Account,Depends(current_account)]
-Service=Literal["gmail","chat","calendar","docs","sheets"]
+Service=Literal["gmail","chat","calendar","docs","sheets","drive"]
 class Model(BaseModel): model_config=ConfigDict(extra="forbid")
 class Connect(Model):
     services: list[Service]=Field(min_length=1,max_length=5)
@@ -53,7 +53,7 @@ class Confirmation(Model):
 
 def status(uid):
     configured=ready(); notice=intents.CONFIG["disclosure"]
-    return {"status":"ok","configured":configured,"disclosure":{**notice,"accepted":disclosure_accepted(uid,notice["version"])},"services":[{"id":name,"label":value["label"],"configured":configured,"preview":True} for name,value in SERVICES.items()],
+    return {"status":"ok","configured":configured,"disclosure":{**notice,"accepted":disclosure_accepted(uid,notice["version"])},"services":[{"id":name,"label":value["label"],"configured":configured,"preview":transport.mode()=="mcp" and bool(value.get("endpoint"))} for name,value in SERVICES.items()],
             "connections":connections(uid),"message":"Choose a Google account for the task." if configured else "Google services aren’t set up for this Orbit installation yet. Add the server configuration to connect accounts."}
 
 @router.get("/workspace/status")

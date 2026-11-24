@@ -46,7 +46,7 @@ def wait(client,identifier):
 
 def test_missing_config_is_explicit_and_does_not_call_google(setup,monkeypatch):
     client,_,cid,_,calls,_=setup; monkeypatch.delenv('ORBIT_GOOGLE_TOKEN_KEY')
-    value=client.get('/api/workspace/status').json(); assert value['configured'] is False and len(value['services'])==5
+    value=client.get('/api/workspace/status').json(); assert value['configured'] is False and len(value['services'])==6
     assert client.post('/api/workspace/tool',json=request(cid)).status_code==503
     assert calls==[]
 

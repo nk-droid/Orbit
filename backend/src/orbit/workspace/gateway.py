@@ -109,6 +109,10 @@ async def invoke(uid, request, extra_preview=None):
     screen(arguments)
     read=is_read(request.service,tool)
     payload=preview(request.service,arguments,row["email"])
+    if request.service=="drive" and not read and transport.mode()=="rest":
+        # The review card names the files a Drive change touches; part of the reviewed payload, so the digest covers it.
+        try: payload["driveTargets"]=await transport.rest.describe_drive_target(uid,row["id"],arguments)
+        except Exception: payload["driveTargets"]={}
     if extra_preview: payload.update(extra_preview)
     screen(payload)
     identifier=str(uuid4()); now=time.time(); schema_hash=digest(tool.inputSchema)

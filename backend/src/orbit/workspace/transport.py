@@ -47,6 +47,8 @@ async def session(uid, connection_id, service, elicitation=None):
         async with _session(uid, connection_id, service, elicitation) as mcp: yield mcp
 @asynccontextmanager
 async def _session(uid, connection_id, service, elicitation):
+    if not SERVICES[service].get("endpoint"):
+        raise WorkspaceError("unsupported", f"{SERVICES[service]['label']} has no Google MCP server; it works with Orbit's REST tools (ORBIT_GOOGLE_TRANSPORT=rest).", 409)
     token = await auth.access_token(uid,connection_id)
     try:
         async with httpx.AsyncClient(headers={"Authorization":f"Bearer {token}"},timeout=httpx.Timeout(25,read=330),follow_redirects=False) as client:
