@@ -12,6 +12,17 @@ class GoogleContractTest {
     private fun code(name: String) = ((response(name)["detail"] as? JsonObject)?.get("code") as? JsonPrimitive)?.content
     private fun obj(json: String) = Json.parseToJsonElement(json).jsonObject
 
+    @Test fun conditionGroupsAndSourceTitlesFollowMapsConfig() {
+        assertEquals("clear", GoogleModel.conditionGroup("CLEAR")); assertEquals("partly", GoogleModel.conditionGroup("PARTLY_CLOUDY")); assertEquals("cloudy", GoogleModel.conditionGroup("CLOUDY"))
+        assertNull(GoogleModel.conditionGroup("NOT_A_CONDITION")); assertNull(GoogleModel.conditionGroup(null))
+        assertEquals("Pizza Place", GoogleModel.shortSourceTitle("Pizza Place - Google Maps")); assertEquals("Weather", GoogleModel.shortSourceTitle("Weather - Google"))
+        assertEquals("Google Maps", GoogleModel.shortSourceTitle("Google Maps")); assertEquals(" - Google", GoogleModel.shortSourceTitle(" - Google")); assertEquals("Plain", GoogleModel.shortSourceTitle("Plain"))
+    }
+    @Test fun mapsGlyphsFallBackToSafeDefaults() {
+        assertEquals("thermometer", mapsFactGlyph("temperature")); assertEquals("info", mapsFactGlyph("unknown")); assertEquals("info", mapsFactGlyph(null))
+        assertEquals("rain", mapsConditionGlyph("rain")); assertEquals("partly", mapsConditionGlyph(null))
+        assertEquals("walk", mapsModeGlyph("walk")); assertEquals("car", mapsModeGlyph("DRIVE"))
+    }
     @Test fun mapsCardsKeepSummarySourcesAndOnlyGoogleMapsLinks() {
         val card = response("maps places").getValue("card").jsonObject
         val places = card.getValue("places").jsonArray.map { it.jsonObject }
@@ -86,5 +97,9 @@ class GoogleContractTest {
         assertEquals(setOf(1, 2, 3), log.entries.map { it.id }.toSet())
         log = log.clear(); assertTrue(log.entries.isEmpty())
         assertEquals(1, SessionRecord().input("").input("x").entries.size)
+    }
+    @org.junit.Test fun onlyMapsCardsHaveAFooter() {
+        listOf("places", "route", "weather").forEach { org.junit.Assert.assertTrue(it, GoogleModel.cardHasFooter(it)) }
+        listOf("note", "checklist", "chart", "mail_list", "mail_thread", "chat_messages", "memory", "task", "reminder").forEach { org.junit.Assert.assertFalse(it, GoogleModel.cardHasFooter(it)) }
     }
 }

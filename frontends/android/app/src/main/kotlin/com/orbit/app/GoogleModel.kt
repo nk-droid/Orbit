@@ -27,6 +27,14 @@ object GoogleModel {
         if (host in listOf("www.google.com", "google.com") && !(url.path == "/maps" || url.path.startsWith("/maps/"))) return null
         value
     }.getOrNull()
+    private val conditionGroups: Map<String, List<String>> = (maps["conditionGroups"] as? JsonObject)?.mapValues { (_, v) -> (v as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList() } ?: emptyMap()
+    private val sourceTitleSuffixes: List<String> = (maps["sourceTitleSuffixes"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()
+    /** The weather condition group ("clear", "rain", ...) for a Google condition type, from maps.json conditionGroups. */
+    fun conditionGroup(type: String?): String? = type?.let { t -> conditionGroups.entries.firstOrNull { t in it.value }?.key }
+    /** A source title without a trailing " - Google Maps": the card footer already says the content is from Google Maps. */
+    /** Card kinds that show the fixed "From Google Maps" footer under the scrolling body. */
+    fun cardHasFooter(kind: String): Boolean = kind == "places" || kind == "route" || kind == "weather"
+    fun shortSourceTitle(title: String): String = sourceTitleSuffixes.firstOrNull { title.endsWith(it) && title.length > it.length }?.let { title.dropLast(it.length) } ?: title
     fun mailUrl(value: String?): String? = runCatching { val url = URI(value ?: return null); value.takeIf { url.scheme == "https" && url.host == "mail.google.com" && url.userInfo == null && url.port in listOf(-1, 443) } }.getOrNull()
     /** About 1.1 km: never more precise than two decimals. */
     fun roundCoarse(value: Double): Double = Math.round(value * 100.0) / 100.0

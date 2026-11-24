@@ -83,7 +83,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                     if (card.kind == "workflow_draft") workflows?.let { w -> card.workflowRef?.let { WorkflowDraftCard(w, it) } }
                     if (card.kind == "workflow_run") workflows?.let { w -> card.workflowRef?.let { WorkflowRunCard(w, it) } }
                     if (card.kind == "workflows") workflows?.let { WorkflowListCard(it) }
-                    card.data?.let { data -> when (card.kind) { "places", "route", "weather" -> MapsResultCard(data, onSources); "mail_list" -> MailListCard(data); "mail_thread" -> MailThreadCard(data); "chat_messages" -> ChatMessagesCard(data); "memory" -> MemoryCardBody(data) } }
+                    card.data?.let { data -> when (card.kind) { "places", "route", "weather" -> MapsResultCard(data); "mail_list" -> MailListCard(data); "mail_thread" -> MailThreadCard(data); "chat_messages" -> ChatMessagesCard(data); "memory" -> MemoryCardBody(data) } }
                     if (card.kind == "task") tasks?.let { t -> card.taskRef?.let { ref -> TaskPlanCard(t, ref) { id -> store.recordReminder(JSONObject().put("action", "create"), JSONObject().put("status", "synced").put("reminder", JSONObject().put("id", id)), reminders) } } }
                     if (card.kind == "notion_accounts") notion?.let { NotionAccountsCard(it, stopVoice) }
                     if (card.kind == "notion_review") notion?.let { store -> card.notion?.let { NotionReviewCard(it, store, stopVoice) } }
@@ -124,6 +124,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                         } }) { Text("Next page") } }
                     }
                     }
+                    if (GoogleModel.cardHasFooter(card.kind)) card.data?.let { data -> OrbitCardDivider(); Spacer(Modifier.height(6.dp)); MapsCardFooter(data, onSources) }
                 }
                 }
             }

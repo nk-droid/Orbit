@@ -8,7 +8,13 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -23,37 +29,76 @@ import org.json.JSONObject
 private fun str(value: JsonElement?, key: String) = GoogleModel.text(value, key) ?: ""
 private fun list(value: JsonElement?, key: String) = (value as? JsonObject)?.get(key) as? JsonArray ?: JsonArray(emptyList())
 private fun person(value: JsonElement?) = str(value, "name").let { name -> if (name.isNotBlank()) "$name <${str(value, "email")}>" else str(value, "email").ifBlank { "Unknown sender" } }
-/** "Open in Google Maps" uses ACTION_VIEW without a package, after the host check, so the Maps app or the browser answers. */
-@Composable private fun MapsLink(label: String, url: String?) {
+private fun openMapsUrl(context: android.content.Context, safe: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+/** A round 44 dp icon action that opens a vetted Maps link (ACTION_VIEW without a package, after the host check, so the Maps app or the browser answers). Hidden when the URL is missing or rejected. */
+@Composable private fun MapsIconLink(glyph: String, description: String, url: String?) {
     val context = LocalContext.current; val safe = GoogleModel.mapsUrl(url) ?: return
-    OrbitButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, contentPadding = PaddingValues(horizontal = 4.dp)) { Text(label) }
+    OrbitIconButton(onClick = { openMapsUrl(context, safe) }, description = description, size = 44.dp, modifier = Modifier.semantics { contentDescription = description }) { MapsGlyph(glyph, orbitGlassPalette().accent) }
 }
-@Composable fun MapsResultCard(card: JsonObject, onSources: () -> Unit) {
-    val glass = orbitGlassPalette(); val kind = str(card, "kind")
-    val sources = list(card, "sources").map { it.jsonObject }
-    @Composable fun Sources() {
-        Column {
-            Text(GoogleModel.sourceLabel + sources.joinToString("") { " · " + str(it, "title") }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            @OptIn(ExperimentalLayoutApi::class) FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) { sources.forEach { MapsLink(str(it, "title"), str(it, "url").ifBlank { null }) }; OrbitButton(onClick = onSources, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Sources") } }
+/** Footer of every Maps card: hairline, "From Google Maps" with an About button, then source titles as small wrapping text links. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable fun MapsCardFooter(card: JsonObject, onSources: () -> Unit) = MapsFooter(list(card, "sources").map { it.jsonObject }, onSources)
+@OptIn(ExperimentalLayoutApi::class)
+@Composable private fun MapsFooter(sources: List<JsonObject>, onSources: () -> Unit) {
+    val glass = orbitGlassPalette(); val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MapsGlyph("pin", glass.muted, 14.dp); Spacer(Modifier.width(6.dp))
+            Text(GoogleModel.sourceLabel, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            OrbitIconButton(onClick = onSources, description = "About Google content", size = 44.dp, modifier = Modifier.semantics { contentDescription = "About Google content" }) { MapsGlyph("info", glass.muted, 18.dp) }
+        }
+        if (sources.isNotEmpty()) FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            sources.forEach { source ->
+                val title = GoogleModel.shortSourceTitle(str(source, "title").ifBlank { "Source" }); val safe = GoogleModel.mapsUrl(str(source, "url").ifBlank { null })
+                if (safe == null) Text(title, style = MaterialTheme.typography.labelSmall, color = glass.muted, maxLines = 2)
+                else Text(title, Modifier.clickable(role = Role.Button, onClickLabel = "Open $title") { openMapsUrl(context, safe) }.padding(vertical = 4.dp), style = MaterialTheme.typography.labelSmall.copy(textDecoration = TextDecoration.Underline), color = glass.accent, maxLines = 2)
+            }
         }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+}
+@Composable fun MapsResultCard(card: JsonObject) {
+    val glass = orbitGlassPalette(); val kind = str(card, "kind")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (kind == "route") {
-            Text(str(card, "duration").ifBlank { "No route found" } + str(card, "distance").let { if (it.isBlank()) "" else " · $it" } + " · ${str(card, "mode").lowercase()}" + if (card["trafficAware"]?.jsonPrimitive?.booleanOrNull == true) " · with live traffic" else "", style = MaterialTheme.typography.titleSmall)
+            val mode = str(card, "mode").ifBlank { "DRIVE" }.uppercase()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MapsGlyph(mapsModeGlyph(mode), glass.accent, 28.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(str(card, "duration").ifBlank { "No route found" }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), maxLines = 2)
+                    Text(listOf(str(card, "distance"), mode.lowercase(), if (card["trafficAware"]?.jsonPrimitive?.booleanOrNull == true) "live traffic" else "").filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = glass.muted, maxLines = 2)
+                }
+                MapsIconLink("directions", "Open directions in Google Maps", str(card, "openUrl").ifBlank { null })
+            }
             Text("Distance and time only. Open Google Maps for directions.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            Sources(); MapsLink("Open in Google Maps ↗", str(card, "openUrl").ifBlank { null })
         } else if (kind == "weather") {
-            str(card, "summary").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            list(card, "facts").forEach { Text("${str(it, "label")}: ${str(it, "value")}", style = MaterialTheme.typography.bodySmall) }
-            Sources()
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MapsGlyph(mapsConditionGlyph(GoogleModel.conditionGroup(str(card, "condition").ifBlank { null })), glass.accent, 26.dp)
+                Text(str(card, "summary"), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp))
+            }
+            list(card, "facts").filter { str(it, "icon") != "condition" }.forEach { fact ->
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.width(18.dp), contentAlignment = Alignment.TopCenter) { MapsGlyph(mapsFactGlyph(str(fact, "icon").ifBlank { null }), glass.accent, 18.dp) }
+                    Text(str(fact, "label"), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = glass.muted)
+                    Text(str(fact, "value"), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                }
+            }
         } else {
             str(card, "summary").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            Sources() // sources directly after the text they support
             list(card, "places").forEach { place ->
-                Column(Modifier.padding(top = 4.dp)) {
-                    Text("${(place.jsonObject["citation"]?.jsonPrimitive?.intOrNull ?: 0) + 1}. ${str(place, "name")}", style = MaterialTheme.typography.titleSmall)
-                    listOf(str(place, "address"), if (place.jsonObject["openNow"]?.jsonPrimitive?.booleanOrNull == true) "Open now" else "", place.jsonObject["rating"]?.takeIf { it !is JsonNull }?.let { "${it.jsonPrimitive.content} ★" } ?: "").filter { it.isNotBlank() }.joinToString(" · ").takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
-                    Row { MapsLink("Google Maps", str(place, "placeUrl").ifBlank { null }); MapsLink("Directions", str(place, "directionsUrl").ifBlank { null }); MapsLink("Reviews", str(place, "reviewsUrl").ifBlank { null }) }
+                val name = str(place, "name"); val detour = (place as? JsonObject)?.get("detour") as? JsonObject
+                val facts = listOf(str(place, "address"),
+                    (place as? JsonObject)?.get("openNow")?.jsonPrimitive?.booleanOrNull?.let { if (it) "Open now" else "Closed now" } ?: "",
+                    place.jsonObject["rating"]?.takeIf { it !is JsonNull }?.let { "${it.jsonPrimitive.content} ★" } ?: "",
+                    str(detour, "duration").let { d -> if (d.isBlank()) "" else "adds $d" + str(detour, "distance").let { x -> if (x.isBlank()) "" else " ($x)" } }).filter { it.isNotBlank() }
+                HorizontalDivider(color = glass.muted.copy(alpha = 0.25f))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("${(place.jsonObject["citation"]?.jsonPrimitive?.intOrNull ?: 0) + 1}. $name", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = glass.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    MapsIconLink("map", "Open $name in Google Maps", str(place, "placeUrl").ifBlank { null })
+                    MapsIconLink("directions", "Directions to $name", str(place, "directionsUrl").ifBlank { null })
+                    MapsIconLink("star", "Reviews of $name", str(place, "reviewsUrl").ifBlank { null })
                 }
             }
         }
