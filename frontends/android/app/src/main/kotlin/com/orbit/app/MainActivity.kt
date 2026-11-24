@@ -197,7 +197,23 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         OrbitSection("Privacy") {
             val hybridContext = androidx.compose.ui.platform.LocalContext.current
             var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
-            SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + if (hybridFallback) " This phone has no on-device model for these yet, so they run in the cloud and say so." else " Off: these features don’t run on this phone.", hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
+            LaunchedEffect(Unit) { GeminiNano.refresh() }
+            val nanoReady = GeminiNano.ready
+            OrbitValueRow("On-device model", when (GeminiNano.state) {
+                "available" -> "Gemini Nano" + GeminiNano.modelName.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
+                "downloadable" -> "Gemini Nano · download needed"
+                "downloading" -> "Gemini Nano · downloading"
+                "unknown" -> "Checking…"
+                else -> "Not supported on this phone"
+            })
+            if (GeminiNano.state == "downloadable") OrbitButtonRow { OrbitButton(onClick = { scope.launch { GeminiNano.download() } }) { Text("Download Gemini Nano") } }
+            if (GeminiNano.error.isNotEmpty()) OrbitHint(GeminiNano.error)
+            SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + when {
+                nanoReady && hybridFallback -> " Gemini Nano runs these on this phone; the cloud is used only when it can't, and each result says which."
+                nanoReady -> " Gemini Nano runs these on this phone. Off: when it can't, they don't run."
+                hybridFallback -> " This phone can't run Gemini Nano, so these run in the cloud and say so. Screen awareness uses the local FastVLM model instead."
+                else -> " Off: this phone can't run Gemini Nano, so these features don't run here."
+            }, hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
         }
         OrbitSection("Screen") {
             OrbitValueRow("Screen access", if (screen.sessionApproved) "on for this session" else "off")

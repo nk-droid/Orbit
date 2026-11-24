@@ -20,11 +20,12 @@ class HybridTaskTest {
     }
 
     /** Android has no local text model in this release (D1): every task goes to the cloud, and offline capture is refused (H12). */
-    @Test fun androidNeverRoutesLocally() {
+    @Test fun androidRoutesLocallyOnlyWithGeminiNano() {
         for (task in HybridTaskModel.settings.getValue("tasks").jsonObject.keys) {
-            val route = HybridTaskModel.route(task, "android", localReady = true, chars = 10, fallback = true)
-            assertNotEquals(task, "local", route)
-            if (task == "offline_reminder") assertEquals("refuse", route)
+            val withNano = HybridTaskModel.route(task, "android", localReady = true, chars = 10, fallback = true)
+            val without = HybridTaskModel.route(task, "android", localReady = false, chars = 10, fallback = true)
+            if (task == "offline_reminder") { assertEquals("refuse", withNano); continue }
+            assertEquals(task, "local", withNano); assertNotEquals(task, "local", without)
         }
         assertEquals("refuse", HybridTaskModel.route("card_summary", "android", localReady = false, chars = 10, fallback = false))
     }
@@ -49,4 +50,20 @@ class HybridTaskTest {
         assertEquals(Json.parseToJsonElement("""{"conversationId":"spaces/AAA","text":"Ship it today","threadId":"spaces/AAA/threads/1"}"""), GoogleModel.rewriteTarget(chat)!!.params("Ship it today"))
         assertNull(GoogleModel.rewriteTarget(JsonObject(email + ("tool" to JsonPrimitive("calendar.create")))))
     }
+    @Test fun localRequestsPreferTheDeviceAndUseTheCloudOnlyWhenAllowed() {
+        assertEquals("only_in_cloud", HybridTaskModel.mode("cloud", cloudAllowed = true))
+        assertEquals("prefer_on_device", HybridTaskModel.mode("local", cloudAllowed = true))
+        assertEquals("only_on_device", HybridTaskModel.mode("local", cloudAllowed = false))
+    }
+    @OptIn(com.google.firebase.ai.type.PublicPreviewAPI::class)
+    @Test fun geminiNanoStatusLabelsAndAndroidIsALocalPlatform() {
+        assertEquals("available", GeminiNano.label(com.google.firebase.ai.OnDeviceModelStatus.AVAILABLE))
+        assertEquals("downloadable", GeminiNano.label(com.google.firebase.ai.OnDeviceModelStatus.DOWNLOADABLE))
+        assertEquals("unavailable", GeminiNano.label(com.google.firebase.ai.OnDeviceModelStatus.UNAVAILABLE))
+        // A phone without Gemini Nano (for example a Galaxy S23 FE) never routes locally; with it, short input does.
+        assertEquals("cloud", HybridTaskModel.route("card_summary", "android", localReady = false, chars = 100, fallback = true))
+        assertEquals("local", HybridTaskModel.route("card_summary", "android", localReady = true, chars = 100, fallback = true))
+        assertEquals("refuse", HybridTaskModel.route("offline_reminder", "android", localReady = true, chars = 40, fallback = true))
+    }
 }
+

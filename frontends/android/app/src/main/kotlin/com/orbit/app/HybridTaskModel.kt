@@ -4,7 +4,7 @@ import kotlinx.serialization.json.*
 
 /**
  * Pure rules for the prefer-on-device runner (spec: .kiro/specs/hybrid-inference), shared with the JVM tests.
- * Android has no local text model in this release (decision D1): every task routes to the cloud or is refused.
+ * "local" means Gemini Nano through Firebase AI Logic (GeminiNano.ready); phones without it route to the cloud or refuse.
  * Never used for screen data: screen awareness stays local-only in LocalScreenModel.
  */
 object HybridTaskModel {
@@ -23,6 +23,12 @@ object HybridTaskModel {
         if (platform !in strings(task["platforms"])) return "refuse"
         if (platform in strings(task["local"]) && localReady && chars <= (task["localChars"]?.jsonPrimitive?.intOrNull ?: 0)) return "local"
         return if (task["cloudModel"] !is JsonNull && task["cloudModel"] != null && fallback) "cloud" else "refuse"
+    }
+    /** The inference mode for a route, named as on web: local prefers the device and may use the cloud only when allowed. */
+    fun mode(route: String, cloudAllowed: Boolean): String = when {
+        route == "cloud" -> "only_in_cloud"
+        cloudAllowed -> "prefer_on_device"
+        else -> "only_on_device"
     }
     fun framed(text: String) = "$framing\nBEGIN DATA\n$text\nEND DATA"
 
