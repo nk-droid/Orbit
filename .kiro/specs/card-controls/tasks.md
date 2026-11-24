@@ -83,3 +83,9 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 - Task 6: the web DOM check is `scripts/check-card-controls.mjs` (`npm run test:card-controls`).
 - Tasks 7–8: Android and macOS build and pass the shared fixture replay. The controls have not been exercised on a phone or with VoiceOver and TalkBack.
 - Task 11 (manual acceptance) is still open.
+
+## Phase iOS (Requirement 8)
+
+- [x] 12. Card controls on iOS
+  - Shelf hit areas fixed; minimize, restore, close and Undo verified in the simulator (24 Nov).
+  - _Requirements: 8.1, 8.2_

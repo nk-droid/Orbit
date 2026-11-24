@@ -170,3 +170,10 @@ Ordering rule: every task depends only on earlier tasks. The adapter interface a
 | Real browser | Opt-in Playwright (task 14) | Works on real Chrome |
 | Clients | Contract fixture and checks (tasks 17, 19, 20) | Identical cards; the model can't save, approve or choose |
 | Regression | `scripts/regression.py` and hooks | Later changes re-run every affected suite |
+
+## Phase iOS (Requirement 11)
+
+- [x] 23. Workflows card on iOS (simulator, 24 Nov)
+  - _Requirements: 11.1_
+- [ ] 24. Run a saved workflow end to end from the iPhone
+  - _Requirements: 11.1, 11.2_

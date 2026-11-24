@@ -213,3 +213,10 @@ Built with decisions D1 to D6 as recommended. Open: tasks 2 (live recording), 8,
 | Contract | Shared fixtures (tasks 7, 13, 17, 18) | All clients render the same cards |
 | UI | jsdom checks; native contract checks | Sources placement, disclosure, Undo countdown, model can't send |
 | Live | Manual with test accounts (tasks 8, 14, 16, 21) | Real Google behaviour, attribution, cross-device approval |
+
+## Phase iOS (Requirement 10)
+
+- [x] 22. Google on iOS (shared code, system-browser sign-in, CoreLocation)
+  - _Requirements: 10.1, 10.2, 10.3_
+- [ ] 23. Real account check on iOS once the OAuth client and Maps key exist
+  - _Requirements: 10.1_

@@ -56,4 +56,4 @@ The backend calls no model itself. Model calls happen on clients through Firebas
 1. Classify it as local-only or cloud-allowed here, with its unavailable behaviour.
 2. For local-only: write the source check and a test that fails if the request could reach the network.
 3. For cloud: say what user data is sent and which user control enables it, in the feature doc and the in-app notice.
-4. Implement it on all three clients, or record the platform gap in this table.
+4. Implement it on all three clients, or record the platform gap in this table. iOS shares the macOS code: hybrid tasks use Apple Foundation Models on iOS 26+ exactly as on macOS, dictation uses `SFSpeechRecognizer` with on-device recognition, and screen awareness is not available on iOS (the tool refuses; no cloud fallback).

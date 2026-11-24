@@ -340,3 +340,11 @@ Before running, the gateway takes a fresh snapshot. If the URL changed, or the r
 - Read-operation replay is kept in memory for 10 minutes; reads are harmless to repeat after a restart. Interaction replay uses the `browser_actions` table.
 - Validation and availability outcomes (`url_blocked`, `invalid_arguments`, `unknown_ref`, `unavailable`, `session_busy`) are returned to the model as result statuses with HTTP 200. Ownership errors stay 404, and `operationId` reuse stays 409.
 - A navigation that lands on the proxy's block page reports `url_blocked` with the blocked hosts.
+
+## 16. iPhone and iPad
+
+Requirement 9.
+
+- The Orbit browser is the shared Swift store and card; in the simulator (24 Nov 2026) it opened example.com on the backend, read it and closed the session.
+- `iOS/ChromeActionsIOS.swift` replaces the Mac's AppleScript launcher. It checks `canOpenURL` for `googlechromes://` (declared in `LSApplicationQueriesSchemes`), opens a single URL, and refuses everything else. In the simulator, without Chrome, the assistant explained that Chrome isn't installed and offered the Orbit browser.
+- Workflow steps that wait for a device say "Waiting for this iPhone to open Chrome." through `Platform.deviceNoun`.

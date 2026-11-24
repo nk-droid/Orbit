@@ -231,3 +231,7 @@ Nothing new is stored or sent. Parallel reads are the same reads as before, with
   - The Google contract fixture wasn't extended, because Google responses didn't change shape.
   - The live check against real Notion and GitHub is still to run (task 12).
 - Feature doc: `docs/features/parallel-tools.md`.
+
+## 10. iPhone and iPad
+
+Requirement 8. `ios_findings()` in `check-tool-parity.py` checks the iOS project spec. Because the sources are the same, `check-tool-scheduler.swift` and the scheduler fixture cover iOS.

@@ -111,3 +111,36 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
 | Quality | Fixture comparison (task 6) | Whether local learning is good enough to ship |
 | Privacy | Screen boundary rules and canary (task 3) | Screen code can't use the runner or a fallback mode; summaries don't reach the Live session |
 | End to end | Manual (tasks 7, 14) | Real Nano, real Apple model, real cloud fallback, offline capture and sync |
+
+## Phase iOS: the iOS client (Requirement 9)
+
+- [x] 15. Platform shim and shared entry point
+  - `Design/Platform.swift`; shared views call it instead of `NSWorkspace`, `NSPasteboard` and `NSCursor`. `OrbitWorkspace` is the screen both apps show. macOS-only files sit behind `#if os(macOS)`.
+  - _Requirements: 9.1, 9.2_
+- [x] 16. iOS target and scripts
+  - `frontends/ios/project.yml` (Info.plist: microphone, speech, notifications, location and local-network text; `LSApplicationQueriesSchemes: googlechromes, googlechrome`; `UIBackgroundModes: audio`; ATS local networking), `.gitignore` entries, `scripts/run-ios.sh`, `scripts/apple-resources.sh`, `scripts/check-ios-compile.sh`.
+  - _Requirements: 9.10, 9.11_
+- [x] 17. App entry, audio and App Check
+  - `iOS/OrbitiOSApp.swift`, `iOS/OrbitAudioSession.swift` with interruption and route handling, App Check provider selection.
+  - _Requirements: 9.3, 9.4_
+- [x] 18. Local-only paths
+  - On-device dictation, `iOS/ScreenAwarenessIOS.swift` refusal (typed screen requests show the reason, fixed 24 Nov), Foundation Models hybrid tasks, device wording through `Platform.deviceNoun` (fixed 24 Nov).
+  - _Requirements: 9.5, 9.6, 9.8, 9.9_
+- [x] 19. Firebase registration and a real typed Live check
+  - Registered `com.orbit.ios`, added the plist and debug token (`configure-firebase.py ios`), and ran a typed conversation in the simulator (24 Nov).
+  - _Requirements: 9.3_
+- [x] 20. Regression
+  - The `ios` suite in `regression.py` (Catalyst compile, simulator build when Xcode is present).
+  - _Requirements: 9.11_
+- [ ] 21. Background conversation with the screen locked (D-iOS3)
+  - Keep a live session running in the background while it's active, stop it when the session ends, and show the state in the Dynamic Island or lock screen.
+  - _Requirements: 9.4_
+- [ ] 22. App Shortcut "Talk to Orbit" (D-iOS5)
+  - An `AppShortcutsProvider` that opens Orbit and starts a conversation.
+  - _Requirements: 9.7_
+- [ ] 23. Simulator smoke check
+  - `run-ios.sh --check`: boot, install, launch, and read the rendered account screen and stage, run by the `ios` suite.
+  - _Requirements: 9.11_
+- [ ] 24. Manual acceptance on a physical iPhone and an iPad
+  - Spoken input, audio routes and interruptions, Bluetooth, notification actions from a cold launch, App Attest, and the iPad stage in Split View.
+  - _Requirements: 9.3, 9.4_

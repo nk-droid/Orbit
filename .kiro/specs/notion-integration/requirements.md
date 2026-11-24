@@ -97,3 +97,8 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 8.3 THE tests SHALL include property tests for the tier policy, the URL validator, refresh rotation (never two in flight, never a rotated-away token, `invalid_grant` never retried) and the action state machine (at most one write, nothing on a stale page, `unknown` never re-run).
 8.4 IF this work extracts the shared action engine, THEN the existing workspace tests and the Google contract replay SHALL pass unchanged.
 8.5 `python3 scripts/check-tool-parity.py` SHALL pass with the new tool's three declarations and model-field allowlists.
+
+## Requirement 9: iPhone and iPad
+
+9.1 Notion SHALL work on iOS with the same tool declaration, review cards, voice approval rule and contract replay, since iOS compiles the macOS Swift.
+9.2 Connecting a workspace SHALL open in the system browser, never in a web view the app controls.

@@ -200,3 +200,12 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 | Clients | jsdom check, Android JVM test, Swift check (tasks 14, 16, 17) | Card fields, no approval path in the model tool, account isolation |
 | Regression | Existing `test:browser`, `ChromeRequestTest`, `check-browser.swift` | `open_chrome` is unchanged |
 | End to end | Manual runs (tasks 15, 19) | Real voice flow, cross-device approval, fallbacks |
+
+## Phase iOS (Requirement 9)
+
+- [x] 20. Orbit browser and Chrome hand-off on iOS
+  - `ChromeActionsIOS.swift`, Settings row, simulator check of the Orbit browser and the missing-Chrome refusal (24 Nov).
+  - _Requirements: 9.1, 9.2, 9.3_
+- [ ] 21. Chrome installed on a physical iPhone
+  - Open a URL in Chrome and confirm profile and Guest requests are refused.
+  - _Requirements: 9.2_

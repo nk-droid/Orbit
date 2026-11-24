@@ -80,3 +80,15 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 - Android and macOS animations and the stage UI have been built and unit-checked but not exercised on a phone or in a running window. The real-Chrome check disables transitions.
 - Covered cards on Android and macOS lose local view state (see design §13).
 - Task 11 stays open until manual acceptance, including TalkBack and VoiceOver on stacks.
+
+## Phase iOS (Requirement 7)
+
+- [x] 12. Shared stage on iPhone
+  - Remove the phone column layout; `layout` always uses `regularLayout`. Android-style toolbar date, dock microphone line and 28 pt account circle (24 Nov).
+  - _Requirements: 7.1, 7.3, 7.5_
+- [x] 13. Docked line and touch targets
+  - Reply-only docked line below 700 pt; 44 pt hit areas for plain icon buttons. Verified in the simulator (24 Nov).
+  - _Requirements: 7.2, 7.4_
+- [ ] 14. iPad and accessibility check
+  - Split View and Slide Over widths, Dynamic Type, VoiceOver order and Reduce Motion on iOS.
+  - _Requirements: 7.1, 7.4_

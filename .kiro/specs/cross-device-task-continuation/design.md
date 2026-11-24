@@ -494,3 +494,7 @@ Every task card on every client shows:
 - **D3. Approval expiry.** 24 h (recommended) or another value.
 - **D4. Platform order for the slice.** Backend → web → Android → macOS (recommended: web gives the fastest feedback, and web + Android is a two-device demo). Every platform gets the same workflow before any second workflow.
 - **D5. New dev dependencies.** `hypothesis` (backend) and `fast-check` (web) for property tests. Both are test-only.
+
+## 13. iPhone and iPad
+
+Requirement 9. Tasks, devices and reminders are shared Swift stores. iOS added the `ios` platform value to the backend `Literal`, the web type and the device tool config. On 24 Nov 2026 the simulator listed the account's devices, sent a note card to the Mac, synced and snoozed a reminder, and showed a reminder banner in the foreground after the user allowed notifications. The denied-permission hint comes from `Platform.notificationSettingsHint`: "System Settings" on the Mac and "Settings" on iOS.

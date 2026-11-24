@@ -110,3 +110,9 @@ Derived from `design.md` (design-first), assuming the recommended decisions D1â€
 9.10 Settings â†’ Memory SHALL label learned memories with "Learned", the source device and date, and offer a *Learned* filter.
 9.11 WHEN the user forgets a conversation, THE system SHALL also delete memories learned from it, except ones the user has since edited or pinned.
 9.12 THE backend SHALL not call any model for extraction. The extraction model SHALL run from the client through Firebase AI Logic with App Check, and the backend SHALL only check and store its results.
+
+## Requirement 10: Memory on iPhone and iPad
+
+10.1 THE iOS app SHALL provide the same memory settings, review cards and continue-on-this-device flow as the other clients, against the same backend and contract.
+10.2 Learning on iOS SHALL use Apple Foundation Models on iOS 26 or later when ready, and otherwise follow the per-device cloud setting, as on macOS.
+10.3 THE memory settings text SHALL name the device it runs on ("this iPhone", "this iPad", "this Mac").

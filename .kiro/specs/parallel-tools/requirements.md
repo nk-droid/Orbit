@@ -66,3 +66,8 @@ Derived from `design.md`. One instruction can read or change up to 10 items in a
 7.3 THE Notion and GitHub contract fixtures SHALL gain parallel-read and group-approval steps, recorded from the backend and replayed on every client. (Google's responses don't change shape, so its contract is unchanged.)
 7.4 THE backend tests SHALL cover 3.1–3.5 and SHALL include a Hypothesis property over random batches.
 7.5 `python3 scripts/check-tool-parity.py` and `python3 scripts/regression.py --all` SHALL pass.
+
+## Requirement 8: iPhone and iPad
+
+8.1 THE iOS app SHALL use the macOS `ToolScheduler.swift` and tool declarations unchanged.
+8.2 `check-tool-parity.py` SHALL fail if `frontends/ios/project.yml` stops including `../macos/Orbit` or excludes anything under it, so the iOS app can't drop a tool declaration.

@@ -224,3 +224,7 @@ Accessibility:
 - **D3. Images.** Never loaded, shown as a chip with alt text (recommended), or loaded on tap through a backend image proxy with size and type limits (more work, and it fetches remote content on the user's behalf).
 - **D4. Code highlighting.** Monospace with diff and JSON colouring only (recommended), or full syntax highlighting per language (a dependency per client, or a backend tokenizer).
 - **D5. Email.** Render HTML as a tree with quoted history collapsed (recommended), or keep plain text only, as today.
+
+## 11. iPhone and iPad
+
+Requirement 7. No iOS-specific renderer; the replies and cards in the simulator run (24 Nov 2026) rendered through it.

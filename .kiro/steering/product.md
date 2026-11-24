@@ -4,7 +4,7 @@ inclusion: always
 
 # Orbit product context
 
-Orbit is a personal voice and text assistant with three clients (web, Android, native macOS) and one shared FastAPI backend. One Firebase account works on every client.
+Orbit is a personal voice and text assistant with web, Android and native macOS clients, plus an iPhone/iPad client in progress on branch `ios-support` that shares the macOS Swift code (`docs/platforms/ios/README.md`), and one shared FastAPI backend. One Firebase account works on every client.
 
 ## What exists today (verified in code, November 2026)
 

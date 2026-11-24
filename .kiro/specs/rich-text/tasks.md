@@ -86,3 +86,8 @@ Ordering rule: every task depends only on earlier tasks. The backend comes first
   - Run `python3 scripts/regression.py --all` and `python3 scripts/check-tool-parity.py`.
   - With the real workspace, open a rich Notion page, a GitHub issue and, if Google is configured, an HTML email on each client. Compare them with the samples.
   - _Requirements: all_
+
+## Phase iOS (Requirement 7)
+
+- [x] 13. Rich text on iOS through the shared renderer and `Platform` link and copy calls
+  - _Requirements: 7.1, 7.2_

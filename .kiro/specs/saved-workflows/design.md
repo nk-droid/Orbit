@@ -432,3 +432,7 @@ D1 hybrid execution · D2 signed-out sites only · D3 approved attach-file step 
 - **D7.** Scheduling stays out of slice 1 (recommended).
 - **D8.** No site blocklist; user responsibility documented (recommended for the hackathon), or a default blocklist.
 - **D9.** Slice-1 adapters: browser, reminders, cards and device, with Google added when it's configured (recommended). Or browser only first.
+
+## 16. iPhone and iPad
+
+Requirement 11. The workflow store and cards are shared Swift. The Saved workflows card listed the account's workflow in the simulator (24 Nov 2026). The waiting text uses `Platform.deviceNoun`.
