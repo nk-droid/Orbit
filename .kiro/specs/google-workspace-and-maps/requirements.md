@@ -130,6 +130,12 @@ Derived from `design.md`. The existing Google Workspace gateway, OAuth, review f
 
 9.3 A pending email or Chat review SHALL be visible and actionable from any signed-in device of the account.
 
+## Requirement 10: iPhone and iPad
+
+10.1 Google Workspace and Maps SHALL work on iOS through the same backend gateway, review cards and contract replay.
+10.2 Google sign-in SHALL open in the system browser (`Platform.open`), never in a web view the app controls.
+10.3 Location for Maps SHALL come from CoreLocation with when-in-use permission and the usage text in the iOS Info.plist.
+
 ## Edge cases (required behaviour)
 
 | # | Scenario | Outcome | Criteria |

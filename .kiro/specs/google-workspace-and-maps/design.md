@@ -358,3 +358,7 @@ The instruction requires the model to ask when there is more than one candidate 
 - **D4. Model Armor.** Optional and off (recommended for the hackathon), or required for Workspace.
 - **D5. Contacts.** Gmail-history recipient resolution only (recommended), or also the People API (new scope).
 - **D6. Build order.** Maps → Gmail → Chat → native parity → Calendar (recommended).
+
+## 15. iPhone and iPad
+
+Requirement 10. The Google stores and cards are shared Swift. `LocationHelper` asks for when-in-use authorization on first use. The Google accounts card opened in the simulator (24 Nov 2026); a real connection is untested because this machine has no OAuth client or Maps key.

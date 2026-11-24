@@ -186,3 +186,7 @@ The attention flag comes from each store's trusted state:
 | D4 | Pinning cards (exempt from eviction, kept at the top) | Not in this slice. Attention cards are already protected | Add a pin control |
 | D5 | Keep the deck layout (views, order) across reloads or devices | No. Cards stay session-only, as today | Persist per device; sync via the backend |
 | D6 | May the model close or minimize cards that need attention? | Minimize yes, close no | Both allowed; neither allowed |
+
+## 11. iPhone and iPad
+
+Requirement 8. The controls are the shared Swift views, so iOS behaves like the Mac. The simulator run on 24 Nov 2026 showed the shelf's Maximize and Close buttons answering only on their 8 to 9 pt glyphs, because plain-style buttons hit-test drawn pixels only. Their frames now use `contentShape(Rectangle())` and measure 42 x 44 pt. Minimize, restore, close and Undo were exercised in the simulator.

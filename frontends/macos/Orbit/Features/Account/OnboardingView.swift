@@ -25,11 +25,12 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: 18) {
                 HStack { Text("\(store.progress.index + 1) / \(store.definition?.steps.count ?? 7)").font(OrbitTypography.mono(10)).foregroundStyle(.secondary); Spacer(); Button("Sign out", action: onSignOut); Button("Set up later", action: onLater) }.font(.caption).buttonStyle(.plain)
                 ProgressView(value: Double(store.progress.index + 1), total: Double(max(1, store.definition?.steps.count ?? 7)))
+                #if os(macOS)
                 if screen.privateMode { ScreenAwarenessView(screen: screen, stopCloud: voice.stop) }
-                else {
-                    SetupCardView(store: store, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, onVoice: onVoice, onLocate: onLocate)
-                    if !cards.visible.isEmpty { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }
-                }
+                else { setupContent }
+                #else
+                setupContent
+                #endif
                 if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }
                 HStack {
                     TextField("Or tell Orbit…", text: $input).textFieldStyle(.roundedBorder).onSubmit(onSend).disabled(screen.privateMode).accessibilityLabel("Reply to Orbit during onboarding")
@@ -37,5 +38,9 @@ struct OnboardingView: View {
                 }.controlSize(.large).padding(.top, 8)
             }
         }
+    }
+    @ViewBuilder private var setupContent: some View {
+                    SetupCardView(store: store, workspace: workspace, reminders: reminders, voice: voice, screen: screen, cards: cards, onVoice: onVoice, onLocate: onLocate)
+                    if !cards.visible.isEmpty { TaskCardsView(store: cards, reminders: reminders, workspace: workspace, stopVoice: voice.stop) }
     }
 }

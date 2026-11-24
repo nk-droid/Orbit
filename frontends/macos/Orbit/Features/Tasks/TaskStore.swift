@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import CryptoKit
 import Foundation
@@ -98,7 +97,7 @@ struct TaskReply { let status: Int; let json: [String: Any] }
         try Task.checkCancellation()
     }
     private func base() throws -> String {
-        guard let config = Bundle.main.url(forResource: "Service", withExtension: "json"), let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls["macos"] else { throw TaskModel.failure("The Orbit service address is missing.") }
+        guard let config = Bundle.main.url(forResource: "Service", withExtension: "json"), let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls[Platform.serviceKey] else { throw TaskModel.failure("The Orbit service address is missing.") }
         return base
     }
     private func send(_ method: String, _ path: String, _ body: [String: Any]?, token: String, credential: String?) async throws -> TaskReply {
@@ -261,12 +260,9 @@ struct TaskReply { let status: Int; let json: [String: Any] }
     func setStep(_ taskId: String, _ stepId: String, done: Bool) throws { try enqueue("set_step", taskId, ["stepId": stepId, "done": done]) }
     // ----- sign-out -----
     /// Mirrors reminders: unsent task changes are discarded on sign-out, so ask first.
-    func maySignOut() -> Bool {
+    func maySignOut() async -> Bool {
         guard !queue.commands.isEmpty else { return true }
-        let alert = NSAlert(); alert.messageText = "Sign out with pending task changes?"
-        alert.informativeText = "Local unsent task changes will be discarded. Tasks already saved to your account stay there."
-        alert.addButton(withTitle: "Keep working"); alert.addButton(withTitle: "Discard and sign out")
-        return alert.runModal() == .alertSecondButtonReturn
+        return await Platform.confirm(title: "Sign out with pending task changes?", message: "Local unsent task changes will be discarded. Tasks already saved to your account stay there.", keep: "Keep working", discard: "Discard and sign out")
     }
     /// Revoke this device on the server (best effort, before the sign-in is dropped), then delete the local copy.
     func signOut() async {

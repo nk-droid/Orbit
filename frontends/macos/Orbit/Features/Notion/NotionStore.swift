@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import Foundation
 import FirebaseAILogic
@@ -72,7 +71,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private func request(_ path: String, _ body: [String: Any]? = nil, retry: Bool = true) async throws -> [String: Any] {
         let stamp = generation; try current(stamp)
         guard let account, let config = Bundle.main.url(forResource: "Service", withExtension: "json"),
-              let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls["macos"], let url = URL(string: base + "/notion" + path) else { throw NotionModel.failure("The Orbit service address is missing.") }
+              let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls[Platform.serviceKey], let url = URL(string: base + "/notion" + path) else { throw NotionModel.failure("The Orbit service address is missing.") }
         let token = try await account.validIDToken(forceRefresh: !retry); try current(stamp)
         var request = URLRequest(url: url); request.timeoutInterval = 25; request.cachePolicy = .reloadIgnoringLocalCacheData
         request.httpMethod = body == nil ? "GET" : "POST"; request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

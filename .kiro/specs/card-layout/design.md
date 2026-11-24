@@ -249,3 +249,13 @@ The user asked for cards that pop out of the orb's center and travel to the very
 - XL3 uses the same four slots as L2 (right-upper, left-upper, right-lower, left-lower). Card width is 34% of the window, up to 560, limited by the space beside the orb and rounded to whole units, so both edge margins are exact. Height is 45% of the window on XL3 (up to 560) and 44% on L2 (up to 520). Four cards fit without overlapping, and the fifth is the first to cascade.
 - The deck has no soft limit. `softMax` is removed from `card-tool.json`, and `add` never closes a card. Older cards stay open behind newer ones until the user closes them (or asks Orbit to). The hard cap of 16 still refuses new generated notes, checklists and charts. This supersedes card-controls requirements 4.2 and 4.4 (the eviction part).
 - Checks on all three platforms assert that four cards don't overlap on 1920×1000, 1440×800, 1280×760, 1024×700 and 900×600, and that an add never removes a card.
+
+## 14. iPhone and iPad
+
+Requirement 7; the iOS client itself is in hybrid-inference.
+
+- The first iOS build had its own phone layout: a small orb with its label at the top and cards in a scrolling column. It looked different from Android, so it was removed on 24 Nov 2026. `OrbitWorkspace.layout` now always uses `regularLayout`, so iPhone, iPad and Mac share the stage, toolbar and dock with the layout engine replayed from `shared/fixtures/card-layout.json`.
+- Docked line: Android shows only the reply beside a docked orb. On a 402 pt iPhone the Mac's label plus reply left about 66 pt for the reply and wrapped "STANDBY", so narrow stages now match Android and wide ones keep the label with `fixedSize()`.
+- Toolbar and dock follow Android's narrow rules (date above 360 pt, microphone state under the field below 700 pt). Narrow Mac windows follow them too.
+- The account initial draws a 28 pt circle inside a 44 pt tap area. The Google button, microphone button and send button keep 44 pt frames with `contentShape(Rectangle())`.
+- Glass uses `glassEffect` on iOS 26 with a material fallback on iOS 17 to 25.

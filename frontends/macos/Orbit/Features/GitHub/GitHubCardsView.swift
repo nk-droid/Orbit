@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import SwiftUI
 
@@ -15,7 +14,7 @@ private struct OpenInGitHubButton: View {
     var title: String? = nil
     var body: some View {
         if let safe = githubModel?.safeGitHubURL(url) {
-            Button((title ?? L("openInGithub")) + " ↗") { stopVoice(); NSWorkspace.shared.open(safe) }.orbitQuiet().controlSize(.small)
+            Button((title ?? L("openInGithub")) + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
         }
     }
 }
@@ -50,7 +49,7 @@ struct GitHubAccountsCardView: View {
             }.orbitInset()
             OpenInGitHubButton(url: store.status["installUrl"], stopVoice: stopVoice, title: L("installMore"))
             if let url = store.authorizationURL {
-                Button(L("continue")) { stopVoice(); NSWorkspace.shared.open(url) }.orbitPrimary()
+                Button(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text(L("continueHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }

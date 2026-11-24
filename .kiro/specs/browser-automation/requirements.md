@@ -125,6 +125,12 @@ Derived from `design.md`. Slice 1 is a backend-hosted, isolated Playwright MCP b
 
 8.4 Each client's tests SHALL replay `shared/fixtures/browser-automation-contract.json` and produce the same parsed state.
 
+## Requirement 9: iPhone and iPad
+
+9.1 THE Orbit browser (`browse_web`) SHALL work on iOS with the same card, approvals and contract replay, since it runs on the backend.
+9.2 `open_chrome` on iOS SHALL open a URL in Chrome through `googlechromes://` when Chrome is installed, and SHALL refuse profile, Guest and window requests, and any request when Chrome is missing, with a clear message, as Android does.
+9.3 THE iOS Settings SHALL say that Chrome profiles aren't available on the device.
+
 ## Edge cases (required behaviour)
 
 | # | Scenario | Outcome | Criteria |

@@ -1,6 +1,5 @@
-@preconcurrency import ScreenCaptureKit
-import AppKit
 import Combine
+import Foundation
 import FirebaseAILogic
 
 struct ScreenTool: Decodable {
@@ -12,6 +11,11 @@ struct ScreenTool: Decodable {
     var declaration: FunctionDeclaration { FunctionDeclaration(name: name, description: description, parameters: ["action": .enumeration(values: ["snapshot", "stream", "status", "stop"]), "question": .string()], optionalParameters: ["question"]) }
 }
 
+/// The macOS implementation (ScreenCaptureKit picker, Vision and Apple's model). iOS has its own refusing ScreenAwareness of
+/// the same name in iOS/ScreenAwarenessIOS.swift.
+#if os(macOS)
+@preconcurrency import ScreenCaptureKit
+import AppKit
 @MainActor private final class ScreenPickerObserver: NSObject, SCContentSharingPickerObserver {
     private weak var screen: ScreenAwareness?
     private let epoch: Int
@@ -155,3 +159,4 @@ struct ScreenTool: Decodable {
     func sourceLost() { finish(); filter = nil; sourceReady = false; closePicker(); removeStopControl() }
     func stop() { sourceLost(); approval.reset(); approved = false; ready = false }
 }
+#endif

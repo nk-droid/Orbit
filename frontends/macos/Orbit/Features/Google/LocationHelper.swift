@@ -11,7 +11,7 @@ import Foundation
     func coarse() async -> Result {
         if let recent, Date().timeIntervalSince(recent.at) < 300 { return .ok(lat: recent.lat, lng: recent.lng) }
         guard waiting == nil else { return .unavailable("A location request is already running. Ask the user for a city or area.") }
-        guard CLLocationManager.locationServicesEnabled() else { return .unavailable("Location Services are off on this Mac. Ask the user for a city or area.") }
+        guard CLLocationManager.locationServicesEnabled() else { return .unavailable("Location Services are off on this \(Platform.deviceNoun). Ask the user for a city or area.") }
         switch manager.authorizationStatus {
         case .denied, .restricted: return .unavailable("Location access is off. Ask the user for a city or area instead.")
         default: break
@@ -32,7 +32,7 @@ import Foundation
         Task { @MainActor in
             switch self.manager.authorizationStatus {
             case .denied, .restricted: self.finish(.unavailable("Location access is off. Ask the user for a city or area instead."))
-            case .authorizedAlways: if self.waiting != nil { self.manager.requestLocation() }
+            case .authorizedAlways, .authorizedWhenInUse: if self.waiting != nil { self.manager.requestLocation() }
             default: break
             }
         }

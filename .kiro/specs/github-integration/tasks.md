@@ -167,3 +167,10 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
 | Contract | `github-contract.json` (tasks 10, 12, 15, 16) | All clients render identical cards |
 | Setup | Updated setup fixtures and tests (task 13) | GitHub is offered only when configured; consent can't be completed by a tool |
 | End to end | Manual with a test account (tasks 14, 18) | Real OAuth, installation, reads, reviews, merges, guard, cross-device approval |
+
+## Phase iOS (Requirement 9)
+
+- [x] 19. GitHub card on iOS (simulator, 24 Nov)
+  - _Requirements: 9.1_
+- [ ] 20. Review and approve a GitHub change from the iPhone
+  - _Requirements: 9.1, 9.2_

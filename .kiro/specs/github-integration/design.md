@@ -388,3 +388,7 @@ Built on web, Android and macOS against the fake GitHub (`backend/tests/github_f
 - **Setup (task 13).** `configure_orbit` doesn't offer GitHub yet, as for Notion. The account menu entry works on all three clients.
 - **Installations.** Listed when the accounts card is opened (`/status?installations=true`); polling keeps the last list.
 - **Card wording.** All labels live in `github-intents.json` (`labels`), read by all three clients.
+
+## 15. iPhone and iPad
+
+Requirement 9. No iOS-specific code. The GitHub accounts card opened in the simulator (24 Nov 2026).

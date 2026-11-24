@@ -44,7 +44,7 @@ CurrentDevice = Annotated[Device, Depends(current_device)]
 class Registration(BaseModel):
     model_config = ConfigDict(extra="forbid")
     installationId: UUID
-    platform: Literal["web", "android", "macos"]
+    platform: Literal["web", "android", "macos", "ios"]
     displayName: str = Field(min_length=1, max_length=store.LIMITS["displayName"])
     appVersion: str | None = Field(default=None, max_length=40)
     @field_validator("displayName")

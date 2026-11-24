@@ -35,6 +35,7 @@ import Foundation
                     cache[text] = wav
                 }
                 try Task.checkCancellation()
+                Platform.prepareSpokenAudio()
                 let player = try AVAudioPlayer(data: wav)
                 self.player = player
                 let playing = player.play()

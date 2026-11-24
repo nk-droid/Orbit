@@ -458,3 +458,7 @@ Replaces the typed-title confirmation for `high` (§7.1) and Requirement 5.2, an
 - **Act.** A yes calls the existing approve route with `{digest, via: "voice" | "typed"}`; a no cancels. The card's Approve sends `via: "card"`. The backend records `approvedVia`, no longer accepts `typedConfirmation`, and still checks the digest, the connection revision, the schema hash and each page's last-edited time, and runs the action once.
 - **Scope.** Only the one review the assistant just asked about, only once, only while it's pending and unexpired. A review decided elsewhere (card, another device) clears it.
 - **Risk accepted.** A nearby voice saying "yes" right after the question would count. The card stays available; the docs say to use it in noisy places. GitHub keeps the typed `owner/name`.
+
+## 16. iPhone and iPad
+
+Requirement 9. No iOS-specific code. The Notion workspaces card opened in the simulator with the account's connected workspace (24 Nov 2026).

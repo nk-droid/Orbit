@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 struct SetupCardView: View {
@@ -26,7 +25,7 @@ struct SetupCardView: View {
                     Button("Use voice", action: onVoice)
                 }
                 if step.id == "screen" {
-                    Text("Images and answers stay on this Mac. Opening setup does not approve capture.").foregroundStyle(.secondary)
+                    Text("Images and answers stay on this \(Platform.deviceNoun). Opening setup does not approve capture.").foregroundStyle(.secondary)
                     Button("Open screen setup") { store.choose("prepare"); _ = screen.tool(["action": "snapshot"]) }
                 }
                 if step.id == "location" {
@@ -56,11 +55,11 @@ struct SetupCardView: View {
                 Toggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { store.progress.services.contains(id) }, set: { selected in
                     let services = selected ? store.progress.services + [id] : store.progress.services.filter { $0 != id }
                     store.tool(["action": "services", "step": "google", "services": services])
-                })).toggleStyle(.checkbox)
+                })).platformCheckbox()
             }
             Text(workspace.status["configured"] == nil ? "Google availability is not known yet. Keep the shared backend running, refresh, or skip for now." : workspace.configured ? "\(workspace.connections.count) Google account(s) connected. You can add more." : "Google is not configured yet. You can skip this step.").foregroundStyle(.secondary)
             Button("Connect Google account") { store.choose("prepare"); workspace.connect(store.progress.services) }.disabled(!workspace.configured || workspace.busy || store.progress.services.isEmpty)
-            if let url = workspace.authorizationURL, Set(workspace.authorizationServices) == Set(store.progress.services) { Button("Continue with Google ↗") { voice.stop(); NSWorkspace.shared.open(url) } }
+            if let url = workspace.authorizationURL, Set(workspace.authorizationServices) == Set(store.progress.services) { Button("Continue with Google ↗") { voice.stop(); Platform.open(url) } }
             Button("Refresh Google status") { Task { await workspace.refresh(reportErrors: true) } }.disabled(workspace.busy)
             if !workspace.error.isEmpty { Text(workspace.error).foregroundStyle(.orange).font(.caption) }
         }

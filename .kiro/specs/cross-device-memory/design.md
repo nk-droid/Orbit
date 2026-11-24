@@ -402,3 +402,7 @@ Mac and Android keep the handle in memory only. Web keeps it in memory for the t
 | D7 | Build order | Backend → web → Android → macOS / session memory first on all, then long-term | **Session memory first on all clients, then explicit long-term memory, then automatic learning** |
 | D8 | Where automatic learning runs | Client, cloud text model via Firebase AI Logic / backend with a Gemini key / on-device only | **Client via Firebase AI Logic** (no new secrets, same model on every device). On-device can be added later where available |
 | D9 | Automatic learning defaults | On whenever memory is on / separate opt-in; blocked categories as listed in §6.6 or stricter | **On whenever memory is on**, with its own switch and the §6.6 blocked list. Memory itself stays off until the user turns it on (D2) |
+
+## 14. iPhone and iPad
+
+Requirement 10. Memory is the shared Swift store and views, so iOS needs no separate code. The settings caption said "on this Mac" on iOS; it now uses `Platform.deviceNoun`. In the simulator (24 Nov 2026) turning memory on, the "Remember this?" Save card and a learned-fact card with Undo and Review all worked.

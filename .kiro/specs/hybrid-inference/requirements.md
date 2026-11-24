@@ -104,6 +104,20 @@ Derived from `design.md`. Orbit runs short, one-shot text tasks on the device's 
 
 8.3 WHERE a platform has no local model for a task, THE client SHALL route it to the cloud or refuse it according to Requirement 1, and the feature doc SHALL record the gap.
 
+## Requirement 9: The iOS client (iPhone and iPad)
+
+9.1 THE iOS app (iOS 17 or later) SHALL compile the shared Swift sources in `frontends/macos/Orbit/` with no copies. macOS-only code SHALL sit behind `#if os(macOS)`, iOS-only code in `frontends/macos/Orbit/iOS/` behind `#if os(iOS)`, and platform differences SHALL go through `Design/Platform.swift`, not through branches inside shared stores.
+9.2 THE macOS build (`swift build`, `run-macos.sh`) and every existing Swift check SHALL keep working unchanged.
+9.3 Live voice and typed input on iOS SHALL use the same Firebase AI Logic Live path (`.googleAI()`, limited-use App Check tokens) through its own Firebase app (`com.orbit.ios`), with App Attest on devices and the debug provider on the simulator and debug builds.
+9.4 Voice SHALL use `AVAudioSession` with `.playAndRecord`, the `.voiceChat` mode, Bluetooth and speaker routes, and SHALL recover from interruptions (calls, Siri) and route changes.
+9.5 Name and email dictation SHALL use `SFSpeechRecognizer` with `requiresOnDeviceRecognition`, or be unavailable. Passwords SHALL always be typed.
+9.6 Screen awareness SHALL refuse on iOS with a clear message, for tool calls, menu actions and typed screen requests alike, and SHALL never fall back to the cloud.
+9.7 "Hey Orbit" SHALL not exist on iOS. An App Shortcut "Talk to Orbit" MAY start a conversation (D-iOS5).
+9.8 Hybrid tasks and offline reminder capture SHALL use Apple Foundation Models on iOS 26 or later exactly as on macOS, with the same per-device cloud setting and the same "On device" / "In the cloud" labels.
+9.9 User-facing text SHALL name the device it runs on ("this iPhone", "this iPad", "this Mac") through `Platform.deviceNoun`; text built outside the main actor SHALL say "this device".
+9.10 App Transport Security SHALL allow only local networking (`NSAllowsLocalNetworking`) for development, never arbitrary HTTP.
+9.11 `scripts/run-ios.sh --build-only` SHALL generate the project and build for the iOS Simulator, `run-ios.sh` SHALL install and launch on a booted simulator, and `--device` SHALL install on a connected iPhone. `scripts/regression.py` SHALL have an `ios` suite that always runs the Catalyst compile check (`scripts/check-ios-compile.sh`) and builds for the simulator when Xcode and XcodeGen are installed, and otherwise says why it skipped.
+
 ## Edge cases (required behaviour)
 
 | # | Scenario | Outcome | Criteria |

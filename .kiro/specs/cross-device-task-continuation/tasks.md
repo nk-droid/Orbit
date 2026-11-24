@@ -266,3 +266,14 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 | Android and macOS outbox | Seeded random interleavings (tasks 20, 23) | Same properties without new dependencies |
 | UI | jsdom check (task 16); manual on native (task 25) | Indicators, labels, approval binding to the rendered digest |
 | End to end | Manual two-device runs (tasks 17, 25) | The real network, real devices, timezones, and restart recovery |
+
+## Phase iOS (Requirement 9)
+
+- [x] 26. `ios` platform value in the backend, web types and device tool config
+  - _Requirements: 9.1, 9.2_
+- [x] 27. Reminder alerts on iOS
+  - Permission from Settings, foreground banner, platform-specific denied hint. Verified in the simulator (24 Nov).
+  - _Requirements: 9.3_
+- [ ] 28. Two-device task run with an iPhone
+  - Start a reminder plan on the Mac or web and approve it on the iPhone, and the reverse.
+  - _Requirements: 9.4_

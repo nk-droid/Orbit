@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 struct BrowserSessionCardView: View {
@@ -23,8 +22,8 @@ struct BrowserSessionCardView: View {
         if let url = session["url"] as? String, !url.isEmpty {
             Text(((session["title"] as? String).flatMap { $0.isEmpty ? nil : $0 + " — " } ?? "") + url).font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
         }
-        if let shot = session["screenshot"] as? String, let range = shot.range(of: "base64,"), let data = Data(base64Encoded: String(shot[range.upperBound...])), let image = NSImage(data: data) {
-            Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 300).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.3), lineWidth: 1))
+        if let shot = session["screenshot"] as? String, let range = shot.range(of: "base64,"), let data = Data(base64Encoded: String(shot[range.upperBound...])), let image = Platform.image(fromPNG: data) {
+            image.resizable().scaledToFit().frame(maxHeight: 300).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.3), lineWidth: 1))
                 .accessibilityLabel("Latest view of \(session["url"] as? String ?? "the Orbit browser")")
         }
         Text(store.state["notice"] as? String ?? store.model?.notice ?? "").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))

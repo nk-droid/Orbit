@@ -80,7 +80,7 @@ struct WorkflowRunCardView: View {
     @ViewBuilder private func waitingView(_ waiting: [String: Any]) -> some View {
         let status = waiting["status"] as? String, reason = waiting["reason"] as? String
         if status == "waiting_assistant" { Text("Orbit is working on: \(waiting["instruction"] as? String ?? "")").font(OrbitTypography.body(12)) }
-        else if status == "waiting_device" { Text("Waiting for this Mac to open Chrome.").font(OrbitTypography.body(12)) }
+        else if status == "waiting_device" { Text("Waiting for this \(Platform.deviceNoun) to open Chrome.").font(OrbitTypography.body(12)) }
         else if status == "waiting_approval" {
             if let review = store.reviews[runId] {
                 VStack(alignment: .leading, spacing: 6) {

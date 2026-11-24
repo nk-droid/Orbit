@@ -55,3 +55,8 @@ Derived from `design.md`. Cards on web, Android and macOS render markdown, Notio
 6.3 THE Notion, GitHub and Google contract fixtures SHALL carry `doc` fields, and every client's replay SHALL assert that the cards render them.
 6.4 Visual samples SHALL exist for web (headless Chrome) and macOS (`--check-stage`): a Notion page, a GitHub issue, an HTML email with quoted text, and a diff.
 6.5 `python3 scripts/regression.py --all` and `python3 scripts/check-tool-parity.py` SHALL pass.
+
+## Requirement 7: iPhone and iPad
+
+7.1 THE iOS app SHALL render rich text with the macOS renderer and pass the same fixtures (`check-rich-text.swift` covers both because the code is shared).
+7.2 Links SHALL open through `Platform.open` (the system handler) and copy through `Platform.copy`.

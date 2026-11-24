@@ -100,3 +100,8 @@ Ordering rule: every task depends only on earlier tasks. Shared config and the b
 
     Record the timings in `docs/features/parallel-tools.md`.
   - _Requirements: all_
+
+## Phase iOS (Requirement 8)
+
+- [x] 13. iOS tool parity check (`ios_findings`)
+  - _Requirements: 8.1, 8.2_

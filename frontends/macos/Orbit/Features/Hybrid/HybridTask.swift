@@ -12,7 +12,7 @@ import SwiftUI
 
     /// True only when Apple's model is ready now (macOS 26 with Apple Intelligence on).
     static func localReady() -> Bool {
-        if #available(macOS 26.0, *) { if case .available = SystemLanguageModel.default.availability { return true } }
+        if #available(macOS 26.0, iOS 26.0, *) { if case .available = SystemLanguageModel.default.availability { return true } }
         return false
     }
 
@@ -27,7 +27,7 @@ import SwiftUI
         let cloudAllowed = fallback && cloud != nil
         let text = instruction ?? task["instruction"] as? String ?? ""
         let tokens = task["maxOutputTokens"] as? Int ?? 256
-        switch model.route(name, platform: "macos", localReady: localReady(), chars: prompt.count, fallback: fallback) {
+        switch model.route(name, platform: Platform.name, localReady: localReady(), chars: prompt.count, fallback: fallback) {
         case "local":
             do {
                 let answer = try await local(name, model.localInstruction(name, instruction: text), prompt: prompt, tokens: tokens, choices: choices)
@@ -45,13 +45,13 @@ import SwiftUI
         case "cloud":
             return try await inCloud(model, name, prompt: prompt, instruction: text, cloud: cloud ?? "", tokens: tokens, schema: schema, validate: validate)
         default:
-            if !((task["platforms"] as? [String] ?? []).contains("macos")) { throw HybridTaskModel.failure("This isn’t available on this Mac.", code: HybridTaskModel.Code.unsupported.rawValue) }
-            throw HybridTaskModel.failure(configured == nil ? "This needs Apple’s on-device model, and it isn’t ready on this Mac." : "This Mac can’t run it on the device, and using the cloud is turned off in Settings.", code: HybridTaskModel.Code.localUnavailable.rawValue)
+            if !((task["platforms"] as? [String] ?? []).contains(Platform.name)) { throw HybridTaskModel.failure("This isn’t available on this \(Platform.deviceNoun).", code: HybridTaskModel.Code.unsupported.rawValue) }
+            throw HybridTaskModel.failure(configured == nil ? "This needs Apple’s on-device model, and it isn’t ready on this \(Platform.deviceNoun)." : "This \(Platform.deviceNoun) can’t run it on the device, and using the cloud is turned off in Settings.", code: HybridTaskModel.Code.localUnavailable.rawValue)
         }
     }
 
     private static func local(_ name: String, _ instruction: String, prompt: String, tokens: Int, choices: [String: [String]]) async throws -> String {
-        guard #available(macOS 26.0, *) else { throw HybridTaskModel.failure("Apple’s on-device model needs macOS 26.", code: HybridTaskModel.Code.failed.rawValue) }
+        guard #available(macOS 26.0, iOS 26.0, *) else { throw HybridTaskModel.failure("Apple’s on-device model needs macOS 26 or iOS 26.", code: HybridTaskModel.Code.failed.rawValue) }
         // JSON tasks use guided generation, so Apple's model can only produce the expected shape.
         switch name {
         case "memory_learning": return try await HybridLocalSchema.respond(instruction: instruction, prompt: prompt, schema: HybridLocalSchema.memoryLearning(kinds: choices["kinds"] ?? [], categories: choices["categories"] ?? []), tokens: tokens)

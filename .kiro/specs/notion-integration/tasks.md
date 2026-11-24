@@ -113,3 +113,10 @@ Ordering rule: every task depends only on earlier tasks. The backend comes first
 
     Record the results in the integration doc. Don't claim anything that wasn't run.
   - _Requirements: all_
+
+## Phase iOS (Requirement 9)
+
+- [x] 13. Notion card on iOS (simulator, 24 Nov)
+  - _Requirements: 9.1_
+- [ ] 14. Review and approve a Notion change from the iPhone, including the spoken yes
+  - _Requirements: 9.1, 9.2_

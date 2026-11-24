@@ -11,6 +11,7 @@ inclusion: always
 | Backend `backend/` | Python, FastAPI, Uvicorn, SQLite, `mcp` client, `google-auth`, `cryptography` (Fernet) | Python >=3.11 (local venv is 3.14), managed with `uv` |
 | Web `frontends/web/` | React 19, TypeScript 5.9 (strict), Vite 7, `firebase` JS SDK ^13.3, Recharts 3.10, Temporal polyfill | Node ^20.19 or >=22.12 |
 | Android `frontends/android/` | Kotlin, Jetpack Compose (BOM 2025.08.01), Firebase BoM 35.2.0 (`firebase-ai`, `firebase-auth`, App Check), Vosk, LiteRT-LM, Vico charts | compileSdk/targetSdk 36, minSdk 26, JVM 17, arm64-v8a only by default |
+| iOS `frontends/ios/` | The macOS Swift sources (shared), XcodeGen project, UIKit via SwiftUI, AVAudioSession | iOS 17 minimum; Foundation Models need iOS 26; needs Xcode (not installed here); `scripts/check-ios-compile.sh` compiles the iOS code for Mac Catalyst with the Command Line Tools |
 | macOS `frontends/macos/` | Swift 6 tools, SwiftUI, Swift Package Manager, `firebase-ios-sdk` 13.2.0 (FirebaseAILogic, FirebaseAppCheck), ScreenCaptureKit, Vision, FoundationModels | macOS 14 minimum; screen analysis needs macOS 26 |
 
 Firebase project: `my-first-firebase-projec-901d0` (`shared/config/apps.json`, `.firebaserc`).
@@ -44,6 +45,8 @@ cd backend && .venv/bin/python -m pytest -q          # 204 tests (+2 real Playwr
 cd frontends/web && npm run build && npm run test:<name>   # google, notion, github, device-commands, memory, tasks, tasks-properties, card-layout, card-controls, workflows, browser-session, setup, onboarding, account-journey, reminders, assistant, cards, workspace, audio, time, browser, screen, charts, nano, auth
 cd frontends/android && ./gradlew testDebugUnitTest assembleDebug   # 55 JVM tests
 cd frontends/macos && swift build --configuration debug
+./scripts/check-ios-compile.sh                      # iOS code compiled for UIKit (Mac Catalyst proxy), Command Line Tools only
+./scripts/run-ios.sh [--build-only|--device]        # needs Xcode + XcodeGen + frontends/ios/Support/GoogleService-Info.plist
 # Swift logic checks: swiftc -parse-as-library <Feature>.swift scripts/check-<name>.swift (see docs/*.md)
 ```
 
@@ -61,6 +64,6 @@ There is no CI, no XCTest target and no Android instrumented tests. `python3 scr
 ## Engineering rules
 
 - Long-running commands (dev servers, `run-*.sh` without `--build-only`) are run by the user in their own terminal.
-- Never commit or print files ignored for secrets: `.firebase/`, `frontends/web/.env.local`, `frontends/web/src/lib/firebase-config.json`, `frontends/android/app/google-services.json`, `frontends/android/firebase-debug.properties`, `frontends/macos/Support/GoogleService-Info.plist`, `frontends/macos/Support/FirebaseDebug.plist`, `backend/.env`, `backend/.secrets/`.
+- Never commit or print files ignored for secrets: `.firebase/`, `frontends/web/.env.local`, `frontends/web/src/lib/firebase-config.json`, `frontends/android/app/google-services.json`, `frontends/ios/Support/GoogleService-Info.plist`, `frontends/ios/Support/FirebaseDebug.plist`, `frontends/android/firebase-debug.properties`, `frontends/macos/Support/GoogleService-Info.plist`, `frontends/macos/Support/FirebaseDebug.plist`, `backend/.env`, `backend/.secrets/`.
 - Backend routes that touch user data depend on `current_account` (verified Firebase ID token with verified email) and filter by `uid`.
 - Mutating operations from clients carry an `operationId` for idempotent retries.

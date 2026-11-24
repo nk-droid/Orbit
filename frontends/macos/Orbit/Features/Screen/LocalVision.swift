@@ -1,3 +1,4 @@
+#if os(macOS)
 import Foundation
 import FoundationModels
 import ImageIO
@@ -36,7 +37,7 @@ private actor ScreenOCR {
     private var work: Task<String, Error>?
 
     func check() async throws {
-        guard #available(macOS 26.0, *) else { throw ScreenPolicy.failure("Apple’s local model requires macOS 26 or later and Apple Intelligence. No cloud fallback is used.") }
+        guard #available(macOS 26.0, iOS 26.0, *) else { throw ScreenPolicy.failure("Apple’s local model requires macOS 26 or later and Apple Intelligence. No cloud fallback is used.") }
         switch SystemLanguageModel.default.availability {
         case .available: return
         case .unavailable(let reason):
@@ -54,7 +55,7 @@ private actor ScreenOCR {
         guard !jpeg.isEmpty, jpeg.count <= 2_097_152, !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, question.count <= 1000 else { throw ScreenPolicy.failure("The local screen frame or question is too large.") }
         guard work == nil else { throw ScreenPolicy.failure("The local model is analyzing another frame.") }
         try await check()
-        guard #available(macOS 26.0, *) else { throw ScreenPolicy.failure("Update macOS to use Apple’s on-device model.") }
+        guard #available(macOS 26.0, iOS 26.0, *) else { throw ScreenPolicy.failure("Update macOS to use Apple’s on-device model.") }
         let current = generation
         let task = Task<String, Error> {
             let text = try await ocr.read(jpeg)
@@ -77,3 +78,4 @@ private actor ScreenOCR {
 
     func cancel() { generation += 1; work?.cancel(); work = nil }
 }
+#endif

@@ -165,3 +165,9 @@ Built with the recommended decisions D1–D9. Open: the manual checkpoints 9, 16
   - Add the new web checks, Swift check and live check to `scripts/regression.py`.
 - [ ] 25. Manual acceptance on all three platforms
   - Consent prompt, both switches off and on, learning from a real conversation, offline turns, take-over between two devices, expiry after the keep window (with a shortened window in a test build), and delete all.
+
+## Phase iOS (Requirement 10)
+
+- [x] 26. Memory on iOS
+  - Device-named settings text; settings, save card and learning verified in the simulator (24 Nov).
+  - _Requirements: 10.1, 10.2, 10.3_

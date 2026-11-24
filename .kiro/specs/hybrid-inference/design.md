@@ -178,3 +178,59 @@ This changes a rule in `.kiro/steering/hybrid-inference.md` ("No local model ans
 - **D5. Long learning jobs.** Send to the cloud (recommended for slice 1), or chunk locally and merge.
 - **D6. Local learning quality bar.** Ship local learning only if it keeps at least the agreed share of the cloud's accepted facts on the fixture set, or ship and monitor.
 - **D7. Offline capture confirmation.** A draft card with Save (recommended), or save directly with Undo.
+
+## 13. The iOS client (iPhone and iPad)
+
+Requirement 9. Built on branch `ios-support`; guide: `docs/platforms/ios/README.md`. iOS-only behaviour for single features is in each feature's spec (card-layout, card-controls, cross-device-memory, cross-device-task-continuation, browser-automation, google-workspace-and-maps, notion-integration, github-integration, saved-workflows, rich-text, parallel-tools).
+
+### One Swift codebase (D-iOS1)
+
+The macOS client is SwiftUI. Of its 72 Swift files, 50 used no Mac-only API: the models and stores (reminders, tasks, memory, Notion, GitHub, Google, workflows, browser session, cards, card layout, card deck, approval groups, tool scheduler, rich text) and the Live session, Firebase AI Logic, App Check, REST sign-in and keychain code. The other 22 used AppKit mostly to open a URL, copy to the pasteboard, or for window and menu chrome. So iOS compiles the same sources:
+
+```
+frontends/macos/Orbit/            shared Swift (path unchanged, so every script and check keeps working)
+  Design/Platform.swift           openURL, copy, device noun, haptics, confirmations, header control size
+  App/OrbitWorkspace.swift        the assistant screen both apps show
+  iOS/                            #if os(iOS): OrbitiOSApp, OrbitAudioSession, ChromeActionsIOS, ScreenAwarenessIOS
+frontends/ios/project.yml         XcodeGen spec: the app target uses ../macos/Orbit (nothing under it excluded)
+frontends/ios/Support/            GoogleService-Info.plist and FirebaseDebug.plist (both gitignored)
+scripts/run-ios.sh [--build-only] [--device]
+scripts/apple-resources.sh        copy_apple_resources: shared/config and design assets for both Apple bundles
+scripts/check-ios-compile.sh      Catalyst proxy compile (arm64-apple-ios17.0-macabi), needs only the Command Line Tools
+```
+
+- Excluded from iOS by `#if os(macOS)`: the window, menu commands and Settings scene in `OrbitApp.swift`, `ChromeActions.swift` (AppleScript and process launch), screen capture and `LocalVision.swift`. iOS replaces Chrome and screen with the files in `iOS/`.
+- Tool declarations, model-field allowlists and contract replays are the same Swift on both platforms, so `check-tool-parity.py` and the Swift checks cover iOS.
+- Rejected: a separate iOS codebase (doubles parity work), Mac Catalyst as the product (the Mac app is already native), React Native or Flutter (a fifth stack; none of the Live, Foundation Models or Vision code carries over).
+
+### Model calls on iOS
+
+| Request | On iOS |
+| --- | --- |
+| Live voice and typed input | Same as macOS. `AVAudioSession` `.playAndRecord` / `.voiceChat` with Bluetooth and speaker (`OrbitAudioSession.swift`) |
+| Fixed account prompts | Cloud TTS with the system-voice fallback |
+| Name and email dictation | `SFSpeechRecognizer`, `requiresOnDeviceRecognition = true`; unavailable without on-device support |
+| "Hey Orbit" | Not available: iOS has no always-listening microphone for apps. Replacement is D-iOS5 |
+| Screen awareness | Refused (D-iOS4). iOS captures other apps only through a ReplayKit broadcast extension, a separate memory-capped process. The tool, the menu and typed screen requests show "Screen awareness isn't available on iPhone or iPad yet." No cloud fallback |
+| Hybrid tasks, memory learning, offline reminder capture | Apple Foundation Models on iOS 26+ with Apple Intelligence; otherwise the per-device cloud setting decides |
+| App Check | App Attest on devices; debug provider on the simulator and debug builds (`FirebaseDebug.plist`, written by `scripts/configure-firebase.py ios`) |
+
+### Backend and Firebase
+
+- The simulator reaches `http://127.0.0.1:8000`. A phone needs the Mac's LAN address (`ORBIT_IOS_BACKEND`); `shared/config/service.json` has an `ios` entry. ATS allows local networking only.
+- Firebase app `1:270482381937:ios:4fb4ae85113d8c19788fd0` (`com.orbit.ios`, listed in `shared/config/apps.json`), separate from the Mac's `com.orbit.macos`. `python3 scripts/configure-firebase.py ios` registers a debug App Check token without displaying it and keeps an existing `GoogleService-Info.plist`.
+- Device signing for a real iPhone needs an Apple developer team (`ORBIT_IOS_TEAM`).
+
+### Decisions
+
+- **D-iOS1 Code sharing:** one Swift codebase with a generated Xcode target. Accepted.
+- **D-iOS2 Minimum iOS:** iOS 17; Foundation Models features need iOS 26 and say so. Accepted.
+- **D-iOS3 Background conversation:** `UIBackgroundModes: audio` is declared, but voice still stops when the app goes to the background (`scenePhase == .background`). Continuing a live conversation with the screen locked, like Android's foreground service, is not built.
+- **D-iOS4 Screen awareness:** refused in the first release. A broadcast extension with on-device Vision OCR and Foundation Models is a possible later project.
+- **D-iOS5 Wake word replacement:** an App Shortcut "Talk to Orbit" for Siri and the Action button. Accepted, not built.
+- **D-iOS6 Project generation:** XcodeGen; the `.xcodeproj` is generated and gitignored. Rejected: Tuist, a committed project.
+
+### Verification (24 Nov 2026)
+
+- Xcode 27.2 simulator build through `run-ios.sh`; the full regression (`--all`) passes, including the `ios` suite.
+- Simulator run on iPhone 18 Pro against the local backend: sign-in restore, typed Live conversation, reminders with a real notification banner, chart and checklist cards, card controls, Orbit browser, memory save and learning, device list and a note sent to the Mac, the Notion, GitHub, Google and workflow panels, Chrome and screen refusals, and the microphone permission reaching LISTENING. Spoken input, Google with a real OAuth client, iPad and a physical iPhone were not tested.

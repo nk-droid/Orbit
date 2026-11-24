@@ -65,3 +65,11 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 6.2 THE numbers in design §4 SHALL be defined once in `shared/config/card-layout.json`.
 6.3 THE tests SHALL include a seeded random geometry property on each platform: no card intersects the orb zone, every card is inside the stage, the newest card has the highest z, cards that need the user keep a visible strip, and slots are stable when unrelated cards close.
 6.4 THE web checks SHALL include a DOM check of positions, z-order, peek buttons and announcements, and an opt-in real-Chrome check at 1440×900, 1024×700, 820×1180, 390×844 and 844×390 that compares measured boxes with the orb zone.
+
+## Requirement 7: iPhone and iPad
+
+7.1 THE iPhone and iPad SHALL use the same stage and layout engine as Android and the Mac: the orb centered with its state and hint, docked at the top once cards need the room, and cards overlapping with the newest on top. There SHALL be no separate phone column layout.
+7.2 WHILE the orb is docked on a stage narrower than 700 pt, THE line beside it SHALL show only the reply, error or hint on one line, as Android does. On wider stages the state label SHALL stay on one line.
+7.3 THE composer SHALL stay above the keyboard and inside the safe areas.
+7.4 Every tappable control SHALL have a hit area of at least 44 pt, including plain-style icon buttons, whose whole frame SHALL respond (`contentShape`), not only the glyph.
+7.5 THE toolbar SHALL show the date when the stage is wider than 360 pt and the time always, and the dock SHALL show the microphone state under the field on narrow screens, as on Android.

@@ -32,14 +32,54 @@ final class LiveAudioIO: @unchecked Sendable {
             return now < resumeMicAt
         }
     }
+    /// Called (off the main thread) when an interruption ended without permission to resume, so the conversation can't continue. iOS only.
+    var onInterrupted: (@Sendable () -> Void)?
+    #if os(iOS)
+    private let audioSession = OrbitAudioSession()
+    private var interrupted = false
+    #endif
     init(bufferMilliseconds: Int = 160, replyEchoGuardMilliseconds: Int = 200) {
         bufferSeconds = Double(min(500, max(80, bufferMilliseconds))) / 1000
         echoGuardSeconds = Double(min(500, max(0, replyEchoGuardMilliseconds))) / 1000
+        #if os(iOS)
+        audioSession.onEvent = { [weak self] event in self?.handle(event) }
+        #endif
     }
+    #if os(iOS)
+    /// iOS: the audio session must be configured and active before the engine starts, and released after it stops.
+    private func activateSession() throws {
+        do { try audioSession.activate() } catch { throw AudioError.initialization((error as NSError).code) }
+    }
+    private func handle(_ event: OrbitAudioSession.Event) {
+        let pending = { self.playbackLock.withLock { self.queuedBuffers > 0 } }
+        switch event {
+        case .interruptionBegan:
+            // A call, Siri or an alarm took the audio. Pause cleanly; no frames flow and queued speech holds.
+            interrupted = true
+            if started { player.pause(); engine.pause() }
+        case .interruptionEnded(let shouldResume):
+            guard interrupted else { return }
+            interrupted = false
+            guard started else { return }
+            if shouldResume, (try? audioSession.reactivate()) != nil, (try? engine.start()) != nil {
+                if pending() { player.play() }
+            } else { DispatchQueue.main.async { [weak self] in self?.onInterrupted?() } }
+        case .routeChanged:
+            // Headphones or Bluetooth came or went: the engine's I/O format changed, so restart it on the new route.
+            guard started, !interrupted else { return }
+            engine.stop(); engine.prepare()
+            if (try? engine.start()) != nil { if pending() { player.play() } }
+            else { DispatchQueue.main.async { [weak self] in self?.onInterrupted?() } }
+        }
+    }
+    #endif
 
     /// Speaker-only graph: never touches the input node or requests a microphone.
     func startPlayback() throws {
         guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 24_000, channels: 1, interleaved: false) else { throw AudioError.unavailable }
+        #if os(iOS)
+        try activateSession()
+        #endif
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: format)
         if muted { engine.mainMixerNode.outputVolume = 0 }
@@ -49,6 +89,9 @@ final class LiveAudioIO: @unchecked Sendable {
     }
 
     func start() throws -> AsyncStream<Data> {
+        #if os(iOS)
+        try activateSession()
+        #endif
         let input = engine.inputNode
         try input.setVoiceProcessingEnabled(true)
         let deviceFormat = input.outputFormat(forBus: 0)
@@ -143,6 +186,9 @@ final class LiveAudioIO: @unchecked Sendable {
         player.stop()
         engine.stop()
         started = false
+        #if os(iOS)
+        audioSession.deactivate()
+        #endif
     }
 
     enum AudioError: LocalizedError {
@@ -153,7 +199,7 @@ final class LiveAudioIO: @unchecked Sendable {
             case .unavailable:
                 return "The microphone or audio output is unavailable. Check the selected audio device."
             case .initialization(let code):
-                return "Orbit could not start the microphone and speakers (audio error \(code)). Check the input and output devices in System Settings → Sound, then try again."
+                return "Orbit could not start the microphone and speakers (audio error \(code)). Check the input and output devices in \(Platform.audioSettingsName), then try again."
             }
         }
     }

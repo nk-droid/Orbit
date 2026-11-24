@@ -60,5 +60,5 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 
 - Run `python3 scripts/regression.py` (affected suites) and make sure it passes. Use `--all` when shared config or fixtures changed.
 - `python3 scripts/check-tool-parity.py` (also the `tool-contract-parity` hook and the `contracts` suite) compares the three declarations and the model-field allowlists. If it can't resolve a new name or enum expression, add the mapping in the script; don't bypass it.
-- Build both native clients: `./gradlew testDebugUnitTest assembleDebug` and `swift build` (plus the Swift check for the feature).
+- Build both native clients: `./gradlew testDebugUnitTest assembleDebug` and `swift build` (plus the Swift check for the feature). The iOS client shares the macOS Swift code, so `./scripts/check-ios-compile.sh` must also pass after any change under `frontends/macos/Orbit/` (the `ios` suite runs it); a feature iOS can't support refuses on iOS with a clear message and is listed in `docs/platforms/ios/README.md`.
 - If a client can't support something (for example Chrome actions on web), document the difference and make that client refuse cleanly with a clear message. Don't silently drop the behaviour.

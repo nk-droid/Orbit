@@ -65,3 +65,8 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 7.1 Each platform SHALL implement the deck rules in a pure model (`card-deck.ts`, `CardDeck.kt`, `CardDeck.swift`) that replays `shared/fixtures/card-deck.json`.
 7.2 THE tests SHALL include a seeded random property on each platform: one maximized card at most, attention cards never evicted or model-closed, undo exact, and at most 16 cards.
 7.3 THE `manage_cards` declaration SHALL be identical in meaning on all three clients and SHALL be defined once in `shared/config/card-tool.json`.
+
+## Requirement 8: Card controls on iPhone and iPad
+
+8.1 THE iOS app SHALL offer the same card controls as the other clients: maximize, minimize to the In background shelf, close with the 8 s Undo, and the account menu's Minimize, Restore and Close all, with the same labels and rules for cards that need the user.
+8.2 THE shelf's Restore, Maximize and Close buttons SHALL each have a hit area of at least 44 pt.

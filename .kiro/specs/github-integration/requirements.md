@@ -140,6 +140,11 @@ Derived from `design.md`. Orbit connects GitHub accounts through a GitHub App an
 
 8.5 Each client's tests SHALL replay the shared GitHub contract fixture and produce the same parsed cards.
 
+## Requirement 9: iPhone and iPad
+
+9.1 GitHub SHALL work on iOS with the same tool declaration, review cards, typed `owner/name` confirmation and contract replay, since iOS compiles the macOS Swift.
+9.2 Installing or connecting the GitHub App SHALL open in the system browser.
+
 ## Edge cases (required behaviour)
 
 | # | Scenario | Outcome | Criteria |

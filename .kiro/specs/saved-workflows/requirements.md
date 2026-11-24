@@ -118,6 +118,11 @@ Derived from `design.md` (revision 2). Workflows are generic: they combine any O
 
 10.2 WHEN an attach step runs, THE system SHALL require an individual approval showing the file name and site, and SHALL upload only that file from the browser session's own folder.
 
+## Requirement 11: iPhone and iPad
+
+11.1 Saved workflows SHALL record, save and replay on iOS with the same draft card and contract replay.
+11.2 Device and Chrome steps SHALL use the iOS Chrome hand-off and refuse what it refuses, and waiting text SHALL name the device ("this iPhone").
+
 ## Edge cases
 
 W1–W17 in `design.md` §11 are required behaviour, each covered by an integration test.

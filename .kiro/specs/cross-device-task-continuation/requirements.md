@@ -158,6 +158,13 @@ Derived from `design.md` (design-first). The first vertical slice is the `remind
 
 8.5 WHEN a created reminder step succeeds, THE existing reminder store on every client SHALL show the reminder after its next sync, without a separate task-specific reminder path.
 
+## Requirement 9: iPhone and iPad as devices
+
+9.1 THE backend device registry and every client type SHALL accept the platform `ios` (`orbit/devices.py`, the web `DeviceRef`, `shared/config/device-tool.json` platforms and aliases).
+9.2 An iPhone or iPad SHALL be a target for `show_card` device commands. Opening a page SHALL still target a Mac.
+9.3 Reminder alerts on iOS SHALL use `UNUserNotificationCenter` with the same Done and Snooze actions, SHALL show while Orbit is open, and SHALL be enabled only from the user's tap on Enable notifications. A declined permission SHALL point to Settings → Notifications.
+9.4 Task approval, the outbox and sign-out checks SHALL behave on iOS exactly as on the Mac.
+
 ## Offline and concurrent-device edge cases (required behaviour)
 
 | # | Scenario | Required outcome | Covered by |

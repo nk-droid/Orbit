@@ -82,7 +82,7 @@ struct MemorySettingsView: View {
         else {
             Toggle("Remember conversations and facts across my devices", isOn: Binding(get: { store.enabled }, set: { on in form.run { try await store.configure(enabled: on, offered: true); if on { try await store.refresh() } } }))
             if store.enabled { Toggle("Learn from conversations", isOn: Binding(get: { store.learn }, set: { on in form.run { try await store.configure(learn: on) } })) }
-            caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is read once more afterwards to find lasting facts: on this Mac when Apple’s model can, otherwise by Gemini in the cloud. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
+            caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is read once more afterwards to find lasting facts: on this \(Platform.deviceNoun) when Apple’s model can, otherwise by Gemini in the cloud. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
             if !store.enabled { caption("Memory is off. Anything already saved stays until you delete it.") }
             if store.enabled {
                 HStack {

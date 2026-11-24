@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import uuid
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -40,9 +41,16 @@ def main():
     installation = ROOT / ".firebase/installation-id"
     if not installation.exists():
         save(installation, uuid.uuid4().hex[:8])
+    only = set(sys.argv[1:])  # optional platform names, e.g. `configure-firebase.py ios`
     for platform, app_id in APPS["apps"].items():
-        result = cli("apps:sdkconfig", {"web": "WEB", "android": "ANDROID", "macos": "IOS"}[platform], app_id)
-        config = json.dumps(result["sdkConfig"], indent=2) if platform == "web" else result["fileContents"]
+        if only and platform not in only:
+            continue
+        apple_dir = ROOT / f"frontends/{platform}/Support"
+        keep_config = platform == "ios" and (apple_dir / "GoogleService-Info.plist").exists()
+        config = None
+        if not keep_config:
+            result = cli("apps:sdkconfig", {"web": "WEB", "android": "ANDROID", "macos": "IOS", "ios": "IOS"}[platform], app_id)
+            config = json.dumps(result["sdkConfig"], indent=2) if platform == "web" else result["fileContents"]
         token = secrets.get(app_id)
         if not token:
             token = cli("appcheck:debugtokens:create", "--app", app_id,
@@ -62,8 +70,9 @@ def main():
             save(ROOT / "frontends/android/app/google-services.json", config)
             save(ROOT / "frontends/android/firebase-debug.properties", f"appCheckDebugToken={token}\n")
         else:
-            save(ROOT / "frontends/macos/Support/GoogleService-Info.plist", config)
-            debug = ROOT / "frontends/macos/Support/FirebaseDebug.plist"
+            if config is not None:
+                save(apple_dir / "GoogleService-Info.plist", config)
+            debug = apple_dir / "FirebaseDebug.plist"
             debug.write_bytes(plistlib.dumps({"AppCheckDebugToken": token}))
             debug.chmod(0o600)
         print(f"{platform}: SDK config and registered App Check development token saved privately.", flush=True)

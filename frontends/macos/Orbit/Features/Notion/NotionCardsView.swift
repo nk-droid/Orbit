@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import SwiftUI
 
@@ -14,7 +13,7 @@ private struct OpenInNotionButton: View {
     let stopVoice: () -> Void
     var body: some View {
         if let safe = notionModel?.safeNotionURL(url) {
-            Button(L("openInNotion") + " ↗") { stopVoice(); NSWorkspace.shared.open(safe) }.orbitQuiet().controlSize(.small)
+            Button(L("openInNotion") + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
         }
     }
 }
@@ -48,7 +47,7 @@ struct NotionAccountsCardView: View {
             }.controlSize(.small)
             }.orbitInset()
             if let url = store.authorizationURL {
-                Button(L("continue")) { stopVoice(); NSWorkspace.shared.open(url) }.orbitPrimary()
+                Button(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text(L("continueHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             Text(L("removeHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
