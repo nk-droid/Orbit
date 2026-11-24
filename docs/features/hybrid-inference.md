@@ -38,7 +38,7 @@ Memory learning retries once in the cloud if the device's answer isn't valid JSO
 
 - **Web:** Gemini Nano needs desktop Chrome with the Prompt API available. A deployed site would also need Chrome's [Prompt API origin trial](https://developer.chrome.com/origintrials/#/view_trial/2533837740349325313); without it, everything falls back to the cloud. Localhost works with the Chrome flag (see [screen awareness setup](screen-awareness.md)).
 - **macOS:** Apple's model needs macOS 26 with Apple Intelligence on, and about 4,096 tokens per request.
-- **Android:** no local text model in this release. The S23 FE reported AICore `UNAVAILABLE`, and Firebase's Android hybrid library is a separate beta. Every task runs in the cloud and says so; with the setting off, they don't run.
+- **Android:** Gemini Nano through Firebase AI Logic (`firebase-ai-ondevice`, the ML Kit Prompt API on AICore) on phones Google supports, for example the Galaxy S25 and Pixel 9 and newer. Settings → Privacy shows the on-device model and offers **Download Gemini Nano** when AICore can fetch it. Requests use `PREFER_ON_DEVICE` when the cloud is allowed and `ONLY_ON_DEVICE` when it isn't, and the result is labelled from `inferenceSource`. Phones AICore doesn't support (the S23 FE reports `UNAVAILABLE`) run these tasks in the cloud and say so; with the setting off, they don't run. Gemini Nano needs Orbit in the foreground and handles about 4,000 tokens per request, so long input goes to the cloud (`localChars`).
 - Long conversations (over about 9,000 characters of your words) are learned in the cloud.
 
 ## Checks

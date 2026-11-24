@@ -10,7 +10,7 @@ inclusion: always
 | --- | --- | --- |
 | Backend `backend/` | Python, FastAPI, Uvicorn, SQLite, `mcp` client, `google-auth`, `cryptography` (Fernet) | Python >=3.11 (local venv is 3.14), managed with `uv` |
 | Web `frontends/web/` | React 19, TypeScript 5.9 (strict), Vite 7, `firebase` JS SDK ^13.3, Recharts 3.10, Temporal polyfill | Node ^20.19 or >=22.12 |
-| Android `frontends/android/` | Kotlin, Jetpack Compose (BOM 2025.08.01), Firebase BoM 35.2.0 (`firebase-ai`, `firebase-auth`, App Check), Vosk, LiteRT-LM, Vico charts | compileSdk/targetSdk 36, minSdk 26, JVM 17, arm64-v8a only by default |
+| Android `frontends/android/` | Kotlin, Jetpack Compose (BOM 2025.08.01), Firebase BoM 35.2.0 (`firebase-ai`, `firebase-auth`, App Check), `firebase-ai-ondevice` (Gemini Nano), Vosk, LiteRT-LM, Vico charts | compileSdk/targetSdk 36, minSdk 26, JVM 17, arm64-v8a only by default |
 | iOS `frontends/ios/` | The macOS Swift sources (shared), XcodeGen project, UIKit via SwiftUI, AVAudioSession | iOS 17 minimum; Foundation Models need iOS 26; needs Xcode (not installed here); `scripts/check-ios-compile.sh` compiles the iOS code for Mac Catalyst with the Command Line Tools |
 | macOS `frontends/macos/` | Swift 6 tools, SwiftUI, Swift Package Manager, `firebase-ios-sdk` 13.2.0 (FirebaseAILogic, FirebaseAppCheck), ScreenCaptureKit, Vision, FoundationModels | macOS 14 minimum; screen analysis needs macOS 26 |
 
@@ -19,7 +19,7 @@ Firebase project: `my-first-firebase-projec-901d0` (`shared/config/apps.json`, `
 ## Firebase AI Logic usage
 
 - Live voice on all clients: `GoogleAIBackend` / `.googleAI()`, `useLimitedUseAppCheckTokens: true`, audio response modality, input and output transcription.
-- On-device through Firebase AI Logic: web screen analysis only (`InferenceMode.ONLY_ON_DEVICE`, checks `inferenceSource === ON_DEVICE`). Never switch this to `PREFER_ON_DEVICE`.
+- On-device through Firebase AI Logic: screen analysis on web and Android (`InferenceMode.ONLY_ON_DEVICE`, checks `inferenceSource === ON_DEVICE`; never switch these to `PREFER_ON_DEVICE`), and hybrid tasks on web and Android (`PREFER_ON_DEVICE` when the cloud is allowed, else `ONLY_ON_DEVICE`). Android uses `firebase-ai-ondevice` 16.0.0-beta08 (Gemini Nano on AICore, foreground only, about 4,000 tokens per request).
 - App Check providers: web uses a debug token in dev or reCAPTCHA Enterprise (`VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY`, not configured). Android uses debug or Play Integrity. macOS uses debug or App Attest.
 - macOS signs in with the Firebase Auth REST API (`AccountStore.swift`), not the Auth SDK, to avoid Keychain Sharing on ad-hoc builds.
 

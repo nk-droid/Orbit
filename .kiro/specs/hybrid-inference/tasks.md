@@ -144,3 +144,9 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
 - [ ] 24. Manual acceptance on a physical iPhone and an iPad
   - Spoken input, audio routes and interruptions, Bluetooth, notification actions from a cold launch, App Attest, and the iPad stage in Split View.
   - _Requirements: 9.3, 9.4_
+
+## Revision: Gemini Nano on Android (design §14)
+
+- [x] 25. `GeminiNano.kt` (status, download, warm-up), `NanoVision.kt` (screen, `ONLY_ON_DEVICE`, source check, FastVLM fallback), `HybridTask` local branch, Settings row, routing vectors, boundary check, docs.
+- [ ] 26. Run screen awareness and a card summary on a phone Google lists for Gemini Nano, and confirm the S23 FE still uses FastVLM and the cloud.
+

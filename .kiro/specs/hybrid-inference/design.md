@@ -234,3 +234,14 @@ scripts/check-ios-compile.sh      Catalyst proxy compile (arm64-apple-ios17.0-ma
 
 - Xcode 27.2 simulator build through `run-ios.sh`; the full regression (`--all`) passes, including the `ios` suite.
 - Simulator run on iPhone 18 Pro against the local backend: sign-in restore, typed Live conversation, reminders with a real notification banner, chart and checklist cards, card controls, Orbit browser, memory save and learning, device list and a note sent to the Mac, the Notion, GitHub, Google and workflow panels, Chrome and screen refusals, and the microphone permission reaching LISTENING. Spoken input, Google with a real OAuth client, iPad and a physical iPhone were not tested.
+
+## 14. Revision of D1: Gemini Nano on Android (25 Nov 2026)
+
+Firebase AI Logic now runs Gemini Nano on Android (`firebase-ai-ondevice` 16.0.0-beta08 with `firebase-ai` 18.2.0, the ML Kit Prompt API on AICore), with the same `InferenceMode` values as web.
+
+- **Screen awareness (local only):** `NanoVision.kt` sends one frame (scaled to 1024 px) and the question with `ONLY_ON_DEVICE`, and rejects any answer whose `inferenceSource` isn't `ON_DEVICE`. Phones without Gemini Nano keep LiteRT-LM with FastVLM-0.5B. If Gemini Nano fails during a session, the frame goes to FastVLM when it's installed; never to a cloud model. `check-screen-boundary.py` lists `NanoVision.kt` as a screen file and allows exactly one `OnDeviceConfig`, in that mode.
+- **Hybrid tasks:** `HybridTask` routes "local" when `GeminiNano.ready` and the input fits `localChars`, using `PREFER_ON_DEVICE` when the per-device cloud setting allows it and `ONLY_ON_DEVICE` when it doesn't, like web. Results are labelled from `inferenceSource`. Without Gemini Nano, the existing cloud path (setting on) or refusal (setting off) applies.
+- **Status and download:** `GeminiNano.kt` holds only availability (`checkStatus`), the AICore download (a user button in Settings or the screen panel) and warm-up; it never sees a prompt.
+- **Limits:** foreground only, about 4,000 tokens per request, English and Korean validated, AICore quotas (`BUSY`). Offline reminder capture stays web, macOS and iOS for now.
+- **Verification:** builds and JVM tests (routing vectors, modes, status labels) pass. The S23 FE path (`UNAVAILABLE` → FastVLM and cloud) is unchanged. Not yet run on a phone with Gemini Nano.
+

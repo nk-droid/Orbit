@@ -62,7 +62,10 @@ flowchart TD
     Firebase --> Nano["Chrome Gemini Nano with image input"]
     Device -->|"Native macOS"| OCR["Apple Vision extracts visible text locally"]
     OCR --> Apple["Apple SystemLanguageModel receives OCR text only"]
-    Device -->|"Native Android"| LiteRT["LiteRT-LM runs FastVLM on the phone"]
+    Device -->|"Native Android, AICore supported"| NanoA["Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone"]
+    Device -->|"Native Android, no Gemini Nano"| LiteRT["LiteRT-LM runs FastVLM on the phone"]
+    NanoA --> Answer
+    NanoA -.->|"fails during a session"| LiteRT
     Nano --> Answer["Private local text answer; no tools or history sync"]
     Apple --> Answer
     LiteRT --> Answer
@@ -79,7 +82,7 @@ The Mac path reads text rather than interpreting images or chart shapes. Firebas
 | --- | --- | --- | --- |
 | macOS | Apple on-device Foundation Models, using text extracted by local Vision OCR | Managed by Apple Intelligence | macOS screen/window picker; Orbit card and menu-bar Stop control |
 | Web | Gemini Nano through Firebase AI Logic in desktop Chrome, `ONLY_ON_DEVICE` | Managed by Chrome; size varies | Browser source picker; Orbit card and browser sharing indicator |
-| Android | FastVLM 0.5B through LiteRT-LM inside Orbit on the phone | 1,156,342,768 bytes | Android MediaProjection source picker; Orbit card and ongoing Stop notification |
+| Android | Gemini Nano through Firebase AI Logic `ONLY_ON_DEVICE` (answers must report `inferenceSource == ON_DEVICE`) on phones AICore supports; otherwise FastVLM 0.5B through LiteRT-LM inside Orbit | Gemini Nano: managed by AICore. FastVLM: 1,156,342,768 bytes | Android MediaProjection source picker; Orbit card and ongoing Stop notification |
 
 ### macOS / M5 MacBook Air
 
