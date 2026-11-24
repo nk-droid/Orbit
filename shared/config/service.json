@@ -1,5 +1,6 @@
 {
   "web": "/api",
   "android": "http://127.0.0.1:8000/api",
-  "macos": "http://127.0.0.1:8000/api"
+  "macos": "http://127.0.0.1:8000/api",
+  "ios": "http://127.0.0.1:8000/api"
 }

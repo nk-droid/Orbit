@@ -7,7 +7,7 @@ import { deviceTimezone, reminderSchedule } from './device-time'
 import type { TaskCardStore } from './task-cards'
 import type { ReminderStore } from './reminders'
 /** Cross-device tasks: checkpoint cache, durable command outbox and poller (spec: cross-device-task-continuation §7). */
-export interface DeviceRef { id: string; platform: 'web' | 'android' | 'macos'; displayName: string; online: boolean; current: boolean; removed: boolean }
+export interface DeviceRef { id: string; platform: 'web' | 'android' | 'macos' | 'ios'; displayName: string; online: boolean; current: boolean; removed: boolean }
 export interface TaskStep { id: string; position: number; kind: 'checklist' | 'reminder.create'; title: string; consequential: boolean; status: string
   detail?: { dueAt: string; timezone: string; reminderId: string }; result?: { reminderId?: string; reminderRevision?: number; error?: string; code?: string } }
 export interface TaskApproval { digest: string; requestedRevision: number; requestedAt: string; expiresAt: string; requestedByDevice: DeviceRef; decision: 'pending' | 'granted' | 'rejected' | 'expired'; decidedAt?: string; decidedByDevice?: DeviceRef; reason?: string }

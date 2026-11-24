@@ -4,12 +4,13 @@
   "instruction": "When the user asks to show, put or open something on another of their devices (\"show this graph on my Mac\", \"put the checklist on my phone\", \"open this page on my Mac\"), call use_device with operation send, device set to what they said (for example \"mac\", \"phone\", \"web\" or the device name), and action show_card with the same kind, title, body, items and chart fields as show_task_card, or action open_url with url. Do not also call show_task_card for the same content on this device unless the user asks. Report the returned outcome exactly: shown, waiting for the user to tap Open on the Mac, queued because the device is not open, or the error. Opening a page on the Mac always needs the user to tap Open on the Mac. Only the user's own devices can be targeted.",
   "operations": ["devices", "send", "status"],
   "actions": {
-    "show_card": { "platforms": ["web", "android", "macos"], "needsTap": false },
+    "show_card": { "platforms": ["web", "android", "macos", "ios"], "needsTap": false },
     "open_url": { "platforms": ["macos"], "needsTap": true }
   },
   "aliases": {
     "macos": ["mac", "macbook", "imac", "macos", "computer", "laptop", "desktop"],
     "android": ["phone", "android", "mobile", "my phone"],
+    "ios": ["iphone", "ipad", "ios", "phone", "mobile", "my phone", "tablet"],
     "web": ["web", "browser", "chrome"]
   },
   "statuses": ["queued", "delivered", "done", "needs_tap", "declined", "failed", "expired"],
