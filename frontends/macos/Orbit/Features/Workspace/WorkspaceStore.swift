@@ -12,13 +12,13 @@ struct WorkspaceTool: Decodable {
     var declaration: FunctionDeclaration {
         FunctionDeclaration(name: name, description: description, parameters: [
             "operation": .enumeration(values: ["status", "connections", "tools", "call", "task", "intent"]),
-            "service": .enumeration(values: ["gmail", "chat", "calendar", "docs", "sheets"]),
+            "service": .enumeration(values: ["gmail", "chat", "calendar", "docs", "sheets", "drive"]),
             "connectionId": .string(), "toolName": .string(), "argumentsJson": .string(), "taskId": .string(),
             "intent": .enumeration(values: intentNames), "paramsJson": .string(),
         ], optionalParameters: ["service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson"])
     }
 }
-let googleServiceLabels = ["gmail": "Gmail", "chat": "Google Chat", "calendar": "Google Calendar", "docs": "Google Docs", "sheets": "Google Sheets"]
+let googleServiceLabels = ["gmail": "Gmail", "chat": "Google Chat", "calendar": "Google Calendar", "docs": "Google Docs", "sheets": "Google Sheets", "drive": "Google Drive"]
 func workspaceJSON(_ value: Any) -> String {
     guard let data = try? JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys, .fragmentsAllowed]), let text = String(data: data, encoding: .utf8) else { return "" }
     return text

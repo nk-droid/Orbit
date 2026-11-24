@@ -59,7 +59,7 @@ struct GoogleModel {
         }
     }
     /// Links in a view open only on these Google hosts, over https, with no user info or custom port.
-    static let viewHosts: Set<String> = ["calendar.google.com", "www.google.com", "docs.google.com", "mail.google.com", "meet.google.com"]
+    static let viewHosts: Set<String> = ["calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com"]
     static func viewLink(_ value: Any?) -> URL? {
         guard let text = value as? String, let url = URL(string: text), url.scheme == "https", url.user == nil, url.password == nil,
               url.port == nil || url.port == 443, let host = url.host?.lowercased(), viewHosts.contains(host) else { return nil }

@@ -46,7 +46,7 @@ struct GoogleReadView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(view["text"] as? String ?? "").font(OrbitTypography.body(13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if view["truncated"] as? Bool == true { muted("Showing the start of the document.") }
-            if let url = GoogleModel.viewLink(view["url"]) { Button("Open in Google Docs ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel("Open in Google Docs") }
+            if let url = GoogleModel.viewLink(view["url"]) { let label = (view["linkLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Open in Google Docs"; Button(label + " ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel(label) }
         }
     }
     private var table: some View {
