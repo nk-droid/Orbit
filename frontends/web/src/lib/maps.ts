@@ -15,8 +15,18 @@ export function mapsUrl(value: unknown): string | null {
     return url.href
   } catch { return null }
 }
+/** The weather condition group ("clear", "rain", ...) for a Google condition type, from maps.json conditionGroups. */
+export function conditionGroup(type?: string | null): string | null {
+  if (!type) return null
+  return Object.entries(config.conditionGroups as Record<string, string[]>).find(([, types]) => types.includes(type))?.[0] ?? null
+}
+/** A source title without the trailing " - Google Maps": the card footer already says the content is from Google Maps. */
+export function shortSourceTitle(title: string): string {
+  for (const suffix of config.sourceTitleSuffixes) if (title.endsWith(suffix) && title.length > suffix.length) return title.slice(0, -suffix.length)
+  return title
+}
 export interface MapsPlace { name: string; address: string; rating: number | null; openNow: boolean | null; placeUrl: string | null; directionsUrl: string | null; reviewsUrl: string | null; citation: number; attribution: { title: string; url: string | null } | null; detour?: { duration: string; distance: string } }
-export interface MapsCard { kind: 'places' | 'route' | 'weather'; summary?: string; places?: MapsPlace[]; sources: { title: string; url: string | null }[]; distance?: string; duration?: string; mode?: string; openUrl?: string | null; trafficAware?: boolean; facts?: { label: string; value: string }[]; kinds?: string[]; alongRoute?: boolean }
+export interface MapsCard { kind: 'places' | 'route' | 'weather'; summary?: string; places?: MapsPlace[]; sources: { title: string; url: string | null }[]; distance?: string; duration?: string; mode?: string; openUrl?: string | null; trafficAware?: boolean; facts?: { label: string; value: string; icon?: string }[]; condition?: string | null; kinds?: string[]; alongRoute?: boolean }
 const FIELDS = ['operation', 'query', 'origin', 'destination', 'stops', 'mode', 'departAt', 'arriveAt', 'traffic', 'details', 'pageSize', 'nearMe', 'kinds', 'place', 'placeUrl']
 export type Locator = () => Promise<LocationResult>
 export class MapsStore {

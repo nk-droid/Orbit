@@ -61,6 +61,17 @@ try {
   assert.equal(store.snapshot().length, 3)
   await act(async () => { store.minimizeAll() }); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 0)
   await act(async () => button('Restore all').click()); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 3)
+  // Fixed header and footer, scrolling body: the footer is a sibling after the body, only on Maps cards.
+  await act(async () => { store.recordGoogle('places', 'Places · Cafe', { kind: 'places', summary: 'Nearby', places: [], sources: [{ title: 'Cafe - Google Maps', url: null }] }) }); await render()
+  const shape = article => [...article.children].map(node => node.tagName.toLowerCase() + (node.className ? '.' + String(node.className).split(' ')[0] : ''))
+  const maps = document.querySelector('article[aria-label="Places · Cafe"]'), plain = document.querySelector('article[aria-label="Plan"]')
+  assert.ok(maps && plain)
+  assert.deepEqual(shape(maps), ['header', 'div.task-card-body', 'footer.maps-footer'], 'header, body, footer in order')
+  assert.ok(maps.querySelector('.maps-footer') && !maps.querySelector('.task-card-body').contains(maps.querySelector('.maps-footer')), 'footer is outside the scrolling body')
+  assert.ok(!maps.querySelector('header').contains(maps.querySelector('.task-card-body')) && maps.querySelector('header').parentElement === maps)
+  assert.deepEqual(shape(plain), ['header', 'div.task-card-body'], 'a note card has no footer element')
+  assert.equal(document.querySelectorAll('article.task-card footer').length, 1)
+  await act(async () => { store.dismiss(maps.dataset.cardId) }); await render()
   // Stage mode (spec: card-layout): positions from the layout model, newest on top, every card a full independent card, press to raise, header drag to move, opened announcement.
   const staged = new TaskCardStore()
   const renderStage = () => act(async () => root.render(createElement(TaskCards, { stage: true, cards: staged.snapshot().filter(card => !card.minimized), store: staged, reminders, stopVoice: () => {} })))

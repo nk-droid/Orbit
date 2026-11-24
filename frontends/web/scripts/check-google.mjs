@@ -27,6 +27,7 @@ try {
   const { LiveVoice } = await server.ssrLoadModule('/src/lib/live-voice.ts')
   const { coarseLocation, roundCoarse, forgetLocation } = await server.ssrLoadModule('/src/lib/location.ts')
   const G = await server.ssrLoadModule('/src/app/GoogleCards.tsx')
+  const Both = ({ card, onSources }) => createElement('div', null, createElement(G.MapsResultCard, { card }), createElement(G.MapsSourcesFooter, { card, onSources }))
   const { GoogleAccountsCard, WorkspaceActionCard } = await server.ssrLoadModule('/src/app/WorkspaceCard.tsx')
   const text = () => container.textContent
   const render = async element => { await act(async () => { root.render(element) }) }
@@ -50,14 +51,25 @@ try {
   maps.endSession(); queue.unshift('maps places'); assert.equal((await maps.tool({ operation: 'places', query: 'x' })).discloseOnce, true, 'a new session discloses again')
   const placesCard = cards.snapshot().find(card => card.kind === 'places')
   assert.ok(placesCard && placesCard.data.sources[0].title === 'Google Maps')
-  await render(createElement(G.MapsResultCard, { card: placesCard.data, onSources: () => {} }))
+  await render(createElement(Both, { card: placesCard.data, onSources: () => {} }))
   const summary = container.querySelector('.maps-summary'), sources = container.querySelector('.maps-sources')
-  assert.ok(summary && sources && summary.nextElementSibling === sources, 'sources come directly after the text they support')
-  assert.ok(text().includes('From Google Maps') && text().includes('Google Maps'))
+  assert.ok(summary && sources, 'summary and sources render')
+  assert.ok(container.querySelector('.maps-footer')?.contains(sources), 'sources live in the footer after the places')
+  assert.ok(text().includes('From Google Maps'))
+  const about = container.querySelector('.maps-footer button[aria-label="About Google content"]'); assert.ok(about, 'footer has an About Google content button')
+  assert.ok(![...container.querySelectorAll('button')].some(b => b.textContent === 'Sources'), 'no old text Sources button')
+  for (const place of placesCard.data.places) for (const label of [`Open ${place.name} in Google Maps`, `Directions to ${place.name}`, `Reviews of ${place.name}`]) { const control = container.querySelector(`[aria-label="${label}"]`); assert.ok(control && control.querySelector('svg') && mapsUrl(control.href), label) }
+  assert.ok(!text().includes('Directions ·') && ![...container.querySelectorAll('a')].some(a => a.textContent === 'Reviews'), 'no text link row remains')
+  let aboutClicks = 0
+  await render(createElement(Both, { card: { ...placesCard.data, sources: [{ title: 'Blue Door - Google Maps', url: 'https://www.google.com/maps/place/?q=place_id:PLACE0' }, { title: ' - Google Maps', url: null }, { title: 'Weather - Google', url: null }] }, onSources: () => { aboutClicks++ } }))
+  const links = [...container.querySelectorAll('.maps-sources a')]
+  assert.deepEqual(links.map(a => a.textContent), ['Blue Door'], 'source title is a link with the suffix stripped')
+  assert.deepEqual([...container.querySelectorAll('.maps-sources span')].map(e => e.textContent), [' - Google Maps', 'Weather'], 'a title that is only the suffix is kept; unsafe sources are plain text')
+  await act(async () => { container.querySelector('button[aria-label="About Google content"]').click() }); assert.equal(aboutClicks, 1)
+  await render(createElement(Both, { card: placesCard.data, onSources: () => {} }))
   const hrefs = [...container.querySelectorAll('a')].map(a => a.href)
   assert.ok(hrefs.length >= 2 && hrefs.every(href => mapsUrl(href)), 'every link is an https Google Maps link')
   assert.ok([...container.querySelectorAll('a')].every(a => a.rel.includes('noopener') && a.target === '_blank'))
-  assert.ok([...container.querySelectorAll('button')].some(b => b.textContent === 'Sources'))
   // W11: a link the model made up is never opened; only one Google returned this session.
   assert.equal((await maps.tool({ operation: 'open', placeUrl: 'https://www.google.com/maps/place/?q=made+up' })).status, 'error')
   assert.equal((await maps.tool({ operation: 'open', placeUrl: 'https://evil.example/maps' })).status, 'error')
@@ -67,9 +79,10 @@ try {
   const route = await maps.tool({ operation: 'route', origin: 'Indiranagar', destination: 'Kempegowda Airport' })
   assert.equal(route.kind, 'route'); assert.equal(route.duration, '31 min')
   const routeCard = cards.snapshot().find(card => card.kind === 'route')
-  await render(createElement(G.MapsResultCard, { card: routeCard.data }))
-  const open = [...container.querySelectorAll('a')].find(a => a.textContent.startsWith('Open in Google Maps'))
-  assert.ok(open && mapsUrl(open.href), 'the route card has Open in Google Maps'); assert.ok(text().includes('Distance and time only'))
+  await render(createElement(Both, { card: routeCard.data }))
+  const open = container.querySelector('a[aria-label="Open directions in Google Maps"]')
+  assert.ok(open && open.querySelector('svg') && mapsUrl(open.href), 'the route card has an Open directions icon link')
+  assert.ok(container.querySelector('.maps-footer button[aria-label="About Google content"]')); assert.ok(text().includes('Distance and time only'))
   // Missing area, missing key and bad requests are explained, never guessed.
   assert.equal((await maps.tool({ operation: 'places', query: 'coffee', nearMe: true })).status, 'needs_area')
   assert.equal((await maps.tool({ operation: 'places', query: 'x' })).code, 'not_configured')
@@ -77,6 +90,18 @@ try {
   assert.equal(weather.kind, 'weather')
   // Readable facts from the live lookup_weather shape: words for labels, units on values.
   assert.ok(weather.facts.some(fact => fact.label === 'Temperature' && fact.value === '21.9 °C'))
+  const weatherCard = cards.snapshot().find(card => card.kind === 'weather')
+  await render(createElement(Both, { card: weatherCard.data }))
+  const rows = [...container.querySelectorAll('.maps-facts li')]
+  assert.equal(rows.length, weatherCard.data.facts.length - 1, 'the condition fact is not repeated: it is in the summary')
+  assert.ok(rows.every(row => row.querySelector('svg')), 'every weather fact has an icon')
+  assert.ok(rows.some(row => row.textContent.includes('Temperature') && row.querySelector('svg[data-icon="thermometer"]')))
+  assert.ok(![...rows].some(row => row.textContent.startsWith('Conditions')))
+  assert.equal(container.querySelector('.maps-weather-icon').dataset.group, 'cloudy'); assert.ok(container.querySelector('.maps-weather-icon svg[data-icon="cloud"]'))
+  const { conditionGroup, shortSourceTitle } = await server.ssrLoadModule('/src/lib/maps.ts')
+  assert.equal(conditionGroup('LIGHT_RAIN'), 'rain'); assert.equal(conditionGroup('NOPE'), null); assert.equal(conditionGroup(null), null)
+  assert.equal(shortSourceTitle('Cafe - Google Maps'), 'Cafe'); assert.equal(shortSourceTitle('Weather for X - Google'), 'Weather for X'); assert.equal(shortSourceTitle(' - Google'), ' - Google')
+  assert.ok(container.querySelector('.maps-footer button[aria-label="About Google content"]'))
   assert.equal((await maps.tool({ operation: 'weather', place: 'Pune', kinds: [] })).status, 'error')
   const before = requests.length
   for (const bad of [{ operation: 'places', query: 'x', apiKey: 'k' }, { operation: 'delete' }, { operation: 'places', query: 'x', location: '1,2' }]) assert.equal((await maps.tool(bad)).status, 'error')

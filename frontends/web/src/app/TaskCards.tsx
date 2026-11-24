@@ -15,7 +15,7 @@ import type { BrowserSessionStore } from '../lib/browser-session'
 import TaskPlanCard from './TaskPlanCard'
 import { MemoryCard, type MemoryActions } from './MemoryCards'
 import type { MemoryStore } from '../lib/memory'
-import { ChatMessagesCard, MailListCard, MailThreadCard, MapsResultCard } from './GoogleCards'
+import { ChatMessagesCard, MailListCard, MailThreadCard, MapsResultCard, MapsSourcesFooter } from './GoogleCards'
 import { SourceBadge } from './HybridActions'
 import type { TaskStore } from '../lib/tasks'
 import { useState } from 'react'
@@ -163,7 +163,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {workflows && card.kind === 'workflow_draft' && card.workflowRef && <WorkflowDraftCard store={workflows} draftId={card.workflowRef} />}
         {workflows && card.kind === 'workflow_run' && card.workflowRef && <WorkflowRunCard store={workflows} runId={card.workflowRef} />}
         {workflows && card.kind === 'workflows' && <WorkflowListCard store={workflows} />}
-        {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsResultCard card={card.data as any} onSources={onSources} />}
+        {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsResultCard card={card.data as any} />}
         {card.data && card.kind === 'memory' && memory && memoryActions && <MemoryCard data={card.data} store={memory} actions={memoryActions} />}
         {card.data && card.kind === 'mail_list' && <MailListCard data={card.data} />}
         {card.data && card.kind === 'mail_thread' && <MailThreadCard data={card.data} />}
@@ -198,6 +198,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
           })() }}>Next page</button>}
         </>}
         </div>
+        {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsSourcesFooter card={card.data as any} onSources={onSources} />}
       </article>
       return stage ? <StageSlot key={card.id} id={card.id} rect={place?.hidden ? null : place?.rect ?? null} z={place?.z ?? 1} orb={layout.orb} draggable={layout.maximized === null} onRaise={() => store.raise(card.id)} onMove={(x, y) => store.move(card.id, x, y)}>{article}</StageSlot> : article
     })}
