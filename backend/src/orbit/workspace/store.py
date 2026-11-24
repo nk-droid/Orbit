@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 import json
+import re
 import time
 from orbit.reminders import database as base_database
 from .config import WorkspaceError, unseal
@@ -44,11 +45,26 @@ def connections(uid):
     with database() as db: rows = db.execute("SELECT * FROM google_connections WHERE uid=? AND status='connected' ORDER BY created_at", (uid,)).fetchall()
     return [public_connection(row) for row in rows]
 
+def _named(uid, identifier):
+    """The model often names the account ("me@school.edu", "Work", "school.edu") instead of passing its connectionId.
+    Accept that only when exactly one of this user's connected accounts matches; never guess between several."""
+    wanted = identifier.strip().lower()
+    rows = connections(uid)
+    for key in (lambda r: r["email"].lower(), lambda r: (r.get("label") or "").lower(), lambda r: r["email"].lower().rsplit("@", 1)[-1]):
+        found = [r for r in rows if key(r) == wanted]
+        if len(found) == 1: return connection(uid, found[0]["id"])
+        if len(found) > 1: raise WorkspaceError("account_selection_required", f"Several connected Google accounts match {identifier!r}. Ask the user which one and pass its connectionId.", 409)
+    raise WorkspaceError("account_selection_required", f"No connected Google account matches {identifier!r}. Use operation=connections and pass the connectionId of the account the user named.", 409)
 def resolve_connection(uid, service, identifier=None):
-    if identifier: row = connection(uid, identifier)
+    if identifier:
+        # A connection ID (a UUID) is looked up strictly; anything else may be the account's name, label or domain.
+        row = connection(uid, identifier) if re.fullmatch(r"[0-9a-fA-F-]{32,36}", identifier.strip()) else _named(uid, identifier)
     else:
         rows = [row for row in connections(uid) if service in row["services"]]
-        if len(rows) != 1: raise WorkspaceError("account_selection_required", "Choose which connected Google account to use." if rows else "Connect a Google account for this service first.", 409)
+        if not rows: raise WorkspaceError("account_selection_required", "Connect a Google account for this service first.", 409)
+        if len(rows) > 1:
+            listed = "; ".join(f"{r['email']} ({r['label']}): connectionId {r['id']}" for r in rows)
+            raise WorkspaceError("account_selection_required", f"Several Google accounts are connected: {listed}. If the user named one, call again with its connectionId; otherwise ask which one.", 409)
         row = connection(uid, rows[0]["id"])
     if service not in json.loads(row["services"]): raise WorkspaceError("scope_required", "Reconnect this Google account and grant access to the requested service.", 403)
     return row

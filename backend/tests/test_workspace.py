@@ -285,3 +285,17 @@ def test_workspace_routes_require_orbit_authentication():
         assert client.post('/api/google/connect',json={'services':['gmail']}).status_code==401
         assert client.post('/api/workspace/tool',json={'operation':'status'}).status_code==401
         assert client.post('/api/workspace/actions/'+str(uuid4())+'/approve',json={'digest':'a'*64}).status_code==401
+def test_an_account_can_be_named_by_email_label_or_domain_but_never_guessed(setup):
+    """The model often passes the account the user named instead of its connectionId (seen live on 24 Nov 2026)."""
+    from orbit.workspace.store import resolve_connection
+    from orbit.workspace.config import WorkspaceError
+    client,owner,identifier,second,calls,toolset=setup
+    assert resolve_connection('alice','sheets','google-one@example.invalid')['id']==identifier
+    assert resolve_connection('alice','sheets','Work')['id']==identifier
+    assert resolve_connection('alice','sheets','EXAMPLE.INVALID')['id']==identifier
+    with pytest.raises(WorkspaceError) as caught: resolve_connection('alice','sheets','google-two@example.invalid')  # bob's account
+    assert caught.value.detail['code']=='account_selection_required'
+    with database() as db:
+        db.execute("INSERT INTO google_connections SELECT uid,?,subject||'-2',replace(email,'one','three'),label,scopes,services,tokens,revision,status,created_at,updated_at FROM google_connections WHERE id=?",(str(uuid4()),identifier))
+    with pytest.raises(WorkspaceError) as caught: resolve_connection('alice','sheets','Work')  # two accounts labelled Work: ask, don't pick
+    assert caught.value.detail['code']=='account_selection_required' and 'Several' in caught.value.detail['message']

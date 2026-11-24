@@ -618,7 +618,7 @@
    "response": {
     "detail": {
      "code": "account_selection_required",
-     "message": "Choose which connected Google account to use."
+     "message": "Several Google accounts are connected: me@example.invalid (Work): connectionId id-8; second@example.invalid (Work): connectionId id-9. If the user named one, call again with its connectionId; otherwise ask which one."
     }
    }
   },
