@@ -22,11 +22,12 @@ struct MapsResultCardView: View {
     private func open(_ value: String?) -> URL? { model?.mapsUrl(value) }
     private func sources() -> some View {
         let list = data["sources"] as? [[String: Any]] ?? []
-        return HStack(spacing: 4) {
+        // Wraps: several long source titles must never widen the card past the screen.
+        return OrbitFlow(spacing: 4, lineSpacing: 4) {
             Text(model?.sourceLabel ?? "From Google Maps")
             ForEach(Array(list.enumerated()), id: \.offset) { _, source in
                 let title = source["title"] as? String ?? "Source"
-                if let url = open(source["url"] as? String) { Text("·"); Link(title, destination: url) } else { Text("· \(title)") }
+                if let url = open(source["url"] as? String) { Text("·"); Link(destination: url) { Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } } else { Text("· \(title)") }
             }
             Text("·"); Button("Sources", action: onSources).buttonStyle(OrbitLinkButtonStyle())
         }.font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -74,13 +75,13 @@ struct MapsResultCardView: View {
                 if let address = place["address"] as? String, !address.isEmpty { note("· \(address)") }
             }.textSelection(.enabled)
             if !facts.isEmpty { note(facts.joined(separator: " · ")) }
-            HStack(spacing: 10) {
+            OrbitFlow(spacing: 10, lineSpacing: 4) {
                 if let url = open(place["placeUrl"] as? String) { Link("Google Maps", destination: url) }
                 if let url = open(place["directionsUrl"] as? String) { Link("Directions", destination: url) }
                 if let url = open(place["reviewsUrl"] as? String) { Link("Reviews", destination: url) }
             }.font(OrbitTypography.body(11))
             if let title = attribution?["title"] as? String {
-                if let url = open(attribution?["url"] as? String) { Link(title, destination: url).font(OrbitTypography.body(11)) } else { note(title) }
+                if let url = open(attribution?["url"] as? String) { Link(destination: url) { Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }.font(OrbitTypography.body(11)) } else { note(title) }
             }
         }
     }
@@ -238,7 +239,12 @@ struct ConversationPanelView: View {
                 }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
             }
         }.padding(20)
-        }.frame(width: 460, height: 500)
+        }
+        #if os(macOS)
+        .frame(width: 460, height: 500)
+        #else
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        #endif
     }
 }
 struct AboutGoogleView: View {
@@ -246,6 +252,12 @@ struct AboutGoogleView: View {
     var body: some View {
         OrbitPanel(title: "About Google content", eyebrow: "Google Workspace", closeLabel: "Close", close: close) {
             Text((try? GoogleModel.bundled().aboutText) ?? "").font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).textSelection(.enabled).fixedSize(horizontal: false, vertical: true).padding(22)
-        }.frame(width: 460)
+            #if os(iOS)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            #endif
+        }
+        #if os(macOS)
+        .frame(width: 460)
+        #endif
     }
 }

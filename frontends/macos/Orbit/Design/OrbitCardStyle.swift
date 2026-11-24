@@ -228,18 +228,25 @@ struct OrbitFlow: Layout {
         for row in arrange(width: bounds.width, subviews: subviews) {
             var x = bounds.minX
             for index in row.items {
-                let size = subviews[index].sizeThatFits(.unspecified)
+                let size = Self.measure(subviews[index], width: bounds.width)
                 subviews[index].place(at: CGPoint(x: x, y: y + (row.height - size.height) / 2), proposal: ProposedViewSize(size))
                 x += size.width + spacing
             }
             y += row.height + lineSpacing
         }
     }
+    /// An item's one-line size, but never wider than the row: a longer label wraps inside its own line instead of
+    /// pushing the whole card past the screen (long Maps source titles on a phone).
+    private static func measure(_ view: LayoutSubview, width: CGFloat) -> CGSize {
+        let ideal = view.sizeThatFits(.unspecified)
+        guard width.isFinite, ideal.width > width else { return ideal }
+        return view.sizeThatFits(ProposedViewSize(width: width, height: nil))
+    }
     private struct Row { var items: [Int] = []; var width: CGFloat = 0; var height: CGFloat = 0 }
     private func arrange(width: CGFloat, subviews: Subviews) -> [Row] {
         var rows: [Row] = [Row()]
         for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
+            let size = Self.measure(subviews[index], width: width)
             if size.width == 0 && size.height == 0 { continue }  // spacers and empty views take no room
             let extra = rows[rows.count - 1].items.isEmpty ? size.width : rows[rows.count - 1].width + spacing + size.width
             if extra > width && !rows[rows.count - 1].items.isEmpty { rows.append(Row()) }

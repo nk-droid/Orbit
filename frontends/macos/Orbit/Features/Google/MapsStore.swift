@@ -1,3 +1,4 @@
+import OSLog
 import Combine
 import Foundation
 import FirebaseAILogic
@@ -68,6 +69,8 @@ private final class MapsNetworkDelegate: NSObject, URLSessionTaskDelegate, @unch
             let (status, json) = try await request(body)
             guard status == 200, let card = json["card"] as? [String: Any] else {
                 let detail = json["detail"] as? [String: Any], code = detail?["code"] as? String
+                // Status and error code only: no query, place or location reaches the log.
+                Logger(subsystem: "com.orbit", category: "maps").error("Maps \(operation, privacy: .public) failed: HTTP \(status) \(code ?? "no code", privacy: .public)")
                 return ["status": code == "needs_area" ? "needs_area" : "error", "code": code ?? "", "error": detail?["message"] as? String ?? (json["detail"] as? String) ?? "Google Maps could not answer that."]
             }
             for place in card["places"] as? [[String: Any]] ?? [] { for key in ["placeUrl", "directionsUrl", "reviewsUrl"] { if let link = place[key] as? String, model.mapsUrl(link) != nil { links.insert(link) } } }

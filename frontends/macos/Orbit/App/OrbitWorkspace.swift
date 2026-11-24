@@ -124,7 +124,8 @@ import SwiftUI
             } else { AboutGoogleView { google.panel = nil } }
             }.orbitButtons()
             #if os(iOS)
-            .presentationDetents([.large])
+            // The short About panel opens half height; Settings and Conversation use the full sheet.
+            .presentationDetents(google.panel == "about" || google.panel == nil ? [.medium] : [.large])
             #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitCardCommand"))) { note in

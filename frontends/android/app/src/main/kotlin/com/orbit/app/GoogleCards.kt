@@ -34,7 +34,7 @@ private fun person(value: JsonElement?) = str(value, "name").let { name -> if (n
     @Composable fun Sources() {
         Column {
             Text(GoogleModel.sourceLabel + sources.joinToString("") { " · " + str(it, "title") }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            Row { sources.forEach { MapsLink(str(it, "title"), str(it, "url").ifBlank { null }) }; OrbitButton(onClick = onSources, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Sources") } }
+            @OptIn(ExperimentalLayoutApi::class) FlowRow(verticalArrangement = Arrangement.spacedBy(2.dp)) { sources.forEach { MapsLink(str(it, "title"), str(it, "url").ifBlank { null }) }; OrbitButton(onClick = onSources, contentPadding = PaddingValues(horizontal = 4.dp)) { Text("Sources") } }
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
