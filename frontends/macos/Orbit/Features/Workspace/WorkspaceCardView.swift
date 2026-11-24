@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import SwiftUI
 
@@ -38,7 +37,7 @@ struct GoogleAccountsCardView: View {
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
             if let url = store.authorizationURL {
-                Button("Continue with Google ↗") { stopVoice(); NSWorkspace.shared.open(url) }.orbitPrimary()
+                Button("Continue with Google ↗") { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text("Return here after consent and refresh. This link expires in ten minutes.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
@@ -107,7 +106,7 @@ struct WorkspaceActionCardView: View {
             Text("Google needs confirmation").font(OrbitTypography.body(13)).fontWeight(.medium)
             Text(value["message"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
             if value["mode"] as? String == "url" {
-                if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { Button("Open Google confirmation ↗") { stopVoice(); NSWorkspace.shared.open(url) } }
+                if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { Button("Open Google confirmation ↗") { stopVoice(); Platform.open(url) } }
                 Text("Finish on Google, then continue here.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             } else {
                 ForEach(fields.keys.sorted(), id: \.self) { key in

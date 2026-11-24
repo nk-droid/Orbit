@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 private func when(_ value: Any?) -> String {
@@ -29,7 +28,7 @@ struct MapsResultCardView: View {
                 let title = source["title"] as? String ?? "Source"
                 if let url = open(source["url"] as? String) { Text("·"); Link(title, destination: url) } else { Text("· \(title)") }
             }
-            Text("·"); Button("Sources", action: onSources).buttonStyle(.link)
+            Text("·"); Button("Sources", action: onSources).buttonStyle(OrbitLinkButtonStyle())
         }.font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
     }
     var body: some View {
@@ -42,7 +41,7 @@ struct MapsResultCardView: View {
             Text("\(data["duration"] as? String ?? "No route found")\((data["distance"] as? String).map { " · \($0)" } ?? "") · \((data["mode"] as? String ?? "DRIVE").lowercased())\(data["trafficAware"] as? Bool == true ? " · with live traffic" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             note("Distance and time only. Open Google Maps for directions.")
             sources()
-            if let url = open(data["openUrl"] as? String) { Button("Open in Google Maps ↗") { NSWorkspace.shared.open(url) }.controlSize(.small) }
+            if let url = open(data["openUrl"] as? String) { Button("Open in Google Maps ↗") { Platform.open(url) }.controlSize(.small) }
         }
     }
     private var weather: some View {
@@ -180,7 +179,7 @@ struct EmailReviewView: View {
             }
             if !live.message.isEmpty { Text(live.message).font(OrbitTypography.body(12)).foregroundStyle(["failed", "unknown"].contains(status) ? Color.red : Color.primary) }
             if live.canCheck { Button("Check Gmail") { store.checkSend(row) }.controlSize(.small).disabled(store.busy) }
-            if let url = live.openUrl { Button(status == "failed" ? "Open Gmail ↗" : "Open in Gmail ↗") { NSWorkspace.shared.open(url) }.controlSize(.small) }
+            if let url = live.openUrl { Button(status == "failed" ? "Open Gmail ↗" : "Open in Gmail ↗") { Platform.open(url) }.controlSize(.small) }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             note("Dismissing this card does not cancel the email.")
         }

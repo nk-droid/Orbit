@@ -55,7 +55,7 @@ struct DeviceCommandModel {
         case "open_url":
             guard let url = args["url"] as? String, let parsed = URL(string: url), ["http", "https"].contains(parsed.scheme ?? ""), parsed.host?.isEmpty == false, parsed.user == nil, parsed.password == nil else { return .refuse("That isn’t a web address Orbit can open.") }
             return .askToOpen(url)
-        default: return .refuse("Orbit on this Mac doesn’t support that action.")
+        default: return .refuse("Orbit on this device doesn’t support that action.")
         }
     }
 }

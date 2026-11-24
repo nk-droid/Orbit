@@ -2,7 +2,6 @@
 @preconcurrency import Speech
 import Combine
 import Foundation
-import AppKit
 
 enum AccountVoiceField: Sendable { case name, email }
 
@@ -52,6 +51,7 @@ enum AccountVoiceField: Sendable { case name, email }
         let current = generation
         speaker.delegate = systemDelegate
         systemDelegate.changed = { [weak self] active in if let self, current == self.generation { self.speaking = active } }
+        Platform.prepareSpokenAudio()
         let utterance = AVSpeechUtterance(string: prompt)
         utterance.voice = AVSpeechSynthesisVoice(language: Locale.current.identifier.replacingOccurrences(of: "_", with: "-"))
         speaker.speak(utterance)
@@ -66,15 +66,16 @@ enum AccountVoiceField: Sendable { case name, email }
             guard current == generation else { return }
             guard microphoneAccess else { status = "Microphone access is off. You can type instead."; return }
             // System permission dialogs can briefly deactivate Orbit; wait for their dismissal.
-            for _ in 0..<10 where !NSApp.isActive {
+            for _ in 0..<10 where !Platform.appIsActive {
                 do { try await Task.sleep(for: .milliseconds(50)) } catch { return }
                 guard current == generation else { return }
             }
-            guard NSApp.isActive else { status = "Return to Orbit and choose Use voice to try again."; return }
+            guard Platform.appIsActive else { status = "Return to Orbit and choose Use voice to try again."; return }
             guard let recognizer = SFSpeechRecognizer(locale: .current), recognizer.supportsOnDeviceRecognition else { status = "Local voice entry is unavailable in this language. You can type instead."; return }
             self.recognizer = recognizer
             let request = SFSpeechAudioBufferRecognitionRequest(); request.requiresOnDeviceRecognition = true; request.shouldReportPartialResults = false
             self.request = request
+            Platform.prepareSpokenAudio()
             let engine = AVAudioEngine(); self.engine = engine
             let input = engine.inputNode, format = engine.inputNode.outputFormat(forBus: 0)
             guard format.sampleRate > 0, format.channelCount > 0 else { stop(); status = "A microphone is unavailable. You can type instead."; return }

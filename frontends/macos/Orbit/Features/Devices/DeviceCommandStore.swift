@@ -58,8 +58,8 @@ struct DeviceTool {
             let shown = cards?.present(DeviceCommandModel.cardArgs(command["args"] as? [String: Any] ?? [:])) ?? ["status": "error", "error": "Cards are unavailable."]
             return shown["status"] as? String == "displayed" ? ("done", "Shown from \(sender)") : ("failed", shown["error"] as? String ?? "The card could not be shown.")
         case .askToOpen(let url):
-            cards?.recordDevice(id: command["id"] as? String ?? UUID().uuidString, title: "Open on this Mac?", data: ["commandId": command["id"] as? String ?? "", "url": url, "from": sender, "state": "waiting"])
-            return ("needs_tap", "Waiting for a tap on this Mac")
+            cards?.recordDevice(id: command["id"] as? String ?? UUID().uuidString, title: "Open on this \(Platform.deviceNoun)?", data: ["commandId": command["id"] as? String ?? "", "url": url, "from": sender, "state": "waiting"])
+            return ("needs_tap", "Waiting for a tap on this \(Platform.deviceNoun)")
         case .refuse(let message): return ("failed", message)
         }
     }
@@ -70,13 +70,13 @@ struct DeviceTool {
     func answer(_ data: [String: Any], open: Bool) {
         guard let id = data["commandId"] as? String, let url = data["url"] as? String, !busy.contains(id) else { return }
         busy.insert(id)
-        var outcome: (String, String) = ("declined", "Dismissed on this Mac")
+        var outcome: (String, String) = ("declined", "Dismissed on this \(Platform.deviceNoun)")
         if open {
             do { try ChromeActions.shared.launch(ChromeRequest(["action": "open", "url": url])); outcome = ("done", "Opened in Chrome") }
             catch { outcome = ("failed", error.localizedDescription) }
         }
         handled[id] = outcome
-        cards?.recordDevice(id: id, title: outcome.0 == "done" ? "Opened on this Mac" : outcome.0 == "declined" ? "Not opened" : "Couldn’t open", data: data.merging(["state": outcome.0, "message": outcome.1]) { $1 })
+        cards?.recordDevice(id: id, title: outcome.0 == "done" ? "Opened on this \(Platform.deviceNoun)" : outcome.0 == "declined" ? "Not opened" : "Couldn’t open", data: data.merging(["state": outcome.0, "message": outcome.1]) { $1 })
         Task { await report(id, outcome.0, outcome.1); busy.remove(id) }
     }
     private func get(_ id: String) async throws -> [String: Any]? {
@@ -130,7 +130,7 @@ struct DeviceRequestView: View {
             Text("From \(data["from"] as? String ?? "another device")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text(data["url"] as? String ?? "").font(OrbitTypography.mono(12)).textSelection(.enabled)
             if state == "waiting" {
-                Text("Opens in Chrome on this Mac only if you tap Open.").font(OrbitTypography.body(12))
+                Text("Opens in Chrome on this \(Platform.deviceNoun) only if you tap Open.").font(OrbitTypography.body(12))
                 OrbitFlow { Button("Open in Chrome") { store.answer(data, open: true) }.keyboardShortcut(.defaultAction); Button("Dismiss") { store.answer(data, open: false) } }.controlSize(.small).disabled(store.busy.contains(id))
             } else { Text(data["message"] as? String ?? state).font(OrbitTypography.body(12)).foregroundStyle(state == "failed" ? .red : .secondary) }
         }

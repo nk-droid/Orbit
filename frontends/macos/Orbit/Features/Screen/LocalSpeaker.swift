@@ -1,3 +1,4 @@
+#if os(macOS)
 import AVFoundation
 /// Reads local screen answers aloud with the Mac's own speech engine. AVSpeechSynthesizer runs on the device, so the answer
 /// never reaches the cloud voice. While one answer is being read, only the newest waiting answer is kept.
@@ -52,3 +53,4 @@ import AVFoundation
         Task { @MainActor in if let next = self.waiting { self.waiting = nil; self.speak(next) } }
     }
 }
+#endif

@@ -1,5 +1,5 @@
-import AppKit
 import Combine
+import Foundation
 import FirebaseAILogic
 
 struct BrowserTool: Decodable {
@@ -13,6 +13,10 @@ struct BrowserTool: Decodable {
     }
 }
 
+/// The macOS implementation (process launch, profiles, Guest, windows). iOS has its own, smaller
+/// ChromeActions of the same name in iOS/ChromeActionsIOS.swift.
+#if os(macOS)
+import AppKit
 @MainActor final class ChromeActions: ObservableObject {
     static let shared = ChromeActions()
     @Published var message = ""
@@ -185,3 +189,4 @@ struct BrowserTool: Decodable {
     }
     #endif
 }
+#endif

@@ -33,7 +33,7 @@ private final class MapsNetworkDelegate: NSObject, URLSessionTaskDelegate, @unch
     func locate() async -> LocationHelper.Result { await location.coarse() }
     private func request(_ body: [String: Any], retry: Bool = true) async throws -> (Int, [String: Any]) {
         guard let account, account.user?.id == owner, !owner.isEmpty, let config = Bundle.main.url(forResource: "Service", withExtension: "json"),
-              let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls["macos"], let url = URL(string: base + "/maps/tool") else { throw GoogleModel.failure("The Orbit account changed. Ask again after signing in.") }
+              let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls[Platform.serviceKey], let url = URL(string: base + "/maps/tool") else { throw GoogleModel.failure("The Orbit account changed. Ask again after signing in.") }
         let token = try await account.validIDToken(forceRefresh: !retry)
         var request = URLRequest(url: url); request.httpMethod = "POST"; request.timeoutInterval = 45; request.cachePolicy = .reloadIgnoringLocalCacheData
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization"); request.setValue("application/json", forHTTPHeaderField: "Content-Type")

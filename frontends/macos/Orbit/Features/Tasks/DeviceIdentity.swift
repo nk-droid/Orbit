@@ -13,7 +13,7 @@ import Security
     func delete() { OrbitKeychain.shared.set(key, nil) }
 }
 enum DeviceIdentity {
-    private static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("com.orbit.macos", isDirectory: true) }
+    private static var folder: URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("com.orbit." + Platform.serviceKey, isDirectory: true) }
     static func installationID() -> String {
         let url = folder.appendingPathComponent("installation-id")
         if let value = try? String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines), UUID(uuidString: value) != nil { return value }
@@ -23,6 +23,6 @@ enum DeviceIdentity {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         return value
     }
-    static func displayName() -> String { String("Mac (\(Host.current().localizedName ?? "Orbit"))".prefix(60)) }
-    static func registrationBody() -> [String: Any] { ["installationId": installationID(), "platform": "macos", "displayName": displayName()] }
+    @MainActor static func displayName() -> String { String("\(Platform.deviceNoun) (\(Platform.deviceName))".prefix(60)) }
+    @MainActor static func registrationBody() -> [String: Any] { ["installationId": installationID(), "platform": Platform.name, "displayName": displayName()] }
 }

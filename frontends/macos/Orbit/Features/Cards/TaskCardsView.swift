@@ -107,7 +107,9 @@ struct TaskCardsView: View {
                 Button { store.dismiss(card.id) } label: { Image(systemName: "xmark") }.buttonStyle(OrbitHeaderButtonStyle()).accessibilityLabel("Close \(card.title) card").help("Close card")
             }.padding(.leading, 16).padding(.trailing, 10).padding(.vertical, 13).overlay(alignment: .bottom) { LinearGradient(colors: [.white.opacity(0.02), .white.opacity(0.1), .white.opacity(0.02)], startPoint: .leading, endPoint: .trailing).frame(height: 1) }
             .contentShape(Rectangle()).gesture(headerDrag(card, box: box), including: stage && fixed && !big ? .all : .subviews)
+            #if os(macOS)
             .onHover { inside in guard stage, fixed, !big else { return }; if inside { NSCursor.openHand.push() } else { NSCursor.pop() } }
+            #endif
             let inner = VStack(alignment: .leading, spacing: 12) {
             if card.kind == "browser_session", let browse { BrowserSessionCardView(store: browse) }
             if card.kind == "workflow_draft", let workflows, let ref = card.workflowRef { WorkflowDraftCardView(store: workflows, draftId: ref) }
@@ -228,8 +230,8 @@ struct TaskCardShelfView: View {
                         let attention = store.needsAttention(card)
                         HStack(spacing: 2) {
                             Button { store.restore(card.id) } label: { HStack(spacing: 12) { Text((attention ? "● " : "") + card.title).lineLimit(1); Image(systemName: "arrow.up.right").font(.system(size: 9)) }.font(OrbitTypography.body(11)).padding(.horizontal, 12).padding(.vertical, 8).background(OrbitGlassDesign.color("surface"), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.25), lineWidth: 1)) }.buttonStyle(.plain).accessibilityLabel("Restore \(card.title) card" + (attention ? ", needs you" : ""))
-                            Button { store.maximize(card.id) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10)).frame(width: 24, height: 28) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Maximize \(card.title)").help("Maximize")
-                            Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: 24, height: 28) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Close \(card.title) card").help("Close")
+                            Button { store.maximize(card.id) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10)).frame(width: max(24, Platform.headerControlSize - 2), height: max(28, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Maximize \(card.title)").help("Maximize")
+                            Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: max(24, Platform.headerControlSize - 2), height: max(28, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Close \(card.title) card").help("Close")
                         }
                     }
                     if background.count > 1 { Button("Restore all") { store.restoreAll() }.controlSize(.small) }

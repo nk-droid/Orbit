@@ -1,11 +1,10 @@
-import AppKit
 import Combine
 import SwiftUI
 /// Renders the rich text plan (spec: .kiro/specs/rich-text §6, plan and parser in RichText.swift). Only the plan is drawn: no HTML,
 /// no web view, no styles or attributes from content, nothing loaded from the network. Links open through `open`, which each
 /// card wires to its integration's safe-URL check; the default opens only what passes `RichURL.safe`.
 enum RichOpen {
-    static func standard(_ url: String) { if let safe = RichURL.safe(url), let target = URL(string: safe) { NSWorkspace.shared.open(target) } }
+    static func standard(_ url: String) { if let safe = RichURL.safe(url), let target = URL(string: safe) { Platform.open(target) } }
 }
 /// A tiny observable flag (`@State` isn't available in the command-line build).
 @MainActor final class RichFlag: ObservableObject { @Published var on = false }
@@ -212,7 +211,7 @@ private struct DetailsView: View {
 @MainActor final class CodeCopyState: ObservableObject {
     @Published var copied = false
     func copy(_ text: String) {
-        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        Platform.copy(text)
         copied = true
         Task { try? await Task.sleep(nanoseconds: 1_500_000_000); copied = false }
     }

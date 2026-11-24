@@ -3,7 +3,7 @@ import FoundationModels
 
 /// Guided-generation schemas for Apple's on-device model, built without the @Generable macro (not available in the
 /// command-line build). Apple's model constrains its output to these, so JSON tasks get valid JSON instead of free text.
-@available(macOS 26.0, *)
+@available(macOS 26.0, iOS 26.0, *)
 enum HybridLocalSchema {
     private static func string(_ name: String, _ description: String? = nil, optional: Bool = false) -> DynamicGenerationSchema.Property {
         .init(name: name, description: description, schema: DynamicGenerationSchema(type: String.self), isOptional: optional)

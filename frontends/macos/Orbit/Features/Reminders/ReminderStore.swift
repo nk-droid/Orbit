@@ -1,4 +1,3 @@
-import AppKit
 import Combine
 import CryptoKit
 import Foundation
@@ -40,11 +39,17 @@ private struct ReminderPage: Decodable { let items: [OrbitReminder]; let nextCur
 private struct ReminderReply: Decodable { let reminder: OrbitReminder }
 
 private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let category = "orbit.reminder", doneAction = "orbit.reminder.done", snoozeAction = "orbit.reminder.snooze"
+    /// Set by the store: receives the reminder ID and "complete" or "snooze" for a notification button.
+    var onAction: (@Sendable (String, String) -> Void)?
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completion: @escaping (UNNotificationPresentationOptions) -> Void) {
         completion([.banner, .sound])
     }
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completion: @escaping () -> Void) {
         let id = response.notification.request.content.userInfo["reminderId"] as? String
+        if let id, response.actionIdentifier == Self.doneAction || response.actionIdentifier == Self.snoozeAction {
+            onAction?(id, response.actionIdentifier == Self.doneAction ? "complete" : "snooze"); completion(); return
+        }
         DispatchQueue.main.async { NotificationCenter.default.post(name: .init("OrbitOpenReminders"), object: id) }
         completion()
     }
@@ -71,7 +76,26 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
     private let center = UNUserNotificationCenter.current()
     private var notificationTask: Task<Void, Never>?
 
-    init() { center.delegate = delegate }
+    /// Notification-button actions that arrived before the account was ready; applied once the reminders are loaded.
+    private var heldActions: [(String, String)] = []
+    init() {
+        center.delegate = delegate
+        // Done and Snooze (10 minutes) buttons on every reminder notification, on the Mac and on iPhone and iPad.
+        center.setNotificationCategories([UNNotificationCategory(identifier: ReminderNotificationDelegate.category, actions: [
+            UNNotificationAction(identifier: ReminderNotificationDelegate.doneAction, title: "Done", options: [.foreground]),
+            UNNotificationAction(identifier: ReminderNotificationDelegate.snoozeAction, title: "Snooze 10 min", options: [.foreground])
+        ], intentIdentifiers: [], options: [])])
+        delegate.onAction = { [weak self] id, action in Task { @MainActor in self?.notificationAction(id, action) } }
+    }
+    private func notificationAction(_ id: String, _ action: String) {
+        guard uid != nil, items.contains(where: { $0.id == id }) else { heldActions.append((id, action)); return }
+        guard let item = items.first(where: { $0.id == id }), item.status == "pending" else { return }
+        do {
+            if action == "complete" { try enqueue("complete", id: id, revision: item.revision) }
+            else { try enqueue("snooze", id: id, revision: item.revision, due: Date().addingTimeInterval(600), timezone: item.timezone) }
+        } catch { message = error.localizedDescription }
+    }
+    private func applyHeldActions() { let held = heldActions; heldActions = []; for (id, action) in held { notificationAction(id, action) } }
 
     private func file(_ uid: String) -> URL {
         let name = SHA256.hash(data: Data(uid.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -117,6 +141,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         if let data = try? Data(contentsOf: file(next)), let saved = try? JSONDecoder().decode(ReminderCache.self, from: data), saved.uid == next {
             items = saved.items.map { (try? $0.canonicalized()) ?? $0 }; queue = saved.queue
         }
+        applyHeldActions()
         requestSchedule()
         poll = Task { [weak self] in
             while !Task.isCancelled {
@@ -125,12 +150,9 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
             }
         }
     }
-    func maySignOut() -> Bool {
+    func maySignOut() async -> Bool {
         guard !queue.isEmpty else { return true }
-        let alert = NSAlert(); alert.messageText = "Sign out with pending reminder changes?"
-        alert.informativeText = "Local unsynced changes will be discarded. Synced reminders stay in your account."
-        alert.addButton(withTitle: "Keep working"); alert.addButton(withTitle: "Discard and sign out")
-        return alert.runModal() == .alertSecondButtonReturn
+        return await Platform.confirm(title: "Sign out with pending reminder changes?", message: "Local unsynced changes will be discarded. Synced reminders stay in your account.", keep: "Keep working", discard: "Discard and sign out")
     }
     private func failure(_ text: String) -> NSError { NSError(domain: "OrbitReminders", code: 1, userInfo: [NSLocalizedDescriptionKey: text]) }
     private func checkOwner() throws {
@@ -140,7 +162,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         try checkOwner()
         guard let config = Bundle.main.url(forResource: "Service", withExtension: "json"),
               let value = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String],
-              let base = value["macos"], let url = URL(string: base + "/reminders" + path), let account else { throw failure("Orbit’s sync server configuration is missing.") }
+              let base = value[Platform.serviceKey], let url = URL(string: base + "/reminders" + path), let account else { throw failure("Orbit’s sync server configuration is missing.") }
         var request = URLRequest(url: url); request.timeoutInterval = 10
         request.httpMethod = body == nil ? "GET" : "POST"; request.httpBody = body
         request.setValue("Bearer \(try await account.validIDToken(forceRefresh: !retry))", forHTTPHeaderField: "Authorization")
@@ -221,7 +243,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
     func enableAlerts() async {
         do {
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
-            message = granted ? "Mac alerts enabled for reminders saved on this device." : "Allow Orbit in System Settings → Notifications to receive alerts."
+            message = granted ? "\(Platform.deviceNoun) alerts enabled for reminders saved on this device." : Platform.notificationSettingsHint
             requestSchedule(); await notificationTask?.value
         } catch { message = "Could not enable notifications: \(error.localizedDescription)" }
     }
@@ -237,7 +259,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         let settings = await center.notificationSettings()
         guard self.uid == uid else { return }
         alertsEnabled = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        alertStatus = alertsEnabled ? "Mac alerts on · next 60 upcoming reminders" : "Alerts are off — enable notifications"
+        alertStatus = alertsEnabled ? "\(Platform.deviceNoun) alerts on · next 60 upcoming reminders" : "Alerts are off — enable notifications"
         guard alertsEnabled else { return }
         let upcoming = items.filter { $0.status == "pending" && $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
         let prefix = "orbit.reminder.\(uid)."
@@ -250,7 +272,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         center.removeDeliveredNotifications(withIdentifiers: delivered.filter { $0.request.identifier.hasPrefix(prefix) && !active.contains($0.request.identifier) }.map { $0.request.identifier })
         for item in upcoming {
             guard self.uid == uid else { return }
-            let content = UNMutableNotificationContent(); content.title = "Orbit reminder"; content.body = item.title; content.sound = .default
+            let content = UNMutableNotificationContent(); content.title = "Orbit reminder"; content.body = item.title; content.sound = .default; content.categoryIdentifier = ReminderNotificationDelegate.category
             content.userInfo = ["reminderId": item.id, "owner": uid]
             var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: 0)!
             var components = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: item.date)

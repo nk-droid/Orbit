@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 /// Settings you change once: voice, notifications and sync, Chrome access, screen access and Google content.
 /// Actions and places stay in the account menu. Opens as a sheet in the Orbit window (⌘,) because these stores belong to the window's account.
@@ -36,6 +35,7 @@ struct OrbitSettingsView: View {
                     }
                     if !reminders.message.isEmpty { caption(reminders.message) }
                 }
+                #if os(macOS)
                 OrbitSettingsSection(title: "Chrome") {
                     Button("Allow Chrome profile access…", action: allowChromeProfiles)
                     caption(browser.needsProfileAccess ? "Needed to open a named Chrome profile. Normal and Guest windows work without it." : "Lets Orbit read Chrome’s profile names to open a named profile. Normal and Guest windows work without it.")
@@ -48,22 +48,38 @@ struct OrbitSettingsView: View {
                     Button("Play sample") { screen.previewVoice() }
                     if LocalSpeaker.onlyBasicVoices { caption("Only basic voices are installed, and they sound robotic. Download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Orbit picks it up automatically. Voices run on this Mac.") }
                     else { caption("Screen answers are read on this Mac. Enhanced and Premium voices sound the most natural.") }
-                    Button("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { NSWorkspace.shared.open(url) } }
+                    Button("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { Platform.open(url) } }
                 }
+                #else
+                OrbitSettingsSection(title: "Chrome") {
+                    OrbitValueRow(label: "Profiles", value: "Not available on this device")
+                    caption("Chrome on iPhone and iPad has one profile and no Guest mode. Orbit can open a page in Chrome when Chrome is installed.")
+                }
+                #endif
                 OrbitSettingsSection(title: "Privacy") {
                     Toggle((try? HybridTaskModel.bundled())?.settingLabel ?? "Use the cloud when this device can't run it", isOn: $hybrid.allowed)
-                    caption(((try? HybridTaskModel.bundled())?.settingHelp ?? "") + (hybrid.allowed ? " Each result says whether it ran on this Mac or in the cloud." : " Off: these features run only when Apple’s on-device model can, and otherwise don’t run."))
+                    caption(((try? HybridTaskModel.bundled())?.settingHelp ?? "") + (hybrid.allowed ? " Each result says whether it ran on this \(Platform.deviceNoun) or in the cloud." : " Off: these features run only when Apple’s on-device model can, and otherwise don’t run."))
                 }
+                #if os(macOS)
                 OrbitSettingsSection(title: "Screen") {
                     OrbitValueRow(label: "Screen access", value: screen.approved ? "On for this session" : "Off")
                     if screen.approved { Button("Stop screen access", action: screen.stop).orbitDestructive() }
                     caption("Screen images and answers stay on this Mac. Orbit asks before each session.")
                 }
+                #else
+                OrbitSettingsSection(title: "Screen") {
+                    OrbitValueRow(label: "Screen access", value: "Not available on this device")
+                    caption("Screen awareness isn’t available on iPhone or iPad yet. Use it on the Mac, web or Android app.")
+                }
+                #endif
                 OrbitSettingsSection(title: "Google content") {
                     caption((try? GoogleModel.bundled().aboutText) ?? "")
                 }
             }.padding(.horizontal, 20).padding(.vertical, 18)
             }
-        }.frame(width: 500, height: 640)
+        }
+        #if os(macOS)
+        .frame(width: 500, height: 640)
+        #endif
     }
 }

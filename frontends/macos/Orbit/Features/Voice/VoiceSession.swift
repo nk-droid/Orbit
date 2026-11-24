@@ -2,7 +2,6 @@
 @preconcurrency import FirebaseCore
 @preconcurrency import FirebaseAppCheck
 @preconcurrency import FirebaseAILogic
-import AppKit
 import Combine
 import Foundation
 import os
@@ -254,10 +253,11 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         startTask = Task {
             do {
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
-                guard await AVCaptureDevice.requestAccess(for: .audio) else { throw SetupError.message("Microphone access is off. You can still type, or allow Orbit in System Settings → Privacy & Security → Microphone.") }
+                guard await AVCaptureDevice.requestAccess(for: .audio) else { throw SetupError.message("Microphone access is off. You can still type, or allow Orbit in \(Platform.microphoneSettingsPath).") }
                 guard current == generation, !Task.isCancelled, let live = session else { return }
                 audio?.stop()
                 let io = LiveAudioIO(bufferMilliseconds: Self.playbackBufferMilliseconds(), replyEchoGuardMilliseconds: Self.replyEchoGuardMilliseconds()); io.protectReplies = !allowVoiceInterruptions; audio = io
+                wireInterruption(io)
                 let frames = try io.start()
                 micOn = true; phase = "listening"
                 sender = Task {
@@ -274,7 +274,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                     micOn = false; phase = session == nil ? "error" : "standby"; self.error = error.localizedDescription
                     if session != nil {
                         audio?.stop()
-                        let output = LiveAudioIO(); audio = output
+                        let output = LiveAudioIO(); audio = output; wireInterruption(output)
                         do { try output.startPlayback() } catch { fail(error.localizedDescription, expected: current) }
                     }
                 }
@@ -311,6 +311,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         stop(reconnecting: true)
         if mic, let args { start(reminders: args.0, cards: args.1, workspace: args.2, authorize: args.3) }
     }
+    /// iOS: a call or Siri that ends the audio without permission to resume ends the conversation cleanly.
+    private func wireInterruption(_ io: LiveAudioIO) { io.onInterrupted = { [weak self] in Task { @MainActor in self?.stop() } } }
     func stop() { stop(reconnecting: false) }
     func stop(reconnecting: Bool) {
         answer.reset()
@@ -390,7 +392,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
               let options = FirebaseOptions(contentsOfFile: path) else {
             throw SetupError.message("Firebase configuration is missing. Run scripts/configure-firebase.py, then rebuild Orbit.")
         }
-        #if DEBUG
+        #if DEBUG || targetEnvironment(simulator)
         guard let tokenFile = Bundle.main.url(forResource: "FirebaseDebug", withExtension: "plist"),
               let settings = try PropertyListSerialization.propertyList(from: Data(contentsOf: tokenFile), format: nil) as? [String: String],
               let token = settings["AppCheckDebugToken"], !token.isEmpty else {
@@ -398,11 +400,12 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         }
         setenv("AppCheckDebugToken", token, 1)
         AppCheck.setAppCheckProviderFactory(AppCheckDebugProviderFactory())
+        // The debug provider on debug builds and in the iOS simulator (no App Attest there); App Attest on real devices.
         #else
         AppCheck.setAppCheckProviderFactory(OrbitAttestationFactory())
         #endif
         FirebaseApp.configure(options: options)
-        #if DEBUG
+        #if DEBUG || targetEnvironment(simulator)
         // This development client only uses per-request limited-use tokens. Avoid
         // periodic refresh of unused cached session tokens on the ad-hoc build.
         AppCheck.appCheck().isTokenAutoRefreshEnabled = false

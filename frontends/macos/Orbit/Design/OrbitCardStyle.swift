@@ -33,7 +33,9 @@ struct OrbitCardShell: ViewModifier {
     }
     @ViewBuilder private var backing: some View {
         if reduced || contrast == .increased { shape.fill(OrbitGlassDesign.color("surface")) }
-        else if #available(macOS 26.0, *) {
+        // iPhone cards stack over each other, so their glass is near-opaque (Android: CARD_GLASS_ALPHA = 0.95).
+        else if Platform.isPhone { shape.fill(OrbitGlassDesign.color("surface").opacity(0.95)) }
+        else if #available(macOS 26.0, iOS 26.0, *) {
             shape.fill(Color.orbitCanvas.opacity(0.38)).glassEffect(.regular.tint(tone.opacity(0.05)), in: shape)
                 .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.06), .clear, tone.opacity(0.04)], startPoint: .top, endPoint: .bottom)))
         } else {
@@ -101,12 +103,20 @@ private struct OrbitButtonBody: View {
         case .destructive: shape.fill(OrbitGlassDesign.color("alert").opacity(hovering.on ? 0.2 : 0.12))
         case .quiet: shape.fill(.white.opacity(hovering.on ? 0.06 : 0))
         case .secondary:
-            if #available(macOS 26.0, *) { shape.fill(.white.opacity(hovering.on ? 0.1 : 0.05)).glassEffect(.regular.interactive(), in: shape) }
+            if #available(macOS 26.0, iOS 26.0, *) { shape.fill(.white.opacity(hovering.on ? 0.1 : 0.05)).glassEffect(.regular.interactive(), in: shape) }
             else { shape.fill(.white.opacity(hovering.on ? 0.11 : 0.06)) }
         }
     }
 }
 extension View {
+    /// The system checkbox on the Mac; Orbit's own checkbox on iOS, which has no `.checkbox` toggle style.
+    @ViewBuilder func platformCheckbox() -> some View {
+        #if os(macOS)
+        toggleStyle(.checkbox)
+        #else
+        toggleStyle(OrbitCheckboxStyle())
+        #endif
+    }
     /// The card's main action (Approve, Connect, Run, Save).
     func orbitPrimary() -> some View { buttonStyle(OrbitButtonStyle(.primary)) }
     func orbitDestructive() -> some View { buttonStyle(OrbitButtonStyle(.destructive)) }
@@ -119,10 +129,22 @@ struct OrbitHeaderButtonStyle: ButtonStyle {
         let configuration: ButtonStyleConfiguration
         @StateObject private var hovering = OrbitHover()
         var body: some View {
-            configuration.label.font(.system(size: 11, weight: .medium)).frame(width: 26, height: 26)
+            configuration.label.font(.system(size: 11, weight: .medium)).frame(width: Platform.headerControlSize, height: Platform.headerControlSize)
                 .foregroundStyle(hovering.on ? Color.orbitInk : Color.orbitMuted)
                 .background(Circle().fill(.white.opacity(configuration.isPressed ? 0.14 : hovering.on ? 0.08 : 0)))
                 .contentShape(Circle()).onHover { hovering.on = $0 }.animation(.easeOut(duration: 0.12), value: hovering.on)
+        }
+    }
+}
+/// An inline text link (accent colour, underline on hover or press). `.buttonStyle(.link)` doesn't exist on iOS.
+struct OrbitLinkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { LinkBody(configuration: configuration) }
+    private struct LinkBody: View {
+        let configuration: ButtonStyleConfiguration
+        @StateObject private var hovering = OrbitHover()
+        var body: some View {
+            configuration.label.foregroundStyle(Color.orbitAccent).underline(configuration.isPressed || hovering.on)
+                .opacity(configuration.isPressed ? 0.7 : 1).onHover { hovering.on = $0 }
         }
     }
 }

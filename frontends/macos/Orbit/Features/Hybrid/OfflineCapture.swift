@@ -27,9 +27,9 @@ struct ReminderDraftCardView: View {
             if card.status == "discarded" { Text("Discarded. Nothing was saved.").font(OrbitTypography.body(12)) }
             else if card.status == "saved" {
                 let pending = reminders.queue.contains { $0.id == card.reminderIds.first }
-                Text(pending ? "Saved on this Mac. It will sync when Orbit reconnects." : "Saved and synced.").font(OrbitTypography.body(12))
+                Text(pending ? "Saved on this \(Platform.deviceNoun). It will sync when Orbit reconnects." : "Saved and synced.").font(OrbitTypography.body(12))
             } else {
-                Text("Orbit can’t connect, so this Mac’s own model read your request. Check it before saving.").font(OrbitTypography.body(12))
+                Text("Orbit can’t connect, so this \(Platform.deviceNoun)’s own model read your request. Check it before saving.").font(OrbitTypography.body(12))
                 TextField("Remind me to", text: Binding(get: { form.title ?? draft["title"] as? String ?? "" }, set: { form.title = String($0.prefix(80)) }))
                 HStack(spacing: 6) { Text(DeviceTime.parse(draft["dueAt"] as? String ?? "").map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "").font(OrbitTypography.body(12)).fontWeight(.medium); HybridSourceBadge(source: "on_device") }
                 HStack {

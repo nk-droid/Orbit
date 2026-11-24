@@ -1,6 +1,5 @@
 import SwiftUI
 import Combine
-import AppKit
 
 @MainActor private final class AccountForm: ObservableObject {
     @Published var mode = "signup"
@@ -86,7 +85,7 @@ struct AccountGate<Content: View>: View {
             if account.user == nil { form.name = ""; form.email = ""; form.mode = "signup"; form.step = "name" }
         }
         .onDisappear { speech.stop(); form.password = "" }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in if speech.listening { speech.stop() } }
+        .onReceive(NotificationCenter.default.publisher(for: Platform.didResignActive)) { _ in if speech.listening { speech.stop() } }
     }
     private func dictate() {
         if speech.listening { speech.finish(); return }

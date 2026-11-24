@@ -45,7 +45,7 @@ struct TaskPlanView: View {
                         Text(TaskModel.stepTime(step)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                         let result = (step["result"] as? [String: Any])?["error"] as? String
                         Text((stepWords[stepStatus] ?? stepStatus) + (result.map { " — " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(stepStatus == "failed" ? .red : .secondary)
-                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { Button("Show reminder") { showReminder(reminderId) }.buttonStyle(.link).font(OrbitTypography.body(11)) }
+                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { Button("Show reminder") { showReminder(reminderId) }.buttonStyle(OrbitLinkButtonStyle()).font(OrbitTypography.body(11)) }
                     }
                 }
             }

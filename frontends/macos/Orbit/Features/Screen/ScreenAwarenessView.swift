@@ -1,3 +1,4 @@
+#if os(macOS)
 import SwiftUI
 
 struct ScreenAwarenessView: View {
@@ -33,3 +34,4 @@ struct ScreenAwarenessView: View {
     private var questionField: some View { TextField("Question for the local model", text: $screen.question).textFieldStyle(.roundedBorder).disabled(busy).accessibilityLabel("Local screen question") }
     private var modelButton: some View { Button(screen.checking ? "Checking Apple’s local model…" : screen.ready ? "Apple local model ready" : "Check Apple on-device model") { screen.checkModel() }.disabled(screen.checking) }
 }
+#endif
