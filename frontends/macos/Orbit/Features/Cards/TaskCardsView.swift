@@ -164,6 +164,12 @@ struct TaskCardsView: View {
             }
             }.padding(.horizontal, 18).padding(.vertical, 16).font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).orbitCardControls()
             if fixed && scrolls { OrbitCardScroll { inner } } else { inner }
+            // A footer only for cards that have one (Maps sources). It stays put while the body scrolls.
+            if let data = card.data, ["places", "route", "weather"].contains(card.kind) {
+                MapsSourcesFooter(data: data, onSources: onSources)
+                    .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 12)
+                    .overlay(alignment: .top) { LinearGradient(colors: [.white.opacity(0.02), .white.opacity(0.1), .white.opacity(0.02)], startPoint: .leading, endPoint: .trailing).frame(height: 1) }
+            }
         }.frame(maxWidth: .infinity, minHeight: big && !fixed ? 420 : nil, alignment: .topLeading).modifier(OrbitCardShell(tone: tone, lifted: state.drag?.id == card.id || big))
         .accessibilityElement(children: .contain).accessibilityLabel(big ? "\(card.title), maximized" : card.title)
         .accessibilityAction(named: big ? "Restore \(card.title) to normal size" : "Maximize \(card.title)") { big ? store.unmaximize() : store.maximize(card.id) }

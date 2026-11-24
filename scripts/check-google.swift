@@ -20,6 +20,10 @@ import Foundation
         precondition(route["duration"] as? String == "31 min" && route["distance"] as? String == "18.4 km" && model.mapsUrl(route["openUrl"] as? String) != nil)
         let weather = response("maps weather")["card"] as! [String: Any]
         precondition(weather["kind"] as? String == "weather")
+        // Card footer and icon helpers shared with web and Android (maps.json conditionGroups, sourceTitleSuffixes).
+        precondition(model.conditionGroup(weather["condition"] as? String) == "cloudy" && model.conditionGroup("LIGHT_RAIN") == "rain" && model.conditionGroup("UNKNOWN_TYPE") == nil)
+        precondition(model.shortSourceTitle("Paper & Pie - Google Maps") == "Paper & Pie" && model.shortSourceTitle(" - Google Maps") == " - Google Maps")
+        precondition((weather["facts"] as? [[String: Any]] ?? []).allSatisfy { $0["icon"] is String })
         // Readable facts from the live lookup_weather shape: words for labels, units on values.
         precondition((weather["facts"] as? [[String: Any]] ?? []).contains { $0["label"] as? String == "Temperature" && $0["value"] as? String == "21.9 °C" })
         precondition(code("maps places need an area") == "needs_area" && code("maps not configured") == "not_configured" && step("maps invalid")["status"] as? Int == 422)

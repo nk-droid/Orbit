@@ -24,6 +24,16 @@ struct GoogleModel {
     var spokenDisclosure: String { disclosure["spoken"] ?? "" }
     var aboutText: String { disclosure["about"] ?? "" }
     var sourceLabel: String { disclosure["label"] ?? "From Google Maps" }
+    /// The weather condition group ("clear", "rain", …) for a Google condition type, from maps.json conditionGroups.
+    func conditionGroup(_ type: String?) -> String? {
+        guard let type else { return nil }
+        return (maps["conditionGroups"] as? [String: [String]] ?? [:]).first { $0.value.contains(type) }?.key
+    }
+    /// A source title without the trailing " - Google Maps": the card footer already says the content is from Google Maps.
+    func shortSourceTitle(_ title: String) -> String {
+        for suffix in maps["sourceTitleSuffixes"] as? [String] ?? [] where title.hasSuffix(suffix) && title.count > suffix.count { return String(title.dropLast(suffix.count)) }
+        return title
+    }
     var intentNames: [String] { Array(((intents["intents"] as? [String: Any]) ?? [:]).keys).sorted() }
     static let mapsFields = ["operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl"]
     static func text(_ value: Any?, _ key: String) -> String? { (value as? [String: Any])?[key] as? String }

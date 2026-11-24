@@ -20,70 +20,118 @@ struct MapsResultCardView: View {
     private let model = try? GoogleModel.bundled()
     private var kind: String { data["kind"] as? String ?? "places" }
     private func open(_ value: String?) -> URL? { model?.mapsUrl(value) }
-    private func sources() -> some View {
-        let list = data["sources"] as? [[String: Any]] ?? []
-        // Wraps: several long source titles must never widen the card past the screen.
-        return OrbitFlow(spacing: 4, lineSpacing: 4) {
-            Text(model?.sourceLabel ?? "From Google Maps")
-            ForEach(Array(list.enumerated()), id: \.offset) { _, source in
-                let title = source["title"] as? String ?? "Source"
-                if let url = open(source["url"] as? String) { Text("·"); Link(destination: url) { Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) } } else { Text("· \(title)") }
-            }
-            Text("·"); Button("Sources", action: onSources).buttonStyle(OrbitLinkButtonStyle())
-        }.font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if kind == "route" { route } else if kind == "weather" { weather } else { places }
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    /// A round 44 pt icon button that opens a vetted Google Maps link.
+    private func iconLink(_ symbol: String, _ value: Any?, _ label: String) -> some View {
+        Group {
+            if let url = open(value as? String) {
+                Button { Platform.open(url) } label: { Image(systemName: symbol) }.buttonStyle(OrbitHeaderButtonStyle())
+                    .foregroundStyle(OrbitGlassDesign.color("accent")).accessibilityLabel(label).help(label)
+            }
         }
     }
     private var route: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("\(data["duration"] as? String ?? "No route found")\((data["distance"] as? String).map { " · \($0)" } ?? "") · \((data["mode"] as? String ?? "DRIVE").lowercased())\(data["trafficAware"] as? Bool == true ? " · with live traffic" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
+        let mode = (data["mode"] as? String ?? "DRIVE").uppercased()
+        let symbol = ["WALK": "figure.walk", "BICYCLE": "bicycle", "TRANSIT": "tram"][mode] ?? "car"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(OrbitGlassDesign.color("accent")).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(data["duration"] as? String ?? "No route found").font(OrbitTypography.title(20))
+                    Text([data["distance"] as? String, mode.lowercased(), data["trafficAware"] as? Bool == true ? "live traffic" : nil].compactMap { $0 }.joined(separator: " · ")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                }
+                Spacer(minLength: 0)
+                iconLink("arrow.triangle.turn.up.right.diamond", data["openUrl"], "Open directions in Google Maps")
+            }
             note("Distance and time only. Open Google Maps for directions.")
-            sources()
-            if let url = open(data["openUrl"] as? String) { Button("Open in Google Maps ↗") { Platform.open(url) }.controlSize(.small) }
         }
     }
+    private static let factSymbols = ["place": "mappin.and.ellipse", "condition": "cloud.sun", "temperature": "thermometer.medium", "feels_like": "thermometer.sun",
+        "rain": "umbrella", "humidity": "humidity", "wind": "wind", "uv": "sun.max", "cloud": "cloud", "storm": "cloud.bolt", "air": "aqi.medium", "advice": "lungs"]
+    private static let conditionSymbols = ["clear": "sun.max", "partly": "cloud.sun", "cloudy": "cloud", "wind": "wind", "rain": "cloud.rain", "storm": "cloud.bolt.rain", "snow": "cloud.snow", "fog": "cloud.fog"]
     private var weather: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            if let summary = data["summary"] as? String, !summary.isEmpty { Text(summary).font(OrbitTypography.body(13)).textSelection(.enabled) }
-            ForEach(Array((data["facts"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, fact in
-                HStack(alignment: .firstTextBaseline) { note(fact["label"] as? String ?? ""); Text(fact["value"] as? String ?? "").font(OrbitTypography.body(12)) }
+        let symbol = Self.conditionSymbols[model?.conditionGroup(data["condition"] as? String) ?? ""] ?? "cloud.sun"
+        let facts = (data["facts"] as? [[String: Any]] ?? []).filter { $0["icon"] as? String != "condition" }
+        return VStack(alignment: .leading, spacing: 8) {
+            if let summary = data["summary"] as? String, !summary.isEmpty {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol).font(.system(size: 26)).symbolRenderingMode(.multicolor).accessibilityHidden(true)
+                    Text(summary).font(OrbitTypography.title(15)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
+                }.padding(.bottom, 2)
             }
-            sources()
+            ForEach(Array(facts.enumerated()), id: \.offset) { _, fact in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Image(systemName: Self.factSymbols[fact["icon"] as? String ?? ""] ?? "info.circle").frame(width: 18).foregroundStyle(OrbitGlassDesign.color("accent")).accessibilityHidden(true)
+                    Text(fact["label"] as? String ?? "").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                    Spacer(minLength: 8)
+                    Text(fact["value"] as? String ?? "").font(OrbitTypography.body(12)).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
+                }.accessibilityElement(children: .combine)
+            }
         }
     }
     private var places: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let summary = data["summary"] as? String, !summary.isEmpty { Text(summary).font(OrbitTypography.body(13)).textSelection(.enabled) }
-            sources()
+            if let summary = data["summary"] as? String, !summary.isEmpty { Text(summary).font(OrbitTypography.body(13)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
             ForEach(Array((data["places"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, place in placeRow(place) }
         }
     }
     private func placeRow(_ place: [String: Any]) -> some View {
         let detour = place["detour"] as? [String: Any]
+        let name = place["name"] as? String ?? "Place"
         var facts: [String] = []
         if let open = place["openNow"] as? Bool { facts.append(open ? "Open now" : "Closed now") }
         if let rating = place["rating"] as? Double { facts.append("\(rating) ★") }
         if let duration = detour?["duration"] as? String { facts.append("adds \(duration)" + ((detour?["distance"] as? String).map { " (\($0))" } ?? "")) }
-        let attribution = place["attribution"] as? [String: Any]
+        if let address = place["address"] as? String, !address.isEmpty { facts.insert(address, at: 0) }
         return VStack(alignment: .leading, spacing: 4) {
             Divider()
-            HStack(alignment: .firstTextBaseline) {
-                Text("\((place["citation"] as? Int ?? 0) + 1). \(place["name"] as? String ?? "Place")").font(OrbitTypography.body(13)).fontWeight(.medium)
-                if let address = place["address"] as? String, !address.isEmpty { note("· \(address)") }
-            }.textSelection(.enabled)
-            if !facts.isEmpty { note(facts.joined(separator: " · ")) }
-            OrbitFlow(spacing: 10, lineSpacing: 4) {
-                if let url = open(place["placeUrl"] as? String) { Link("Google Maps", destination: url) }
-                if let url = open(place["directionsUrl"] as? String) { Link("Directions", destination: url) }
-                if let url = open(place["reviewsUrl"] as? String) { Link("Reviews", destination: url) }
-            }.font(OrbitTypography.body(11))
-            if let title = attribution?["title"] as? String {
-                if let url = open(attribution?["url"] as? String) { Link(destination: url) { Text(title).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true) }.font(OrbitTypography.body(11)) } else { note(title) }
+            HStack(alignment: .center, spacing: 4) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\((place["citation"] as? Int ?? 0) + 1). \(name)").font(OrbitTypography.body(13)).fontWeight(.medium).lineLimit(2)
+                    if !facts.isEmpty { note(facts.joined(separator: " · ")).lineLimit(2) }
+                }.textSelection(.enabled)
+                Spacer(minLength: 4)
+                iconLink("map", place["placeUrl"], "Open \(name) in Google Maps")
+                iconLink("arrow.triangle.turn.up.right.diamond", place["directionsUrl"], "Directions to \(name)")
+                iconLink("star.bubble", place["reviewsUrl"], "Reviews of \(name)")
             }
         }
+    }
+}
+/// The Maps card footer, pinned under the scrolling body by the card (TaskCardsView): sources and About Google content.
+struct MapsSourcesFooter: View {
+    let data: [String: Any]
+    var onSources: () -> Void = {}
+    private let model = try? GoogleModel.bundled()
+    private func open(_ value: String?) -> URL? { model?.mapsUrl(value) }
+    /// Sources live in the card's footer: the Google Maps label, an info button for About Google content, and the
+    /// attributions as small wrapping text links (never pills, so a long title can't widen the card).
+    var body: some View {
+        let list = data["sources"] as? [[String: Any]] ?? []
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "mappin.circle").accessibilityHidden(true)
+                Text(model?.sourceLabel ?? "From Google Maps")
+                Spacer(minLength: 0)
+                Button(action: onSources) { Image(systemName: "info.circle") }.buttonStyle(OrbitHeaderButtonStyle())
+                    .accessibilityLabel("About Google content").help("About Google content")
+            }
+            if !list.isEmpty {
+                OrbitFlow(spacing: 10, lineSpacing: 4) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { _, source in
+                        let title = model?.shortSourceTitle(source["title"] as? String ?? "Source") ?? "Source"
+                        if let url = open(source["url"] as? String) {
+                            Button { Platform.open(url) } label: { Text(title).lineLimit(2).multilineTextAlignment(.leading) }.buttonStyle(OrbitLinkButtonStyle())
+                                .accessibilityLabel("Source: \(title)")
+                        } else { Text(title).lineLimit(2) }
+                    }
+                }
+            }
+        }.font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
     }
 }
 struct MailListCardView: View {
