@@ -130,6 +130,8 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
+    // Gemini Nano through Firebase AI Logic (ML Kit Prompt API on AICore). Not in the BoM yet (spec: hybrid-inference).
+    implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
     implementation("com.google.firebase:firebase-auth")
     debugImplementation("com.google.firebase:firebase-appcheck-debug")
     releaseImplementation("com.google.firebase:firebase-appcheck-playintegrity")

@@ -23,7 +23,7 @@ WEB, ANDROID, MACOS = "frontends/web/src", "frontends/android/app/src/main/kotli
 
 SCREEN_FILES = {
     "web": [f"{WEB}/lib/screen-awareness.ts", f"{WEB}/lib/screen-policy.ts", f"{WEB}/lib/nano-vision.ts", f"{WEB}/lib/local-speaker.ts", f"{WEB}/app/ScreenAwareness.tsx"],
-    "android": [f"{ANDROID}/{name}.kt" for name in ("ScreenAwareness", "ScreenAwarenessPanel", "ScreenCaptureConsentActivity", "ScreenCaptureService", "ScreenPolicy", "LocalScreenModel", "LocalSpeaker")],
+    "android": [f"{ANDROID}/{name}.kt" for name in ("ScreenAwareness", "ScreenAwarenessPanel", "ScreenCaptureConsentActivity", "ScreenCaptureService", "ScreenPolicy", "LocalScreenModel", "NanoVision", "LocalSpeaker")],
     "macos": sorted(str(path.relative_to(ROOT)) for path in (ROOT / MACOS / "Features/Screen").glob("*.swift")),
 }
 PRIVATE = r"\b(answer|question|prompt|ocr|jpeg|pixels|frame|bytes|result|recognized)\b"
@@ -58,6 +58,9 @@ SINKS = {
 ALLOWED = [
     # The pinned public model download. The URL is built only from shared/config/screen-awareness.json; no frame or answer is sent.
     ("LocalScreenModel.kt", 'val connection = URL(url).openConnection()', 1),
+    # Gemini Nano through Firebase AI Logic for screen frames: only ONLY_ON_DEVICE, and NanoVision also rejects any answer whose
+    # inferenceSource isn't ON_DEVICE. Its own model instance; the hybrid runner (HybridTask) is still forbidden here.
+    ("NanoVision.kt", 'onDeviceConfig = com.google.firebase.ai.OnDeviceConfig(mode = InferenceMode.ONLY_ON_DEVICE,', 1),
 ]
 STORAGE_LINES = r"localStorage|SharedPreferences|\.edit\(\)|UserDefaults"
 # Tool-result builders: what the cloud model receives from the screen tool.

@@ -40,11 +40,16 @@ class ScreenAwareness(private val application: Application, private val scope: C
     val privateMode get() = phase != "idle"
     @Volatile var grant: ScreenGrant? = null; private set
     var model = LocalScreenModel(application); private set
+    /** Gemini Nano through Firebase AI Logic when this phone supports it; otherwise LiteRT-LM with FastVLM. Both on the device. */
+    private val nano = NanoVision()
+    var engine by mutableStateOf("fastvlm"); private set
+    private fun pickEngine() { engine = if (GeminiNano.ready) "nano" else "fastvlm"; modelSelected = GeminiNano.ready || model.installed }
+    fun downloadNano() { scope.launch { GeminiNano.download(); pickEngine() } }
     private var setup: Job? = null
     private var work: Job? = null
     private var expiry: Job? = null
     val owner get() = FirebaseAuth.getInstance().currentUser?.takeIf { it.isEmailVerified }?.uid
-    init { modelSelected = model.installed }
+    init { modelSelected = model.installed; scope.launch { GeminiNano.refresh(); pickEngine() } }
     fun request(args: JSONObject): JSONObject = try {
         val (action, prompt) = ScreenPolicy.request(args.keys().asSequence().associateWith { args.get(it) })
         when (action) {
@@ -55,7 +60,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
                 if (phase in listOf("preparing", "choosing", "analyzing") || importing) JSONObject().put("status", "busy").put("localOnly", true)
                 else {
                     if (approvedOwner != null && approvedOwner != uid) stop()
-                    finish(); question = prompt; requestedMode = action; modelSelected = model.installed
+                    finish(); question = prompt; requestedMode = action; pickEngine()
                     sourceRequestId = UUID.randomUUID().toString()
                     if (sessionApproved && approvedOwner == uid) {
                         if (sourceReady && grant?.valid(uid) == true) startAnalysis(action) else phase = "reconnect"
@@ -82,7 +87,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
             try {
                 val progress: (Int) -> Unit = { value -> scope.launch { modelProgress = value } }
                 if (uri != null) local.importModel(uri, progress) else local.download(progress)
-                modelSelected = local.installed
+                pickEngine()
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (cause: Exception) { error = cause.message?.takeIf { it.startsWith("Free enough") } ?: "Could not install/verify the local model. Check free storage, file access, or download connection. No screen was captured." }
             finally { importing = false }
@@ -104,7 +109,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
     }
     suspend fun prepare(active: ScreenGrant) {
         check(active === grant && active.valid(owner))
-        model.prepare()
+        prepareEngine()
         check(active === grant && active.valid(owner))
         phase = "choosing"
     }
@@ -125,7 +130,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
         pauseCloud()
         work = scope.launch {
             try {
-                model.prepare()
+                prepareEngine()
                 if (grant !== source || !source.valid(owner) || !isActive) return@launch
                 analysis = request; phase = "sharing"
             } catch (cancelled: CancellationException) { throw cancelled }
@@ -137,7 +142,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
             try {
                 if (request !== analysis || !request.valid(owner) || grant?.valid(owner) != true) return@launch
                 phase = "analyzing"
-                val result = model.analyze(bytes, request.question)
+                val result = analyzeLocally(bytes, request.question)
                 if (request !== analysis || !request.valid(owner) || grant?.valid(owner) != true) return@launch
                 answer = result; frames++
                 if (readAloud) speaker.say(result)
@@ -145,6 +150,17 @@ class ScreenAwareness(private val application: Application, private val scope: C
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { if (request === analysis) fail("The local model could not analyze this frame. No cloud fallback was used.") }
             finally { bytes.fill(0); complete() }
+        }
+    }
+    private suspend fun prepareEngine() { if (engine == "nano") GeminiNano.warmUp() else model.prepare() }
+    /** Gemini Nano first; if it can't answer on this device, FastVLM when installed. Never a cloud model. */
+    private suspend fun analyzeLocally(bytes: ByteArray, question: String): String {
+        if (engine != "nano") return model.analyze(bytes, question)
+        return try { nano.analyze(bytes.copyOf(), question) }
+        catch (cancelled: CancellationException) { throw cancelled }
+        catch (failure: Exception) {
+            if (!model.installed) throw failure
+            engine = "fastvlm"; model.prepare(); model.analyze(bytes, question)
         }
     }
     private fun cancelAnalysis() { analysis?.revoke(); analysis = null; work?.cancel(); work = null; model.cancel() }
