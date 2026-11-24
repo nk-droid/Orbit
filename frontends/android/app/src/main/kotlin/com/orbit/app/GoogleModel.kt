@@ -20,6 +20,32 @@ object GoogleModel {
     val mapsFields = listOf("operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl")
     fun text(value: JsonElement?, key: String): String? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
+    val viewKinds = listOf("mail_list", "mail_thread", "chat_messages", "rows", "text", "table")
+    private val viewLinkHosts = setOf("calendar.google.com", "www.google.com", "docs.google.com", "mail.google.com", "meet.google.com")
+    /** Links in a Google result view open only when https, on one of the exact Google hosts, with no user info and the default port. */
+    fun viewLink(value: String?): String? = runCatching {
+        val url = URI(value ?: return null)
+        value.takeIf { url.scheme == "https" && url.userInfo == null && url.port in listOf(-1, 443) && url.host in viewLinkHosts }
+    }.getOrNull()
+    /** The display view of a succeeded Google action row, or null when absent or of an unknown kind (the card then keeps the raw data block). */
+    fun viewOf(row: JsonObject): JsonObject? {
+        if ((row["status"] as? JsonPrimitive)?.contentOrNull != "succeeded") return null
+        val view = (row["result"] as? JsonObject)?.get("view") as? JsonObject ?: return null
+        return view.takeIf { text(it, "kind") in viewKinds }
+    }
+    fun viewTitle(view: JsonObject): String = when (text(view, "kind")) {
+        "mail_list" -> "Mail"
+        "mail_thread" -> text(((view["messages"] as? JsonArray)?.firstOrNull()), "subject")?.takeIf { it.isNotBlank() } ?: "Email"
+        "chat_messages" -> "Chat messages"
+        else -> text(view, "title") ?: ""
+    }
+    /** The tool response for the model: the same response without `action.result.view`, which only the card needs. */
+    fun withoutView(response: JsonObject): JsonObject {
+        val action = response["action"] as? JsonObject ?: return response
+        val result = action["result"] as? JsonObject ?: return response
+        if (!result.containsKey("view")) return response
+        return JsonObject(response + ("action" to JsonObject(action + ("result" to JsonObject(result - "view")))))
+    }
     /** Only https links on Google Maps hosts. Every link that opens Maps goes through this. */
     fun mapsUrl(value: String?): String? = runCatching {
         val url = URI(value ?: return null); val host = url.host?.lowercase() ?: return null

@@ -75,7 +75,8 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
     var flags by remember(confirmation?.optString("challengeId")) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SelectionContainer { Text("${googleServiceLabels[row.optString("service")] ?: "Google"} · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall) }
-        Text(row.optString("tool"), style = MaterialTheme.typography.titleSmall)
+        val view = remember(row.toString()) { runCatching { GoogleModel.viewOf(kotlinx.serialization.json.Json.parseToJsonElement(row.toString()) as kotlinx.serialization.json.JsonObject) }.getOrNull() }
+        if (view != null) Text(GoogleModel.viewTitle(view), style = MaterialTheme.typography.titleSmall) else Text(row.optString("tool"), style = MaterialTheme.typography.titleSmall)
         Text(status.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelMedium)
         if (status == "pending") {
             Text("Review this exact change. It runs only after you approve here.", style = MaterialTheme.typography.bodySmall)
@@ -88,7 +89,7 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
             row.optJSONObject("preview")?.takeIf { it.length() > 0 }?.let { WorkspaceData(it) }
             WorkspaceData(row.optJSONObject("arguments") ?: JSONObject())
         }
-        row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
+        if (view != null) GoogleViewBody(view) else row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
         if (status == "pending") Row {
             OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Approve change") }
             OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") }

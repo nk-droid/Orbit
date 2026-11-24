@@ -131,7 +131,8 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         val value = request("/workspace/tool", body)
         if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
         value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending") { reviews[id] = row; group?.add(googleMember(row)) } }
-        receive(value)
+        val shown = receive(value)
+        if (shown.optJSONObject("action")?.optJSONObject("result")?.has("view") == true) JSONObject(GoogleModel.withoutView(kotlinx.serialization.json.Json.parseToJsonElement(shown.toString()) as kotlinx.serialization.json.JsonObject).toString()) else shown
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Google task failed. Check its status before retrying.") }
     private fun perform(operation: suspend () -> Unit) {
