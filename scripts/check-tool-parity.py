@@ -390,6 +390,15 @@ def parallel_findings(tools):
         if unsafe: found.append(f"{tool}: marked parallel but operations {unsafe} may change something without a review; mark it ordered")
         if parallel["instruction"] not in definition.get("instruction", ""): found.append(f"{tool}: instruction lacks the shared multi-item rule from parallel.json `instruction`")
     return found
+def ios_findings():
+    """The iOS app (frontends/ios/project.yml) compiles the shared Swift sources, so it has the same declarations as macOS,
+    as long as the whole folder is included and nothing under it is excluded (spec: parallel-tools, Requirement 8)."""
+    spec = ROOT / "frontends/ios/project.yml"
+    if not spec.exists(): return []
+    text = spec.read_text()
+    if "- path: ../macos/Orbit\n" not in text: return ["ios: frontends/ios/project.yml must include ../macos/Orbit (the shared Swift sources with the tool declarations)"]
+    block = text.split("- path: ../macos/Orbit\n", 1)[1].split("- path:", 1)[0]
+    return ["ios: project.yml excludes files from ../macos/Orbit; iOS would miss shared code or tool declarations"] if "excludes" in block else []
 def main():
     try:
         clients = {"web": web_declarations(), "android": kotlin_declarations(), "macos": swift_declarations()}
@@ -415,6 +424,7 @@ def main():
             if client in declared and set(names) != declared[client]:
                 findings.append(f"{tool}: {client} model-field allowlist differs from its declaration: extra {sorted(set(names) - declared[client])}, missing {sorted(declared[client] - set(names))}")
     findings += parallel_findings(tools)
+    findings += ios_findings()
     if findings:
         print("ORBIT_TOOL_PARITY_CHECK failed: the clients declare different tool contracts.\n  " + "\n  ".join(findings))
         return 1

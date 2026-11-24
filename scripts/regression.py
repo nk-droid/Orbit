@@ -40,6 +40,8 @@ SUITES = {
     "web": ["frontends/web/src/", "frontends/web/scripts/", "frontends/web/public/", "frontends/web/package.json", "frontends/web/vite.config.ts"] + SHARED,
     "android": ["frontends/android/app/src/", "frontends/android/app/build.gradle.kts", "frontends/android/build.gradle.kts"] + SHARED,
     "macos": ["frontends/macos/Orbit/", "frontends/macos/Package.swift", "frontends/macos/Support/Info.plist", "scripts/check-", "scripts/run-macos.sh"] + SHARED,
+    # iOS reuses the macOS sources (spec: hybrid-inference, Requirement 9), so any shared Apple change runs it too.
+    "ios": ["frontends/macos/Orbit/", "frontends/macos/Package.swift", "frontends/ios/", "scripts/run-ios.sh", "scripts/check-ios-compile.sh", "scripts/apple-resources.sh"] + SHARED,
 }
 BROWSER_FILES = ("backend/src/orbit/browser/", "shared/config/browser-automation.json", "shared/fixtures/playwright-mcp-tools.json")
 # Web checks run for a saved file whose name contains the key; otherwise every web check runs.
@@ -401,6 +403,20 @@ def macos_suite():
     return ok
 
 
+def ios_suite():
+    """The iOS client (spec: hybrid-inference, Requirement 9). The Catalyst compile runs with the Command Line Tools alone; the real iOS
+    Simulator build needs Xcode and XcodeGen and is skipped, with the reason, without them."""
+    if sys.platform != "darwin":
+        skip("ios", "not on macOS", "build", "ios"); return True
+    ok = run("ios · compile for UIKit (Mac Catalyst proxy)", ["./scripts/check-ios-compile.sh"], ROOT, timeout=2400, kind="build", suite="ios",
+             note="the shared Apple sources and the #if os(iOS) code built for arm64-apple-ios17.0-macabi with Firebase from source; proves the iOS code type-checks and links, not iPhone-only APIs")
+    xcode = subprocess.run(["xcodebuild", "-version"], capture_output=True, text=True).returncode == 0 if shutil.which("xcodebuild") else False
+    if not xcode: skip("ios · Simulator build", "Xcode isn't installed (xcode-select points at the Command Line Tools); install Xcode 26+ and run sudo xcode-select -s /Applications/Xcode.app", "build", "ios")
+    elif not shutil.which("xcodegen"): skip("ios · Simulator build", "XcodeGen isn't installed; brew install xcodegen", "build", "ios")
+    else: ok = run("ios · Simulator build", ["./scripts/run-ios.sh", "--build-only"], ROOT, timeout=2400, kind="build", suite="ios", note="xcodebuild for the iOS Simulator from the XcodeGen project") and ok
+    return ok
+
+
 def privacy_suite(path=None):
     """Screen privacy checks for the client a saved file belongs to (all clients when path is None or shared)."""
     def wanted(client):
@@ -429,7 +445,7 @@ def privacy_suite(path=None):
 
 
 def run_suite(name, real=False, changed=()):
-    return {"backend": lambda: backend_suite(real, changed), "contracts": contracts_suite, "web": lambda: web_suite(real=real), "android": android_suite, "macos": macos_suite}[name]()
+    return {"backend": lambda: backend_suite(real, changed), "contracts": contracts_suite, "web": lambda: web_suite(real=real), "android": android_suite, "macos": macos_suite, "ios": ios_suite}[name]()
 
 
 def saved_path_from_stdin():
