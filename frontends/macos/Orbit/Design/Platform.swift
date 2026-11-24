@@ -45,6 +45,13 @@ enum Platform {
         #endif
     }
 
+    /// Hides the on-screen keyboard (iOS) so the cards the reply opens aren't squeezed under it. No-op on the Mac.
+    @MainActor static func dismissKeyboard() {
+        #if os(iOS)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
+    }
+
     /// What to tell the user after they declined notifications.
     static var notificationSettingsHint: String {
         #if os(macOS)

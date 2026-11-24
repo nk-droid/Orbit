@@ -336,7 +336,7 @@ import SwiftUI
         }
         guard !screen.privateMode, !voice.busy, !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         let value = model.input
-        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = "" },
+        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = ""; Platform.dismissKeyboard() },
                        failed: { captureOffline(value) }) { try await account.prepareVoice() }
     }
     /// Offline reminder capture: only after Orbit couldn't connect, and only with Apple's on-device model (hybrid-inference slice 3).

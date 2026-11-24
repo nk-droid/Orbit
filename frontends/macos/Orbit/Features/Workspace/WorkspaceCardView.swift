@@ -75,7 +75,7 @@ struct WorkspaceActionCardView: View {
     private var generic: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
-            Text(row["tool"] as? String ?? "Google task").font(OrbitTypography.body(13)).fontWeight(.medium)
+            Text(GoogleModel.view(of: row).map(GoogleModel.viewTitle) ?? row["tool"] as? String ?? "Google task").font(OrbitTypography.body(13)).fontWeight(.medium)
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if status == "pending" {
                 Text("Review this exact change. It runs only after you approve here.").font(OrbitTypography.body(12))
@@ -87,7 +87,8 @@ struct WorkspaceActionCardView: View {
                 if let preview = row["preview"] as? [String: Any], !preview.isEmpty { dataBlock(preview) }
                 dataBlock(row["arguments"] ?? [:])
             }
-            if let result = row["result"], !(result is NSNull) { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
+            if let view = GoogleModel.view(of: row) { GoogleReadView(view: view) }
+            else if let result = row["result"], !(result is NSNull) { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
             if status == "pending" {
                 OrbitFlow { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
             }

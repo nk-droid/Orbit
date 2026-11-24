@@ -159,7 +159,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             var result = try await request("/workspace/tool", body)
             if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
             if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(googleGroupMember(action)) }
-            receive(result); return result
+            receive(result); return GoogleModel.withoutView(result)
         } catch { return ["status": "error", "error": error.localizedDescription] }
     }
     func perform(_ operation: @escaping @MainActor () async throws -> Void) {

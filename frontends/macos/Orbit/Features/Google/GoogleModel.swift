@@ -43,6 +43,34 @@ struct GoogleModel {
         if ["www.google.com", "google.com"].contains(host), !(url.path == "/maps" || url.path.hasPrefix("/maps/")) { return nil }
         return url
     }
+    /// Google read views (backend workspace/views.py) the cards render instead of raw JSON.
+    static let viewKinds: Set<String> = ["mail_list", "mail_thread", "chat_messages", "rows", "text", "table"]
+    static func view(of action: [String: Any]) -> [String: Any]? {
+        guard action["status"] as? String == "succeeded", let view = (action["result"] as? [String: Any])?["view"] as? [String: Any],
+              let kind = view["kind"] as? String, viewKinds.contains(kind) else { return nil }
+        return view
+    }
+    static func viewTitle(_ view: [String: Any]) -> String {
+        switch view["kind"] as? String {
+        case "mail_list": return "Mail"
+        case "mail_thread": return ((view["messages"] as? [[String: Any]])?.first?["subject"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Email"
+        case "chat_messages": return "Chat messages"
+        default: return (view["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Google result"
+        }
+    }
+    /// Links in a view open only on these Google hosts, over https, with no user info or custom port.
+    static let viewHosts: Set<String> = ["calendar.google.com", "www.google.com", "docs.google.com", "mail.google.com", "meet.google.com"]
+    static func viewLink(_ value: Any?) -> URL? {
+        guard let text = value as? String, let url = URL(string: text), url.scheme == "https", url.user == nil, url.password == nil,
+              url.port == nil || url.port == 443, let host = url.host?.lowercased(), viewHosts.contains(host) else { return nil }
+        return url
+    }
+    /// The model already gets the raw result; the view is only for the card.
+    static func withoutView(_ response: [String: Any]) -> [String: Any] {
+        guard var action = response["action"] as? [String: Any], var result = action["result"] as? [String: Any], result["view"] != nil else { return response }
+        result["view"] = nil; action["result"] = result
+        var copy = response; copy["action"] = action; return copy
+    }
     static func mailUrl(_ value: String?) -> URL? {
         guard let value, let url = URL(string: value), url.scheme == "https", url.host == "mail.google.com", url.user == nil, url.port == nil || url.port == 443 else { return nil }
         return url

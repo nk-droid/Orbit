@@ -24,6 +24,13 @@ import Foundation
         precondition(model.conditionGroup(weather["condition"] as? String) == "cloudy" && model.conditionGroup("LIGHT_RAIN") == "rain" && model.conditionGroup("UNKNOWN_TYPE") == nil)
         precondition(model.shortSourceTitle("Paper & Pie - Google Maps") == "Paper & Pie" && model.shortSourceTitle(" - Google Maps") == " - Google Maps")
         precondition((weather["facts"] as? [[String: Any]] ?? []).allSatisfy { $0["icon"] is String })
+        // Google read views (backend workspace/views.py): only on succeeded reads, Google-host https links only, never sent to the model.
+        let viewed: [String: Any] = ["status": "succeeded", "result": ["structuredContent": ["x": 1], "view": ["kind": "rows", "title": "Events", "rows": []]]]
+        precondition(GoogleModel.view(of: viewed)?["kind"] as? String == "rows" && GoogleModel.viewTitle(GoogleModel.view(of: viewed)!) == "Events")
+        precondition(GoogleModel.view(of: ["status": "failed", "result": ["view": ["kind": "rows"]]]) == nil && GoogleModel.view(of: ["status": "succeeded", "result": ["view": ["kind": "script"]]]) == nil)
+        precondition(GoogleModel.viewLink("https://docs.google.com/document/d/x/edit") != nil && GoogleModel.viewLink("https://evil.example/x") == nil && GoogleModel.viewLink("http://docs.google.com/x") == nil && GoogleModel.viewLink("https://u@mail.google.com/") == nil)
+        let forModel = GoogleModel.withoutView(["status": "task", "action": viewed])
+        precondition(((forModel["action"] as? [String: Any])?["result"] as? [String: Any])?["view"] == nil && ((forModel["action"] as? [String: Any])?["result"] as? [String: Any])?["structuredContent"] != nil)
         // Readable facts from the live lookup_weather shape: words for labels, units on values.
         precondition((weather["facts"] as? [[String: Any]] ?? []).contains { $0["label"] as? String == "Temperature" && $0["value"] as? String == "21.9 °C" })
         precondition(code("maps places need an area") == "needs_area" && code("maps not configured") == "not_configured" && step("maps invalid")["status"] as? Int == 422)
