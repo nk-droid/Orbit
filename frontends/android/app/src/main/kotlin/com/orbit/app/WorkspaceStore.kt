@@ -11,7 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URI
 import java.util.UUID
 
-val googleServiceLabels = linkedMapOf("gmail" to "Gmail", "chat" to "Google Chat", "calendar" to "Google Calendar", "docs" to "Google Docs", "sheets" to "Google Sheets")
+val googleServiceLabels = linkedMapOf("gmail" to "Gmail", "chat" to "Google Chat", "calendar" to "Google Calendar", "docs" to "Google Docs", "sheets" to "Google Sheets", "drive" to "Google Drive")
 fun safeGoogleURL(raw: String, authorization: Boolean = false): String? = runCatching {
     val url = URI(raw)
     val hosts = if (authorization) listOf("accounts.google.com") else listOf("accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com")

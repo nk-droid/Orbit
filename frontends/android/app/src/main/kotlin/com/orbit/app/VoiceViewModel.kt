@@ -133,7 +133,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             optionalParameters = listOf("id", "revision", "title", "dueLocal", "utcOffset", "delayMinutes", "includeHistory", "offset"))
         val declarations = mutableListOf(declaration)
         if (setupTool != null) declarations.add(FunctionDeclaration("configure_orbit", JSONObject(BuildConfig.SETUP_TOOL).getString("description"), parameters = mapOf(
-            "action" to Schema.enumeration(listOf("status", "services", "connect", "navigate", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "target" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")))
+            "action" to Schema.enumeration(listOf("status", "services", "connect", "navigate", "prepare", "next", "skip", "back", "dismiss", "restart")), "step" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "target" to Schema.enumeration(listOf("welcome", "google", "notifications", "voice", "browser", "screen", "location", "done")), "services" to Schema.array(Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets", "drive")))
         ), optionalParameters = listOf("step", "services", "target")))
         val screen = JSONObject(BuildConfig.SCREEN_TOOL)
         if (screenTool != null) declarations.add(FunctionDeclaration(screen.getString("name"), screen.getString("description"), parameters = mapOf("action" to Schema.enumeration(listOf("snapshot", "stream", "status", "stop")), "question" to Schema.string()), optionalParameters = listOf("question")))
@@ -174,7 +174,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "steps" to Schema.array(Schema.obj(properties = mapOf("id" to Schema.string(), "kind" to Schema.enumeration(TaskModel.stepKinds), "title" to Schema.string(), "dueLocal" to Schema.string(), "delayMinutes" to Schema.double(), "utcOffset" to Schema.string()), optionalProperties = listOf("id", "dueLocal", "delayMinutes", "utcOffset")))
         ), optionalParameters = listOf("taskId", "title", "summary", "steps")))
         if (workspace != null) declarations.add(FunctionDeclaration(google.getString("name"), google.getString("description"), parameters = mapOf(
-            "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task", "intent")), "intent" to Schema.enumeration(GoogleModel.intentNames), "paramsJson" to Schema.string(), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets")),
+            "operation" to Schema.enumeration(listOf("status", "connections", "tools", "call", "task", "intent")), "intent" to Schema.enumeration(GoogleModel.intentNames), "paramsJson" to Schema.string(), "service" to Schema.enumeration(listOf("gmail", "chat", "calendar", "docs", "sheets", "drive")),
             "connectionId" to Schema.string(), "toolName" to Schema.string(), "argumentsJson" to Schema.string(), "taskId" to Schema.string()
         ), optionalParameters = listOf("service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson")))
         val notionOn = notionTool != null && notionAvailable()

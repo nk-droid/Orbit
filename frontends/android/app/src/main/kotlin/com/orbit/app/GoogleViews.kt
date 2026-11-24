@@ -60,8 +60,8 @@ private fun items(value: JsonElement?, key: String) = (value as? JsonObject)?.ge
         SelectionContainer { Text(GoogleModel.text(view, "text").orEmpty(), style = MaterialTheme.typography.bodySmall) }
         if ((view["truncated"] as? JsonPrimitive)?.booleanOrNull == true) Text("Showing the start of the document.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            GoogleOpenButton(GoogleModel.text(view, "url"), "Open in Google Docs")
-            if (GoogleModel.viewLink(GoogleModel.text(view, "url")) != null) Text("Open in Google Docs", style = MaterialTheme.typography.labelMedium)
+            GoogleOpenButton(GoogleModel.text(view, "url"), (GoogleModel.text(view, "linkLabel") ?: "").ifBlank { "Open in Google Docs" })
+            if (GoogleModel.viewLink(GoogleModel.text(view, "url")) != null) Text((GoogleModel.text(view, "linkLabel") ?: "").ifBlank { "Open in Google Docs" }, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

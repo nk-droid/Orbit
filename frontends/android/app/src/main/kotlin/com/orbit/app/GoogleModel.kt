@@ -21,7 +21,7 @@ object GoogleModel {
     fun text(value: JsonElement?, key: String): String? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
     val viewKinds = listOf("mail_list", "mail_thread", "chat_messages", "rows", "text", "table")
-    private val viewLinkHosts = setOf("calendar.google.com", "www.google.com", "docs.google.com", "mail.google.com", "meet.google.com")
+    private val viewLinkHosts = setOf("calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com")
     /** Links in a Google result view open only when https, on one of the exact Google hosts, with no user info and the default port. */
     fun viewLink(value: String?): String? = runCatching {
         val url = URI(value ?: return null)
