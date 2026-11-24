@@ -46,3 +46,8 @@ frontends/macos/Support/FirebaseDebug.plist
 *.gguf
 *.safetensors
 /docs/pending-tasks.md
+# iOS (spec: hybrid-inference, Requirement 9): generated project, staged resources and build output; Firebase config is per machine and secret.
+frontends/ios/Orbit.xcodeproj/
+frontends/ios/Build/
+frontends/ios/Support/GoogleService-Info.plist
+frontends/ios/Support/FirebaseDebug.plist
