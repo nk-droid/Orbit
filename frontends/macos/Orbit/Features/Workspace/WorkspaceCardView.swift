@@ -30,7 +30,6 @@ struct GoogleAccountsCardView: View {
             }
             OrbitFlow {
                 Button("Add Google account") { store.connect(Array(form.services)) }.orbitPrimary().disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
-                Button("Refresh") { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
             }.orbitInset()
             ForEach(store.connections.compactMap { $0["id"] as? String }, id: \.self) { id in
@@ -42,21 +41,27 @@ struct GoogleAccountsCardView: View {
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
         }
+        // Status refreshes when the card appears (and when the app returns to the foreground); there is no Refresh button.
+        .task { await store.refresh(show: false) }
     }
     private func account(_ row: [String: Any], _ id: String) -> some View {
         VStack(alignment: .leading, spacing: 11) {
             Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.selected = id } })) { Text(row["label"] as? String ?? "Google account").font(OrbitTypography.title(14)) }
             Text(row["email"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
             Text((row["services"] as? [String] ?? []).map { googleServiceLabels[$0] ?? $0 }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-            HStack {
-                TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) }))
-                Button("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
-            }.controlSize(.small)
-            OrbitFlow {
-                Button("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
-                Spacer(minLength: 0)
-                Button("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
-            }.controlSize(.small)
+            DisclosureGroup("Manage") {
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack {
+                        TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) }))
+                        Button("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
+                    }.controlSize(.small)
+                    OrbitFlow {
+                        Button("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
+                        Spacer(minLength: 0)
+                        Button("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
+                    }.controlSize(.small)
+                }.padding(.top, 8)
+            }.font(OrbitTypography.body(12))
         }.orbitInset(tone: store.selected == id ? OrbitGlassDesign.color("accent") : nil)
     }
 }
@@ -82,13 +87,21 @@ struct WorkspaceActionCardView: View {
                 if let expiry = row["expiresAt"] as? Double { Text("Review expires \(Date(timeIntervalSince1970: expiry).formatted(date: .omitted, time: .shortened))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             }
             if status == "unknown" { Text("The outcome is unknown. Check Google before requesting another change.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            if row["readOnly"] as? Bool != true {
-                Text("Change to review").font(OrbitTypography.body(12)).fontWeight(.medium)
-                if let preview = row["preview"] as? [String: Any], !preview.isEmpty { dataBlock(preview) }
-                dataBlock(row["arguments"] ?? [:])
-            }
             if let view = GoogleModel.view(of: row) { GoogleReadView(view: view) }
-            else if let result = row["result"], !(result is NSNull) { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
+            // The raw change and the raw Google response share one collapsed disclosure; the approve controls stay visible.
+            let hasResult = GoogleModel.view(of: row) == nil && row["result"] != nil && !(row["result"] is NSNull)
+            if row["readOnly"] as? Bool != true || hasResult {
+                DisclosureGroup("Details") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        if row["readOnly"] as? Bool != true {
+                            Text("Change to review").font(OrbitTypography.body(12)).fontWeight(.medium)
+                            if let preview = row["preview"] as? [String: Any], !preview.isEmpty { dataBlock(preview) }
+                            dataBlock(row["arguments"] ?? [:])
+                        }
+                        if hasResult, let result = row["result"] { Text("Google response").font(OrbitTypography.body(12)).fontWeight(.medium); dataBlock(result) }
+                    }.padding(.top, 8)
+                }.font(OrbitTypography.body(12))
+            }
             if status == "pending" {
                 OrbitFlow { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
             }

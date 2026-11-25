@@ -39,7 +39,6 @@ struct TaskCardsView: View {
         VStack(spacing: 14) {
             if let error = state.error { Text(error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if let big = store.maximizedId, store.cards.count > 1 {
-                HStack { Text("+\(store.cards.count - 1) more card\(store.cards.count == 2 ? "" : "s") · press Esc or Restore size to see them").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")); Spacer() }
                 Button("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true).id(big)
             }
             ForEach(store.maximizedId.flatMap { id in store.cards.first { $0.id == id }.map { [$0] } } ?? Array(store.visible.reversed())) { card in
@@ -97,7 +96,7 @@ struct TaskCardsView: View {
                     .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(LinearGradient(colors: [tone.opacity(0.2), tone.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing)))
                     .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(tone.opacity(0.35), lineWidth: 1)).shadow(color: tone.opacity(0.25), radius: 8)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(card.kind == "device_request" ? "FROM YOUR OTHER DEVICE" : card.kind == "memory" ? "MEMORY · ALL YOUR DEVICES" : ["places", "route", "weather"].contains(card.kind) ? "GOOGLE MAPS" : card.kind == "mail_list" || card.kind == "mail_thread" ? "GMAIL · UNTRUSTED CONTENT" : card.kind == "chat_messages" ? "GOOGLE CHAT · UNTRUSTED CONTENT" : card.kind == "task" ? "TASK · CONTINUES ON ANY OF YOUR DEVICES" : card.kind == "workflow_draft" ? "WORKFLOW DRAFT · REVIEW BEFORE SAVING" : card.kind == "workflow_run" ? "WORKFLOW RUN" : card.kind == "workflows" ? "SAVED WORKFLOWS" : card.kind == "browser_session" ? "ORBIT BROWSER · SIGNED OUT, ON ORBIT’S SERVER" : card.kind == "workspace" || card.kind == "google_accounts" ? "GOOGLE WORKSPACE" : card.kind == "notion_accounts" ? "NOTION" : card.kind == "notion_review" ? "NOTION · REVIEW BEFORE IT CHANGES" : card.kind == "notion_list" || card.kind == "notion_page" || card.kind == "notion_pages" ? "NOTION · UNTRUSTED CONTENT" : card.kind == "pending_changes" ? "REVIEW BEFORE ANYTHING CHANGES" : card.kind == "github_accounts" ? "GITHUB" : card.kind == "github_review" ? "GITHUB · REVIEW BEFORE IT CHANGES" : card.kind.hasPrefix("github") ? "GITHUB · UNTRUSTED CONTENT" : card.kind == "chart" ? "GRAPH · THIS SESSION" : card.kind == "checklist" ? "SUGGESTED CHECKLIST · THIS SESSION" : card.kind == "note" ? "NOTE · THIS SESSION" : card.kind == "result" ? "ACTION RESULT" : "REMINDERS").font(OrbitTypography.mono(8.5)).tracking(1.2).foregroundStyle(OrbitGlassDesign.color("muted")).lineLimit(1)
+                    Text(Self.eyebrow(card.kind)).font(OrbitTypography.mono(8.5)).tracking(1.2).foregroundStyle(OrbitGlassDesign.color("muted")).lineLimit(1)
                     Text(card.title).font(OrbitTypography.title(15)).foregroundStyle(OrbitGlassDesign.color("ink")).lineLimit(1)
                 }
                 Spacer()
@@ -147,20 +146,14 @@ struct TaskCardsView: View {
                         Text(card.items[index]).font(OrbitTypography.body(13)).strikethrough(card.checked.contains(index)).foregroundStyle(card.checked.contains(index) ? .secondary : .primary)
                     }
                 }
-                Text("\(card.checked.count) of \(card.items.count) checked · this session").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if card.kind == "reminder" || card.kind == "reminder_list" {
-                if card.kind == "reminder_list" { Text(card.status == "synced" && reminders.online && reminders.queue.isEmpty ? "Account snapshot" : "Device cache").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                 let rows = card.reminderIds.compactMap { id in reminders.items.first { $0.id == id } }
                 if rows.isEmpty && card.kind == "reminder" { Text("This reminder is no longer in this device’s current view.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) { ForEach(rows) { item in reminderRow(item, compact: card.kind == "reminder_list") } }
                 }.frame(maxHeight: card.kind == "reminder_list" ? 250 : 180)
-                Text(reminders.alertStatus).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
-                if let offset = card.nextOffset { Button("Next page") { Task {
-                    let args: [String: Any] = ["action": "list", "includeHistory": card.includeHistory, "offset": offset]
-                    let result = await reminders.tool(args); store.recordReminder(args, result, reminders)
-                } }.disabled(reminders.syncing).controlSize(.small) }
+                if !reminders.alertsEnabled { Text(reminders.alertStatus).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             }
             }.padding(.horizontal, 18).padding(.vertical, 16).font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("ink")).orbitCardControls()
             if fixed && scrolls { OrbitCardScroll { inner } } else { inner }
@@ -176,6 +169,31 @@ struct TaskCardsView: View {
         .accessibilityAction(named: "Minimize \(card.title)") { store.minimize(card.id) }
         .accessibilityAction(named: "Close \(card.title)") { store.dismiss(card.id) }
 
+    }
+    /// Card eyebrows are at most three words.
+    static func eyebrow(_ kind: String) -> String {
+        switch kind {
+        case "device_request": return "OTHER DEVICE"
+        case "memory": return "MEMORY"
+        case "places", "route", "weather": return "GOOGLE MAPS"
+        case "mail_list", "mail_thread": return "GMAIL"
+        case "chat_messages": return "GOOGLE CHAT"
+        case "task": return "TASK"
+        case "workflow_draft": return "WORKFLOW DRAFT"
+        case "workflow_run": return "WORKFLOW RUN"
+        case "workflows": return "SAVED WORKFLOWS"
+        case "browser_session": return "ORBIT BROWSER"
+        case "workspace", "google_accounts": return "GOOGLE WORKSPACE"
+        case "pending_changes": return "PENDING CHANGES"
+        case "chart": return "GRAPH"
+        case "checklist": return "CHECKLIST"
+        case "note": return "NOTE"
+        case "result": return "ACTION RESULT"
+        default:
+            if kind.hasPrefix("notion") { return "NOTION" }
+            if kind.hasPrefix("github") { return "GITHUB" }
+            return "REMINDERS"
+        }
     }
     private func cardTone(_ card: OrbitTaskCard) -> Color {
         let status = card.workspace?["status"] as? String ?? card.status ?? ""
@@ -194,11 +212,15 @@ struct TaskCardsView: View {
                 if conflict != nil { Button("Use latest saved version") { attempt { try reminders.discard(item.id) } } }
                 else if item.status == "pending" {
                     Button("Done") { change("complete", item) }.accessibilityLabel("Complete \(item.title)")
-                    if !compact {
+                    Menu {
                         Button("Snooze 10 min") { change("snooze", item) }
                         Button("Cancel reminder") { change("cancel", item) }
-                    }
-                } else { Button("Reopen") { change("reopen", item) } }
+                    } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize().accessibilityLabel("More actions for \(item.title)")
+                } else {
+                    Menu {
+                        Button("Reopen") { change("reopen", item) }
+                    } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize().accessibilityLabel("More actions for \(item.title)")
+                }
             }.controlSize(.small)
         }
     }
@@ -236,8 +258,6 @@ struct TaskCardShelfView: View {
                         let attention = store.needsAttention(card)
                         HStack(spacing: 2) {
                             Button { store.restore(card.id) } label: { HStack(spacing: 12) { Text((attention ? "● " : "") + card.title).lineLimit(1); Image(systemName: "arrow.up.right").font(.system(size: 9)) }.font(OrbitTypography.body(11)).padding(.horizontal, 12).padding(.vertical, 8).background(OrbitGlassDesign.color("surface"), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.25), lineWidth: 1)) }.buttonStyle(.plain).accessibilityLabel("Restore \(card.title) card" + (attention ? ", needs you" : ""))
-                            Button { store.maximize(card.id) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right").font(.system(size: 10)).frame(width: max(24, Platform.headerControlSize - 2), height: max(28, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Maximize \(card.title)").help("Maximize")
-                            Button { store.dismiss(card.id) } label: { Image(systemName: "xmark").font(.system(size: 10)).frame(width: max(24, Platform.headerControlSize - 2), height: max(28, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Close \(card.title) card").help("Close")
                         }
                     }
                     if background.count > 1 { Button("Restore all") { store.restoreAll() }.controlSize(.small) }

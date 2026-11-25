@@ -80,7 +80,13 @@ import Foundation
                 precondition(deck.items.filter { !$0.trusted }.count <= 16, "generated cards stop at the hard cap")
             }
         }
-        print("ORBIT_CARD_DECK_CHECK success: Swift replay of \(sequences.count) shared deck sequences, attention vectors and 300 seeded random runs passed.")
+        // manage_cards check/uncheck: item is a 1-based whole number within the checklist and card-tool.json maxItem.
+        let maxItem = tool["maxItem"] as! Int
+        precondition(maxItem == 50 && (tool["actions"] as! [String]).contains("check") && (tool["actions"] as! [String]).contains("uncheck"), "check and uncheck are shared actions")
+        precondition(ChecklistItem.index(1, count: 3, maxItem: maxItem) == 0 && ChecklistItem.index(3, count: 3, maxItem: maxItem) == 2, "1-based items")
+        for bad: Any? in [0, -1, 4, 1.5, true, "2", NSNull(), nil] { precondition(ChecklistItem.index(bad, count: 3, maxItem: maxItem) == nil, "rejects \(String(describing: bad))") }
+        precondition(ChecklistItem.index(51, count: 80, maxItem: maxItem) == nil && ChecklistItem.index(50, count: 80, maxItem: maxItem) == 49, "capped at maxItem")
+        print("ORBIT_CARD_DECK_CHECK success: Swift replay of \(sequences.count) shared deck sequences, attention vectors, 300 seeded random runs and the check/uncheck item rules passed.")
     }
 }
 

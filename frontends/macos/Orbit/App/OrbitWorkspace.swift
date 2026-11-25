@@ -120,7 +120,7 @@ import SwiftUI
             if google.panel == "conversation" { ConversationPanelView(record: google.record, memory: memory) { google.panel = nil } }
             else if google.panel == "settings" {
                 OrbitSettingsView(email: account.user?.email ?? "", voice: voice, reminders: reminders, screen: screen, browser: browser,
-                    setUp: { google.panel = nil; setup.restart() }, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
+                    setUp: { google.panel = nil; setup.restart() }, connections: connections, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
             } else { AboutGoogleView { google.panel = nil } }
             }.orbitButtons()
             #if os(iOS)
@@ -145,7 +145,7 @@ import SwiftUI
         }
         .onChange(of: account.user?.id) { voice.reset(); cards.clear(); model.input = ""; model.notice = "" ; google.record.clear(); maps.endSession() }
         .onChange(of: account.user?.emailVerified) { voice.reset() }
-        .onChange(of: scenePhase) { tasks.setVisible(scenePhase == .active); devices.setVisible(scenePhase == .active); if scenePhase == .background { voice.stop() } }
+        .onChange(of: scenePhase) { tasks.setVisible(scenePhase == .active); devices.setVisible(scenePhase == .active); if scenePhase == .background { voice.stop() }; if scenePhase == .active { refreshOnForeground() } }
         #if os(macOS)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didHideNotification)) { _ in voice.stop() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in voice.stop(); screen.sourceLost() }
@@ -155,6 +155,14 @@ import SwiftUI
             if let id = notification.object as? String, let item = reminders.items.first(where: { $0.id == id }) { model.notice = "Reminder: \(item.title) — \(item.dueLabel)" }
             else { model.notice = "Ask Orbit about your reminders." }
         }
+    }
+    /// Cards refresh when the app returns to the foreground (no Refresh buttons).
+    func refreshOnForeground() {
+        Task { await reminders.sync() }
+        let kinds = Set(cards.cards.map(\.kind))
+        if kinds.contains("google_accounts") { Task { await workspace.refresh(show: false) } }
+        if kinds.contains("notion_accounts") { Task { await notion.refresh(show: false) } }
+        if kinds.contains("github_accounts") { Task { await github.refresh(show: false) } }
     }
     /// The cards, on the stage (`stage: true`, edge slots) or as one column (`stage: false`, phone).
     func cardsView(stage: Bool) -> TaskCardsView {
@@ -244,12 +252,16 @@ import SwiftUI
             TimelineView(.periodic(from: .now, by: 30)) { context in
                 Text((showDate ? context.date.formatted(.dateTime.day().month(.abbreviated)) + "   " : "") + context.date.formatted(date: .omitted, time: .shortened)).font(OrbitTypography.mono(10)).foregroundStyle(.secondary)
             }
-            googleButton
             accountMenu
         }.padding(.horizontal, wide ? 22 : 16).frame(height: wide ? 54 : 52).overlay(alignment: .bottom) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
     }
-    var googleButton: some View {
-        Button { Task { await workspace.refresh(show: true) } } label: { Image(systemName: "slider.horizontal.3").frame(width: max(26, Platform.headerControlSize), height: max(30, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Google accounts and tasks")
+    /// Settings → Connections: each closes Settings and opens the card the old account-menu item opened.
+    var connections: [(title: String, open: () -> Void)] {
+        [("Google accounts", { google.panel = nil; Task { await workspace.refresh(show: true) } }),
+         ("Notion workspaces", { google.panel = nil; Task { await notion.refresh(show: true) } }),
+         ("GitHub accounts", { google.panel = nil; Task { await github.refresh(show: true) } }),
+         ("Saved workflows", { google.panel = nil; workflows.show() }),
+         ("Orbit browser", { google.panel = nil; Task { await browse.refresh(show: true) } })]
     }
     var accountMenu: some View {
             Menu {
@@ -259,29 +271,11 @@ import SwiftUI
                 #else
                 Button("Settings…") { memory.filter = ""; google.panel = "settings" }
                 #endif
-                Section("Open") {
-                    Button("Google accounts and tasks") { Task { await workspace.refresh(show: true) } }
-                    Button("Notion workspaces") { Task { await notion.refresh(show: true) } }
-                    Button("GitHub accounts") { Task { await github.refresh(show: true) } }
-                    Button("Saved workflows") { workflows.show() }
-                    Button("Orbit browser") { Task { await browse.refresh(show: true) } }
-                    Button("Conversation") { google.panel = "conversation" }
-                }
+                Button("Conversation") { google.panel = "conversation" }
+                if voice.active { Button("End conversation") { voice.stop() } }
                 #if os(macOS)
-                Section("Screen") {
-                    Button("See my screen") { _ = screen.tool(["action": "snapshot"]) }
-                    Button("Watch my screen") { _ = screen.tool(["action": "stream"]) }
-                    if screen.approved { Button("Stop screen access", action: screen.stop) }
-                }
-                Section("Chrome") {
-                    Button("Open Chrome") { browser.openFromMenu() }
-                    Button("Open Chrome as Guest") { browser.openFromMenu(guest: true) }
-                    Button("Chrome profiles") { browser.showProfiles(cards) }
-                }
-                #else
-                Button("Open Chrome") { browser.openFromMenu() }
+                if screen.approved { Button("Stop screen access", action: screen.stop) }
                 #endif
-                if voice.active { Divider(); Button("End conversation") { voice.stop() } }
                 Divider()
                 Button("Sign out", action: signOut)
             } label: {

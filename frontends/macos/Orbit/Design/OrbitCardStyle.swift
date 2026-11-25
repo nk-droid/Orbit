@@ -276,9 +276,14 @@ struct OrbitCardScroll<Content: View>: View {
 struct OrbitListRow<Trailing: View>: View {
     var title: String
     var detail: String = ""
+    /// When set, the whole row is the button (voice-first cards: no separate "Open ↗" button on the row).
+    var open: (() -> Void)? = nil
     @ViewBuilder var trailing: Trailing
     @StateObject private var hovering = OrbitHover()
     var body: some View {
+        if let open { Button(action: open) { row }.buttonStyle(.plain).accessibilityLabel("Open \(title)") } else { row }
+    }
+    private var row: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(OrbitTypography.body(13).weight(.medium)).foregroundStyle(OrbitGlassDesign.color("ink")).lineLimit(2)
@@ -292,6 +297,9 @@ struct OrbitListRow<Trailing: View>: View {
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(hovering.on ? 0.1 : 0.05), lineWidth: 1))
         .onHover { hovering.on = $0 }.animation(.easeOut(duration: 0.12), value: hovering.on)
     }
+}
+extension OrbitListRow where Trailing == EmptyView {
+    init(title: String, detail: String = "", open: (() -> Void)?) { self.title = title; self.detail = detail; self.open = open; self.trailing = EmptyView() }
 }
 // MARK: - Panels (Settings, Conversation, About Google)
 /// A sheet drawn as an Orbit glass card: the same shell, header and controls as the cards on the stage.

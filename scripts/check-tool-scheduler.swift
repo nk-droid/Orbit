@@ -103,6 +103,11 @@ import Foundation
         // labels
         let labels = config["group"] as! [String: Any]
         precondition(rules.groupTitle == labels["title"] as? String && rules.approveAll == "Approve all" && rules.rejectAll == "Reject all" && rules.ownConfirmation == labels["ownConfirmation"] as? String && rules.groupIntro == labels["intro"] as? String && rules.sourceLabel("github") == "GitHub")
+        // End by voice (voice-first cards §21): the phrases come from shared/config/voice.json; only the user's own words match.
+        let endPhrases = (try JSONSerialization.jsonObject(with: Data(contentsOf: URL(fileURLWithPath: "shared/config/voice.json"))) as! [String: Any])["endPhrases"] as! [String]
+        precondition(!endPhrases.isEmpty)
+        for yes in ["Goodbye!", "that's all.", "That’s all.", "  \"Goodbye.\"  ", "BYE   ORBIT?", "End the conversation", "thanks, that's all!"] { precondition(isEndPhrase(yes, phrases: endPhrases), "should end: \(yes)") }
+        for no in ["goodbye to my old job", "stop", "", "!", "say goodbye to the team", "that's all folks"] { precondition(!isEndPhrase(no, phrases: endPhrases), "should not end: \(no)") }
         print("ORBIT_MACOS_TOOL_SCHEDULER_CHECK success: \(cases.count) scheduler vectors (parallel lane capped at \(rules.clientCalls), ordered lane in order, request-order responses, dropped late results), \(budget.count + trim.count) budget vectors, \(groupCases.count) approval-group vectors and the group's model annotations.")
     }
 }

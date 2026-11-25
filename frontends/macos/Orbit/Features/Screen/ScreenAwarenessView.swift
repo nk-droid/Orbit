@@ -30,8 +30,10 @@ struct ScreenAwarenessView: View {
             }
             if !screen.error.isEmpty { Text(screen.error).foregroundStyle(.orange).font(.caption).textSelection(.enabled) }
         }.padding(22).frame(maxWidth: 560).background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        // The Apple model check runs when the panel opens; there is no button for it.
+        .onAppear { if !screen.ready && !screen.checking { screen.checkModel() } }
     }
     private var questionField: some View { TextField("Question for the local model", text: $screen.question).textFieldStyle(.roundedBorder).disabled(busy).accessibilityLabel("Local screen question") }
-    private var modelButton: some View { Button(screen.checking ? "Checking Apple’s local model…" : screen.ready ? "Apple local model ready" : "Check Apple on-device model") { screen.checkModel() }.disabled(screen.checking) }
+    private var modelButton: some View { Text(screen.checking ? "Checking Apple’s local model…" : screen.ready ? "Apple local model ready" : "Apple’s local model isn’t ready. Reopen this panel to check again.").font(.caption).foregroundStyle(.secondary) }
 }
 #endif

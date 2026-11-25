@@ -8,6 +8,8 @@ struct OrbitSettingsView: View {
     @ObservedObject var screen: ScreenAwareness
     @ObservedObject var browser: ChromeActions
     var setUp: () -> Void
+    /// Settings → Connections: one plain button per account card; each closes Settings and opens that card.
+    var connections: [(title: String, open: () -> Void)] = []
     var allowChromeProfiles: () -> Void
     var close: () -> Void
     var memory: MemoryStore? = nil
@@ -22,6 +24,13 @@ struct OrbitSettingsView: View {
                     Button("Set up Orbit again…", action: setUp).frame(maxWidth: .infinity, alignment: .leading)
                     caption("Walks through apps, notifications, voice, Chrome, screen and location again.")
                 }
+                if !connections.isEmpty {
+                    OrbitSettingsSection(title: "Connections") {
+                        ForEach(connections.indices, id: \.self) { index in
+                            Button(connections[index].title, action: connections[index].open).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                }
                 if let memory { OrbitSettingsSection(title: "Memory") { MemorySettingsView(store: memory) } }
                 OrbitSettingsSection(title: "Voice") {
                     Toggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
@@ -31,7 +40,6 @@ struct OrbitSettingsView: View {
                     OrbitValueRow(label: "Reminder alerts", value: reminders.alertStatus)
                     OrbitFlow {
                         if !reminders.alertsEnabled { Button("Enable notifications") { Task { await reminders.enableAlerts() } } }
-                        Button("Sync saved changes\(reminders.queue.isEmpty ? "" : " (\(reminders.queue.count))")") { Task { await reminders.sync() } }
                     }
                     if !reminders.message.isEmpty { caption(reminders.message) }
                 }
@@ -63,7 +71,6 @@ struct OrbitSettingsView: View {
                 #if os(macOS)
                 OrbitSettingsSection(title: "Screen") {
                     OrbitValueRow(label: "Screen access", value: screen.approved ? "On for this session" : "Off")
-                    if screen.approved { Button("Stop screen access", action: screen.stop).orbitDestructive() }
                     caption("Screen images and answers stay on this Mac. Orbit asks before each session.")
                 }
                 #else
