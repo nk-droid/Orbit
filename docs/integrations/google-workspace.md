@@ -23,6 +23,7 @@ The backend calls Google's generally available REST APIs (Gmail, Calendar, Docs,
 - **Setup for Drive:** enable the **Google Drive API**, add the `https://www.googleapis.com/auth/drive` scope under Google Auth Platform → Data access, then **Reconnect** each Google account with Google Drive ticked. Until then Drive requests say the account needs to be reconnected.
 - Chat has no text search in its REST API, so `search_messages` scans the 50 most recent messages of the 8 most recently active spaces and says so in its result.
 - Chat works only for Google Workspace accounts and needs a Chat app configured under Google Chat API → Configuration; personal Gmail accounts get no spaces.
+- **File previews:** `preview_file` (Drive) and the Preview button on Gmail attachments show images, PDFs, Google and Office documents (as PDF), Markdown, HTML, text and CSV on the card; the model gets only the file's details. See `docs/features/file-previews.md`.
 - With several connected accounts, a request may name the account by its email, label or email domain instead of its `connectionId`. The backend accepts that only when exactly one of the user's accounts matches; otherwise it asks which account to use.
 - Docs and Sheets need the document or spreadsheet ID (from its link). There is no Drive search or file picker.
 - Google's preview MCP servers are still supported: set `ORBIT_GOOGLE_TRANSPORT=mcp` in `backend/.env` once the Cloud project is enrolled in the Developer Preview. The gateway then discovers Google's own tool catalogs instead.

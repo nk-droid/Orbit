@@ -10,7 +10,7 @@ backend/src/orbit/
   accounts.py        Firebase ID token verification (current_account dependency)
   reminders.py       /api/reminders (list, operations), SQLite at backend/.data/orbit.sqlite3
   timekeeping.py     UTC timestamp canonicalisation and migration
-  workspace/         Google gateway: rest.py (REST tools, the default), transport.py (REST or MCP), api.py (routes), auth.py (OAuth PKCE, token refresh),
+  workspace/         Google gateway: rest.py (REST tools, the default), files.py (file previews), views.py (read views), transport.py (REST or MCP), api.py (routes), auth.py (OAuth PKCE, token refresh),
                      gateway.py (tool discovery, review/approve, elicitation), transport.py (MCP client),
                      store.py (tables), screening.py (prompt-injection filter), config.py (env, Fernet)
   notion/            Notion hosted MCP: oauth.py (discovery, DCR, rotating refresh), policy.py (tiers, guard),
