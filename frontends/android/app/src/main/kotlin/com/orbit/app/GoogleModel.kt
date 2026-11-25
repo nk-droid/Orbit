@@ -20,13 +20,44 @@ object GoogleModel {
     val mapsFields = listOf("operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl")
     fun text(value: JsonElement?, key: String): String? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
-    val viewKinds = listOf("mail_list", "mail_thread", "chat_messages", "rows", "text", "table")
+    val viewKinds = listOf("mail_list", "mail_thread", "chat_messages", "rows", "text", "table", "file")
     private val viewLinkHosts = setOf("calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com")
     /** Links in a Google result view open only when https, on one of the exact Google hosts, with no user info and the default port. */
     fun viewLink(value: String?): String? = runCatching {
         val url = URI(value ?: return null)
         value.takeIf { url.scheme == "https" && url.userInfo == null && url.port in listOf(-1, 443) && url.host in viewLinkHosts }
     }.getOrNull()
+    /** A file preview record (spec: file-preview-spec). The bytes are fetched separately and only rendered. */
+    data class FilePreview(val previewId: String, val name: String, val mimeType: String, val kind: String, val size: Long?, val source: String, val openUrl: String?)
+    val previewKinds = listOf("image", "pdf", "doc", "other")
+    /** Parses a preview record from `view` (kind "file") or from `/api/files/preview`'s `preview`; null when it lacks an id, or its kind is unknown (then it is treated as "other"). */
+    fun filePreview(value: JsonElement?): FilePreview? {
+        val id = text(value, "previewId")?.takeIf { it.isNotBlank() } ?: return null
+        val kind = text(value, "kind")?.takeIf { it in previewKinds } ?: "other"
+        val size = ((value as JsonObject)["size"] as? JsonPrimitive)?.longOrNull
+        return FilePreview(id, text(value, "name").orEmpty(), text(value, "mimeType").orEmpty(), kind, size, text(value, "source").orEmpty(), viewLink(text(value, "openUrl")))
+    }
+    fun sizeText(size: Long?): String? = size?.takeIf { it >= 0 }?.let {
+        when { it < 1024 -> "$it B"; it < 1024 * 1024 -> "${it / 1024} KB"; else -> String.format(java.util.Locale.US, "%.1f MB", it / 1048576.0) }
+    }
+    fun kindLabel(kind: String) = when (kind) { "image" -> "Image"; "pdf" -> "PDF"; "doc" -> "Document"; else -> "File" }
+    fun fileDetail(file: FilePreview) = listOfNotNull(kindLabel(file.kind), sizeText(file.size)).joinToString(" · ")
+    fun openLabel(source: String) = if (source == "gmail") "Open in Gmail" else "Open in Google Drive"
+    /** The message to show for a failed preview request: the backend's own message, else a generic one. */
+    fun previewError(body: String?): String = runCatching {
+        val detail = Json.parseToJsonElement(body ?: "").jsonObject["detail"]
+        text(detail, "message") ?: "This file can't be previewed. Open it in Google instead."
+    }.getOrDefault("This file can't be previewed. Open it in Google instead.")
+    /** A Gmail attachment chip entry from `messages[].files`. */
+    data class MailFile(val name: String, val mimeType: String, val size: Long?, val messageId: String, val attachmentId: String)
+    fun mailFiles(message: JsonElement?): List<MailFile> = ((message as? JsonObject)?.get("files") as? JsonArray).orEmpty().mapNotNull { f ->
+        val m = text(f, "messageId"); val a = text(f, "attachmentId")
+        if (m.isNullOrBlank() || a.isNullOrBlank()) null else MailFile(text(f, "name").orEmpty().ifBlank { "Attachment" }, text(f, "mimeType").orEmpty(), ((f as JsonObject)["size"] as? JsonPrimitive)?.longOrNull, m, a)
+    }
+    /** The request body for previewing an attachment; null without a connection. */
+    fun gmailPreviewBody(connectionId: String?, file: MailFile): JsonObject? = connectionId?.takeIf { it.isNotBlank() }?.let {
+        buildJsonObject { put("source", "gmail"); put("connectionId", it); put("messageId", file.messageId); put("attachmentId", file.attachmentId) }
+    }
     /** The display view of a succeeded Google action row, or null when absent or of an unknown kind (the card then keeps the raw data block). */
     fun viewOf(row: JsonObject): JsonObject? {
         if ((row["status"] as? JsonPrimitive)?.contentOrNull != "succeeded") return null
@@ -37,6 +68,7 @@ object GoogleModel {
         "mail_list" -> "Mail"
         "mail_thread" -> text(((view["messages"] as? JsonArray)?.firstOrNull()), "subject")?.takeIf { it.isNotBlank() } ?: "Email"
         "chat_messages" -> "Chat messages"
+        "file" -> text(view, "name") ?: "File"
         else -> text(view, "title") ?: ""
     }
     /** The tool response for the model: the same response without `action.result.view`, which only the card needs. */

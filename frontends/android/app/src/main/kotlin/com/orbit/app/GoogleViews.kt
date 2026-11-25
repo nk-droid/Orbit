@@ -27,6 +27,7 @@ import kotlinx.serialization.json.*
         "rows" -> GoogleRowsView(view)
         "text" -> GoogleTextView(view)
         "table" -> GoogleTableView(view)
+        "file" -> GoogleModel.filePreview(view["preview"])?.let { FilePreviewView(it) }
     }
 }
 private fun items(value: JsonElement?, key: String) = (value as? JsonObject)?.get(key) as? JsonArray ?: JsonArray(emptyList())

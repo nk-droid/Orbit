@@ -106,6 +106,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
 }
 @Composable fun MailListCard(data: JsonObject) {
     val glass = orbitGlassPalette()
+    val openFile = remember { mutableStateOf<Pair<String, GoogleModel.FilePreview?>?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Untrusted content from your mail, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (list(data, "threads").isEmpty()) Text("No matching email.")
@@ -117,12 +118,14 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
 }
 @Composable fun MailThreadCard(data: JsonObject) {
     val glass = orbitGlassPalette()
+    val openFile = remember { mutableStateOf<Pair<String, GoogleModel.FilePreview?>?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Untrusted content from your mail, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         list(data, "messages").forEach { message -> SelectionContainer { Column {
             Text(person(message.jsonObject["from"]) + "  " + str(message, "date"), style = MaterialTheme.typography.titleSmall); Text(str(message, "subject"))
             DocOr(message.jsonObject["doc"], str(message, "text"))
-            list(message, "attachments").takeIf { it.isNotEmpty() }?.let { Text("Attachments: ${it.joinToString { a -> a.jsonPrimitive.content }} (not opened)", style = MaterialTheme.typography.labelSmall, color = glass.muted) }
+            list(message, "attachments").takeIf { it.isNotEmpty() && GoogleModel.mailFiles(message).isEmpty() }?.let { Text("Attachments: ${it.joinToString { a -> a.jsonPrimitive.content }} (not opened)", style = MaterialTheme.typography.labelSmall, color = glass.muted) }
+            GoogleModel.mailFiles(message).takeIf { it.isNotEmpty() }?.let { MailFileChips(it, str(data, "connectionId"), openFile) }
         } } }
         HybridSummary(list(data, "messages").joinToString("\n\n") { m -> "From ${person(m.jsonObject["from"])} on ${str(m, "date")}\nSubject: ${str(m, "subject")}\n${str(m, "text")}" })
     }

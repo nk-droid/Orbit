@@ -77,6 +77,34 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         check(code in 200..299) { result.optJSONObject("detail")?.optString("message") ?: (result.opt("detail") as? String) ?: "This Google task could not be completed. Refresh its status before trying again." }
         return result
     }
+    /** A file preview's content: image/PDF bytes, or the rich-text `doc` JSON. Card-only; never logged, stored or sent to the model. */
+    sealed class PreviewContent { class Bytes(val contentType: String, val data: ByteArray) : PreviewContent(); class Doc(val json: JSONObject) : PreviewContent() }
+    /** A user tap only (no model tool): POST /files/preview for a Gmail attachment. */
+    suspend fun previewFile(body: kotlinx.serialization.json.JsonObject): GoogleModel.FilePreview {
+        val result = request("/files/preview", JSONObject(body.toString()))
+        return GoogleModel.filePreview(Json.parseToJsonElement((result.optJSONObject("preview") ?: error("This file can't be previewed.")).toString())) ?: error("This file can't be previewed.")
+    }
+    suspend fun previewContent(previewId: String): PreviewContent {
+        check(Regex("[A-Za-z0-9_-]{1,128}").matches(previewId)) { "This file can't be previewed." }
+        val stamp = generation; current(stamp)
+        val token = FirebaseAuth.getInstance().currentUser!!.getIdToken(false).await().token ?: error("Sign in again.")
+        current(stamp)
+        val (code, type, bytes) = withContext(Dispatchers.IO) {
+            val connection = URI(BuildConfig.API_BASE_URL + "/files/preview/$previewId").toURL().openConnection() as HttpURLConnection
+            try {
+                connection.instanceFollowRedirects = false; connection.connectTimeout = 25_000; connection.readTimeout = 30_000
+                connection.setRequestProperty("Authorization", "Bearer $token"); connection.setRequestProperty("Cache-Control", "no-store")
+                val code = connection.responseCode
+                val stream = (if (code in 200..299) connection.inputStream else connection.errorStream)
+                val out = java.io.ByteArrayOutputStream(); val buffer = ByteArray(16384)
+                stream?.use { input -> while (true) { val n = input.read(buffer); if (n < 0) break; check(out.size() + n <= 21 * 1024 * 1024) { "This file is larger than 20 MB, so it can't be previewed. Open it in Google instead." }; out.write(buffer, 0, n) } }
+                Triple(code, connection.contentType.orEmpty().substringBefore(';').trim().lowercase(), out.toByteArray())
+            } finally { connection.disconnect() }
+        }
+        current(stamp)
+        check(code in 200..299) { GoogleModel.previewError(String(bytes, Charsets.UTF_8)) }
+        return if (type == "application/json") PreviewContent.Doc(JSONObject(String(bytes, Charsets.UTF_8))) else PreviewContent.Bytes(type, bytes)
+    }
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
     fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); authorizationUrl = "" }

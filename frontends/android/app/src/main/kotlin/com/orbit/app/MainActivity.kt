@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme = colors.copy(error = glass.alert), typography = orbitTypography()) {
                 CompositionLocalProvider(LocalContentColor provides glass.ink) {
-                    AccountGate(account) { key(account.userId) { CompositionLocalProvider(LocalMemory provides runtime.memory?.let { store -> MemoryUi(store, runtime::continueConversation) { runtime.settingsRequest = "learned" } }) { OrbitWorkspace(runtime, account, openReminders, notificationId) { openReminders = false } } } }
+                    AccountGate(account) { key(account.userId) { CompositionLocalProvider(LocalFilePreviews provides runtime.workspace, LocalMemory provides runtime.memory?.let { store -> MemoryUi(store, runtime::continueConversation) { runtime.settingsRequest = "learned" } }) { OrbitWorkspace(runtime, account, openReminders, notificationId) { openReminders = false } } } }
                 }
             }
         }
