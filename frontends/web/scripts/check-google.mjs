@@ -162,6 +162,7 @@ try {
   const thread = workspaceCards.snapshot().find(card => card.kind === 'mail_thread')
   assert.ok(thread.data.messages[0].doc?.blocks, 'the backend sends a render tree with each message (spec: rich-text)')
   await render(createElement(G.MailThreadCard, { data: thread.data }))
+  { const summarize = [...container.querySelectorAll('button')].find(node => node.getAttribute('aria-label') === 'Summarize'); assert.ok(summarize && summarize.textContent.trim() === '✦' && summarize.classList.contains('icon-button'), 'Summarize is a compact icon button') }
   assert.equal(container.querySelector('img'), null, 'a rendered message never loads images')
   // Without a tree (older backend), the text is shown as text, never as HTML.
   await render(createElement(G.MailThreadCard, { data: { messages: [{ ...thread.data.messages[0], doc: undefined, text: '<img src=x onerror=alert(1)> plain text' }] } }))
@@ -174,6 +175,8 @@ try {
   await act(async () => { await workspace.refresh(false) })
   await render(createElement(GoogleAccountsCard, { store: workspace, stopVoice: () => {} }))
   assert.ok(text().includes('Before you connect Google') && text().includes('never sends an email'))
+  assert.ok(!text().includes('Refresh accounts and tasks'), 'no Refresh button: the card refreshes itself')
+  { const manage = container.querySelector('.workspace-account details.manage'); if (manage) { assert.ok(!manage.open && manage.querySelector('summary').textContent === 'Manage'); for (const label of ['Save label', 'Reconnect', 'Disconnect']) assert.ok(manage.textContent.includes(label), `Manage holds ${label}`) } }
   const add = [...container.querySelectorAll('button')].find(b => b.textContent === 'Add Google account'); assert.equal(add.disabled, true)
   await act(async () => { [...container.querySelectorAll('button')].find(b => b.textContent === 'I understand').click(); await settle(30) })
   assert.ok(sent.some(entry => entry.url.endsWith('/google/disclosure') && entry.body.version === 'google_disclosure_v1'))
@@ -185,6 +188,9 @@ try {
   assert.equal(review.preview.firstTime.length, 1)
   const show = async row => { await render(createElement(WorkspaceActionCard, { row, store: workspace, stopVoice: () => {} })); await settle(5) }
   await show(review)
+  { const menu = container.querySelector('.hybrid-rewrite .card-menu'); assert.ok(menu && menu.querySelector('summary').textContent === 'Rewrite', 'one Rewrite menu')
+    assert.deepEqual([...menu.querySelectorAll('[role=menuitem]')].map(node => node.textContent), ['Shorter', 'Friendlier'])
+    assert.ok(![...container.querySelectorAll('.hybrid-rewrite > .task-card-actions > button')].length, 'no separate Shorter and Friendlier buttons') }
   for (const needle of ['me@example.invalid', 'alex.kim@example.test', 'new.person@example.test', 'Agenda', 'See you Friday.', 'You haven’t emailed new.person@example.test before', 'Nothing is sent until you press Send']) assert.ok(text().includes(needle), needle)
   assert.equal(text().includes('You haven’t emailed alex.kim@example.test'), false)
   nextRoute = ['mail send approved']

@@ -46,6 +46,7 @@ SUITES = {
 BROWSER_FILES = ("backend/src/orbit/browser/", "shared/config/browser-automation.json", "shared/fixtures/playwright-mcp-tools.json")
 # Web checks run for a saved file whose name contains the key; otherwise every web check runs.
 WEB_CHECKS = {
+    "SettingsPanel": ["voice-first"], "CardMenu": ["voice-first", "google"], "end-phrase": ["voice-first", "assistant"], "HybridActions": ["voice-first", "google"], "useAutoRefresh": ["voice-first", "workspace"],
     "browser-session": ["browser-session", "workflows"], "BrowserSession": ["browser-session"], "browser-automation": ["browser-session"],
     "browser-actions": ["browser", "workflows"], "reminders": ["reminders", "cards"], "task-cards": ["cards", "card-controls", "assistant", "browser-session", "workflows"], "TaskCards": ["cards", "card-controls", "card-layout", "charts", "browser-session", "workflows"],
     "notion": ["notion", "cards"], "Notion": ["notion"],

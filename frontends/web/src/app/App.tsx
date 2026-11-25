@@ -5,7 +5,7 @@ import { DeviceCommandStore } from '../lib/device-commands'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 import { useLiveVoice } from '../lib/use-live-voice'
 import AccountGate from './AccountGate'
-import { BrowserActions, browserPlatform } from '../lib/browser-actions'
+import { BrowserActions } from '../lib/browser-actions'
 import { signOutAccount, accountError } from '../lib/account'
 import type { User } from 'firebase/auth'
 import { glassVariables } from '../styles/glass-theme'
@@ -161,30 +161,13 @@ function OrbitWorkspace({ user }: { user: User }) {
     <header className="orbit-topbar">
       <div className="orbit-wordmark"><OrbitLogo /><span>Orbit</span></div>
       <div className="orbit-readouts"><span className="orbit-system"><i />Voice <b>{label}</b></span><time className="orbit-date">{now.toLocaleDateString(undefined, { day: '2-digit', month: 'short' })}</time><time>{now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time></div>
-      <button className="orbit-utility" aria-label="Google accounts and tasks" title="Google accounts and tasks" onClick={() => { void workspace.refresh(true) }}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h11m5 0h2" /><circle cx="14.5" cy="6" r="2.5" /><circle cx="8.5" cy="12" r="2.5" /><circle cx="16.5" cy="18" r="2.5" /></svg></button>
       <details className="orbit-menu"><summary aria-label="Account and controls"><span className="orbit-account-initial">{(user.displayName || user.email || 'O').slice(0, 1).toUpperCase()}</span></summary><div>
         <p>{user.email}</p>
         <button onClick={() => { setMemoryFilter(''); setPanel('settings') }}>Settings</button>
-        <h3 className="orbit-menu-group">Open</h3>
-        <button onClick={() => { void workspace.refresh(true) }}>Google accounts and tasks</button>
-        <button onClick={() => { void notion.refresh(true) }}>Notion workspaces</button>
-        <button onClick={() => { void github.refresh(true) }}>GitHub accounts</button>
-        <button onClick={() => { void workflows.refresh() }}>Saved workflows</button>
-        <button onClick={() => { void browse.refresh(true) }}>Orbit browser</button>
         <button onClick={() => setPanel('conversation')}>Conversation</button>
-        <h3 className="orbit-menu-group">Screen</h3>
-        <button onClick={() => { screen.request({ action: 'snapshot' }) }}>See my screen</button>
-        <button onClick={() => { screen.request({ action: 'stream' }) }}>Watch my screen</button>
-        {screenState.approved && <button className="destructive" onClick={() => screen.stop()}>Stop screen access</button>}
-        <h3 className="orbit-menu-group">Chrome</h3>
-        <button onClick={() => { browser.tool({ action: 'open' }) }}>Open Chrome</button>
-        {browserPlatform() === 'macos' && <button onClick={() => { browser.tool({ action: 'profiles' }) }}>Chrome profiles</button>}
-        {shownCards.length > 0 && <h3 className="orbit-menu-group">Cards</h3>}
-        {visible.length > 0 && <button onClick={() => cards.minimizeAll()}>Minimize all cards</button>}
-        {shownCards.some(card => card.minimized) && <button onClick={() => cards.restoreAll()}>Restore all cards</button>}
-        {shownCards.length > 0 && <button onClick={() => cards.closeAll()}>Close all cards</button>}
-        <hr />
         {voice.phase !== 'idle' && <button onClick={() => { void voice.stop() }}>End conversation</button>}
+        {screenState.approved && <button className="destructive" onClick={() => screen.stop()}>Stop screen access</button>}
+        <hr />
         <button className="destructive" onClick={() => { void signOut() }}>Sign out</button>
       </div></details>
     </header>
@@ -215,8 +198,9 @@ function OrbitWorkspace({ user }: { user: User }) {
       {panel === 'settings' && <SettingsPanel email={user.email ?? ''} onClose={() => setPanel(null)} onSetUp={() => { setPanel(null); setup.restart() }}
         interruptions={voice.allowVoiceInterruptions} onInterruptions={allowed => voice.setVoiceInterruptions(allowed)}
         onEnableAlerts={() => reminders.enableAlerts().catch(error => setNotice(error.message))}
-        pending={saved.queue.length} onSync={() => { void reminders.sync(); setNotice('Sync requested.') }}
-        screenOn={screenState.approved} onStopScreen={() => screen.stop()} memory={memory} memoryFilter={memoryFilter} />}
+        pending={saved.queue.length}
+        screenOn={screenState.approved} memory={memory}
+        connections={[{ label: 'Google accounts', open: () => { void workspace.refresh(true) } }, { label: 'Notion workspaces', open: () => { void notion.refresh(true) } }, { label: 'GitHub accounts', open: () => { void github.refresh(true) } }, { label: 'Saved workflows', open: () => { void workflows.refresh() } }, { label: 'Orbit browser', open: () => { void browse.refresh(true) } }]} memoryFilter={memoryFilter} />}
     </div>
     <footer className="orbit-dock">
       <OrbitOrb phase={displayPhase} small />

@@ -35,7 +35,7 @@ try {
   await act(async () => button('Maximize Plan').click()); await render()
   assert.equal(document.querySelectorAll('article.task-card').length, 1)
   assert.ok(document.querySelector('article.is-maximized[role=region]'))
-  assert.match(document.body.textContent, /\+2 more cards/)
+  assert.doesNotMatch(document.body.textContent, /more cards?/, 'no “+N more cards” hint line')
   await act(async () => { window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape' })); await tick() }); await render(); await act(tick)
   assert.equal(store.deckView().maximized, null); assert.equal(document.querySelectorAll('article.task-card').length, 3)
   assert.equal(document.activeElement?.getAttribute('aria-label'), 'Maximize Plan', 'Focus returns to the Maximize control')
@@ -43,6 +43,12 @@ try {
   // Minimize to the shelf, which counts cards that need the user; then maximize from the shelf.
   await act(async () => button('Minimize Google task card').click()); await act(async () => button('Minimize Steps card').click()); await render()
   assert.match(document.querySelector('.task-card-shelf').textContent, /In background · 2 · 1 needs you/)
+  // Shelf chips only restore: no maximize or close button on a chip (voice-first spec item 1).
+  assert.equal(document.querySelectorAll('.task-card-chip').length, 2)
+  for (const chip of document.querySelectorAll('.task-card-chip')) assert.equal(chip.querySelectorAll('button').length, 1, 'a chip is one Restore button')
+  assert.ok(!button('Maximize Steps') || button('Maximize Steps').closest('.task-card-shelf') === null, 'no Maximize on the shelf')
+  assert.ok(![...document.querySelectorAll('.task-card-shelf button')].some(node => /^Close /.test(node.getAttribute('aria-label') || '')), 'no Close on the shelf')
+  await act(async () => button('Restore Steps card').click()); await render()
   await act(async () => button('Maximize Steps').click()); await render()
   assert.equal(store.deckView().maximized, store.snapshot().find(card => card.kind === 'checklist').id)
   await act(async () => button('Restore Steps to normal size').click()); await render()

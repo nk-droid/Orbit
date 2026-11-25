@@ -38,7 +38,6 @@ export default function TaskPlanCard({ store, taskId, onShowReminder }: { store:
       {waiting && <button className="task-plan-approve primary" disabled={queued.length > 0} onClick={() => act(() => store.approve(task.id))}>Approve</button>}
       {waiting && <button disabled={queued.length > 0} onClick={() => act(() => store.reject(task.id))}>Reject</button>}
       {open && !task.focusDevice?.current && <button disabled={queued.length > 0} onClick={() => act(() => store.continueHere(task.id))}>Continue here</button>}
-      {open && <button disabled={queued.length > 0} onClick={() => act(() => store.cancel(task.id))}>Cancel task</button>}
     </div>
   </div>
 }

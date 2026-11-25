@@ -14,8 +14,8 @@ export default function ScreenAwarenessPanel({ store, state }: { store: ScreenAw
       <label>Question for the local model<input disabled={busy} value={state.question} maxLength={1000} onChange={event => store.setQuestion(event.target.value)} aria-label="Local screen question" /></label>
       <p className="task-card-meta">Gemini Nano · Firebase AI Logic · on-device only</p>
       {!state.ready && <>
-        <button disabled={state.loading} onClick={() => { void store.loadModel() }}>{state.loading ? `Preparing Gemini Nano · ${state.progress}%` : 'Prepare Gemini Nano'}</button>
-        <p className="task-card-meta">Requires desktop Chrome with image-capable Gemini Nano. Chrome manages the initial model download. <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noreferrer">Setup instructions</a></p>
+        <button className="primary" disabled={state.loading} onClick={() => { void store.loadModel() }}>{state.loading ? `Setting up local model · ${state.progress}%` : 'Set up local model'}</button>
+        <p className="task-card-meta">Requires desktop Chrome with image-capable Gemini Nano. Chrome manages the initial model download.{state.error && <> <a href="https://firebase.google.com/docs/ai-logic/hybrid/web/get-started" target="_blank" rel="noreferrer">Setup instructions</a></>}</p>
       </>}
       {pending ? <div className="task-card-actions"><button className="quiet" onClick={() => store.finish()}>Cancel</button><button className="primary" disabled={!state.ready || state.loading} onClick={() => { void store.approve(pending.id) }}>Allow screen access for this session</button></div> : <>
         {state.answer && <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{state.answer}</p>}

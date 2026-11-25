@@ -105,6 +105,21 @@ try {
  assert.equal(managed.manage({action:'undo'}).status,'ok'); assert.ok(managed.snapshot().some(c=>c.kind==='note'))
  managed.dismiss(managed.snapshot().find(c=>c.kind==='note').id)
  assert.equal(managed.manage({action:'undo'}).status,'nothing','The model can only undo its own close'); assert.equal(managed.undo().result,'restored')
+ // check and uncheck: a checklist card, a 1-based item, strict validation (voice-first spec item 19).
+ {
+  const list=new TaskCardStore(); list.present({kind:'checklist',title:'Trip',body:'Pack',items:['Passport','Charger','Tickets']}); list.present({kind:'note',title:'Aside',body:'x'})
+  const rows=list.manage({action:'list'}).cards, check=rows.find(c=>c.kind==='checklist'), aside=rows.find(c=>c.kind==='note')
+  assert.deepEqual(list.manage({action:'check',cardId:check.cardId,item:2}),{status:'ok',cardId:check.cardId,item:2,checked:true,localOnly:true,externalActionExecuted:false})
+  assert.deepEqual(list.snapshot().find(c=>c.kind==='checklist').checked,[1])
+  assert.equal(list.manage({action:'check',cardId:check.cardId,item:2}).checked,true,'checking a checked item keeps it checked')
+  assert.deepEqual(list.snapshot().find(c=>c.kind==='checklist').checked,[1])
+  assert.deepEqual(list.manage({action:'uncheck',cardId:check.cardId,item:2}).checked,false); assert.deepEqual(list.snapshot().find(c=>c.kind==='checklist').checked,[])
+  for (const bad of [{action:'check',cardId:check.cardId},{action:'check',cardId:check.cardId,item:0},{action:'check',cardId:check.cardId,item:4},{action:'uncheck',cardId:check.cardId,item:1.5},{action:'check',cardId:check.cardId,item:'1'},{action:'check',cardId:aside.cardId,item:1}]) assert.equal(list.manage(bad).status,'error',JSON.stringify(bad))
+  assert.equal(list.manage({action:'check',cardId:'cdeadbeef00',item:1}).status,'not_found')
+  const { isEndPhrase }=await server.ssrLoadModule('/src/lib/end-phrase.ts')
+  for (const yes of ['Goodbye!','that\'s all.','  THAT’S ALL  ','"bye orbit"','End   conversation?']) assert.equal(isEndPhrase(yes),true,yes)
+  for (const no of ['goodbye to my old job','stop','',undefined,'bye for now orbit please']) assert.equal(isEndPhrase(no),false,String(no))
+ }
  for (const bad of [{action:'close',cardId:'workspace:w1'},{action:'close',cardId:'cdeadbeef00'}]) assert.equal(managed.manage(bad).status,'not_found')
  for (const bad of [{action:'approve'},{action:'list',digest:'x'},{action:'close',cardId:note.cardId,force:true}]) assert.equal(managed.manage(bad).status,'error')
  for (let i=0;i<20;i++) managed.present({kind:'note',title:`N${i}`,body:'x'})

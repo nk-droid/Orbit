@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { CardMenu } from './CardMenu'
 import { framed, HybridError, hybridSettings, runHybrid, sourceLabel, type InferenceOrigin } from '../lib/hybrid-task'
 import { rewriteTarget, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
 
@@ -20,7 +21,7 @@ export function CardSummary({ text }: { text: string }) {
   }
   return <section className="hybrid-summary" aria-label="Summary">
     {state.summary ? <><p>{state.summary}</p><p className="task-card-meta">Summary {state.source && <SourceBadge source={state.source} />} · may miss details; the messages above are the source.</p></>
-      : <button className="task-plan-link" disabled={state.busy} onClick={run}>{state.busy ? 'Summarizing…' : 'Summarize'}</button>}
+      : <button className="icon-button sm summarize-button" aria-label="Summarize" title="Summarize" disabled={state.busy} onClick={run}><span aria-hidden="true">{state.busy ? '…' : '✦'}</span></button>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
   </section>
 }
@@ -39,8 +40,7 @@ export function DraftRewrite({ row, store }: { row: WorkspaceAction; store: Work
     })().catch(error => setState({ busy: '', error: message(error) }))
   }
   return <div className="hybrid-rewrite">
-    <div className="task-card-actions"><button disabled={!!state.busy} onClick={() => rewrite('shorter')}>{state.busy === 'shorter' ? 'Rewriting…' : 'Shorter'}</button>
-      <button disabled={!!state.busy} onClick={() => rewrite('friendlier')}>{state.busy === 'friendlier' ? 'Rewriting…' : 'Friendlier'}</button></div>
+    <div className="task-card-actions"><CardMenu label={state.busy ? 'Rewriting…' : 'Rewrite'} disabled={!!state.busy} items={[{ label: 'Shorter', onClick: () => rewrite('shorter') }, { label: 'Friendlier', onClick: () => rewrite('friendlier') }]} /></div>
     <p className="task-card-meta">Rewriting makes a new draft for you to review. Nothing is sent until you approve it.</p>
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
   </div>

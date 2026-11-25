@@ -24,6 +24,7 @@ import { cardNeedsAttention, type TaskCard, type TaskCardStore } from '../lib/ta
 import type { Box, Orb } from '../lib/card-layout'
 import animation from '../../../../shared/config/card-layout.json'
 import { LightText } from './RichText'
+import { CardMenu } from './CardMenu'
 
 const motion = animation.animation
 const batch = { at: 0, count: 0 }
@@ -79,6 +80,31 @@ function Ghost({ rect, orb, title }: { rect: Box; orb: Orb; title: string }) {
   return <div className="task-card-ghost" aria-hidden="true" style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h, '--to-x': `${orb.x - rect.x - rect.w / 2}px`, '--to-y': `${orb.y - rect.y - rect.h / 2}px`, animationDuration: `${motion.closeMs}ms` } as CSSProperties}><span>{title}</span></div>
 }
 
+/** Card eyebrows are at most three words. */
+function eyebrow(kind: string): string {
+  if (kind === 'github_review') return 'GitHub review'
+  if (kind.startsWith('github_')) return 'GitHub'
+  if (kind === 'notion_review') return 'Notion review'
+  if (kind.startsWith('notion_')) return 'Notion'
+  if (kind === 'pending_changes') return 'Pending changes'
+  if (kind === 'places' || kind === 'route' || kind === 'weather') return 'Google Maps'
+  if (kind === 'mail_list' || kind === 'mail_thread') return 'Gmail'
+  if (kind === 'memory') return 'Memory'
+  if (kind === 'chat_messages') return 'Google Chat'
+  if (kind === 'task') return 'Task'
+  if (kind === 'workflow_draft') return 'Workflow draft'
+  if (kind === 'workflow_run') return 'Workflow run'
+  if (kind === 'workflows') return 'Saved workflows'
+  if (kind === 'browser_session') return 'Orbit browser'
+  if (kind === 'workspace' || kind === 'google_accounts') return 'Google Workspace'
+  if (kind === 'chart') return 'Graph'
+  if (kind === 'checklist') return 'Checklist'
+  if (kind === 'note') return 'Note'
+  if (kind === 'browser') return 'Browser request'
+  if (kind === 'result') return 'Action result'
+  return 'Reminders'
+}
+
 export default function TaskCards({ cards, store, reminders, workspace, notion, github, group, browse, workflows, tasks, memory, memoryActions, onSources, stopVoice, stage = false, children }: { cards: TaskCard[]; store: TaskCardStore; reminders: ReminderStore; workspace?: WorkspaceStore; notion?: NotionStore; github?: GitHubStore; group?: ApprovalGroup; browse?: BrowserSessionStore; workflows?: WorkflowStore; tasks?: TaskStore; memory?: MemoryStore; memoryActions?: MemoryActions; onSources?: () => void; stopVoice: () => void; stage?: boolean; children?: ReactNode }) {
   const [error, setError] = useState('')
   const view = useSyncExternalStore(store.subscribe, store.deckView)
@@ -123,7 +149,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       reminders.enqueue(action, { id: item.id, revision: item.revision, ...(action === 'snooze' ? { dueAt: new Date(Date.now() + 600_000).toISOString(), timezone: deviceTimezone() } : {}) }); setError('')
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the reminder.') }
   }
-  function reminderRow(item: Reminder, compact = false) {
+  function reminderRow(item: Reminder) {
     const queue = reminders.snapshot().queue.filter(op => op.id === item.id), conflict = queue.find(op => op.error)
     return <div className="task-reminder-row" key={item.id}>
       <div className="task-reminder-heading"><strong>{item.title}</strong><span className="task-card-badge">{conflict ? 'Needs review' : queue.length ? 'Sync pending' : item.status === 'pending' ? Date.parse(item.dueAt) <= Date.now() ? 'Overdue' : 'Upcoming' : item.status}</span></div>
@@ -132,8 +158,8 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       <div className="task-card-actions">
         {conflict ? <button onClick={() => { try { reminders.discard(item.id); setError('') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not discard the change.') } }}>Use latest saved version</button> : item.status === 'pending' ? <>
           <button aria-label={`Complete ${item.title}`} onClick={() => change('complete', item)}>Done</button>
-          {!compact && <><button onClick={() => change('snooze', item)}>Snooze 10 min</button><button onClick={() => change('cancel', item)}>Cancel reminder</button></>}
-        </> : <button onClick={() => change('reopen', item)}>Reopen</button>}
+          <CardMenu label="⋯" ariaLabel={`More actions for ${item.title}`} items={[{ label: 'Snooze 10 min', onClick: () => change('snooze', item) }, { label: 'Cancel reminder', onClick: () => change('cancel', item) }]} />
+        </> : <CardMenu label="⋯" ariaLabel={`More actions for ${item.title}`} items={[{ label: 'Reopen', onClick: () => change('reopen', item) }]} />}
       </div>
     </div>
   }
@@ -142,7 +168,6 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
     {stage && <p className="sr-only" role="status" aria-live="polite">{announcement}</p>}
     {error && <p className="orbit-error" role="alert">{error}</p>}
     {stage && ghosts.map(ghost => <Ghost key={ghost.id} rect={ghost.rect} orb={layout.orb} title={ghost.title} />)}
-    {maximized && cards.length > 1 && <p className="task-card-meta card-maximized-note">+{cards.length - 1} more card{cards.length === 2 ? '' : 's'} · press Esc or Restore size to see them</p>}
     {shown.map(card => {
       const rows = card.reminderIds.map(id => reminders.snapshot().items.find(item => item.id === id)).filter((item): item is Reminder => !!item)
       const status = card.workspace?.status || card.status
@@ -150,7 +175,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       const big = card.id === view.maximized
       const place = placed.get(card.id)
       const article = <article className={`task-card${big ? ' is-maximized' : ''}`} data-tone={tone} data-card-id={card.id} key={card.id} aria-label={big ? `${card.title}, maximized` : card.title} role={big ? 'region' : undefined}>
-        <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : card.kind === 'browser_session' ? '◎' : card.kind.startsWith('workflow') ? '↻' : card.kind === 'task' ? '☑' : card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? '⌖' : card.kind.startsWith('mail') ? '✉' : card.kind === 'chat_messages' ? '✎' : card.kind === 'memory' ? '◎' : card.kind.startsWith('notion') ? 'N' : card.kind.startsWith('github') ? '⌥' : '≡'}</span><div><p className="task-card-eyebrow">{card.kind === 'github_accounts' ? 'GitHub' : card.kind === 'github_review' ? 'GitHub · review before it changes' : card.kind.startsWith('github_') ? 'GitHub · untrusted content' : card.kind === 'notion_accounts' ? 'Notion' : card.kind === 'notion_review' ? 'Notion · review before it changes' : card.kind === 'notion_list' || card.kind === 'notion_page' || card.kind === 'notion_pages' ? 'Notion · untrusted content' : card.kind === 'pending_changes' ? 'Review before anything changes' : card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? 'Google Maps' : card.kind === 'mail_list' || card.kind === 'mail_thread' ? 'Gmail · untrusted content' : card.kind === 'memory' ? 'Memory · all your devices' : card.kind === 'chat_messages' ? 'Google Chat · untrusted content' : card.kind === 'task' ? 'Task · continues on any of your devices' : card.kind === 'workflow_draft' ? 'Workflow draft · review before saving' : card.kind === 'workflow_run' ? 'Workflow run' : card.kind === 'workflows' ? 'Saved workflows' : card.kind === 'browser_session' ? 'Orbit browser · signed out, on Orbit’s server' : card.kind === 'workspace' || card.kind === 'google_accounts' ? 'Google Workspace' : card.kind === 'chart' ? 'Graph · this session' : card.kind === 'checklist' ? 'Suggested checklist · this session' : card.kind === 'note' ? 'Note · this session' : card.kind === 'browser' ? 'Browser request · this device' : card.kind === 'result' ? 'Action result' : 'Reminders'}</p><h2>{card.title}</h2></div>{cardNeedsAttention(card) && <span className="task-card-badge card-attention">Needs you</span>}<button className="task-card-dismiss task-card-size" aria-label={big ? `Restore ${card.title} to normal size` : `Maximize ${card.title}`} title={big ? 'Restore size (Esc)' : 'Maximize'} onClick={() => big ? unmaximize(card.id) : store.maximize(card.id)}>{big ? '⤡' : '⤢'}</button><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Close ${card.title} card`} title="Close card" onClick={() => store.dismiss(card.id)}>×</button></header>
+        <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : card.kind === 'browser_session' ? '◎' : card.kind.startsWith('workflow') ? '↻' : card.kind === 'task' ? '☑' : card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? '⌖' : card.kind.startsWith('mail') ? '✉' : card.kind === 'chat_messages' ? '✎' : card.kind === 'memory' ? '◎' : card.kind.startsWith('notion') ? 'N' : card.kind.startsWith('github') ? '⌥' : '≡'}</span><div><p className="task-card-eyebrow">{eyebrow(card.kind)}</p><h2>{card.title}</h2></div>{cardNeedsAttention(card) && <span className="task-card-badge card-attention">Needs you</span>}<button className="task-card-dismiss task-card-size" aria-label={big ? `Restore ${card.title} to normal size` : `Maximize ${card.title}`} title={big ? 'Restore size (Esc)' : 'Maximize'} onClick={() => big ? unmaximize(card.id) : store.maximize(card.id)}>{big ? '⤡' : '⤢'}</button><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Close ${card.title} card`} title="Close card" onClick={() => store.dismiss(card.id)}>×</button></header>
         <div className="task-card-body" tabIndex={big ? -1 : undefined}>
         {card.browser && <>
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{card.browser.body}</p>
@@ -186,16 +211,10 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {card.body && (['note', 'checklist', 'chart'].includes(card.kind) ? <LightText text={card.body} /> : <p className={card.status === 'error' || card.status === 'conflict' ? 'orbit-error' : ''}>{card.body}</p>)}
         {card.kind === 'chart' && card.chart && <Suspense fallback={<p role="status">Loading graph…</p>}><ChartCard chart={card.chart} expanded={big} /></Suspense>}
         {card.kind === 'checklist' && <ul className="task-checklist">{card.items.map((text, index) => <li key={index}><label><input type="checkbox" checked={card.checked.includes(index)} onChange={() => store.toggle(card.id, index)} /><span className={card.checked.includes(index) ? 'checked' : ''}>{text}</span></label></li>)}</ul>}
-        {card.kind === 'checklist' && <p className="task-card-meta">{card.checked.length} of {card.items.length} checked · this session</p>}
         {(card.kind === 'reminder' || card.kind === 'reminder_list') && <>
-          {card.kind === 'reminder_list' && <p className="task-card-meta">{card.status === 'synced' && reminders.snapshot().online && !reminders.snapshot().queue.length ? 'Account snapshot' : 'Device cache'}</p>}
-          <div className="task-reminder-list">{rows.map(item => reminderRow(item, card.kind === 'reminder_list'))}</div>
+          <div className="task-reminder-list">{rows.map(item => reminderRow(item))}</div>
           {!rows.length && card.kind === 'reminder' && <p className="task-card-meta">This reminder is no longer in this device’s current view.</p>}
-          {<p className="task-card-meta">{'Notification' in window && Notification.permission === 'granted' ? 'Browser alerts on while Orbit stays open.' : 'Browser alerts off · enable notifications in the menu.'}</p>}
-          {card.nextOffset !== undefined && <button className="task-card-next" disabled={reminders.snapshot().syncing} onClick={() => { void (async () => {
-            const args = { action: 'list', includeHistory: card.includeHistory, offset: card.nextOffset }
-            const result = await reminders.tool(args); store.recordReminder(args, result, reminders)
-          })() }}>Next page</button>}
+          {!('Notification' in window && Notification.permission === 'granted') && <p className="task-card-meta">Browser alerts off · enable notifications in Settings.</p>}
         </>}
         </div>
         {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsSourcesFooter card={card.data as any} onSources={onSources} />}
@@ -220,8 +239,6 @@ export function TaskCardShelf({ cards, store }: { cards: TaskCard[]; store: Task
   return background.length ? <aside className="task-card-shelf" aria-label="Background task cards"><span>In background · {background.length}{waiting ? ` · ${waiting} need${waiting === 1 ? 's' : ''} you` : ''}</span>
     {background.map(card => <span className="task-card-chip" key={card.id}>
       <button onClick={() => store.restore(card.id)} aria-label={`Restore ${card.title} card${cardNeedsAttention(card) ? ', needs you' : ''}`}>{cardNeedsAttention(card) && <i className="card-attention-dot" aria-hidden="true" />}{card.title}<span aria-hidden="true">↗</span></button>
-      <button className="task-card-chip-action" onClick={() => store.maximize(card.id)} aria-label={`Maximize ${card.title}`} title="Maximize">⤢</button>
-      <button className="task-card-chip-action" onClick={() => store.dismiss(card.id)} aria-label={`Close ${card.title} card`} title="Close">×</button>
     </span>)}
     {background.length > 1 && <button onClick={() => store.restoreAll()}>Restore all</button>}</aside> : null
 }

@@ -1,11 +1,13 @@
 import { useState, useSyncExternalStore } from 'react'
 import { googleServices, safeGoogleURL, safeViewURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { useAutoRefresh } from './useAutoRefresh'
 import { ChatMessagesCard, ChatReviewCard, EmailReviewCard, MailListCard, MailThreadCard } from './GoogleCards'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const [services, setServices] = useState<string[]>(Object.keys(googleServices))
   const [labels, setLabels] = useState<Record<string, string>>({})
+  useAutoRefresh(() => store.refresh())
   return <div className="workspace-content">
     <p>{state.status?.message || 'Loading Google connection status…'}</p>
     {state.status?.disclosure && !state.status.disclosure.accepted && <section className="google-notice" aria-label={state.status.disclosure.title}><h3>{state.status.disclosure.title}</h3><p>{state.status.disclosure.text}</p>
@@ -15,15 +17,15 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
     {state.status?.connections.map(row => <div className={`workspace-account orbit-inset${state.selected === row.id ? ' is-selected' : ''}`} key={row.id}>
       <label><input type="radio" name="google-account" checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
       <p>{row.email}</p><p className="task-card-meta">{row.services.map(id => googleServices[id as keyof typeof googleServices] || id).join(' · ')}</p>
+      <details className="card-disclosure manage"><summary>Manage</summary><div>
       <div className="task-card-actions"><input aria-label={`Label for ${row.email}`} placeholder="Account label" maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>Save label</button>
         <button disabled={state.busy || !services.length} onClick={() => { void store.connect(services, row.id) }}>Reconnect</button>
         <button className="destructive end" disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>Disconnect</button>
-      </div>
+      </div></div></details>
     </div>)}
     <div className="workspace-connect orbit-inset"><div className="task-card-actions">
       <button className="primary" disabled={!state.status?.configured || state.busy || !services.length || state.status?.disclosure?.accepted === false} onClick={() => { void store.connect(services) }}>Add Google account</button>
-      <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>Refresh accounts and tasks</button>
     </div></div>
     {state.authorizationUrl && <a className="workspace-continue primary" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>Continue with Google ↗</a>}
     {state.authorizationUrl && <p className="task-card-meta">Return here after consent and refresh. This link expires in ten minutes.</p>}
@@ -41,6 +43,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
   const [values, setValues] = useState<Record<string, unknown>>({})
   const confirmation = row.confirmation, properties = confirmation?.requestedSchema?.properties || {}
   const url = confirmation?.url && safeGoogleURL(confirmation.url)
+  const summary = Object.entries((row.arguments || {}) as Record<string, unknown>).filter(([, value]) => ['string', 'number', 'boolean'].includes(typeof value)).slice(0, 6).map(([key, value]) => [key, String(value).slice(0, 160)] as [string, string])
   const view = row.status === 'succeeded' ? knownView((row.result as any)?.view) : null
   function confirm() {
     const content: Record<string, unknown> = {}
@@ -56,9 +59,11 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
     {view ? <p><strong>{viewTitle(view)}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p> : <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>}
     {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
-    {!row.readOnly && <details open={row.status === 'pending'}><summary>Change to review</summary>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></details>}
+    {!row.readOnly && summary.length > 0 && <ul className="google-summary">{summary.map(([key, value]) => <li key={key}><span className="task-card-meta">{key}</span> {value}</li>)}</ul>}
     {view && <GoogleView view={view} />}
-    {row.result != null && !view && <details open><summary>Google response</summary><pre>{json(row.result)}</pre></details>}
+    {((!row.readOnly) || (row.result != null && !view)) && <details className="card-disclosure"><summary>Details</summary><div>
+      {!row.readOnly && <>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></>}
+      {row.result != null && !view && <><p className="task-card-meta">Google response</p><pre>{json(row.result)}</pre></>}</div></details>}
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>Approve change</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>}
     {row.status === 'confirmation_required' && confirmation && <div className="workspace-confirm" key={confirmation.challengeId}>
       <p><strong>Google needs confirmation</strong></p><p>{confirmation.message}</p>
@@ -78,18 +83,16 @@ function viewTitle(view: any) {
   if (view.kind === 'chat_messages') return 'Chat messages'
   return String(view.title || 'Google result')
 }
-function OpenLink({ url, label }: { url: unknown; label: string }) {
-  const safe = safeViewURL(url)
-  return safe ? <a className="icon-button google-view-open" href={safe} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}>↗</a> : null
-}
 function GoogleView({ view }: { view: any }) {
   if (view.kind === 'mail_list') return <MailListCard data={view} />
   if (view.kind === 'mail_thread') return <MailThreadCard data={view} />
   if (view.kind === 'chat_messages') return <ChatMessagesCard data={view} />
   if (view.kind === 'rows') return <div className="google-view">
-    <ul className="google-rows">{(Array.isArray(view.rows) ? view.rows : []).map((item: any, index: number) => <li key={index}>
-      <div className="google-row-text"><span className="google-row-title">{String(item.title ?? '')}</span>{item.detail && <span className="task-card-meta">{String(item.detail)}</span>}{item.meta && <span className="task-card-meta google-row-meta">{String(item.meta)}</span>}</div>
-      <OpenLink url={item.url} label={`Open ${String(item.title ?? '')}`} /></li>)}</ul>
+    <ul className="google-rows">{(Array.isArray(view.rows) ? view.rows : []).map((item: any, index: number) => {
+      const safe = safeViewURL(item.url)
+      const text = <div className="google-row-text"><span className="google-row-title">{String(item.title ?? '')}</span>{item.detail && <span className="task-card-meta">{String(item.detail)}</span>}{item.meta && <span className="task-card-meta google-row-meta">{String(item.meta)}</span>}</div>
+      return <li key={index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" aria-label={`Open ${String(item.title ?? '')}`}>{text}</a> : text}</li>
+    })}</ul>
     {view.truncated && <p className="task-card-meta">Showing the first 50.</p>}</div>
   if (view.kind === 'text') return <div className="google-view">
     <p className="google-view-text">{String(view.text ?? '')}</p>

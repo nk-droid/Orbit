@@ -274,7 +274,7 @@ export class TaskCardStore {
   }
   manage(args: Record<string, unknown>): object {
     const done = (value: object) => ({ ...value, localOnly: true, externalActionExecuted: false })
-    if (Object.keys(args).some(key => !['action', 'cardId'].includes(key)) || !tool.actions.includes(String(args.action))) return done({ status: 'error', error: 'Unsupported card action or field.' })
+    if (Object.keys(args).some(key => !['action', 'cardId', 'item'].includes(key)) || !tool.actions.includes(String(args.action))) return done({ status: 'error', error: 'Unsupported card action or field.' })
     const action = String(args.action)
     if (action === 'list') return done({ status: 'ok', ...this.list() })
     if (action === 'unmaximize') { this.unmaximize(); return done({ status: 'ok' }) }
@@ -285,6 +285,14 @@ export class TaskCardStore {
     const id = [...this.handles].find(([, handle]) => handle === args.cardId)?.[0]
     const card = id ? this.cards.find(row => row.id === id) : undefined
     if (!card) return done({ status: 'not_found', error: 'That card isn’t on screen. Use the current list.', ...this.list() })
+    if (action === 'check' || action === 'uncheck') {
+      if (card.kind !== 'checklist') return done({ status: 'error', error: 'That card isn’t a checklist.' })
+      const number = args.item
+      if (typeof number !== 'number' || !Number.isInteger(number) || number < 1 || number > tool.maxItem || number > card.items.length) return done({ status: 'error', error: `Choose an item number from 1 to ${Math.min(tool.maxItem, card.items.length)}.` })
+      const index = number - 1, checked = card.checked.includes(index)
+      if (checked !== (action === 'check')) this.toggle(card.id, index)
+      return done({ status: 'ok', cardId: args.cardId, item: number, checked: action === 'check' })
+    }
     if (action === 'close') {
       const result = this.dismiss(card.id, 'model')
       if (result.result === 'needs_user') return done({ status: 'needs_user', error: `This card is waiting for the user (${reasons[card.kind] ?? 'an action'}). Ask them to handle it on the card; closing it wouldn't cancel or complete anything.` })
