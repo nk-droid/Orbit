@@ -7,5 +7,19 @@
   "maxOutputTokens": 4096,
   "playbackBufferMs": 160,
   "protectSpeakerReplies": true,
-  "replyEchoGuardMs": 200
+  "replyEchoGuardMs": 200,
+  "endPhrases": [
+    "goodbye",
+    "bye",
+    "bye orbit",
+    "goodbye orbit",
+    "that's all",
+    "that is all",
+    "stop listening",
+    "end the conversation",
+    "end conversation",
+    "we're done",
+    "thanks, that's all",
+    "thank you, that's all"
+  ]
 }
