@@ -70,7 +70,7 @@ object ToolScheduler {
     fun trimForModel(name: String, value: JsonElement): JsonElement {
         val limit = Parallel.batchChars[name] ?: return value
         fun visit(item: JsonElement): JsonElement = when (item) {
-            is JsonPrimitive -> if (item.isString && item.content.length > limit) JsonPrimitive(item.content.take(limit) + "…") else item
+            is JsonPrimitive -> if (item.isString && TextRules.length(item.content) > limit) JsonPrimitive(TextRules.take(item.content, limit) + "…") else item
             is JsonArray -> JsonArray(item.map(::visit))
             is JsonObject -> JsonObject(item.mapValues { visit(it.value) })
         }

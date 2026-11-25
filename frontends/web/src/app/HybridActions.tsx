@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { CardMenu } from './CardMenu'
-import { framed, HybridError, hybridSettings, runHybrid, sourceLabel, type InferenceOrigin } from '../lib/hybrid-task'
+import { framed, hybridSettings, runHybrid, sourceLabel, type InferenceOrigin } from '../lib/hybrid-task'
 import { rewriteTarget, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { plainMessage } from '../lib/text'
 
 /** "On this device" or "In the cloud", shown with every hybrid result (requirement 2.2). */
 export function SourceBadge({ source }: { source: InferenceOrigin }) {
   return <span className="task-card-badge" data-source={source} title={hybridSettings.notice}>{sourceLabel(source)}</span>
 }
-const message = (error: unknown) => error instanceof HybridError || error instanceof Error ? error.message : 'That didn’t work.'
+const message = (error: unknown) => plainMessage(error, 'That didn’t work.')
 
 /** Summarize on a mail thread or Chat messages card. Shown here only: never sent to the conversation, stored or synced. */
 export function CardSummary({ text }: { text: string }) {

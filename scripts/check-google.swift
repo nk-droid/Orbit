@@ -103,8 +103,18 @@ import Foundation
         let fileView: [String: Any] = ["kind": "file", "previewId": "p1", "name": "photo.png", "mimeType": "image/png"]
         let fileAction: [String: Any] = ["status": "succeeded", "result": ["view": fileView]]
         precondition(GoogleModel.view(of: fileAction)?["kind"] as? String == "file" && GoogleModel.viewTitle(fileView) == "photo.png" && GoogleModel.view(of: ["status": "succeeded", "result": ["view": ["kind": "future"]]]) == nil)
+        // R6: sizes, names, kinds and ids of file previews.
+        func previewWith(_ extra: [String: Any]) -> GoogleModel.FilePreview? { GoogleModel.filePreview(["previewId": "x"].merging(extra) { $1 }) }
+        for (value, expected) in [(0 as Any, 0), (2048, 2048), (2048.0, 2048), (1e15, 1_000_000_000_000_000)] { precondition(previewWith(["size": value])?.size == expected, "size \(value)") }
+        for bad: Any in [1e30, 1.5e19, Double.infinity, -Double.infinity, Double.nan, -1, 2.5, true, false, "5", NSNull(), 1e15 + 2] { precondition(previewWith(["size": bad])?.size == nil && previewWith(["size": bad]) != nil, "size dropped \(bad)") }
+        precondition(previewWith(["name": "invoice\u{202E}fdp.exe"])?.name == "invoicefdp.exe" && previewWith(["name": "a\u{200B}b\u{2066}c\u{200E}d\u{FEFF}"])?.name == "abcd", "bidi and zero-width characters are stripped from names")
+        precondition(previewWith(["name": "\u{202E}\u{200B}"])?.name == "File" && previewWith(["name": 5])?.name == "File", "an unusable name becomes File")
+        precondition(previewWith(["kind": 5])?.kind == "other" && previewWith(["kind": "weird"])?.kind == "other" && previewWith(["kind": "pdf"])?.kind == "pdf", "unknown kinds are other")
+        for id: Any in [5, true, NSNull(), ["a"], ""] { precondition(GoogleModel.filePreview(["previewId": id, "kind": "pdf"]) == nil, "non-string id refused: \(id)") }
+        precondition(GoogleModel.fileSizeLabel(GoogleModel.previewSize(1e30)) == nil, "no size label for a huge size")
         let chipMessage: [String: Any] = ["attachments": ["a.pdf", "b.png"], "files": [["name": "a.pdf", "mimeType": "application/pdf", "size": 100, "messageId": "m1", "attachmentId": "t1"], ["name": "b.png", "mimeType": "image/png", "size": 5, "messageId": "m1", "attachmentId": ""]]]
         precondition(GoogleModel.mailFiles(chipMessage) == [GoogleModel.MailFile(name: "a.pdf", mimeType: "application/pdf", size: 100, messageId: "m1", attachmentId: "t1")] && GoogleModel.mailFiles(["attachments": ["a.pdf"]]).isEmpty)
+        precondition(GoogleModel.emptyText(["rows": [], "empty": "No matching files."], "Nothing to show.") == "No matching files." && GoogleModel.emptyText(["rows": []], "Nothing to show.") == "Nothing to show." && GoogleModel.emptyText(["empty": "  "], "No messages.") == "No messages." && GoogleModel.emptyText(["empty": 5], "No messages.") == "No messages.")
         print("ORBIT_GOOGLE_CHECK success: Swift replay of the Maps cards, sources and links, the disclosure once per session, only Google Maps links opening, location rounding, tool arguments without approve or send, the email review buttons and Undo countdown, unknown outcomes, mail and chat shapes, and the session record passed.")
     }
 }

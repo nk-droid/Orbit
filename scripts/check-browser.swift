@@ -9,6 +9,13 @@ import Foundation
             do { _ = try ChromeRequest(args) } catch { continue }
             throw ChromeRequest.failure("Invalid browser request accepted.")
         }
+        // R7: the shared web-address rules.
+        for url in ["https:evil.com", "https:/evil.com", "https://.", "https://a..b", "https://%00.com", "https://exa mple.com", "https://example.com:0", "https://example.com:99999", "https://example.com:", "https://example.com/\u{202E}gpj", "https://exa\u{200B}mple.com", "https://example.com/a\nb", "ftp://example.com", "//example.com", "https://" + String(repeating: "a", count: 2100)] {
+            do { _ = try ChromeRequest(["action": "open", "url": url]) } catch { continue }
+            throw ChromeRequest.failure("shared URL rule accepted \(url)")
+        }
+        for url in ["HTTPS://EXAMPLE.COM", "https://exa_mple.com/x", "http://example.com:8080/a?b#c", "https://example.com:65535"] + ["example.com", "example.com:8080/x"] { _ = try ChromeRequest(["action": "open", "url": url]) }
+        guard try ChromeRequest(["action": "open", "url": "example.com"]).destination == "https://example.com" else { throw ChromeRequest.failure("A bare host must get https://") }
         let profiles = [ChromeProfile(id: "Default", name: "Personal"), ChromeProfile(id: "Profile 1", name: "Work"), ChromeProfile(id: "Profile 2", name: "Work")]
         let metadata = Data(#"{"profile":{"info_cache":{"Default":{"name":"Personal","user_name":"must-not-be-returned@example.com"},"Profile 1":{"name":"Work"},"../escape":{"name":"Unsafe"}}}}"#.utf8)
         guard try ChromeProfile.read(metadata).count == 2 else { throw ChromeRequest.failure("Unsafe profile directory included.") }

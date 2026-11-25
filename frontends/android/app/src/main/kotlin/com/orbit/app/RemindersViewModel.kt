@@ -142,8 +142,8 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
         val old = items.find { it.id == id }
         check(action == "create" || (old != null && old.revision == revision)) { "This reminder changed. Review its latest version before editing." }
         check(old == null || queue.none { it.optString("id") == old.id && it.has("error") }) { "Resolve this reminder’s sync conflict first." }
-        val title = title?.trim()
-        check(title == null || title.isNotEmpty() && title.length <= 200) { "Use a title between 1 and 200 characters." }
+        val title = title?.let { TextRules.trim(it) }
+        check(title == null || title.isNotEmpty() && TextRules.length(title) <= 200) { "Use a title between 1 and 200 characters." }
         if (timezone != null) ZoneId.of(timezone)
         check(action != "create" || (title != null && due != null && timezone != null)) { "Choose a title, due date/time, and timezone." }
         check(action != "snooze" || due != null) { "Choose a new due time." }
@@ -167,7 +167,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try { action(); error = null }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { error = cause.message ?: "Could not change the reminder." }
+            catch (cause: Exception) { error = Plain.of(cause, "Could not change the reminder.") }
         }
     }
     fun syncNow() { viewModelScope.launch { sync() } }
@@ -230,7 +230,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
     private fun refreshAlertLabel() { alertStatus = ReminderNotifications.status(getApplication()) }
     suspend fun tool(args: JSONObject): JSONObject {
         return try {
-            val action = args.getString("action")
+            val action = args.opt("action") as? String ?: throw IllegalArgumentException("Choose a reminder action.")
             if (action == "clock") {
                 val result = JSONObject(DeviceTime.clock())
                 schedule(args)?.let { due -> result.put("resolvedTime", JSONObject().put("dueAt", DeviceTime.canonical(due)).put("localDueAt", DeviceTime.local(due)).put("timezone", ZoneId.systemDefault().id)) }
@@ -239,6 +239,7 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
             if (action == "list") {
                 sync()
                 val active = items.filter { args.optBoolean("includeHistory", false) || it.status == "pending" }.sortedBy { it.instant }
+                require(!args.has("offset") || isWhole(args.get("offset"))) { "Use a whole number of reminders to skip." }
                 val offset = args.optInt("offset", 0)
                 check(offset >= 0 && offset <= Int.MAX_VALUE - 50) { "Use a nonnegative integer offset." }
                 val complete = online && !syncing && queue.isEmpty()
@@ -247,6 +248,10 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
             } else {
                 check(action in listOf("create", "edit", "complete", "cancel", "snooze", "reopen")) { "Unknown reminder action." }
                 val due = schedule(args)
+                // A new or moved due time must be in the future (60 s of slack for a request that was already on its way).
+                if (due != null && action in listOf("create", "edit", "snooze")) DeviceTime.checkDue(due)
+                require(!args.has("title") || args.get("title") is String) { "Give the reminder title as text." }
+                require(!args.has("revision") || isWhole(args.get("revision"))) { "Give the reminder's revision as a whole number." }
                 val operation = enqueue(action, args.optString("id").takeIf { it.isNotBlank() }, if (args.has("revision")) args.getInt("revision") else null,
                     args.optString("title").takeIf { args.has("title") }, due,
                     if (due != null) ZoneId.systemDefault().id else null)
@@ -255,12 +260,13 @@ class RemindersViewModel(application: Application) : AndroidViewModel(applicatio
                 JSONObject().put("status", if (pending?.has("error") == true) "conflict" else if (pending != null) "queued" else "synced")
                     .put("reminder", items.first { it.id == operation.getString("id") }.toolJSON()).put("deviceTime", JSONObject(DeviceTime.clock())).put("alerts", alertStatus).put("error", pending?.optString("error") ?: "")
             }
-        } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Reminder action failed.").put("deviceTime", JSONObject(DeviceTime.clock())) }
+        } catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "The reminder action failed. Check the details and try again.")).put("deviceTime", JSONObject(DeviceTime.clock())) }
     }
+    private fun isWhole(value: Any?) = value is Number && value.toDouble().let { it.isFinite() && it % 1.0 == 0.0 && Math.abs(it) < 2e9 }
     private fun schedule(args: JSONObject): Instant? {
-        require(!args.has("dueAt") && !args.has("timezone")) { "Use dueLocal without an offset, or delayMinutes. Orbit resolves the device timezone; do not supply dueAt or timezone." }
-        for (key in listOf("dueLocal", "utcOffset")) require(!args.has(key) || args.get(key) is String) { "Use a local date/time string and an optional UTC offset string." }
-        require(!args.has("delayMinutes") || args.get("delayMinutes") is Number) { "delayMinutes must be a number." }
+        require(!args.has("dueAt") && !args.has("timezone")) { "Give a local date and time, or a number of minutes. Orbit uses this device's time zone, so don't give a time zone or UTC time." }
+        for (key in listOf("dueLocal", "utcOffset")) require(!args.has(key) || args.get(key) is String) { "Give the date, time and offset as text." }
+        require(!args.has("delayMinutes") || args.get("delayMinutes") is Number) { "Use a positive number of minutes." }
         return DeviceTime.schedule(args.optString("dueLocal").takeIf { args.has("dueLocal") }, if (args.has("delayMinutes")) args.getDouble("delayMinutes") else null, args.optString("utcOffset").takeIf { args.has("utcOffset") })
     }
     override fun onCleared() { poll?.cancel(); auth.removeIdTokenListener(listener); getApplication<Application>().unregisterReceiver(clockReceiver); super.onCleared() }

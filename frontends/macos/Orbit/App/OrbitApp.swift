@@ -155,7 +155,7 @@ struct OrbitApp: App {
                         browser.cancelQueued()
                         // External links are reviewed locally before executing, including the resolved profile.
                         browserAlerts.request = request
-                    } catch { browserAlerts.error = error.localizedDescription }
+                    } catch { browserAlerts.error = error.orbitMessage }
                     }
                 }
                 .sheet(isPresented: Binding(get: { browserAlerts.request != nil }, set: { if !$0 { browserAlerts.request = nil } })) {
@@ -169,7 +169,7 @@ struct OrbitApp: App {
                                     guard account.user?.emailVerified == true else { throw ChromeRequest.failure("Sign in to Orbit first.") }
                                     if request.action == "profiles" { browserAlerts.profileListRequested = UUID() }
                                     else { try browser.launch(request) }
-                                } catch { browserAlerts.error = error.localizedDescription }
+                                } catch { browserAlerts.error = error.orbitMessage }
                                 browserAlerts.request = nil
                             }.keyboardShortcut(.defaultAction).orbitPrimary() }
                         }

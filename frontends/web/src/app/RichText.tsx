@@ -62,7 +62,7 @@ function Blocks({ blocks, open }: { blocks: Block[]; open: Open }) {
 }
 function BlockView({ block, open }: { block: Block; open: Open }) {
   switch (block.type) {
-    case 'heading': { const Tag = (['h3', 'h4', 'h5'] as const)[block.level - 1]; return <Tag className={`rt-h rt-h${block.level}`}><Inlines items={block.inlines} open={open} /></Tag> }
+    case 'heading': { const level = Math.min(3, Math.max(1, Math.trunc(Number(block.level)) || 1)), Tag = (['h3', 'h4', 'h5'] as const)[level - 1]; return <Tag className={`rt-h rt-h${level}`}><Inlines items={block.inlines} open={open} /></Tag> }
     case 'paragraph': return <p className="rt-p"><Inlines items={block.inlines} open={open} /></p>
     case 'list': {
       const tasks = block.items.some(item => item.checked !== undefined)

@@ -22,7 +22,7 @@ import SwiftUI
                     self?.phase = .doc(doc, truncated: value["truncated"] as? Bool == true)
                 default: self?.phase = .failed("Orbit couldn't show this file.")
                 }
-            } catch { if !Task.isCancelled { self?.phase = .failed(error.localizedDescription) } }
+            } catch { if !Task.isCancelled { self?.phase = .failed(error.orbitMessage) } }
         }
     }
     func release() { task?.cancel(); task = nil; if case .idle = phase {} else { phase = .idle } }
@@ -98,7 +98,7 @@ private struct PDFPreview: UIViewRepresentable {
             do {
                 let result = try await store.previewFile(["source": "gmail", "connectionId": connectionId, "messageId": file.messageId, "attachmentId": file.attachmentId])
                 if !Task.isCancelled, self?.openKey == key { self?.preview = result; self?.loading = false }
-            } catch { if !Task.isCancelled { self?.finish(key, error: error.localizedDescription) } }
+            } catch { if !Task.isCancelled { self?.finish(key, error: error.orbitMessage) } }
         }
     }
     private func finish(_ key: String, error: String) { if openKey == key { loading = false; self.error = error } }

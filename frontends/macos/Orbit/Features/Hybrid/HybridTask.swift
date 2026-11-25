@@ -39,7 +39,7 @@ import SwiftUI
             } catch let error as NSError where error.domain == "OrbitHybrid" { throw error }
             catch {
                 // Like PREFER_ON_DEVICE: if Apple's model fails (busy, guardrail, context too long), use the cloud when allowed.
-                guard cloudAllowed, let cloud else { throw HybridTaskModel.failure("This device’s model couldn’t finish this. \(error.localizedDescription)", code: HybridTaskModel.Code.failed.rawValue) }
+                guard cloudAllowed, let cloud else { throw HybridTaskModel.failure("This device’s model couldn’t finish this.", code: HybridTaskModel.Code.failed.rawValue) }
                 return try await inCloud(model, name, prompt: prompt, instruction: text, cloud: cloud, tokens: tokens, schema: schema, validate: validate)
             }
         case "cloud":
@@ -115,7 +115,7 @@ struct HybridSummaryView: View {
                 let model = try HybridTaskModel.bundled()
                 let result = try await HybridTask.run("card_summary", prompt: model.framed(text))
                 summary = result.value as? String; source = result.source
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.orbitMessage }
         }
     }
 }
@@ -152,7 +152,7 @@ struct HybridRewriteView: View {
                 let result = try await HybridTask.run("draft_rewrite", prompt: model.framed(text), instruction: instruction)
                 guard let rewritten = result.value as? String else { return }
                 try await store.rewrite(row, text: rewritten)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.orbitMessage }
         }
     }
 }
@@ -202,7 +202,7 @@ struct WorkflowNameSuggestionView: View {
                     validate: { (($0 as? [String: Any])?["name"] as? String)?.isEmpty == false })
                 let value = result.value as? [String: Any] ?? [:]
                 name = String((value["name"] as? String ?? "").prefix(40)); description = String((value["description"] as? String ?? "").prefix(140)); source = result.source; suggested = true
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = error.orbitMessage }
         }
     }
 }

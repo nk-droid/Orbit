@@ -138,7 +138,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.onResumptionHandle = { memory?.rememberHandle(it) }
         voice.onDropHandle = { memory?.dropHandle() }
         voice.onTypedText = { record = record.typed(it) }
-        voice.onEndPhrase = { endConversation() }
+        voice.onEndPhrase = { endByPhrase() }
         voice.onReplay = { plan -> record = record.replay(plan.turns.map { turn -> Triple(turn["role"]?.jsonPrimitive?.content ?: "user", turn["text"]?.jsonPrimitive?.content ?: "", (turn["device"] as? kotlinx.serialization.json.JsonObject)?.get("displayName")?.jsonPrimitive?.content) }, plan.from ?: "Continued on this device") }
         voice.deviceTool = { args -> devices?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use your other devices.") }
         voice.taskTool = { args -> tasks?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use tasks.") }
@@ -303,16 +303,19 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         }
         if (backgroundEnabled) withService(begin) else begin()
     }
-    fun sendText(text: String, accepted: () -> Unit) {
-        ScreenPolicy.intent(text)?.let { screen.request(org.json.JSONObject().put("action", it).put("question", text.take(1000))); accepted(); return }
-        if (screen.privateMode) return
-        if (isEndPhrase(text)) { accepted(); if (voice.active) voice.endWhenIdle() else endConversation(); return }
-        if (voice.busy || transitioning) return
+    /** The user said or typed an end phrase: end the conversation, clear the old reply and say so where the status shows. */
+    fun endByPhrase() { endConversation(); voice.markEnded() }
+    /** [accepted] runs when the message was taken; [failed] runs with the reason when it wasn't, so the caller can restore the text. */
+    fun sendText(text: String, accepted: () -> Unit = {}, failed: (String) -> Unit = {}) {
+        ScreenPolicy.intent(text)?.let { screen.request(org.json.JSONObject().put("action", it).put("question", TextRules.take(TextRules.trim(text), 1000))); accepted(); return }
+        if (screen.privateMode) { failed(""); return }
+        if (isEndPhrase(text)) { accepted(); if (voice.active) voice.endWhenIdle() else endByPhrase(); return }
+        if (voice.busy || transitioning) { failed(Composer.BUSY); return }
         chrome.cancelQueued()
         operation?.cancel()
         operation = scope.launch {
             transitioning = true; wakeState = "off"; wake.stop(); transitioning = false
-            voice.sendText(text, reminders, cards, workspace, accepted)
+            voice.sendText(text, reminders, cards, workspace, accepted, failed)
         }
     }
     /** End Live but keep an explicitly armed local wake listener. */

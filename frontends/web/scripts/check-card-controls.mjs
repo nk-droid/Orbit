@@ -115,5 +115,21 @@ try {
   const close = slotOf('Note 3').querySelector('header button[aria-label^="Close"]'), from3 = staged.layoutState().placements.find(p => p.id === idOf('Note 3')).rect
   await act(async () => { pointer('pointerdown', close, 10, 10); pointer('pointermove', close, 200, 200); pointer('pointerup', close, 200, 200) })
   assert.deepEqual(staged.layoutState().placements.find(p => p.id === idOf('Note 3')).rect, from3, 'a drag that starts on a header button does not move the card')
+  // R11: the Upcoming reminders card lists pending reminders only, also after one is completed or cancelled.
+  {
+    const due = '2031-01-01T10:00:00.000Z'
+    const rows = [{ id: 'r-open', title: 'Keep me', revision: 1, status: 'pending', dueAt: due }, { id: 'r-done', title: 'Finished one', revision: 1, status: 'completed', dueAt: due }, { id: 'r-gone', title: 'Cancelled one', revision: 1, status: 'cancelled', dueAt: due }]
+    const live = { snapshot: () => ({ items: rows, queue: [], online: true, syncing: false }) }, deck = new TaskCardStore()
+    const draw = () => act(async () => root.render(createElement(TaskCards, { cards: deck.snapshot(), store: deck, reminders: live, stopVoice: () => {} })))
+    await act(async () => { deck.recordReminder({ action: 'list' }, { items: rows, complete: true, nextOffset: null }, live) }); await draw()
+    let text = document.body.textContent
+    assert.ok(text.includes('Upcoming reminders') && text.includes('Keep me') && !text.includes('Finished one') && !text.includes('Cancelled one'))
+    rows[0] = { ...rows[0], status: 'cancelled', revision: 2 }; await draw()
+    text = document.body.textContent
+    assert.ok(!text.includes('Keep me') && text.includes('No upcoming reminders.'), 'a reminder cancelled after listing leaves the upcoming card')
+    await act(async () => { deck.recordReminder({ action: 'list', includeHistory: true }, { items: rows, complete: true, nextOffset: null }, live) }); await draw()
+    text = document.body.textContent
+    assert.ok(text.includes('Your reminders') && text.includes('Keep me') && text.includes('Finished one') && text.includes('Cancelled one'), 'the history list keeps every status')
+  }
   console.log('ORBIT_CARD_CONTROLS_CHECK success: maximize with count and Esc focus return, shelf with attention count and maximize, close with undo, close all keeping cards that need the user, minimize all and restore all, stage raise on press and header drag passed in the DOM.')
 } finally { await act(async () => root.unmount()); await server.close(); dom.window.close() }

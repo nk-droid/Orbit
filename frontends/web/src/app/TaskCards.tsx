@@ -3,6 +3,7 @@ const ChartCard = lazy(() => import('./ChartCard'))
 import { GoogleAccountsCard, WorkspaceActionCard } from './WorkspaceCard'
 import { NotionAccountsCard, NotionListCard, NotionPageCard, NotionPagesCard, NotionReviewCard } from './NotionCards'
 import { PendingChangesCard } from './PendingChangesCard'
+import { CardBoundary } from './CardBoundary'
 import type { ApprovalGroup } from '../lib/approval-group'
 import type { NotionStore } from '../lib/notion'
 import { GitHubAccountsCard, GitHubCodeCard, GitHubItemCard, GitHubListCard, GitHubReviewCard } from './GitHubCards'
@@ -25,6 +26,7 @@ import type { Box, Orb } from '../lib/card-layout'
 import animation from '../../../../shared/config/card-layout.json'
 import { LightText } from './RichText'
 import { CardMenu } from './CardMenu'
+import { plainMessage } from '../lib/text'
 
 const motion = animation.animation
 const batch = { at: 0, count: 0 }
@@ -147,7 +149,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
   function change(action: 'complete' | 'snooze' | 'cancel' | 'reopen', item: Reminder) {
     try {
       reminders.enqueue(action, { id: item.id, revision: item.revision, ...(action === 'snooze' ? { dueAt: new Date(Date.now() + 600_000).toISOString(), timezone: deviceTimezone() } : {}) }); setError('')
-    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not update the reminder.') }
+    } catch (cause) { setError(plainMessage(cause, 'Could not update the reminder.')) }
   }
   function reminderRow(item: Reminder) {
     const queue = reminders.snapshot().queue.filter(op => op.id === item.id), conflict = queue.find(op => op.error)
@@ -156,7 +158,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       <p>{reminderTime(item)}</p>
       <p className="task-card-meta">{conflict?.error || (queue.length ? 'Saved on this device · awaiting sync' : reminders.snapshot().online ? 'Saved to your account' : 'Device copy · offline')}</p>
       <div className="task-card-actions">
-        {conflict ? <button onClick={() => { try { reminders.discard(item.id); setError('') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not discard the change.') } }}>Use latest saved version</button> : item.status === 'pending' ? <>
+        {conflict ? <button onClick={() => { try { reminders.discard(item.id); setError('') } catch (cause) { setError(plainMessage(cause, 'Could not discard the change.')) } }}>Use latest saved version</button> : item.status === 'pending' ? <>
           <button aria-label={`Complete ${item.title}`} onClick={() => change('complete', item)}>Done</button>
           <CardMenu label="⋯" ariaLabel={`More actions for ${item.title}`} items={[{ label: 'Snooze 10 min', onClick: () => change('snooze', item) }, { label: 'Cancel reminder', onClick: () => change('cancel', item) }]} />
         </> : <CardMenu label="⋯" ariaLabel={`More actions for ${item.title}`} items={[{ label: 'Reopen', onClick: () => change('reopen', item) }]} />}
@@ -169,7 +171,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
     {error && <p className="orbit-error" role="alert">{error}</p>}
     {stage && ghosts.map(ghost => <Ghost key={ghost.id} rect={ghost.rect} orb={layout.orb} title={ghost.title} />)}
     {shown.map(card => {
-      const rows = card.reminderIds.map(id => reminders.snapshot().items.find(item => item.id === id)).filter((item): item is Reminder => !!item)
+      const rows = card.reminderIds.map(id => reminders.snapshot().items.find(item => item.id === id)).filter((item): item is Reminder => !!item && (card.kind !== 'reminder_list' || card.includeHistory === true || item.status === 'pending'))
       const status = card.workspace?.status || card.status
       const tone = card.kind === 'task' ? (['awaiting_approval', 'needs_attention'].includes(status || '') ? 'warm' : status === 'completed' ? 'ok' : ['expired', 'cancelled'].includes(status || '') ? 'alert' : 'accent') : ['pending', 'confirmation_required'].includes(status || '') && (card.kind === 'workspace' || card.kind === 'browser_session') ? 'warm' : (card.kind === 'notion_review' || card.kind === 'github_review' || card.kind === 'pending_changes') && ['pending', 'unknown'].includes(status || '') ? 'warm' : card.kind.startsWith('workflow') && ['waiting_user', 'waiting_approval', 'needs_review', 'paused'].includes(status || '') ? 'warm' : ['error', 'conflict', 'failed', 'unknown'].includes(status || '') ? 'alert' : ['succeeded', 'synced', 'completed', 'saved'].includes(status || '') ? 'ok' : 'accent'
       const big = card.id === view.maximized
@@ -177,6 +179,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       const article = <article className={`task-card${big ? ' is-maximized' : ''}`} data-tone={tone} data-card-id={card.id} key={card.id} aria-label={big ? `${card.title}, maximized` : card.title} role={big ? 'region' : undefined}>
         <header><span className="task-card-source" aria-hidden="true">{card.kind === 'chart' ? '▥' : card.kind === 'checklist' ? '✓' : card.kind.startsWith('reminder') ? '◷' : card.kind === 'google_accounts' ? 'G' : card.kind === 'workspace' ? '↗' : card.kind === 'browser_session' ? '◎' : card.kind.startsWith('workflow') ? '↻' : card.kind === 'task' ? '☑' : card.kind === 'places' || card.kind === 'route' || card.kind === 'weather' ? '⌖' : card.kind.startsWith('mail') ? '✉' : card.kind === 'chat_messages' ? '✎' : card.kind === 'memory' ? '◎' : card.kind.startsWith('notion') ? 'N' : card.kind.startsWith('github') ? '⌥' : '≡'}</span><div><p className="task-card-eyebrow">{eyebrow(card.kind)}</p><h2>{card.title}</h2></div>{cardNeedsAttention(card) && <span className="task-card-badge card-attention">Needs you</span>}<button className="task-card-dismiss task-card-size" aria-label={big ? `Restore ${card.title} to normal size` : `Maximize ${card.title}`} title={big ? 'Restore size (Esc)' : 'Maximize'} onClick={() => big ? unmaximize(card.id) : store.maximize(card.id)}>{big ? '⤡' : '⤢'}</button><button className="task-card-dismiss" aria-label={`Minimize ${card.title} card`} title="Send to background" onClick={() => store.minimize(card.id)}>−</button><button className="task-card-dismiss" aria-label={`Close ${card.title} card`} title="Close card" onClick={() => store.dismiss(card.id)}>×</button></header>
         <div className="task-card-body" tabIndex={big ? -1 : undefined}>
+        <CardBoundary resetKey={card.id + (card.body ?? '')}>
         {card.browser && <>
           <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{card.browser.body}</p>
           {card.browser.submitted ? <p role="status">Request handed off. Check Orbit or the new browser tab; page loading is not verified here.</p> : <div className="task-card-actions">
@@ -213,9 +216,11 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {card.kind === 'checklist' && <ul className="task-checklist">{card.items.map((text, index) => <li key={index}><label><input type="checkbox" checked={card.checked.includes(index)} onChange={() => store.toggle(card.id, index)} /><span className={card.checked.includes(index) ? 'checked' : ''}>{text}</span></label></li>)}</ul>}
         {(card.kind === 'reminder' || card.kind === 'reminder_list') && <>
           <div className="task-reminder-list">{rows.map(item => reminderRow(item))}</div>
+          {!rows.length && card.kind === 'reminder_list' && <p className="task-card-meta">No upcoming reminders.</p>}
           {!rows.length && card.kind === 'reminder' && <p className="task-card-meta">This reminder is no longer in this device’s current view.</p>}
           {!('Notification' in window && Notification.permission === 'granted') && <p className="task-card-meta">Browser alerts off · enable notifications in Settings.</p>}
         </>}
+        </CardBoundary>
         </div>
         {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsSourcesFooter card={card.data as any} onSources={onSources} />}
       </article>

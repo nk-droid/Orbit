@@ -64,12 +64,12 @@ struct HybridTaskModel {
 /// The pure part: turn the model's JSON into a validated draft with the reminder rules (requirement 5.3).
 enum OfflineCaptureModel {
     static func draft(from value: [String: Any], now: Date, zone: TimeZone) throws -> [String: Any]? {
-        guard value["isReminder"] as? Bool == true, let title = (value["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return nil }
+        guard value["isReminder"] as? Bool == true, let title = (value["title"] as? String).map(OrbitText.trimmed), !title.isEmpty else { return nil }
         var args: [String: Any] = [:]
         if let delay = (value["delayMinutes"] as? NSNumber)?.doubleValue, delay > 0 { args["delayMinutes"] = delay.rounded() }
         else if var local = value["dueLocal"] as? String, !local.isEmpty { if local.count == 16 { local += ":00" }; args["dueLocal"] = local }
         guard let due = try DeviceTime.schedule(args, now: now, zone: zone) else { throw HybridTaskModel.failure("Orbit couldn’t tell when to remind you. Try “remind me at 6 pm to …” or “in 20 minutes”.") }
         guard due > now else { throw HybridTaskModel.failure("That time has already passed. Try another time.") }
-        return args.merging(["title": String(title.prefix(80)), "dueAt": DeviceTime.canonical(due), "localDueAt": DeviceTime.local(due, zone: zone), "source": "on_device"]) { $1 }
+        return args.merging(["title": OrbitText.truncated(title, scalars: 80), "dueAt": DeviceTime.canonical(due), "localDueAt": DeviceTime.local(due, zone: zone), "source": "on_device"]) { $1 }
     }
 }

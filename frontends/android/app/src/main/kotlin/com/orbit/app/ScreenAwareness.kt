@@ -76,7 +76,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
                 }
             }
         }
-    } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Invalid screen request.") }
+    } catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "Invalid screen request.")) }
     fun importModel(uri: Uri) = installModel(uri)
     fun downloadModel() = installModel(null)
     private fun installModel(uri: Uri?) {
@@ -99,7 +99,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
         val consent = pending
         val remembered = sessionApproved && approvedOwner == uid && phase in listOf("reconnect", "error") && id == sourceRequestId
         if (!remembered && (consent == null || !consent.valid(id, uid, SystemClock.elapsedRealtime()))) { error = "This first confirmation expired or changed. Request screen access again."; return null }
-        if (!modelSelected || question.trim().isEmpty() || question.length > 1000) { error = "Install the local model and enter a screen question first."; return null }
+        if (!modelSelected || TextRules.isBlank(question) || TextRules.length(question) > 1000) { error = "Install the local model and enter a screen question first."; return null }
         expiry?.cancel(); expiry = null
         approvedOwner = uid; sessionApproved = true
         val active = ScreenGrant(UUID.randomUUID().toString(), uid)
@@ -123,7 +123,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
     fun startAnalysis(mode: String = "snapshot") {
         val source = grant ?: return
         val uid = owner ?: return
-        if (mode !in listOf("snapshot", "stream") || !sourceReady || !source.valid(uid) || approvedOwner != uid || !sessionApproved || phase == "analyzing" || question.trim().isEmpty() || question.length > 1000) return
+        if (mode !in listOf("snapshot", "stream") || !sourceReady || !source.valid(uid) || approvedOwner != uid || !sessionApproved || phase == "analyzing" || TextRules.isBlank(question) || TextRules.length(question) > 1000) return
         cancelAnalysis(); requestedMode = mode
         val request = ScreenAnalysis(UUID.randomUUID().toString(), uid, mode, question.trim())
         phase = "preparing"; error = ""

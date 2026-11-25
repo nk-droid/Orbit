@@ -59,12 +59,12 @@ class MapsStore(private val owner: String, private val cards: TaskCardStore, pri
                     ((card["places"] as? JsonArray)?.flatMap { p -> listOf("placeUrl", "directionsUrl", "reviewsUrl").mapNotNull { GoogleModel.mapsUrl(GoogleModel.text(p, it)) } } ?: emptyList()).let(links::addAll)
                     GoogleModel.mapsUrl(GoogleModel.text(card, "openUrl"))?.let(links::add)
                     val kind = GoogleModel.text(card, "kind") ?: "places"
-                    cards.recordGoogle(kind, when (kind) { "route" -> "Route · ${GoogleModel.text(card, "duration") ?: "Google Maps"}"; "weather" -> "Weather"; else -> "Places" }, card)
+                    cards.recordGoogle(kind, GoogleModel.mapsCardTitle(kind, card), card)
                     val first = !disclosed; disclosed = true
                     JSONObject(GoogleModel.mapsModelView(card, GoogleModel.text(json, "summary"), first).toString())
                 }
             }
         }
     } catch (cancelled: CancellationException) { throw cancelled }
-    catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Google Maps could not answer that.") }
+    catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "Google Maps could not answer that.")) }
 }

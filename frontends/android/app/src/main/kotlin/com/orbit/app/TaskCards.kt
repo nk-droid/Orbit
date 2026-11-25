@@ -109,7 +109,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                         }
                     }
                     if (card.kind == "reminder" || card.kind == "reminder_list") {
-                        val rows = card.reminderIds.mapNotNull { id -> reminders.items.find { it.id == id } }
+                        val rows = card.reminderIds.mapNotNull { id -> reminders.items.find { it.id == id } }.filter { card.kind != "reminder_list" || card.includeHistory || it.status == "pending" }
                         if (rows.isEmpty() && card.kind == "reminder") Text("This reminder is no longer in this device’s current view.", style = MaterialTheme.typography.bodySmall, color = glass.muted)
                         Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             rows.forEach { item -> key(item.id) { ReminderCardRow(item, reminders, card.kind == "reminder_list") } }

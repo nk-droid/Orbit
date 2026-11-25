@@ -103,7 +103,7 @@ try {
     assert.equal(log.find(([method, path]) => method === 'POST' && path === '/memory')[2].conversationId, contract.continue.conversation.id, 'remember carries the conversation for the provenance check')
     const suggested = await store.tool({ operation: 'suggest', text: 'I like beach hotels.', kind: 'preference' })
     assert.equal(suggested.status, 'suggested'); assert.ok(cards.snapshot().some(card => card.data?.key?.startsWith('suggestion:')))
-    for (const bad of [{ operation: 'confirm', id: 'x' }, { operation: 'remember', text: 'x', by: 'user' }, { operation: 'settings', enabled: false }, { operation: 'list', query: 'x' }])
+    for (const bad of [{ operation: 'confirm', id: 'x' }, { operation: 'remember', text: 'x', by: 'user' }, { operation: 'settings', enabled: false }, { operation: 'list', query: 'x' }, { operation: 'constructor' }, { operation: 'toString' }, { operation: '__proto__' }, { operation: ['list'] }])
       assert.equal((await store.tool(bad)).status, 'error', JSON.stringify(bad))
   }
   // ----- automatic learning: only the user's words reach the model; the result goes back with the claim -----

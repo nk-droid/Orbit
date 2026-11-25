@@ -58,7 +58,7 @@ struct OrbitUser: Equatable {
                 try await renew()
             }
         } catch {
-            self.error = error.localizedDescription
+            self.error = error.orbitMessage
             // Keep saved credentials on temporary network/keychain errors.
             // Invalid/revoked tokens are removed by renew().
         }
@@ -72,7 +72,7 @@ struct OrbitUser: Equatable {
         busy = true; clearMessages()
         Task {
             defer { busy = false }
-            do { try await action() } catch { self.error = error.localizedDescription }
+            do { try await action() } catch { self.error = error.orbitMessage }
         }
     }
 

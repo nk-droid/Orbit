@@ -46,7 +46,7 @@ class LocalSpeaker(context: Context, private val onUnavailable: (String) -> Unit
     private fun speak(value: String) {
         speaking = true
         val params = Bundle().apply { putString(TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS, "false"); putString(TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS, "true") }
-        engine.speak(value.take(1200), TextToSpeech.QUEUE_FLUSH, params, "orbit-screen")
+        engine.speak(TextRules.take(value, 1200), TextToSpeech.QUEUE_FLUSH, params, "orbit-screen")
     }
     fun stop() { waiting = null; last = ""; speaking = false; engine.stop() }
     fun close() { stop(); engine.shutdown() }

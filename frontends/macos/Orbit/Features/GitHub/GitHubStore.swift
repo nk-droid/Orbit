@@ -104,7 +104,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             try current(stamp)
             actions = Array(rows.values)
             for row in rows.values { receive(["action": row], explicit: false) }
-        } catch { if show, stamp == generation { self.error = error.localizedDescription } }
+        } catch { if show, stamp == generation { self.error = error.orbitMessage } }
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
@@ -129,7 +129,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
         guard !busy else { return }; busy = true; error = ""; let stamp = generation
         Task {
             defer { if stamp == generation { busy = false } }
-            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.localizedDescription } }
+            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.orbitMessage } }
         }
     }
     // ----- card controls (never model tools) -----

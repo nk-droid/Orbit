@@ -69,7 +69,7 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OrbitCheckbox(GitHubModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
                     }
-                    OrbitTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OrbitTextField(value = current, onValueChange = { labels = labels + (id to TextRules.take(it, 80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row {
                         OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
                         OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }

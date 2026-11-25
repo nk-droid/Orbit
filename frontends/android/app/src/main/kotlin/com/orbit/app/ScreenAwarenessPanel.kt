@@ -39,7 +39,7 @@ import androidx.compose.ui.unit.dp
                 "result" -> "Local answer · session screen access stays available."
                 else -> "Local analysis needs attention."
             })
-            OutlinedTextField(value = screen.question, onValueChange = { screen.question = it.take(1000) }, enabled = !busy, label = { Text("Question for the local model") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(value = screen.question, onValueChange = { screen.question = TextRules.take(it, 1000) }, enabled = !busy, label = { Text("Question for the local model") }, modifier = Modifier.fillMaxWidth())
             if (screen.engine == "nano") Text("Gemini Nano on this phone (Firebase AI Logic, on-device only).")
             else if (screen.modelSelected) Text("Local vision model installed · verified again before use.")
             if (GeminiNano.state == "downloading") Text("Downloading Gemini Nano… ${if (GeminiNano.totalBytes > 0) "${100 * GeminiNano.downloadedBytes / GeminiNano.totalBytes}%" else ""}", style = MaterialTheme.typography.bodySmall)

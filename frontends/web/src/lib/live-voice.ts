@@ -24,9 +24,11 @@ import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
 import type { DeviceCommandStore } from './device-commands'
 import type { ConnectPlan, MemoryStore } from './memory'
+import { plainMessage } from './text'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
-export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; allowVoiceInterruptions: boolean }
+export const CONVERSATION_ENDED = 'Conversation ended. Type or tap the mic to start again.'
+export interface VoiceState { phase: VoicePhase; error: string | null; micOn: boolean; reply: string; status: string; allowVoiceInterruptions: boolean }
 
 export class LiveVoice {
   private generation = 0
@@ -37,18 +39,22 @@ export class LiveVoice {
   private idleAt = Date.now()
   private waiting = false
   private newReply = true
-  private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
+  private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
   constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore, private notion?: NotionStore, private github?: GitHubStore, private group?: ApprovalGroup) { this.browser = cards ? new BrowserActions(cards) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
+    // Anything that starts or continues a conversation clears the "ended" status.
+    if (patch.status === undefined && this.state.status && patch.phase && ['connecting', 'listening', 'working'].includes(patch.phase)) patch = { ...patch, status: '' }
     this.state = { ...this.state, ...patch }; this.update(this.state)
   }
+  /** An end phrase ended the session: stop, drop the stale reply and say so where status text shows. */
+  private async endByPhrase() { await this.stop(); this.publish({ reply: '', phase: 'idle', status: CONVERSATION_ENDED }) }
   /** The current phase, read after an awaited call (React state may not have re-rendered yet). */
   phaseNow() { return this.state.phase }
   setVoiceInterruptions(allowed: boolean) { if (this.audio) this.audio.protectReplies = !allowed; this.publish({ allowVoiceInterruptions: allowed }) }
   private refresh() {
-    if (this.endWhenQuiet && this.session && !this.waiting && !this.audio?.playing) { this.endWhenQuiet = false; void this.stop(); return }
+    if (this.endWhenQuiet && this.session && !this.waiting && !this.audio?.playing) { this.endWhenQuiet = false; void this.endByPhrase(); return }
     if (!this.session || this.state.phase === 'connecting' || this.state.phase === 'error') return
     if (this.audio?.playing || (this.state.micOn && this.audio?.replyProtected)) { this.idleAt = Date.now(); this.publish({ phase: 'speaking' }) }
     else if (this.waiting) { this.idleAt = Date.now(); this.publish({ phase: 'working' }) }
@@ -98,7 +104,7 @@ export class LiveVoice {
         }, 80)
         void this.receive(live, audio, generation)
       } catch (error) {
-        if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'Could not connect to Orbit.', generation)
+        if (generation === this.generation) await this.fail(plainMessage(error, 'Could not connect to Orbit.'), generation)
         throw error
       }
     })()
@@ -123,7 +129,7 @@ export class LiveVoice {
             if (call.id && handled.has(call.id)) return { call, fresh: false, result: handled.get(call.id)! }
             const response = await this.dispatch(call.name, call.args as Record<string, unknown>)
             return { call, fresh: true, result: { id: call.id, name: call.name, response } as FunctionResponse }
-          }, (call, error) => ({ call, fresh: false, result: { id: call.id, name: call.name, response: { status: 'error', error: error instanceof Error ? error.message : 'The action failed. Check its status before retrying.' } } as FunctionResponse }),
+          }, (call, error) => ({ call, fresh: false, result: { id: call.id, name: call.name, response: { status: 'error', error: plainMessage(error, 'The action failed. Check its status before retrying.') } } as FunctionResponse }),
           { alive: () => generation === this.generation })
           if (!outputs || generation !== this.generation) return
           const responses: FunctionResponse[] = []
@@ -169,7 +175,7 @@ export class LiveVoice {
         }
       }
       if (generation === this.generation) await this.fail('The connection ended. Type or tap Orbit to reconnect.', generation)
-    } catch (error) { if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'The connection ended.', generation) }
+    } catch (error) { if (generation === this.generation) await this.fail(plainMessage(error, 'The connection ended.'), generation) }
   }
   /** One model tool call to its client feature. Unknown tools return an error, never a network call. */
   private async dispatch(name: string | undefined, args: Record<string, unknown>): Promise<object> {
@@ -228,19 +234,19 @@ export class LiveVoice {
     } catch (error) {
       if (generation !== this.generation) return
       this.audio?.disableMic()
-      this.publish({ micOn: false, phase: this.session ? 'standby' : 'error', error: error instanceof DOMException && error.name === 'NotAllowedError' ? 'Microphone access is off. You can still type, or allow it in browser settings.' : error instanceof Error ? error.message : 'Could not start the microphone.' })
+      this.publish({ micOn: false, phase: this.session ? 'standby' : 'error', error: error instanceof DOMException && error.name === 'NotAllowedError' ? 'Microphone access is off. You can still type, or allow it in browser settings.' : plainMessage(error, 'Could not start the microphone.') })
     }
   }
   /** Pending reviews the assistant asked about are decided by the user's own short yes or no where the integration allows it (Notion; spec: parallel-tools §4.5). */
   private answer = new UserAnswer((text, via) => {
     // The user's own words only: an end phrase ends the conversation after the current reply finishes.
-    if (isEndPhrase(text)) { if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else void this.stop() }
+    if (isEndPhrase(text)) { if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else void this.endByPhrase() }
     return (this.group ?? this.notion?.group)?.hear(text, via) ?? Promise.resolve(null)
   })
   private endWhenQuiet = false
   async sendText(text: string) {
     text = text.trim().slice(0, 2000)
-    if (isEndPhrase(text)) { if (!this.session) return true; if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else await this.stop(); return true }
+    if (isEndPhrase(text)) { if (!this.session) return true; if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else await this.endByPhrase(); return true }
     if (this.screen?.privateMode || !text || this.waiting || this.state.phase === 'connecting') return false
     const generation = this.generation
     try {
@@ -251,7 +257,7 @@ export class LiveVoice {
       this.conversation?.typed(text)
       await this.answer.typed(text)
       await this.session.send(text, true); return true
-    } catch (error) { if (generation === this.generation) await this.fail(error instanceof Error ? error.message : 'Could not send your message.', generation); return false }
+    } catch (error) { if (generation === this.generation) await this.fail(plainMessage(error, 'Could not send your message.'), generation); return false }
   }
   /** The user chose Continue on the card: give the open session the earlier turns as context (design §5.5). */
   async applyReplay(plan: { replay: string; turns: { role: 'user' | 'orbit' | 'card'; text: string; device?: { displayName?: string } | null }[]; from: string } | null) {

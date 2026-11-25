@@ -7,5 +7,23 @@
     {"id":"old","owner":"user-a","now":1,"valid":false},
     {"id":"current","owner":"user-b","now":1,"valid":false},
     {"id":"current","owner":"","now":1,"valid":false}
+  ],
+  "intentRule": "Split the typed text into sentences at . ! ? ; or newline. A sentence asks for the screen when it names the screen (screen, screenshot, screen shot) and has a request verb (see, look, read, describe, analyse/analyze, watch, share, capture, screenshot, screen shot, what's/what is, help), unless it is negated: it contains don't/dont/don’t, do not, never, not, no need, stop, can't/can’t, cannot or without. The intent is stream when that sentence also has stream, watch, continuously, live or sharing, otherwise snapshot. The first asking sentence decides; none means no intent and the text goes to the assistant.",
+  "intents": [
+{"text":"look at my screen","intent":"snapshot"},
+{"text":"What's on my screen?","intent":"snapshot"},
+{"text":"watch my screen while I work","intent":"stream"},
+{"text":"do not look at my screen","intent":null},
+{"text":"don't analyse my screen","intent":null},
+{"text":"don’t read my screen","intent":null},
+{"text":"never read my screen","intent":null},
+{"text":"don't watch my screen","intent":null},
+{"text":"I can't see my screen","intent":null},
+{"text":"no need to look at my screen","intent":null},
+{"text":"stop. look at my screen","intent":"snapshot"},
+{"text":"Don't remind me. Look at my screen!","intent":"snapshot"},
+{"text":"look at my screen; don't stop","intent":"snapshot"},
+{"text":"remind me to clean my screen","intent":null},
+{"text":"set a reminder at 5","intent":null}
   ]
 }

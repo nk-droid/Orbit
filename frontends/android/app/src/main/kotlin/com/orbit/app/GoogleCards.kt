@@ -109,7 +109,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
     val openFile = remember { mutableStateOf<Pair<String, GoogleModel.FilePreview?>?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Untrusted content from your mail, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-        if (list(data, "threads").isEmpty()) Text("No matching email.")
+        if (list(data, "threads").isEmpty()) Text(GoogleModel.emptyText(data, "No matching emails."))
         list(data, "threads").forEach { thread -> SelectionContainer { Column {
             Text((if (thread.jsonObject["unread"]?.jsonPrimitive?.booleanOrNull == true) "● " else "") + person(thread.jsonObject["from"]), style = MaterialTheme.typography.titleSmall)
             Text(str(thread, "subject"), style = MaterialTheme.typography.bodyMedium); Text(str(thread, "snippet") + "  " + str(thread, "date"), style = MaterialTheme.typography.labelSmall, color = glass.muted)
@@ -134,7 +134,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
     val glass = orbitGlassPalette()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Untrusted content from Google Chat, shown as text.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-        if (list(data, "messages").isEmpty()) Text("No messages.")
+        if (list(data, "messages").isEmpty()) Text(GoogleModel.emptyText(data, "No messages."))
         list(data, "messages").forEach { m -> SelectionContainer { Column { Text(str(m, "sender").ifBlank { "Someone" } + "  " + str(m, "time"), style = MaterialTheme.typography.titleSmall); DocOr(m.jsonObject["doc"], str(m, "text")) } } }
         HybridSummary(list(data, "messages").joinToString("\n") { m -> "${str(m, "sender").ifBlank { "Someone" }} (${str(m, "time")}): ${str(m, "text")}" })
     }

@@ -30,6 +30,8 @@ flowchart TD
     Reset["Sign-out or app/tab initialization ends"] --> Revoke
 ```
 
+A typed message that asks for the screen goes straight to this flow instead of the assistant. Each client applies the same rule, `intentRule` in `shared/fixtures/screen-consent.json`, and replays its `intents` vectors. The text is split into sentences, and a sentence counts only when it names the screen, has a request verb such as look, read or watch, and isn't negated by words such as don't, never, stop or can't. So "do not look at my screen" goes to the assistant, and "stop. look at my screen" asks for a snapshot.
+
 The capture path requires both model readiness and user permission. An ended OS source must be selected again, but does not by itself erase Orbit's in-memory approval. Watch samples are sequential, at least five seconds apart. Capture/model failures stay local; late results after Stop cannot reappear. No local question, frame, OCR text, or answer is returned to the cloud tool.
 
 ## Consent and data flow

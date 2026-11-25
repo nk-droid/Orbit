@@ -1,5 +1,6 @@
 import parallel from '../../../../shared/config/parallel.json'
 import { decideApproval } from './voice-approval'
+import { plainMessage } from './text'
 
 /**
  * Approval groups (spec: .kiro/specs/parallel-tools §4.5). The reviews the assistant prepares in one model turn, from any
@@ -79,7 +80,7 @@ export class ApprovalGroup {
       try {
         if (decision === 'approve') await actions.approve(entry, via); else await actions.reject(entry)
         entry.state = decision === 'approve' ? 'approved' : 'rejected'
-      } catch (error) { entry.state = 'failed'; entry.error = error instanceof Error ? error.message : 'This change could not be decided.' } // fails alone
+      } catch (error) { entry.state = 'failed'; entry.error = plainMessage(error, 'This change could not be decided.') } // fails alone
       this.emit()
     })
   }

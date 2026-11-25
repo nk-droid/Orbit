@@ -36,6 +36,8 @@ import SwiftUI
     @StateObject var devices = DeviceCommandStore()
     @StateObject var memory = MemoryStore()
     @StateObject var google = GooglePanels()
+    /// The full reply opened from the docked stage line.
+    @State var replyOpen = false
     @Environment(\.scenePhase) var scenePhase
     var running: Bool { voice.micOn || ["connecting", "working", "speaking"].contains(voice.phase) }
     var awaiting: Bool { cards.visible.contains { ["pending", "confirmation_required"].contains($0.workspace?["status"] as? String ?? "") || (["notion_review", "github_review", "pending_changes"].contains($0.kind) && $0.status == "pending") } }
@@ -206,15 +208,30 @@ import SwiftUI
             .onChange(of: geometry.size, initial: true) { cards.setStage(width: Int(geometry.size.width.rounded()), height: Int(geometry.size.height.rounded())) }
         }
     }
-    /// State, reply and notices under the orb; one line beside it while the orb is docked.
+    /// State, reply and notices under the orb; up to three lines beside it while the orb is docked (tap for the whole reply).
     @ViewBuilder func stageText(_ layout: LayoutState, stageWidth: CGFloat) -> some View {
         let orb = layout.orb, label = Text(stateLabel.uppercased()).font(OrbitTypography.title(orb.mode == "center" ? 13 : 11)).tracking(3).foregroundStyle(OrbitGlassDesign.color(displayPhase == "approval" ? "warm" : displayPhase == "error" ? "alert" : "accent"))
         if orb.mode == "docked" {
             let left = CGFloat(orb.x) + CGFloat(orb.size) / 2 + 14, room = max(40, min(360, stageWidth - left - 12))
             HStack(spacing: 10) {
                 if stageWidth >= 700 { label.fixedSize() }
-                Text(voice.error ?? account.error ?? voice.reply).font(OrbitTypography.body(12)).foregroundStyle(.secondary).lineLimit(1)
+                let line = voice.error ?? account.error ?? voice.ended ?? voice.reply
+                // Up to three lines beside the docked orb; a longer reply opens in full on tap.
+                Text(line).font(OrbitTypography.body(12)).foregroundStyle(.secondary).lineLimit(3).truncationMode(.tail)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if !voice.reply.isEmpty && voice.error == nil && account.error == nil { replyOpen = true } }
+                    .accessibilityAddTraits(voice.reply.isEmpty ? [] : .isButton).accessibilityHint(voice.reply.isEmpty ? "" : "Shows the whole reply")
+                    .popover(isPresented: $replyOpen) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack { Text("Reply").font(OrbitTypography.body(13).weight(.medium)); Spacer(); Button("Done") { replyOpen = false }.controlSize(.small) }.padding(.horizontal, 16).padding(.vertical, 12)
+                            Divider()
+                            ScrollView { LightTextView(text: voice.reply).padding(16).frame(maxWidth: .infinity, alignment: .leading) }
+                        }
+                        .frame(minWidth: 280, idealWidth: 420, maxWidth: 560, minHeight: 160, idealHeight: 320, maxHeight: .infinity, alignment: .top)
+                        .presentationDetents([.medium, .large])
+                    }
             }.frame(width: room, alignment: .leading).position(x: left + room / 2, y: CGFloat(orb.y))
+            .onChange(of: voice.reply) { replyOpen = false }
         } else {
             let width = CGFloat(layout.zone.w), top = CGFloat(orb.y) + CGFloat(orb.size) / 2 + 8
             ScrollView {
@@ -228,6 +245,7 @@ import SwiftUI
     /// The error, reply, hint and notices under the orb. Shared by the stage (orb centered) and the phone header.
     @ViewBuilder func statusLines() -> some View {
                     if let error = voice.error ?? account.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")).font(OrbitTypography.body()).textSelection(.enabled) }
+                    else if let ended = voice.ended, voice.reply.isEmpty { Text(ended).font(OrbitTypography.body(13)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     else if !voice.reply.isEmpty { LightTextView(text: voice.reply).frame(maxWidth: 560) }
                     else if cards.cards.isEmpty { Text("Type a thought. Or tap Orbit to talk.").font(OrbitTypography.body(13)).foregroundStyle(.secondary) }
                     if browser.needsProfileAccess { Button("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }.controlSize(.small) }
@@ -235,7 +253,7 @@ import SwiftUI
                     if !model.notice.isEmpty || !reminders.message.isEmpty { Text(model.notice.isEmpty ? reminders.message : model.notice).font(OrbitTypography.body(11)).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled) }
                     if let conflict = reminders.queue.first(where: { $0.error != nil }) {
                         Text(conflict.error ?? "A saved change needs review.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
-                        Button("Use latest saved version") { do { try reminders.discard(conflict.id) } catch { model.notice = error.localizedDescription } }.controlSize(.small)
+                        Button("Use latest saved version") { do { try reminders.discard(conflict.id) } catch { model.notice = error.orbitMessage } }.controlSize(.small)
                     }
     }
     func toolbar(wide: Bool, showDate: Bool) -> some View {
@@ -299,9 +317,10 @@ import SwiftUI
             HStack(spacing: 8) {
                 TextField("Type to Orbit, or just say it…", text: $model.input).disabled(screen.privateMode).font(OrbitTypography.body()).textFieldStyle(.plain).onSubmit(sendTyped).accessibilityLabel("Message Orbit")
                 Button(action: toggleVoice) { Image(systemName: voice.micOn ? "mic.slash" : "mic").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color(voice.micOn ? "warm" : "accent")).accessibilityLabel(running ? "End conversation" : "Use microphone")
-                Button(action: sendTyped) { Image(systemName: "arrow.right").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).background(OrbitGlassDesign.color("accent"), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(OrbitGlassDesign.color("canvas")) }.buttonStyle(.plain).disabled(screen.privateMode || model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || voice.busy).accessibilityLabel("Send message")
+                Button(action: sendTyped) { Image(systemName: "arrow.right").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).background(OrbitGlassDesign.color("accent"), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(OrbitGlassDesign.color("canvas")) }.buttonStyle(.plain).disabled(screen.privateMode || OrbitText.isBlank(model.input) || voice.busy).accessibilityLabel("Send message")
             }.padding(.leading, 16).padding(.trailing, 6).frame(height: 48).background(OrbitGlassDesign.color("canvas").opacity(0.7), in: RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(OrbitGlassDesign.color("accent").opacity(0.28), lineWidth: 1))
         }
+        if let counter = OrbitComposer.counter(model.input) { Text(counter).font(OrbitTypography.mono(10)).foregroundStyle(OrbitComposer.isOver(model.input) ? OrbitGlassDesign.color("alert") : .secondary).frame(maxWidth: .infinity, alignment: .trailing).accessibilityLabel("\(counter) characters") }
         // Narrow screens show the microphone state under the field, as on Android (wide ones show it beside the small orb).
         if !wide { Text(voice.microphoneLabel).font(OrbitTypography.mono(9)).foregroundStyle(.secondary) }
         }.padding(.horizontal, wide ? 22 : 14).padding(.vertical, wide ? 13 : 10).background(OrbitGlassDesign.color("surface").opacity(0.38)).overlay(alignment: .top) { Rectangle().fill(OrbitGlassDesign.color("muted").opacity(0.16)).frame(height: 1) }
@@ -328,10 +347,14 @@ import SwiftUI
             if (result["status"] as? String) == "unavailable", let reason = result["error"] as? String { model.notice = reason }
             return
         }
-        guard !screen.privateMode, !voice.busy, !model.input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard !screen.privateMode, !voice.busy, !OrbitText.isBlank(model.input) else { return }
         let value = model.input
-        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace, accepted: { if model.input == value { model.input = "" }; model.notice = ""; Platform.dismissKeyboard() },
-                       failed: { captureOffline(value) }) { try await account.prepareVoice() }
+        // Over the limit: keep the text, say why, send nothing (the model never gets a cut message).
+        guard !OrbitComposer.isOver(value) else { model.notice = OrbitComposer.tooLong; return }
+        // The box clears at once. If sending fails the text comes back only when nothing new was typed, with the reason shown.
+        model.input = ""; model.notice = ""; Platform.dismissKeyboard()
+        voice.sendText(value, reminders: reminders, cards: cards, workspace: workspace,
+                       failed: { if model.input.isEmpty { model.input = value }; model.notice = voice.error ?? "Orbit couldn’t send that. Try again."; captureOffline(value) }) { try await account.prepareVoice() }
     }
     /// Offline reminder capture: only after Orbit couldn't connect, and only with Apple's on-device model (hybrid-inference slice 3).
     func captureOffline(_ value: String) {
@@ -340,7 +363,7 @@ import SwiftUI
             do {
                 guard let draft = try await OfflineCapture.draft(value) else { model.notice = "Orbit can’t connect right now. Only reminders can be captured offline."; return }
                 cards.recordReminderDraft(draft); if model.input == value { model.input = "" }; model.notice = ""
-            } catch { model.notice = "Orbit can’t connect right now. \(error.localizedDescription)" }
+            } catch { model.notice = error.orbitMessage }
         }
     }
 }

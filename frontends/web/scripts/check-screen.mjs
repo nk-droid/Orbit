@@ -7,9 +7,12 @@ const deferred = () => { let resolve; const promise = new Promise(r => { resolve
 const fixture = JSON.parse(await readFile('../../shared/fixtures/screen-consent.json'))
 let screen
 try {
- const { screenRequest, validConsent } = await server.ssrLoadModule('/src/lib/screen-policy.ts')
+ const { screenRequest, validConsent, screenIntent } = await server.ssrLoadModule('/src/lib/screen-policy.ts')
  const { ScreenAwareness } = await server.ssrLoadModule('/src/lib/screen-awareness.ts')
  for(const args of fixture.valid) screenRequest(args)
+ for(const row of fixture.intents) assert.equal(screenIntent(row.text),row.intent,'intent: '+row.text)
+ assert.throws(()=>screenRequest({action:'snapshot',question:'\u200b\u3164 '}))
+ assert.equal(screenIntent('Look at my screen\nwhat is on it'),'snapshot')
  for(const args of fixture.invalid) assert.throws(()=>screenRequest(args))
  for(const row of fixture.consents) assert.equal(validConsent({id:'current',owner:'user-a',expiresAt:60000},row.id,row.owner,row.now),row.valid)
  let captures=0, reads=0, cloudStops=0, tracksStopped=0, inference=deferred()

@@ -26,7 +26,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var undone by remember { mutableStateOf(setOf<String>()) }
-    fun act(work: suspend () -> Unit) { busy = true; error = ""; scope.launch { try { work() } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = false } } }
+    fun act(work: suspend () -> Unit) { busy = true; error = ""; scope.launch { try { work() } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = false } } }
     val key = str(data, "key").orEmpty()
     str(data, "resolved")?.let { Text(it); return }
     val memory = data["memory"] as? JsonObject
@@ -76,7 +76,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
     var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
-    fun run(work: suspend () -> Unit) { error = ""; scope.launch { try { work() } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } } }
+    fun run(work: suspend () -> Unit) { error = ""; scope.launch { try { work() } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } } }
     LaunchedEffect(store.enabled, filter) { if (store.enabled) runCatching { store.refresh(query, filter) } }
     if (!store.loaded) { Text("Loading memory settings…"); return }
     if (!store.available) { OrbitHint("Memory isn’t set up on this Orbit server yet. It needs an encryption key (ORBIT_DATA_KEY)."); return }
@@ -97,7 +97,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
                 val id = str(item, "id")!!; val suggested = str(item, "status") == "suggested"
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.03f)).border(1.dp, Color.White.copy(alpha = 0.06f), RoundedCornerShape(10.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (editing?.first == id) {
-                        OrbitTextField(editing!!.second, { editing = id to it.take(300) }, Modifier.fillMaxWidth(), label = { Text("Memory") })
+                        OrbitTextField(editing!!.second, { editing = id to TextRules.take(it, 300) }, Modifier.fillMaxWidth(), label = { Text("Memory") })
                         OrbitButtonRow { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.edit(id, text = editing!!.second); editing = null } }) { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { editing = null }) { Text("Cancel") } }
                     } else Text((if (item["pinned"]?.jsonPrimitive?.boolean == true) "📌 " else "") + str(item, "text").orEmpty())
                     val source = item["source"] as? JsonObject
@@ -113,7 +113,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OrbitTextField(adding, { adding = it.take(300) }, Modifier.weight(1f), label = { Text("Add something to remember") }, singleLine = true)
+                OrbitTextField(adding, { adding = TextRules.take(it, 300) }, Modifier.weight(1f), label = { Text("Add something to remember") }, singleLine = true)
                 OrbitButton(onClick = { if (adding.isNotBlank()) run { store.add(adding.trim()); adding = "" } }) { Text("Add") }
             }
         }

@@ -1,5 +1,8 @@
 import settings from '../../../../shared/config/device-tool.json'
 import type { TaskCardStore } from './task-cards'
+import { isBlank, truncate } from './text'
+import { webUrl } from './url'
+import { plainMessage } from './text'
 
 /** Same shape as the task store's authenticated transport: Firebase token plus this device's credential. */
 export type DeviceRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<{ status: number; json: any }>
@@ -89,7 +92,7 @@ export class DeviceCommandStore {
   /** The use_device tool. The assistant can list devices, send one action, and read an outcome. */
   async tool(args: Record<string, unknown>): Promise<object> {
     try {
-      if (Object.keys(args).some(key => !ARGS.includes(key)) || !settings.operations.includes(String(args.operation))) throw new Error('Unsupported device operation or field.')
+      if (Object.keys(args).some(key => !ARGS.includes(key)) || typeof args.operation !== 'string' || !settings.operations.includes(args.operation)) throw new Error('Unsupported device operation or field.')
       if (args.operation === 'devices') {
         const reply = await this.request('GET', '/device-commands/devices')
         if (reply.status !== 200) throw new Error(problem(reply.json, 'Orbit could not list your devices.'))
@@ -100,9 +103,10 @@ export class DeviceCommandStore {
         if (!command) throw new Error('That device action was not found.')
         return { status: command.status, commandId: command.id, device: command.target.displayName, outcome: outcome(command) }
       }
-      const action = String(args.action)
-      if (!(action in settings.actions)) throw new Error('Choose show_card or open_url.')
-      if (typeof args.device !== 'string' || !args.device.trim()) throw new Error('Say which device, for example mac or phone.')
+      const action = typeof args.action === 'string' ? args.action : ''
+      if (!Object.hasOwn(settings.actions, action)) throw new Error('Choose show_card or open_url.')
+      if (typeof args.device !== 'string' || isBlank(args.device)) throw new Error('Say which device, for example mac or phone.')
+      if (action === 'open_url' && !webUrl(args.url)) throw new Error('Use a valid HTTP/HTTPS address.')
       const payload = action === 'open_url' ? { url: args.url } : Object.fromEntries(CARD_FIELDS.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
       const reply = await this.request('POST', '/device-commands', { operationId: (this.options.random ?? (() => crypto.randomUUID()))(), device: args.device, action, args: payload })
       if (reply.status !== 200) {
@@ -116,8 +120,8 @@ export class DeviceCommandStore {
         await sleep(this.options.stepMs ?? 1000)
         command = (await this.get(command.id)) ?? command
       }
-      this.cards.present({ kind: 'note', title: `${action === 'open_url' ? 'Open on' : 'Sent to'} ${command.target.displayName}`.slice(0, 120), body: `${command.label}\n${outcome(command)}`.slice(0, 1200) })
+      this.cards.present({ kind: 'note', title: truncate(`${action === 'open_url' ? 'Open on' : 'Sent to'} ${command.target.displayName}`, 120), body: truncate(`${command.label}\n${outcome(command)}`, 1200) })
       return { status: command.status, commandId: command.id, device: command.target.displayName, outcome: outcome(command), next: terminal.has(command.status) ? undefined : 'Use operation status with this commandId if the user asks whether it worked.' }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'The device action failed.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'The device action failed.') } }
   }
 }

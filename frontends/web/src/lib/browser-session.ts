@@ -3,6 +3,8 @@ import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import settings from '../../../../shared/config/browser-automation.json'
 import type { TaskCardStore } from './task-cards'
+import { webUrl } from './url'
+import { plainMessage } from './text'
 
 export interface BrowserAction {
   id: string; sessionId: string; tool: 'click' | 'type' | 'select' | 'press' | 'attach' | 'dialog'; ref: string | null; element: string | null; requestedElement: string; fileName?: string | null
@@ -25,9 +27,7 @@ export const browserLabels = settings.labels as Record<string, string>
 const ACTIVE = new Set(['starting', 'ready', 'busy'])
 
 /** Only http(s) pages can be handed to the user's own browser. */
-export function safeWebURL(raw: string | null | undefined) {
-  try { const url = new URL(raw || ''); return ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password ? url.href : null } catch { return null }
-}
+export function safeWebURL(raw: string | null | undefined) { return webUrl(raw) }
 
 export function describeAction(action: BrowserAction) {
   const target = action.element || action.requestedElement || 'the page'
@@ -84,7 +84,7 @@ export class BrowserSessionStore {
       const value = await this.request('/sessions/current'); this.current(generation)
       this.emit({ session: value.session?.status === 'none' ? null : value.session, actions: value.actions ?? [], notice: value.notice || settings.cloudNotice, error: '' })
       this.cards.recordBrowserSession(this.state, show)
-    } catch (error) { if (show && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load the Orbit browser.' }) }
+    } catch (error) { if (show && generation === this.generation) this.emit({ error: plainMessage(error, 'Could not load the Orbit browser.') }) }
     finally { this.refreshing = false }
   }
   /** Model-facing tool: prepares and reads only. Approval exists only on the card. */
@@ -97,13 +97,13 @@ export class BrowserSessionStore {
       const result = await this.request('/tool', body)
       await this.refresh(true)
       return result
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'The browser request failed.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'The browser request failed.') } }
   }
   private async perform(task: () => Promise<unknown>) {
     if (this.state.busy) return
     const generation = this.generation; this.emit({ busy: true, error: '' })
     try { await task(); await this.refresh(true) }
-    catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'The browser request failed. Check the card before retrying.' }) }
+    catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'The browser request failed. Check the card before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   approve(action: BrowserAction) { return this.perform(() => this.request(`/actions/${action.id}/approve`, { digest: action.digest })) }

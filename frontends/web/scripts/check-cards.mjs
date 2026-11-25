@@ -91,6 +91,7 @@ try {
  managed.present({kind:'note',title:'Groceries',body:'Private body text'})
  managed.recordWorkspace({action:{id:'w1',digest:'d'.repeat(64),status:'pending',readOnly:false}})
  managed.recordWorkflow('run','r1','Price check','waiting_approval')
+ for (const action of [['list'],{},1,null,'toString']) assert.equal(managed.manage({action}).status,'error','a non-string or inherited action is refused: '+JSON.stringify(action))
  const listed = managed.manage({action:'list'})
  assert.equal(listed.externalActionExecuted,false); assert.equal(JSON.stringify(listed).includes('Private body text'),false,'Lists never include card bodies')
  assert.ok(listed.cards.every(c=>/^c[0-9a-f]{10}$/.test(c.cardId)),'Card IDs are opaque')
@@ -117,12 +118,40 @@ try {
   for (const bad of [{action:'check',cardId:check.cardId},{action:'check',cardId:check.cardId,item:0},{action:'check',cardId:check.cardId,item:4},{action:'uncheck',cardId:check.cardId,item:1.5},{action:'check',cardId:check.cardId,item:'1'},{action:'check',cardId:aside.cardId,item:1}]) assert.equal(list.manage(bad).status,'error',JSON.stringify(bad))
   assert.equal(list.manage({action:'check',cardId:'cdeadbeef00',item:1}).status,'not_found')
   const { isEndPhrase }=await server.ssrLoadModule('/src/lib/end-phrase.ts')
-  for (const yes of ['Goodbye!','that\'s all.','  THAT’S ALL  ','"bye orbit"','End   conversation?']) assert.equal(isEndPhrase(yes),true,yes)
+  for (const yes of ['bye,','goodbye.”','Goodbye!’','bye "','bye\'','Goodbye ,','Goodbye!','that\'s all.','  THAT’S ALL  ','"bye orbit"','End   conversation?']) assert.equal(isEndPhrase(yes),true,yes)
   for (const no of ['goodbye to my old job','stop','',undefined,'bye for now orbit please']) assert.equal(isEndPhrase(no),false,String(no))
  }
  for (const bad of [{action:'close',cardId:'workspace:w1'},{action:'close',cardId:'cdeadbeef00'}]) assert.equal(managed.manage(bad).status,'not_found')
  for (const bad of [{action:'approve'},{action:'list',digest:'x'},{action:'close',cardId:note.cardId,force:true}]) assert.equal(managed.manage(bad).status,'error')
  for (let i=0;i<20;i++) managed.present({kind:'note',title:`N${i}`,body:'x'})
  assert.ok(managed.snapshot().some(c=>c.id==='workspace:w1') && managed.snapshot().some(c=>c.id==='workflow-run:r1'),'Cards that need the user are never evicted')
+ // R10: item numbers are integer-valued numbers only (2 and 2.0 are the same JSON number).
+ {
+  const list=new TaskCardStore(); list.present({kind:'checklist',title:'Trip',body:'Pack',items:['Passport','Charger','Tickets']})
+  const id=list.manage({action:'list'}).cards.find(c=>c.kind==='checklist').cardId
+  assert.equal(list.manage({action:'check',cardId:id,item:2}).status,'ok'); assert.equal(list.manage({action:'check',cardId:id,item:JSON.parse('3.0')}).status,'ok')
+  assert.deepEqual(list.snapshot().find(c=>c.kind==='checklist').checked,[1,2])
+  for (const item of [2.5,NaN,Infinity,-1,0,-0.0,'2',null,[2],{},true,4,1e21]) assert.equal(list.manage({action:'uncheck',cardId:id,item}).status,'error',String(item))
+  assert.deepEqual(list.snapshot().find(c=>c.kind==='checklist').checked,[1,2],'Refused item numbers change nothing')
+ }
+ // R11: the Upcoming reminders card never lists cancelled or completed reminders, even after they change.
+ {
+  const items=[{id:'a',title:'Open',revision:1,status:'pending',dueAt:'2030-01-01T00:00:00.000Z'},{id:'b',title:'Done',revision:1,status:'completed',dueAt:'2030-01-01T00:00:00.000Z'},{id:'c',title:'Gone',revision:1,status:'cancelled',dueAt:'2030-01-01T00:00:00.000Z'}]
+  const store={snapshot:()=>({items})}, deck=new TaskCardStore()
+  deck.recordReminder({action:'list'},{items,complete:true,nextOffset:null},store)
+  assert.deepEqual(deck.snapshot().find(c=>c.kind==='reminder_list').reminderIds,['a'],'upcoming list holds pending reminders only')
+  deck.recordReminder({action:'list',includeHistory:true},{items,complete:true,nextOffset:null},store)
+  const history=deck.snapshot().find(c=>c.kind==='reminder_list'); assert.equal(history.title,'Your reminders'); assert.deepEqual(history.reminderIds,['a','b','c'])
+ }
+ // R5: blank means nothing visible; limits count code points; truncation never splits a surrogate pair or a grapheme.
+ for (const blank of ['\u200b','\u3164','\u115f\u1160','\uffa0 \u2060','\ufeff',' \u00ad ']) { assert.equal(cards.present({kind:'note',title:blank,body:'x'}).status,'error',JSON.stringify(blank)); assert.equal(cards.present({kind:'note',title:'t',body:blank}).status,'error') }
+ assert.equal(cards.present({kind:'note',title:'\ud83d\ude00'.repeat(120),body:'x'}).status,'displayed','120 emoji are 120 characters'); assert.equal(cards.present({kind:'note',title:'\ud83d\ude00'.repeat(121),body:'x'}).status,'error')
+ {
+  const { truncate, codePointLength, isBlank, stripInvisible }=await server.ssrLoadModule('/src/lib/text.ts')
+  assert.equal(truncate('\ud83d\ude00'.repeat(5),3),'\ud83d\ude00'.repeat(3)); assert.equal(codePointLength('\ud83d\ude00a'),2); assert.equal(truncate('abc',5),'abc'); assert.equal(truncate('abc',0),'')
+  for (let n=0;n<8;n++) assert.ok(!/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(truncate('a\ud83d\ude00b\ud83c\uddee\ud83c\uddf3\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67',n)),'no lone surrogate at '+n)
+  if (typeof Intl.Segmenter==='function') { assert.equal(truncate('a\ud83c\uddee\ud83c\uddf3b',2),'a','a flag (two code points) is not cut in half'); assert.equal(truncate('e\u0301e\u0301',3),'e\u0301') }
+  assert.equal(isBlank('\u200b'),true); assert.equal(isBlank('a'),false); assert.equal(isBlank(5),true); assert.equal(stripInvisible('a\u200bb\u3164c'),'abc')
+ }
  console.log('ORBIT_CARDS_CHECK success: validation, local checklists, trusted reminder projection, update deduplication, pagination, bounded deck, dismissal, shared deck fixture, 300 random deck runs and manage_cards safety passed.')
 } finally { await server.close() }

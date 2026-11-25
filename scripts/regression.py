@@ -59,29 +59,30 @@ WEB_CHECKS = {
     "workflow": ["workflows"], "Workflow": ["workflows"], "card-deck": ["cards", "card-controls"], "card-layout": ["card-layout", "card-controls"], "tasks": ["tasks", "tasks-properties", "cards", "card-controls"], "device": ["tasks", "device-commands"], "device-commands": ["device-commands"], "memory": ["memory", "screen-canary"], "memory-tool": ["memory"], "memory-contract": ["memory"], "conversation": ["google", "memory", "screen-canary"], "MemoryCards": ["memory"], "MemorySettings": ["memory"], "device-tool": ["device-commands"], "task-tool": ["tasks", "cards"], "task-contract": ["tasks"], "task-transitions": ["tasks"], "stage-harness": ["card-layout"], "ChartCard": ["charts", "card-controls"],
 }
 SWIFT_CHECKS = [
-    ("setup", ["frontends/macos/Orbit/Features/Account/SetupStore.swift", "scripts/check-setup.swift"]),
+    ("setup", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Account/SetupStore.swift", "scripts/check-setup.swift"]),
     ("device-time", ["frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-device-time.swift"]),
-    ("chart-data", ["frontends/macos/Orbit/Features/Cards/ChartData.swift", "scripts/check-chart-data.swift"]),
-    ("browser", ["frontends/macos/Orbit/Features/Browser/ChromeRequest.swift", "scripts/check-browser.swift"]),
+    ("chart-data", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Cards/ChartData.swift", "scripts/check-chart-data.swift"]),
+    ("browser", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Browser/ChromeRequest.swift", "scripts/check-browser.swift"]),
     ("screen-policy", ["frontends/macos/Orbit/Features/Screen/ScreenPolicy.swift", "scripts/check-screen-policy.swift"]),
-    ("browser-session", ["frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-browser-session.swift"]),
+    ("browser-session", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-browser-session.swift"]),
     ("account-prompts", ["frontends/macos/Orbit/Features/Account/AccountJourney.swift", "scripts/check-account-prompts.swift"]),
     ("card-layout", ["frontends/macos/Orbit/Features/Cards/CardLayout.swift", "scripts/check-card-layout.swift"]),
     ("card-deck", ["frontends/macos/Orbit/Features/Cards/CardDeck.swift", "scripts/check-card-deck.swift"]),
-    ("rich-text", ["frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-rich-text.swift"]),
+    ("rich-text", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-rich-text.swift"]),
     ("keychain", ["frontends/macos/Orbit/Features/Account/OrbitKeychain.swift", "scripts/check-keychain.swift"]),
     ("tasks", ["frontends/macos/Orbit/Features/Tasks/TaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-tasks.swift"]),
-    ("workflows", ["frontends/macos/Orbit/Features/Workflows/WorkflowModel.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-workflows.swift"]),
-    ("google", ["frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),
-    ("notion", ["frontends/macos/Orbit/Features/Notion/NotionModel.swift", "frontends/macos/Orbit/Features/Cards/CardDeck.swift", "frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-notion.swift"]),
-    ("github", ["frontends/macos/Orbit/Features/GitHub/GitHubModel.swift", "frontends/macos/Orbit/Features/Cards/CardDeck.swift", "frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Notion/NotionModel.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-github.swift"]),
-    ("tool-scheduler", ["frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Notion/NotionModel.swift", "scripts/check-tool-scheduler.swift"]),
-    ("device-commands", ["frontends/macos/Orbit/Features/Devices/DeviceCommandModel.swift", "scripts/check-device-commands.swift"]),
-    ("memory", ["frontends/macos/Orbit/Features/Memory/MemoryModel.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-memory.swift"]),
-    ("hybrid", ["frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-hybrid.swift"]),
+    ("workflows", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Workflows/WorkflowModel.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-workflows.swift"]),
+    ("google", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-google.swift"]),
+    ("notion", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Notion/NotionModel.swift", "frontends/macos/Orbit/Features/Cards/CardDeck.swift", "frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-notion.swift"]),
+    ("github", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/GitHub/GitHubModel.swift", "frontends/macos/Orbit/Features/Cards/CardDeck.swift", "frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Notion/NotionModel.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-github.swift"]),
+    ("tool-scheduler", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Voice/ToolScheduler.swift", "frontends/macos/Orbit/Features/Voice/ApprovalGroup.swift", "frontends/macos/Orbit/Features/Notion/NotionModel.swift", "scripts/check-tool-scheduler.swift"]),
+    ("device-commands", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Devices/DeviceCommandModel.swift", "scripts/check-device-commands.swift"]),
+    ("memory", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Memory/MemoryModel.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-memory.swift"]),
+    ("orbit-safety", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "scripts/check-orbit-safety.swift"]),
+    ("hybrid", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "frontends/macos/Orbit/Features/Google/GoogleModel.swift", "scripts/check-hybrid.swift"]),
 ]
 # Real Apple Foundation Models runs of hybrid tasks (memory learning JSON, card summary); skipped when Apple Intelligence isn't ready.
-HYBRID_LOCAL_CHECK = ["frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Hybrid/HybridLocalSchema.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-hybrid-local.swift"]
+HYBRID_LOCAL_CHECK = ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Hybrid/HybridTaskModel.swift", "frontends/macos/Orbit/Features/Hybrid/HybridLocalSchema.swift", "frontends/macos/Orbit/Features/Reminders/DeviceTime.swift", "scripts/check-hybrid-local.swift"]
 # Real Apple Foundation Models run on a generated image; needs macOS 26 with Apple Intelligence, so it runs only in --privacy.
 LOCAL_VISION_CHECK = ["frontends/macos/Orbit/Features/Screen/ScreenPolicy.swift", "frontends/macos/Orbit/Features/Screen/LocalVision.swift", "scripts/check-local-vision.swift"]
 LOCAL_MODEL_UNAVAILABLE = re.compile(r"requires macOS 26|Apple Intelligence|does not support Apple|still preparing|on-device model is unavailable", re.I)

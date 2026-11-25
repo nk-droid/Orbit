@@ -31,11 +31,9 @@ struct ChromeRequest {
         } else {
             guard query == nil else { throw Self.failure("Use action=search for a search query.") }
             if let url {
-                guard !url.isEmpty, url.count <= 2048, !url.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }), !url.contains("\\") else { throw Self.failure("Use a valid HTTP/HTTPS address.") }
-                let candidate = url.contains("://") ? url : "https://" + url
-                guard let parsed = URLComponents(string: candidate), ["http", "https"].contains(parsed.scheme?.lowercased() ?? ""),
-                      let host = parsed.host, !host.isEmpty, parsed.user == nil, parsed.password == nil,
-                      parsed.port == nil || (1...65535).contains(parsed.port!), let value = parsed.url else { throw Self.failure("Use an HTTP/HTTPS address without embedded credentials.") }
+                // "example.com" and "example.com:8080/x" get https://; "https:evil.com" and "https:/evil.com" are refused, not rewritten.
+                let hasScheme = url.contains("://") || url.range(of: #"^[A-Za-z][A-Za-z0-9+.\-]*:(?!\d+([/?#]|$))"#, options: .regularExpression) != nil
+                guard let value = OrbitURL.validate(hasScheme ? url : "https://" + url) else { throw Self.failure("Use a valid HTTP/HTTPS address without embedded credentials.") }
                 destination = value.absoluteString
             } else { destination = ["new_tab", "new_window"].contains(action) ? "chrome://newtab/" : nil }
         }

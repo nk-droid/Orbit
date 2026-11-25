@@ -38,7 +38,8 @@ struct CardLayout {
     init(width: Int = 360, height: Int = 640, config: LayoutSettings = .shared) {
         w = width; h = height; self.config = config; cls = Self.classify(width, height, config)
     }
-    private static func rnd(_ v: Double) -> Int { Int(floor(v + 0.5)) }
+    /// Rounds half up. NaN counts as 0 and infinities and huge values are clamped to ±1e9, so the Int conversion can't trap (a dragged card's position is clamped to the stage later).
+    private static func rnd(_ v: Double) -> Int { v.isFinite ? Int(floor(max(-1e9, min(1e9, v)) + 0.5)) : (v.isNaN ? 0 : (v < 0 ? -1_000_000_000 : 1_000_000_000)) }
     private static func clamp(_ low: Double, _ v: Double, _ high: Double) -> Double { max(low, min(high, v)) }
     private static func clampInt(_ low: Int, _ v: Int, _ high: Int) -> Int { max(low, min(high, v)) }
     private static func rect(_ x: Double, _ y: Double, _ w: Double, _ h: Double) -> StageBox { StageBox(x: rnd(x), y: rnd(y), w: rnd(w), h: rnd(h)) }
@@ -152,10 +153,12 @@ struct CardLayout {
             return (box, lane)
         }, h)
     }
+    /// A phone shows at most this many older header strips; deeper cards sit under the last strip so the front card keeps at least 60% of the height.
+    static let maxStrips = 4
     /// Level n is offset n steps toward the orb and down (up when there is no room below), clamped to the lane.
     private func cascade(_ box: StageBox, _ lane: Lane, _ level: Int) -> StageBox {
         if level == 0 { return box }
-        if cls == "S" { let off = min(Int(config.num("cascade", "step")) * level, box.h / 2); return StageBox(x: box.x, y: box.y + off, w: box.w, h: box.h - off) } // a phone: later cards start lower, every header stays visible
+        if cls == "S" { let off = min(Int(config.num("cascade", "step")) * min(level, Self.maxStrips), box.h * 2 / 5); return StageBox(x: box.x, y: box.y + off, w: box.w, h: box.h - off) } // a phone: later cards start lower, every header stays visible
         let step = Int(config.num("cascade", "step")) * level
         var y = box.y + step
         if y > lane.ymax { y = box.y - step }

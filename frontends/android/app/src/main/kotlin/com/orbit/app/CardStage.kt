@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
@@ -24,12 +25,18 @@ import androidx.compose.ui.zIndex
  */
 @Composable
 fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: WorkspaceStore, stopVoice: () -> Unit, browse: BrowserSessionStore?, workflows: WorkflowStore?, tasks: TaskStore?, onSources: () -> Unit,
-               notion: NotionStore?, github: GitHubStore?, phase: String, label: String, reply: String, error: String?, notice: String, running: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier, group: ApprovalGroup? = null) {
+               notion: NotionStore?, github: GitHubStore?, phase: String, label: String, reply: String, error: String?, notice: String, running: Boolean, toggle: () -> Unit, modifier: Modifier = Modifier, group: ApprovalGroup? = null, ended: String? = null) {
     val glass = orbitGlassPalette()
-    BoxWithConstraints(modifier.fillMaxWidth()) {
+    // clipToBounds: nothing drawn by the stage (reply text, cards) may reach the composer below it.
+    BoxWithConstraints(modifier.fillMaxWidth().clipToBounds()) {
         val stageW = maxWidth.value.toInt(); val stageH = maxHeight.value.toInt()
         LaunchedEffect(stageW, stageH) { cards.setStage(stageW, stageH) }
-        val layout = cards.layoutState; val orb = layout.orb
+        val layout = cards.layoutState
+        // With the keyboard open or in a short landscape window there is no room under a centred orb: dock the orb at the top and
+        // put the reply beside it, in a box that scrolls, so the text stays inside the stage and above the composer.
+        val roomUnderOrb = layout.contentHeight.coerceAtLeast(stageH) - (layout.orb.y + layout.orb.size / 2 + 20) - 48
+        val squeezed = layout.orb.mode != "docked" && roomUnderOrb < 64
+        val orb = if (squeezed) OrbPlace(layout.orb.x, LayoutConfig.num("orb", "dockedTop").toInt() + LayoutConfig.num("orb", "docked").toInt() / 2, LayoutConfig.num("orb", "docked").toInt(), "docked") else layout.orb
         val scrolls = layout.contentHeight > stageH
         Box(Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Box(Modifier.fillMaxWidth().height(layout.contentHeight.dp)) {
@@ -47,15 +54,19 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
                 val docked = orb.mode == "docked"
                 val textModifier = if (docked) Modifier.offset((orb.x + 56).dp, 18.dp).width(minOf(stageW / 2 - 72, 420).dp)
                     else Modifier.offset((orb.x - layout.zone.w / 2).dp, (orb.y + orb.size / 2 + 20).dp).width(layout.zone.w.dp)
+                // The reply gets only the room that is left under the orb, so it scrolls inside the stage instead of running under the composer.
+                val replyTop = if (docked) 18 else orb.y + orb.size / 2 + 20
+                val replyRoom = (layout.contentHeight.coerceAtLeast(stageH) - replyTop - (if (docked) 0 else 40) - 8).coerceAtLeast(0)
+                val oneLine = docked && !squeezed
                 Column(textModifier.zIndex(2f), horizontalAlignment = if (docked) Alignment.Start else Alignment.CenterHorizontally) {
                     if (!docked) {
-                        Text(label.uppercase(), fontFamily = orbitDisplay, fontSize = 13.sp, letterSpacing = 3.sp, color = if (phase == "approval") glass.warm else if (phase == "error") glass.alert else glass.accent)
+                        if (replyRoom > 0) Text(label.uppercase(), fontFamily = orbitDisplay, fontSize = 13.sp, letterSpacing = 3.sp, color = if (phase == "approval") glass.warm else if (phase == "error") glass.alert else glass.accent)
                         Spacer(Modifier.height(16.dp))
                     }
-                    Box(Modifier.heightIn(max = if (docked) 40.dp else 150.dp).then(if (docked) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
-                        if (error == null && reply.isNotBlank() && !docked) LightText(reply, size = 16.sp)
-                        else Text(error ?: if (reply.isBlank()) "Type a thought. Or tap Orbit to talk." else RichText.plainText(RichText.parseLight(reply)).ifBlank { reply }, fontFamily = if (reply.isNotEmpty() && error == null) orbitDisplay else orbitBody, fontSize = if (docked || reply.isEmpty()) 13.sp else 16.sp,
-                            maxLines = if (docked) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, textAlign = if (docked || reply.isNotEmpty()) TextAlign.Start else TextAlign.Center,
+                    Box(Modifier.heightIn(max = if (oneLine) 40.dp else if (squeezed) replyRoom.dp else minOf(150, replyRoom).dp).then(if (oneLine) Modifier else Modifier.verticalScroll(rememberScrollState()))) {
+                        if (error == null && reply.isNotBlank() && !oneLine) LightText(reply, size = if (squeezed) 14.sp else 16.sp)
+                        else Text(error ?: if (reply.isBlank()) (ended ?: "Type a thought. Or tap Orbit to talk.") else RichText.plainText(RichText.parseLight(reply)).ifBlank { reply }, fontFamily = if (reply.isNotEmpty() && error == null) orbitDisplay else orbitBody, fontSize = if (docked || reply.isEmpty()) 13.sp else 16.sp,
+                            maxLines = if (oneLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, textAlign = if (docked || reply.isNotEmpty()) TextAlign.Start else TextAlign.Center,
                             color = if (error != null) glass.alert else if (reply.isEmpty()) glass.muted else glass.ink)
                     }
                     if (!docked && notice.isNotBlank()) Text(notice, Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall, color = glass.muted, textAlign = TextAlign.Center)

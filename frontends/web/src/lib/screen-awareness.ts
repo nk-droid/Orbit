@@ -2,6 +2,7 @@ import { LocalSpeaker } from './local-speaker'
 import config from '../../../../shared/config/screen-awareness.json'
 import { screenRequest, validConsent, type ScreenConsent, type ScreenMode } from './screen-policy'
 import { NanoVision } from './nano-vision'
+import { plainMessage } from './text'
 
 export interface LocalFrame { pixels: ArrayBuffer; width: number; height: number }
 export interface LocalVision { load(progress: (value: number) => void): Promise<void>; infer(frame: LocalFrame, question: string): Promise<string>; close(): void }
@@ -50,7 +51,7 @@ export class ScreenAwareness {
       const pending: ScreenConsent = { id: crypto.randomUUID(), owner: this.owner, mode: request.action, question: request.question, expiresAt: Date.now() + config.consentSeconds * 1000 }
       this.publish({ phase: 'confirmation', pending })
       return { status: 'confirmation_required', requestId: pending.id, localOnly: true, message: 'Approve Orbit screen access once for this app session, then choose an OS source. Nothing has been captured. Later requests reuse this approval; local answers never return to this cloud conversation.' }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Invalid screen request.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'Invalid screen request.') } }
   }
   setQuestion(question: string) {
     if (this.busy || this.state.phase === 'choosing') return
@@ -70,7 +71,7 @@ export class ScreenAwareness {
         pending: this.state.pending ? { ...this.state.pending, expiresAt: Date.now() + config.consentSeconds * 1000 } : null,
       })
     }
-    catch (error) { if (epoch === this.generation) this.publish({ error: error instanceof Error ? error.message : 'Local model could not load.' }) }
+    catch (error) { if (epoch === this.generation) this.publish({ error: plainMessage(error, 'Local model could not load.') }) }
     finally { if (epoch === this.generation) this.publish({ loading: false }) }
   }
   async approve(id: string) {
@@ -137,7 +138,7 @@ export class ScreenAwareness {
       this.publish({ answer, frames: this.state.frames + 1, phase: this.state.mode === 'snapshot' ? 'result' : 'sharing' })
       if (this.state.readAloud && !this.speaker.say(answer)) this.publish({ speechNote: 'This browser has no on-device voice, so answers are shown but not read aloud.' })
       if (this.state.mode === 'stream') this.timer = setTimeout(() => { void this.analyze(epoch) }, config.sampleIntervalMs)
-    } catch (error) { if (epoch === this.generation) { this.pauseWork(); this.busy = false; this.vision.close(); this.publish({ phase: 'error', ready: false, error: error instanceof Error ? error.message : 'Local analysis failed.' }) } }
+    } catch (error) { if (epoch === this.generation) { this.pauseWork(); this.busy = false; this.vision.close(); this.publish({ phase: 'error', ready: false, error: plainMessage(error, 'Local analysis failed.') }) } }
     finally { if (epoch === this.generation) this.busy = false }
   }
   private pauseWork() { ++this.generation; if (this.timer) clearTimeout(this.timer); this.timer = null }

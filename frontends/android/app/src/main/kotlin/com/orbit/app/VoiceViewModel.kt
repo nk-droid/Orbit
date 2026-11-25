@@ -101,6 +101,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
         .setOnAudioFocusChangeListener({ change -> if (change == AudioManager.AUDIOFOCUS_LOSS || change == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) onAudioFocusLost() }, Handler(Looper.getMainLooper())).build()
 
+    companion object { const val ENDED = "Conversation ended. Type or tap the mic to start again." }
     fun permissionDenied() { error = "Microphone access is off. You can still type, or allow it in Android app settings." }
     fun clearFailure() { error = null; if (phase == "error") phase = if (reply.isBlank()) "idle" else "standby" }
     fun protectReadyTone() { audio?.suppressReadyTone() }
@@ -261,7 +262,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                                     if (cached != null) ToolRun(call, null, null, cached)
                                     else { val args = JSONObject(JsonObject(call.args).toString()); ToolRun(call, args, dispatch(call.name, args), null) }
                                 },
-                                { call, error -> ToolRun(call, null, null, FunctionResponsePart(call.name, buildJsonObject { put("status", "error"); put("error", error.message ?: "The action failed. Check its status before retrying.") }, call.id)) },
+                                { call, error -> ToolRun(call, null, null, FunctionResponsePart(call.name, buildJsonObject { put("status", "error"); put("error", Plain.of(error, "The action failed. Check its status before retrying.")) }, call.id)) },
                                 alive = { current == generation && isActive })
                             if (outputs == null || current != generation || !isActive) return@collect
                             val budget = ToolScheduler.budgetedTools(calls.map { it.name })
@@ -299,14 +300,14 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                             if (event.interrupted) Log.d("OrbitVoice", "Server interrupted the turn; microphone=$micOn")
                             if (event.turnComplete) Log.d("OrbitVoice", "Turn complete: ${audio?.diagnostics}")
                             if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true; endHeard.clear() }
-                            event.inputTranscription?.text?.let { endHeard.append(it); onInputText(it); answer.speech(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            event.inputTranscription?.text?.let { endHeard.append(it); onInputText(it); answer.speech(it); if (!waiting) newReply = true; heard = TextRules.takeLast(heard + it, 6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
                             // The user's own words for this turn are complete once the model starts answering or the turn ends.
                             if (!event.outputTranscription?.text.isNullOrEmpty() || event.turnComplete) {
                                 // The user's own words only: the model's output and tool arguments are never matched.
                                 if (endHeard.isNotEmpty()) { if (isEndPhrase(endHeard.toString())) pendingEnd = true; endHeard.clear() }
                                 launch { answer.boundary() }
                             }
-                            event.outputTranscription?.text?.let { onOutputText(it); reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
+                            event.outputTranscription?.text?.let { onOutputText(it); reply = TextRules.takeLast((if (newReply) "" else reply) + it, 6000); newReply = false }
                             event.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { if (it.mimeType.startsWith("audio/pcm")) audio?.play(it.inlineData) }
                             if (event.turnComplete) { audio?.finishTurn(); waiting = false; onTurnEnd() }
                             refresh()
@@ -319,12 +320,13 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 fail("The connection ended. Type or tap Orbit to reconnect.", current)
             } catch (timeout: TimeoutCancellationException) { fail("The connection stopped while returning a tool result. Check the task status before retrying.", current) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { fail(cause.message ?: "The connection ended.", current) }
+            catch (cause: Exception) { fail(Plain.of(cause, "The connection ended."), current) }
         }
         monitor = viewModelScope.launch { while (isActive && current == generation) { refresh(); delay(80) } }
     }
     fun start(reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null, greeting: String? = null) {
         if (micOn || busy) return
+        endedMessage = null
         if (ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { permissionDenied(); return }
         val current = generation; phase = "connecting"; error = null
         opening = viewModelScope.launch {
@@ -337,13 +339,26 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 if (greeting != null) { waiting = true; newReply = true; phase = "working"; withTimeout(10_000) { live.send(greeting, true) } }
             } catch (timeout: TimeoutCancellationException) { fail("Connection timed out during $connectionStage. Check your internet connection and try again.", current) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { if (current == generation) { micOn = false; phase = if (session == null) "error" else "standby"; error = cause.message ?: "Could not start the microphone. You can still type." } }
+            catch (cause: Exception) { if (current == generation) { micOn = false; phase = if (session == null) "error" else "standby"; error = Plain.of(cause, "Could not start the microphone. You can still type.") } }
         }
     }
-    fun sendText(text: String, reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null, accepted: () -> Unit = {}) {
-        val text = text.trim().take(2000)
-        if (text.isEmpty() || busy) return
+    /** Shown where the status shows after an end phrase ended the conversation. */
+    var endedMessage by mutableStateOf<String?>(null); private set
+    /** The conversation was ended by an end phrase: drop the old reply and say so. */
+    fun markEnded() { reply = ""; heard = ""; error = null; phase = "idle"; endedMessage = ENDED }
+    /** A refusal the user must see (for example an over-long message), without touching the session. */
+    fun refuse(message: String) { error = message }
+    /**
+     * Sends typed text. [accepted] runs once Live took it; [failed] runs with the message shown when it didn't, so the caller can put the text back.
+     * Text over [Composer.LIMIT] characters is refused, never cut.
+     */
+    fun sendText(text: String, reminders: RemindersViewModel, cards: TaskCardStore? = null, workspace: WorkspaceStore? = null, accepted: () -> Unit = {}, failed: (String) -> Unit = {}) {
+        val text = TextRules.trim(text)
+        if (text.isEmpty()) { failed(""); return }
+        if (Composer.overLimit(text)) { error = Composer.TOO_LONG; failed(Composer.TOO_LONG); return }
+        if (busy) { failed(Composer.BUSY); return }
         val current = generation
+        endedMessage = null
         if (session == null) phase = "connecting"
         error = null
         opening = viewModelScope.launch {
@@ -354,9 +369,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                 onTypedText(text)
                 answer.typed(text)
                 withTimeout(10_000) { session?.send(text, true) }; Log.d("OrbitVoice", "Typed turn sent"); accepted()
-            } catch (timeout: TimeoutCancellationException) { fail("Orbit’s connection timed out during $connectionStage. Type or tap Orbit to reconnect.", current) }
+            } catch (timeout: TimeoutCancellationException) { val message = "Orbit’s connection timed out during $connectionStage. Type or tap Orbit to reconnect."; fail(message, current); failed(message) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { fail(cause.message ?: "Could not send your message.", current) }
+            catch (cause: Exception) { val message = Plain.of(cause, "Could not send your message."); fail(message, current); failed(message) }
         }
     }
     private fun fail(message: String, expected: Int) { if (expected == generation) { stop(); phase = "error"; error = message } }
@@ -383,6 +398,6 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         phase = if (reply.isBlank()) "idle" else "standby"
         if (previous != null) viewModelScope.launch(NonCancellable) { previous.close() }
     }
-    fun reset() { stop(); setVoiceInterruptions(!BuildConfig.VOICE_PROTECT_REPLIES); heard = ""; reply = ""; error = null; phase = "idle" }
+    fun reset() { stop(); setVoiceInterruptions(!BuildConfig.VOICE_PROTECT_REPLIES); heard = ""; reply = ""; error = null; endedMessage = null; phase = "idle" }
     override fun onCleared() { stop(); super.onCleared() }
 }

@@ -106,6 +106,6 @@ struct SetupProgress: Codable {
             default: try require(false, "Unsupported setup action. This tool cannot approve external services.")
             }
             return status()
-        } catch { self.error = error.localizedDescription; var value = status(); value["status"] = "error"; value["error"] = error.localizedDescription; return value }
+        } catch { self.error = error.orbitMessage; var value = status(); value["status"] = "error"; value["error"] = error.orbitMessage; return value }
     }
 }

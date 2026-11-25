@@ -79,6 +79,6 @@ private final class MapsNetworkDelegate: NSObject, URLSessionTaskDelegate, @unch
             cards?.recordGoogle(kind: kind, title: kind == "route" ? "Route · \(card["duration"] as? String ?? "Google Maps")" : kind == "weather" ? "Weather" : "Places", data: card)
             let first = !disclosed; disclosed = true
             return model.mapsModelView(card, summary: json["summary"] as? String, first: first)
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
 }

@@ -29,6 +29,9 @@ import Foundation
         precondition(say("expired", "show_card", [:]) == "Mac (Studio) didn’t pick this up in time. Nothing happened there.")
         precondition(say("declined", "open_url", [:]) == "Dismissed on Mac (Studio).")
         precondition(say("queued", "show_card", ["target": ["displayName": "Mac (Studio)", "online": false]]) == "Mac (Studio) isn’t open right now. It will show this if Orbit opens there within 5 minutes.")
+        // R7: the shared web-address rules.
+        for url in ["https:evil.com", "https:/evil.com", "https://.", "https://a..b", "https://%00.com", "https://exa mple.com", "https://example.com:0", "https://example.com:99999", "https://example.com:", "https://example.com/\u{202E}gpj", "https://exa\u{200B}mple.com", "https://example.com/a\nb", "ftp://example.com", "//example.com", "https://" + String(repeating: "a", count: 2100)] { if case .askToOpen = DeviceCommandModel.plan(["action": "open_url", "args": ["url": url]]) { preconditionFailure("shared URL rule accepted \(url)") } }
+        for url in ["HTTPS://EXAMPLE.COM", "https://exa_mple.com/x", "http://example.com:8080/a?b#c", "https://example.com:65535"] { precondition(DeviceCommandModel.plan(["action": "open_url", "args": ["url": url]]) == .askToOpen(url), "shared URL rule refused \(url)") }
         print("ORBIT_DEVICE_COMMANDS_CHECK success: shared settings, the assistant can't approve, tap or open here, received cards show while pages wait for a tap, unsafe links and unknown actions are refused, and outcome wording matches the other clients.")
     }
 }

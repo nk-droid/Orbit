@@ -113,7 +113,7 @@ struct TaskModel {
             var step: [String: Any] = ["kind": kind, "title": item["title"] as? String ?? ""]
             if let id = item["id"] as? String { step["id"] = id }
             if kind == "reminder.create" {
-                guard let due = try DeviceTime.schedule(item.filter { ["dueLocal", "delayMinutes", "utcOffset"].contains($0.key) }, now: now, zone: zone) else { throw failure("A reminder step needs dueLocal or delayMinutes.") }
+                guard let due = try DeviceTime.schedule(item.filter { ["dueLocal", "delayMinutes", "utcOffset"].contains($0.key) }, now: now, zone: zone) else { throw failure("A reminder step needs a local date and time or a number of minutes.") }
                 step["dueAt"] = DeviceTime.canonical(due); step["timezone"] = zone.identifier
             } else if item["dueLocal"] != nil || item["delayMinutes"] != nil { throw failure("A checklist step has no due time.") }
             return step

@@ -316,6 +316,6 @@ struct TaskReply { let status: Int; let json: [String: Any] }
             if now?["status"] as? String == "awaiting_approval" { result["next"] = "Tell the user to review the plan and approve it on the task card, on any of their devices. Nothing is created until they approve." }
             if left != nil { result["note"] = "Saved on this device and will be sent when Orbit is online." }
             return result
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
 }

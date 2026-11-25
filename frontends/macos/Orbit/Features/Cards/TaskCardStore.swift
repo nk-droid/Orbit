@@ -132,7 +132,7 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
             guard Set(args.keys).isSubset(of: ["kind", "title", "body", "items", "chart"]), let kind = args["kind"] as? String, ["note", "checklist", "chart"].contains(kind) else { throw failure("Choose a note, checklist, or chart with supported fields.") }
             func text(_ value: Any?, _ limit: Int) throws -> String {
                 guard let raw = value as? String else { throw failure("Card text is missing.") }
-                let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                let value = OrbitText.trimmed(raw)
                 guard !value.isEmpty, value.unicodeScalars.count <= limit else { throw failure("Card text is missing or too long.") }
                 return value
             }
@@ -145,7 +145,7 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
             let id = UUID().uuidString.lowercased()
             guard upsert(OrbitTaskCard(id: id, kind: kind, title: title, body: body, items: items, chart: chart)).result != "full" else { throw failure("The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks.") }
             return ["status": "displayed", "cardId": id, "localOnly": true, "externalActionExecuted": false]
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     private func failure(_ message: String) -> NSError { NSError(domain: "OrbitTaskCards", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
     func recordWorkspace(_ result: [String: Any], explicit: Bool = true) {

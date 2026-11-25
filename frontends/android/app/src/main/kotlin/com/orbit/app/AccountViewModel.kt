@@ -54,7 +54,7 @@ class AccountViewModel(application: Application) : AndroidViewModel(application)
         }
         if (create) {
             val user = auth.createUserWithEmailAndPassword(email.trim(), password).await().user ?: return@perform
-            if (name.isNotBlank()) user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim().take(80)).build()).await()
+            if (name.isNotBlank()) user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(TextRules.take(TextRules.trim(name), 80)).build()).await()
             try {
                 user.sendEmailVerification().await()
                 resendAt = System.currentTimeMillis() + 60_000

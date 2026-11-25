@@ -1,6 +1,7 @@
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
+import { isBlank, codePointLength, plainMessage } from './text'
 import { deviceClock, deviceTimezone, localTimestamp, reminderSchedule, utcTimestamp } from './device-time'
 export { deviceTimezone } from './device-time'
 
@@ -110,7 +111,7 @@ export class ReminderStore {
     const previous = this.state.items.find(item => item.id === fields.id)
     if (action !== 'create' && (!previous || previous.revision !== fields.revision)) throw new Error('This reminder changed. Review its latest version before editing.')
     if (previous && this.state.queue.some(op => op.id === previous.id && op.error)) throw new Error('Resolve this reminder’s sync conflict first.')
-    if (fields.title !== undefined && (!fields.title.trim() || fields.title.trim().length > 200)) throw new Error('Use a title between 1 and 200 characters.')
+    if (fields.title !== undefined && (isBlank(fields.title) || codePointLength(fields.title.trim()) > 200)) throw new Error('Use a title between 1 and 200 characters.')
     if (fields.dueAt !== undefined && (!/T.*(?:Z|[+-]\d\d:\d\d)$/.test(fields.dueAt) || !Number.isFinite(Date.parse(fields.dueAt)))) throw new Error('Choose a complete due date and time, including a timezone offset.')
     if (fields.timezone !== undefined) { try { new Intl.DateTimeFormat(undefined, { timeZone: fields.timezone }) } catch { throw new Error('Use a valid IANA timezone.') } }
     if (action === 'create' && (!fields.title || !fields.dueAt || !fields.timezone)) throw new Error('A reminder needs a title, date, time, and timezone.')
@@ -193,6 +194,8 @@ export class ReminderStore {
       }
       if (!['create', 'edit', 'complete', 'cancel', 'snooze', 'reopen'].includes(String(args.action))) throw new Error('Unknown reminder action.')
       const schedule = reminderSchedule(args)
+      // Only a new request is checked against the clock; queued operations replay as they were saved.
+      if (['create', 'edit', 'snooze'].includes(String(args.action)) && schedule.dueAt && Date.parse(schedule.dueAt) < Date.now() - 60_000) throw new Error('That time has already passed. Ask the user for a time in the future.')
       const { item, operationId } = this.enqueue(args.action as ReminderAction, {
         id: typeof args.id === 'string' ? args.id : undefined, revision: typeof args.revision === 'number' ? args.revision : undefined,
         title: typeof args.title === 'string' ? args.title : undefined, ...schedule,
@@ -202,7 +205,7 @@ export class ReminderStore {
       const pending = this.state.queue.find(op => op.operationId === operationId)
       return { status: pending?.error ? 'conflict' : pending ? 'queued' : 'synced', reminder: localReminder(this.state.items.find(row => row.id === item.id) || item), deviceTime: deviceClock(),
         alerts: 'Notification' in window ? Notification.permission : 'in-app only', error: pending?.error }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Reminder action failed.', deviceTime: deviceClock() } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'Reminder action failed.'), deviceTime: deviceClock() } }
   }
   async enableAlerts() {
     if (!('Notification' in window)) throw new Error('This browser supports in-app reminder alerts only.')

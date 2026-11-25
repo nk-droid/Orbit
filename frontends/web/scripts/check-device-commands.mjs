@@ -50,7 +50,10 @@ try {
     assert.equal((await store.tool({ operation: 'devices' })).devices[0].displayName, 'Mac (Studio)')
     assert.equal((await store.tool({ operation: 'send', device: 'mac', action: 'show_card', approve: true })).status, 'error', 'unknown fields are refused')
     assert.equal((await store.tool({ operation: 'approve' })).status, 'error')
+    for (const bad of [{ operation: ['devices'] }, { operation: 'send', device: 'mac', action: 'constructor' }, { operation: 'send', device: 'mac', action: 'toString' }, { operation: 'send', device: 'mac', action: ['show_card'] }]) assert.equal((await store.tool(bad)).status, 'error', JSON.stringify(bad))
     assert.equal((await store.tool({ operation: 'send', action: 'show_card', title: 'x' })).error, 'Say which device, for example mac or phone.')
+    assert.equal((await store.tool({ operation: 'send', device: '\u200B\u3164 ', action: 'show_card', title: 'x' })).error, 'Say which device, for example mac or phone.', 'invisible-only device names are empty')
+    for (const url of ['https:evil.com', 'https:/evil.com', 'ftp://x.example', 'https://x.example:0', 'https://x.example:70000', 'https://x.example/\u202E', 'https://exa\u200Bmple.com', 'https://x.example/a b', 'https://x.example/' + 'a'.repeat(2048), undefined, 5]) assert.deepEqual(await store.tool({ operation: 'send', device: 'mac', action: 'open_url', url }), { status: 'error', error: 'Use a valid HTTP/HTTPS address.' }, String(url).slice(0, 30))
   }
   // ----- errors from the server reach the assistant with the device names to ask about -----
   {

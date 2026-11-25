@@ -46,7 +46,7 @@ import UIKit
             let target = try chromeURL(request)
             queued = target.url; queuedLabel = target.label; readyAt = nil
             return ["status": "opening", "target": target.label, "action": request.action, "message": "Chrome will open after this spoken acknowledgement finishes; page loading is not verified."]
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     /// A stable drained audio state prevents the app switch from cutting off speech.
     func finishReply(ready: Bool) {
@@ -74,7 +74,7 @@ import UIKit
             cancelQueued()
             guard !guest else { throw ChromeRequest.failure(Self.noProfiles) }
             try launch(ChromeRequest(["action": "open", "mode": "default"]))
-        } catch { message = error.localizedDescription }
+        } catch { message = error.orbitMessage }
     }
     /// iOS has no Chrome profiles; explain it instead of listing anything.
     func showProfiles(_ cards: TaskCardStore) { message = Self.noProfiles; _ = cards.present(["kind": "note", "title": "Chrome profiles", "body": Self.noProfiles]) }

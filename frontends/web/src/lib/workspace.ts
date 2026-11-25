@@ -4,6 +4,7 @@ import service from '../../../../shared/config/service.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
 import intents from '../../../../shared/config/workspace-intents.json'
+import { isBlank, plainMessage, stripBidiAndZeroWidth, truncate } from './text'
 
 export interface GoogleConnection { id: string; email: string; label: string; services: string[]; revision: number }
 export interface WorkspaceAction {
@@ -16,11 +17,12 @@ export interface GoogleDisclosure { version: string; title: string; text: string
 export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[]; disclosure?: GoogleDisclosure }
 export interface FilePreview { previewId: string; name: string; mimeType: string; kind: 'image' | 'pdf' | 'doc' | 'other'; size: number | null; source: 'drive' | 'gmail'; openUrl: string | null }
 export type FileContent = { kind: 'image' | 'pdf'; blob: Blob } | { kind: 'doc'; doc: any; truncated: boolean }
-/** Validates a preview record from the backend. Unknown kinds become null so the card shows nothing rather than guessing. */
+/** Validates a preview record from the backend. A non-string id or an unknown source is refused; an unknown kind becomes "other". */
 export function parseFilePreview(raw: any): FilePreview | null {
-  if (!raw || typeof raw !== 'object' || typeof raw.previewId !== 'string' || typeof raw.name !== 'string') return null
-  if (!['image', 'pdf', 'doc', 'other'].includes(raw.kind) || !['drive', 'gmail'].includes(raw.source)) return null
-  return { previewId: raw.previewId, name: raw.name, mimeType: String(raw.mimeType ?? ''), kind: raw.kind, size: typeof raw.size === 'number' ? raw.size : null, source: raw.source, openUrl: safeViewURL(raw.openUrl) }
+  if (!raw || typeof raw !== 'object' || typeof raw.previewId !== 'string' || !raw.previewId || typeof raw.name !== 'string') return null
+  if (!['drive', 'gmail'].includes(raw.source)) return null
+  const name = stripBidiAndZeroWidth(raw.name), size = typeof raw.size === 'number' && Number.isInteger(raw.size) && raw.size >= 0 && raw.size <= 1e15 ? raw.size : null
+  return { previewId: raw.previewId, name: isBlank(name) ? 'File' : name, mimeType: typeof raw.mimeType === 'string' ? raw.mimeType : '', kind: ['image', 'pdf', 'doc', 'other'].includes(raw.kind) ? raw.kind : 'other', size, source: raw.source, openUrl: safeViewURL(raw.openUrl) }
 }
 /** The backend's own message for `{detail:{code,message}}`; a fixed one for anything else (for example a 422 list). */
 export function previewErrorMessage(value: any): string {
@@ -28,7 +30,7 @@ export function previewErrorMessage(value: any): string {
   return typeof message === 'string' && message ? message : 'Orbit could not show this preview. Open it in Google instead.'
 }
 export function fileDetail(preview: Pick<FilePreview, 'kind' | 'mimeType' | 'name' | 'size'>): string {
-  const label = preview.kind === 'pdf' ? 'PDF' : preview.kind === 'image' ? 'Image' : preview.kind === 'doc' ? 'Document' : (preview.name.split('.').pop() || 'File').toUpperCase().slice(0, 6)
+  const label = preview.kind === 'pdf' ? 'PDF' : preview.kind === 'image' ? 'Image' : preview.kind === 'doc' ? 'Document' : truncate((preview.name.split('.').pop() || 'File').toUpperCase(), 6)
   const size = preview.size == null ? '' : preview.size >= 1048576 ? `${(preview.size / 1048576).toFixed(1)} MB` : preview.size >= 1024 ? `${Math.round(preview.size / 1024)} KB` : `${preview.size} B`
   return size ? `${label} · ${size}` : label
 }
@@ -153,7 +155,7 @@ export class WorkspaceStore {
         try { const result = await this.request('/workspace/actions/' + id); rows.set(id, result.action) } catch { this.watched.delete(id) }
       }
       for (const row of rows.values()) { this.receive({ action: row }, false); if (show) this.cards.recordWorkspace({ action: row }, true) }
-    } catch (error) { if (reportErrors && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load Google accounts.' }) }
+    } catch (error) { if (reportErrors && generation === this.generation) this.emit({ error: plainMessage(error, 'Could not load Google accounts.') }) }
     finally { this.refreshing = false }
   }
   private receive(result: any, explicit = true) {
@@ -171,18 +173,22 @@ export class WorkspaceStore {
   async tool(args: Record<string, unknown>): Promise<object> {
     try {
       const allowed = ['operation', 'service', 'connectionId', 'toolName', 'argumentsJson', 'taskId', 'intent', 'paramsJson']
-      if (Object.keys(args).some(key => !allowed.includes(key)) || !['status', 'connections', 'tools', 'call', 'task', 'intent'].includes(String(args.operation))) throw Error('Unsupported Google operation. Approval is available only on a review card.')
+      if (Object.keys(args).some(key => !allowed.includes(key)) || typeof args.operation !== 'string' || !['status', 'connections', 'tools', 'call', 'task', 'intent'].includes(args.operation)) throw Error('Unsupported Google operation. Approval is available only on a review card.')
+      for (const [key, max] of [['connectionId', 128], ['toolName', 200], ['service', 40], ['taskId', 64]] as const) {
+        const value = args[key]
+        if (value !== undefined && (typeof value !== 'string' || value.length > max)) throw Error(`Use a short text value for ${({ connectionId: 'the account', toolName: 'the tool name', service: 'the service', taskId: 'the task' } as Record<string, string>)[key]}.`)
+      }
       if (args.operation === 'intent' && !intentNames.includes(String(args.intent))) throw Error('Unknown intent. Use one of: ' + intentNames.join(', '))
       let params: Record<string, unknown> = {}
       if (args.paramsJson !== undefined) {
-        if (typeof args.paramsJson !== 'string' || args.paramsJson.length > 160000) throw Error('Use a JSON object for paramsJson.')
-        params = JSON.parse(args.paramsJson)
-        if (!params || Array.isArray(params) || typeof params !== 'object') throw Error('paramsJson must be a JSON object.')
+        if (typeof args.paramsJson !== 'string' || args.paramsJson.length > 160000) throw Error('The request details must be a JSON object.')
+        try { params = JSON.parse(args.paramsJson) } catch { throw Error('The request details must be a JSON object.') }
+        if (!params || Array.isArray(params) || typeof params !== 'object') throw Error('The request details must be a JSON object.')
       }
       let argumentsValue = {}
       if (args.argumentsJson !== undefined) {
         if (typeof args.argumentsJson !== 'string' || args.argumentsJson.length > 64000) throw Error('Use a JSON object matching the discovered tool schema.')
-        argumentsValue = JSON.parse(args.argumentsJson)
+        try { argumentsValue = JSON.parse(args.argumentsJson) } catch { throw Error('Use a JSON object matching the discovered tool schema.') }
         if (!argumentsValue || Array.isArray(argumentsValue) || typeof argumentsValue !== 'object') throw Error('Google tool arguments must be a JSON object.')
       }
       // Selection is explicit UI state, never silently switch between accounts on failure.
@@ -192,12 +198,12 @@ export class WorkspaceStore {
       const action: WorkspaceAction | undefined = value.action
       if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
       return withoutView(this.receive(value))
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google task failed. Check its status before retrying.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'Google task failed. Check its status before retrying.') } }
   }
   async perform(task: () => Promise<any>) {
     if (this.state.busy) return
     const generation = this.generation; this.emit({ busy: true, error: '' })
-    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Google task failed. Refresh status before retrying.' }) }
+    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'Google task failed. Refresh status before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   connect(services: string[], connectionId?: string) { return this.perform(async () => {

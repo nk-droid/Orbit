@@ -27,12 +27,25 @@ object ScreenPolicy {
         require(args.keys.all { it in listOf("action", "question") } && args.values.all { it is String }) { "Unsupported screen request. Only a user button can confirm capture." }
         val action = args["action"] as? String
         require(action in listOf("snapshot", "stream", "status", "stop")) { "Choose a supported screen action." }
-        val question = (args["question"] as? String ?: QUESTION).trim()
-        require(question.isNotEmpty() && question.length <= 1000 && (action !in listOf("status", "stop") || !args.containsKey("question"))) { "Use a screen question of 1–1000 characters, or omit it." }
+        val question = TextRules.trim(args["question"] as? String ?: QUESTION)
+        require(question.isNotEmpty() && TextRules.length(question) <= 1000 && (action !in listOf("status", "stop") || !args.containsKey("question"))) { "Use a screen question of 1–1000 characters, or omit it." }
         return action!! to question
     }
+    private val screenWord = Regex("\\b(screen|screenshot|screen shot)\\b")
+    private val requestVerb = Regex("\\b(see|look|read|describe|analy[sz]e|watch|share|capture|screenshot|screen shot|what's|what is|help)\\b")
+    private val negation = Regex("\\b(don't|dont|do not|never|not|no need|stop|can't|cannot|without)\\b")
+    private val streamWord = Regex("\\b(stream|watch|continuously|live|sharing)\\b")
+    /**
+     * shared/fixtures/screen-consent.json `intentRule`: split the text into sentences at . ! ? ; or a newline. The first sentence that names the
+     * screen, has a request verb and isn't negated decides: "stream" when it also says stream, watch, continuously, live or sharing, else "snapshot".
+     * No such sentence means no intent (null) and the text goes to the assistant.
+     */
     fun intent(text: String): String? {
-        if (!Regex("\\b(screen|screenshot|screen shot)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text) || !Regex("\\b(see|look|read|describe|analy[sz]e|watch|share|capture|screenshot|screen shot|what(?:'s| is)|help)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) return null
-        return if (Regex("\\b(stream|watch|continuously|live|sharing)\\b", RegexOption.IGNORE_CASE).containsMatchIn(text)) "stream" else "snapshot"
+        for (raw in text.split(Regex("[.!?;\\n\\r]+"))) {
+            val sentence = raw.lowercase().replace('’', '\'').replace('‘', '\'')
+            if (!screenWord.containsMatchIn(sentence) || !requestVerb.containsMatchIn(sentence) || negation.containsMatchIn(sentence)) continue
+            return if (streamWord.containsMatchIn(sentence)) "stream" else "snapshot"
+        }
+        return null
     }
 }

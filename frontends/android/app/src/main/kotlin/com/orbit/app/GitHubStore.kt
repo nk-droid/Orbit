@@ -104,7 +104,7 @@ class GitHubStore(
             current(stamp); actions = rows.values.toList()
             rows.values.forEach { receive(buildJsonObject { put("action", it) }, false) }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { if (show && stamp == generation) error = cause.message ?: "Could not load GitHub accounts." }
+        catch (cause: Exception) { if (show && stamp == generation) error = Plain.of(cause, "Could not load GitHub accounts.") }
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
@@ -135,7 +135,7 @@ class GitHubStore(
     catch (cause: Exception) {
         buildJsonObject {
             put("status", "error"); (cause as? GitHubException)?.code?.let { put("code", it) }
-            put("error", cause.message ?: "GitHub task failed. Check its status before retrying.")
+            put("error", Plain.of(cause, "GitHub task failed. Check its status before retrying."))
         }
     }
     private fun perform(task: suspend () -> Unit): Job {
@@ -143,7 +143,7 @@ class GitHubStore(
         busy = true; error = ""; val stamp = generation
         return scope.launch {
             try { current(stamp); task() } catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "GitHub task failed. Refresh status before retrying." }
+            catch (cause: Exception) { if (stamp == generation) error = Plain.of(cause, "GitHub task failed. Refresh status before retrying.") }
             finally { if (stamp == generation) busy = false }
         }
     }

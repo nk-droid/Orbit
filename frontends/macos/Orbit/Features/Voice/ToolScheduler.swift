@@ -110,17 +110,19 @@ enum EndPhrases {
 func normalizeEndPhrase(_ text: String) -> String {
     let quotes = CharacterSet(charactersIn: "\"'\u{201C}\u{201D}\u{2018}\u{2019}")
     let trailing = CharacterSet(charactersIn: ".!?")
-    var scalars = Array(text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").unicodeScalars)
-    func trim() { while let first = scalars.first, CharacterSet.whitespacesAndNewlines.contains(first) { scalars.removeFirst() }; while let last = scalars.last, CharacterSet.whitespacesAndNewlines.contains(last) { scalars.removeLast() } }
+    let scalars = Array(text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").unicodeScalars)
+    // Indices move instead of removing from the front of the array, so a long run of quotes stays linear.
+    var lo = 0, hi = scalars.count
+    func trim() { while lo < hi, CharacterSet.whitespacesAndNewlines.contains(scalars[lo]) { lo += 1 }; while lo < hi, CharacterSet.whitespacesAndNewlines.contains(scalars[hi - 1]) { hi -= 1 } }
     trim()
     var changed = true
     while changed {
         changed = false
-        if let first = scalars.first, quotes.contains(first) { scalars.removeFirst(); changed = true }
-        if let last = scalars.last, quotes.contains(last) || trailing.contains(last) { scalars.removeLast(); changed = true }
+        if lo < hi, quotes.contains(scalars[lo]) { lo += 1; changed = true }
+        if lo < hi, quotes.contains(scalars[hi - 1]) || trailing.contains(scalars[hi - 1]) { hi -= 1; changed = true }
         trim()
     }
-    var view = String.UnicodeScalarView(); view.append(contentsOf: scalars)
+    var view = String.UnicodeScalarView(); view.append(contentsOf: scalars[lo..<hi])
     return String(view).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
 }
 func isEndPhrase(_ text: String, phrases: [String] = EndPhrases.bundled) -> Bool {

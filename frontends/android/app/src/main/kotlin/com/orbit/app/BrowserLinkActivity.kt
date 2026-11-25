@@ -25,9 +25,9 @@ class BrowserLinkActivity : Activity() {
                     try {
                         check(FirebaseAuth.getInstance().currentUser?.isEmailVerified == true) { "Sign in to Orbit first." }
                         ChromeActions(this).openImmediately(args); finish()
-                    } catch (cause: Exception) { showError(cause.message ?: "Could not open Chrome.") }
+                    } catch (cause: Exception) { showError(Plain.of(cause, "Could not open Chrome.")) }
                 }.show()
-        } catch (cause: Exception) { showError(cause.message ?: "Invalid browser request.") }
+        } catch (cause: Exception) { showError(Plain.of(cause, "Invalid browser request.")) }
     }
     private fun showError(message: String) {
         AlertDialog.Builder(this).setTitle("Chrome request").setMessage(message).setOnCancelListener { finish() }

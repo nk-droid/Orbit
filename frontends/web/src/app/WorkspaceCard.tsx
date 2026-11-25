@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from 'react'
 import { googleServices, safeGoogleURL, parseFilePreview, safeViewURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
 import { FilePreview } from './FilePreview'
 import { useAutoRefresh } from './useAutoRefresh'
-import { ChatMessagesCard, ChatReviewCard, EmailReviewCard, MailListCard, MailThreadCard } from './GoogleCards'
+import { ChatMessagesCard, ChatReviewCard, EmailReviewCard, MailListCard, MailThreadCard, emptyText } from './GoogleCards'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
 export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore; stopVoice: () => void }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
@@ -95,6 +95,7 @@ function GoogleView({ view, store }: { view: any; store: WorkspaceStore }) {
       const text = <div className="google-row-text"><span className="google-row-title">{String(item.title ?? '')}</span>{item.detail && <span className="task-card-meta">{String(item.detail)}</span>}{item.meta && <span className="task-card-meta google-row-meta">{String(item.meta)}</span>}</div>
       return <li key={index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" aria-label={`Open ${String(item.title ?? '')}`}>{text}</a> : text}</li>
     })}</ul>
+    {!(Array.isArray(view.rows) && view.rows.length) && <p className="task-card-meta">{emptyText(view, 'Nothing to show.')}</p>}
     {view.truncated && <p className="task-card-meta">Showing the first 50.</p>}</div>
   if (view.kind === 'text') return <div className="google-view">
     <p className="google-view-text">{String(view.text ?? '')}</p>

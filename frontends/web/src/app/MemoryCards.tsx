@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { continuedLine, type MemoryItem, type MemoryStore } from '../lib/memory'
 import { SourceBadge, useContinueTitle } from './HybridActions'
+import { plainMessage } from '../lib/text'
 
 export interface MemoryActions { onContinue: (yes: boolean) => void; onReview: () => void }
 /** The body of a memory card: offer, continue, saved, suggestion, learned or forgotten. Buttons call the memory store; the model has no path to them. */
@@ -8,7 +9,7 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [undone, setUndone] = useState<string[]>([])
-  const act = (work: () => Promise<unknown>) => { setBusy(true); setError(''); void work().catch(failure => setError(failure instanceof Error ? failure.message : 'That didn’t work.')).finally(() => setBusy(false)) }
+  const act = (work: () => Promise<unknown>) => { setBusy(true); setError(''); void work().catch(failure => setError(plainMessage(failure, 'That didn’t work.'))).finally(() => setBusy(false)) }
   const key = String(data.key ?? '')
   const title = useContinueTitle(key === 'continue' ? data.conversation?.id : undefined, id => store.peek(id))
   if (data.resolved) return <p role="status">{data.resolved}</p>

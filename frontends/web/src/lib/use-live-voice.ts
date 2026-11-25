@@ -18,7 +18,7 @@ import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
 
 export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog, devices?: DeviceCommandStore, memory?: MemoryStore, notion?: NotionStore, github?: GitHubStore, group?: ApprovalGroup) {
-  const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
+  const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
   controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group)
   useEffect(() => {

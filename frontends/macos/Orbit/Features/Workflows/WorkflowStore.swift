@@ -116,7 +116,7 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
             guard let runId = step["runId"] as? String, let path = step["path"] as? String, let call = step["request"] as? [String: Any], call["tool"] as? String == "open_chrome",
                   devicePaths.insert("\(runId):\(path)").inserted else { continue }
             var status = "ok", detail = ""
-            do { try ChromeActions.shared.launch(ChromeRequest(call["args"] as? [String: Any] ?? [:])) } catch { status = "failed"; detail = error.localizedDescription }
+            do { try ChromeActions.shared.launch(ChromeRequest(call["args"] as? [String: Any] ?? [:])) } catch { status = "failed"; detail = error.orbitMessage }
             await keepRun(try await request("/runs/\(runId)/device-result", ["path": path, "status": status, "detail": String(detail.prefix(300))]))
         }
     }
@@ -157,7 +157,7 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
             if let code = failure.detail?["code"] { result["code"] = code }
             if let candidates = failure.detail?["candidates"] { result["candidates"] = candidates }
             return result
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
 
     // ----- card controls -----
@@ -165,7 +165,7 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
         guard !busy else { return }; busy = true; error = ""; let stamp = generation
         Task {
             defer { if stamp == generation { busy = false } }
-            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.localizedDescription } }
+            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.orbitMessage } }
         }
     }
     func show() {

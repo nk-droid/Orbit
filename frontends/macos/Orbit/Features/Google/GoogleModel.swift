@@ -46,8 +46,16 @@ struct GoogleModel {
     static func filePreview(_ value: Any?) -> FilePreview? {
         guard let p = value as? [String: Any], let id = p["previewId"] as? String, !id.isEmpty else { return nil }
         let kind = p["kind"] as? String ?? "other", source = p["source"] as? String ?? "drive"
-        return FilePreview(previewId: id, name: (p["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "File", mimeType: p["mimeType"] as? String ?? "",
-                           kind: previewKinds.contains(kind) ? kind : "other", size: (p["size"] as? NSNumber).map { $0.intValue }, source: source == "gmail" ? "gmail" : "drive", openUrl: viewLink(p["openUrl"]))
+        let name = (p["name"] as? String).map(OrbitText.removingHidden).flatMap { OrbitText.isBlank($0) ? nil : $0 } ?? "File"
+        return FilePreview(previewId: id, name: name, mimeType: p["mimeType"] as? String ?? "",
+                           kind: previewKinds.contains(kind) ? kind : "other", size: previewSize(p["size"]), source: source == "gmail" ? "gmail" : "drive", openUrl: viewLink(p["openUrl"]))
+    }
+    /// A finite, non-negative whole number of bytes up to 1e15; a Bool, string, fraction, NaN or anything larger is dropped.
+    static func previewSize(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let size = number.doubleValue
+        guard size.isFinite, size >= 0, size <= 1e15, size == size.rounded() else { return nil }
+        return Int(size)
     }
     static func fileSizeLabel(_ bytes: Int?) -> String? {
         guard let bytes, bytes >= 0 else { return nil }
@@ -89,7 +97,7 @@ struct GoogleModel {
     static func mailFiles(_ message: [String: Any]) -> [MailFile] {
         (message["files"] as? [[String: Any]] ?? []).compactMap { f in
             guard let m = f["messageId"] as? String, let a = f["attachmentId"] as? String, !m.isEmpty, !a.isEmpty else { return nil }
-            return MailFile(name: (f["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Attachment", mimeType: f["mimeType"] as? String ?? "", size: (f["size"] as? NSNumber).map { $0.intValue }, messageId: m, attachmentId: a)
+            return MailFile(name: (f["name"] as? String).map(OrbitText.removingHidden).flatMap { OrbitText.isBlank($0) ? nil : $0 } ?? "Attachment", mimeType: f["mimeType"] as? String ?? "", size: previewSize(f["size"]), messageId: m, attachmentId: a)
         }
     }
     /// Only https links on Google Maps hosts. Every link that opens Maps goes through this.
@@ -116,6 +124,11 @@ struct GoogleModel {
     }
     /// Links in a view open only on these Google hosts, over https, with no user info or custom port.
     static let viewHosts: Set<String> = ["calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com"]
+    /// The backend's empty-state text for a Google list (`empty`), else `fallback`.
+    static func emptyText(_ view: [String: Any], _ fallback: String) -> String {
+        guard let text = view["empty"] as? String, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.count <= 200 else { return fallback }
+        return text
+    }
     static func viewLink(_ value: Any?) -> URL? {
         guard let text = value as? String, let url = URL(string: text), url.scheme == "https", url.user == nil, url.password == nil,
               url.port == nil || url.port == 443, let host = url.host?.lowercased(), viewHosts.contains(host) else { return nil }

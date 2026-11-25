@@ -33,6 +33,8 @@ try {
   // ---- link safety ----
   for (const bad of ['javascript:alert(1)', 'data:text/html,x', 'file:///etc/passwd', '/relative', 'https://user:pw@x.example', 'https://x.example/a b', 'vbscript:x', 'https://x\u202e.example']) assert.equal(safeUrl(bad), null, bad)
   for (const good of ['https://example.com/a?b=1', 'http://example.com', 'mailto:ada@example.com']) assert.equal(safeUrl(good), good)
+  for (const good of ['HTTPS://example.com/a', 'https://my_host.example.com/x', 'https://example.com:8443/']) assert.equal(safeUrl(good), good)
+  for (const bad of ['https:evil.com', 'https:/evil.com', 'https://example.com:0', 'https://example.com:65536', 'https://exa\u200Bmple.com', 'https://example.com/\u2066x', 'https://example.com/' + 'a'.repeat(2048), 'https://', null, 5]) assert.equal(safeUrl(bad), null, String(bad).slice(0, 30))
   assert.equal(linkHost('https://xn--bcher-kva.example/x'), 'bücher.example')
   assert.deepEqual(withoutDocs({ a: 1, doc: { v: 1 }, card: { bodyDoc: {}, items: [{ doc: {}, t: 'x' }] } }), { a: 1, card: { items: [{ t: 'x' }] } }, 'the model never gets render trees')
   // ---- every backend tree renders safely ----
@@ -68,6 +70,26 @@ try {
   await render(createElement(LightText, { text: 'A **bold** note with `code`.' }))
   assert.ok(container.querySelector('strong') && container.querySelector('code'), 'model-written text renders lightly')
   assert.equal(loads, 0, 'nothing was fetched or loaded')
+  // ---- hostile input stays linear (ReDoS) ----
+  const slow = [['heading blanks', '#' + ' '.repeat(2000) + 'x' + ' '.repeat(2000) + '!'], ['heading closing marks', '# ' + 'a '.repeat(50000) + '#'.repeat(40) + 'x'], ['unclosed **', '**a'.repeat(33000)], ['unclosed _', '_a'.repeat(50000)], ['unclosed ~~', '~~a'.repeat(33000)], ['unclosed *', '*a'.repeat(50000)], ['unclosed ***', '***a'.repeat(25000)], ['mixed openers', '**a _b ~~c *d '.repeat(8000)], ['unclosed over lines', '**a\n'.repeat(30000)], ['bare links', 'http://'.repeat(14000)], ['link run', 'http://a' + '.'.repeat(100000)], ['brackets', '['.repeat(100000)], ['fence blanks', '``` ' + ' '.repeat(100000) + '!'], ['hashes', '#'.repeat(100000)]]
+  for (const [name, input] of slow) {
+    let took = Infinity // best of three, so a busy machine can't fail a linear parser
+    for (let run = 0; run < 3 && took >= 200; run++) { const started = performance.now(); parseLight(input); took = Math.min(took, performance.now() - started) }
+    assert.ok(took < 200, `${name}: ${input.length} characters parse in under 200 ms`)
+  }
+  assert.deepEqual(parseLight('# Title ##').blocks, [{ type: 'heading', level: 1, inlines: [{ type: 'text', t: 'Title' }] }], 'closing marks are dropped')
+  assert.deepEqual(parseLight('####### seven').blocks.map(block => block.type), ['paragraph'], 'seven hashes is not a heading')
+  assert.deepEqual(parseLight('**a ~~b~~').blocks[0].inlines.map(node => node.t + (node.marks ?? []).join()), ['**a ', 'bstrike'], 'an unclosed opener stays literal while a later pair still closes')
+  // ---- a heading level outside 1..3 cannot crash the renderer; a failing card shows a short message ----
+  for (const level of [99, 0, -1, 1.5, NaN, '2']) {
+    await render(createElement(RichText, { doc: { v: 1, blocks: [{ type: 'heading', level, inlines: [{ type: 'text', t: 'Odd heading' }] }] }, open: () => {} }))
+    assert.ok(/^H[345]$/.test(container.querySelector('.rt-h')?.tagName ?? ''), `heading level ${level} renders as h3-h5`)
+  }
+  const { CardBoundary } = await server.ssrLoadModule('/src/app/CardBoundary.tsx')
+  const Broken = () => { throw new Error('bad card') }
+  const quiet = console.error; console.error = () => {}
+  try { await render(createElement('div', null, createElement(CardBoundary, null, createElement(Broken)), createElement('p', { id: 'sibling' }, 'still here'))) } finally { console.error = quiet }
+  assert.ok(container.textContent.includes('This card couldn’t be shown.') && container.querySelector('#sibling'), 'one failing card is contained')
   // ---- static: card code never injects HTML ----
   for (const file of (await readdir('src/app')).filter(name => name.endsWith('.tsx'))) {
     const source = await readFile(`src/app/${file}`, 'utf8')

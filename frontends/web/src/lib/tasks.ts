@@ -6,6 +6,7 @@ import { DeviceIdentity, forgetDevice, type Fetcher } from './device'
 import { deviceTimezone, reminderSchedule } from './device-time'
 import type { TaskCardStore } from './task-cards'
 import type { ReminderStore } from './reminders'
+import { plainMessage } from './text'
 /** Cross-device tasks: checkpoint cache, durable command outbox and poller (spec: cross-device-task-continuation §7). */
 export interface DeviceRef { id: string; platform: 'web' | 'android' | 'macos' | 'ios'; displayName: string; online: boolean; current: boolean; removed: boolean }
 export interface TaskStep { id: string; position: number; kind: 'checklist' | 'reminder.create'; title: string; consequential: boolean; status: string
@@ -337,7 +338,7 @@ export class TaskStore {
       const step: Record<string, unknown> = { kind: item.kind, title: item.title, ...(typeof item.id === 'string' ? { id: item.id } : {}) }
       if (item.kind === 'reminder.create') {
         const schedule = reminderSchedule({ dueLocal: item.dueLocal, delayMinutes: item.delayMinutes, utcOffset: item.utcOffset })
-        if (!schedule.dueAt) throw new Error('A reminder step needs dueLocal or delayMinutes.')
+        if (!schedule.dueAt) throw new Error('A reminder step needs a date and time or a number of minutes.')
         Object.assign(step, schedule)
       } else if (item.dueLocal !== undefined || item.delayMinutes !== undefined) throw new Error('A checklist step has no due time.')
       return step
@@ -378,6 +379,6 @@ export class TaskStore {
       if (current) this.cards?.recordTask(current, true)
       return { status: left ? 'queued' : 'ok', untrustedData: true, task: current ? this.view(current) : undefined,
         ...(current?.status === 'awaiting_approval' ? { next: 'Tell the user to review the plan and approve it on the task card, on any of their devices. Nothing is created until they approve.' } : {}), ...(left ? { note: 'Saved on this device and will be sent when Orbit is online.' } : {}) }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'The task action failed.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'The task action failed.') } }
   }
 }

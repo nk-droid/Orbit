@@ -41,7 +41,7 @@ struct WorkflowModel {
         guard Set(args.keys).isSubset(of: modelFields) else { throw failure("Unsupported workflow field. Saving, approving and choosing happen only on Orbit’s cards.") }
         guard let operation = args["operation"] as? String, operations.contains(operation) else { throw failure("Unsupported workflow operation. Saving, approving and choosing happen only on Orbit’s cards.") }
         func need(_ key: String, _ limit: Int = 200) throws -> String {
-            guard let value = (args[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty, value.count <= limit else { throw failure("\(key) is required.") }
+            guard let value = (args[key] as? String).map(OrbitText.trimmed), !value.isEmpty, OrbitText.scalarCount(value) <= limit else { throw failure("\(key) is required.") }
             return value
         }
         func id(_ key: String) throws -> String {

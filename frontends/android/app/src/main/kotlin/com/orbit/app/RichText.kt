@@ -54,22 +54,13 @@ object RichText {
     private val UNSAFE_CHAR = Regex("[$JS_S\u0000-\u001f\u007f]")
 
     // ------------------------------------------------------------------ URLs
-    /** https, http or mailto with no credentials, controls or spaces; anything else is null and renders as text. */
+    /** http or https through [UrlRules.safe], or mailto with an address; anything else is null and renders as text. */
     fun safeUrl(raw: String?): String? {
         if (raw == null) return null
         val value = jsTrim(raw)
-        if (value.isEmpty() || value.length > 2000 || UNSAFE_CHAR.containsMatchIn(value) || HIDDEN.containsMatchIn(value)) return null
-        val colon = value.indexOf(':')
-        if (colon <= 0) return null
-        val scheme = value.substring(0, colon)
-        if (!Regex("[A-Za-z][A-Za-z0-9+.-]*").matches(scheme) || scheme.lowercase() !in schemes) return null
-        val rest = value.substring(colon + 1)
-        if (scheme.lowercase() == "mailto") return if (value.contains('@')) value else null
-        if (!rest.startsWith("//")) return null
-        val authority = rest.substring(2).takeWhile { it != '/' && it != '?' && it != '#' && it != '\\' }
-        if (authority.isEmpty() || authority.contains('@')) return null
-        val host = hostOf(authority) ?: return null
-        return if (host.isNotEmpty()) value else null
+        if (value.isEmpty() || value.length > UrlRules.MAX_LENGTH || UNSAFE_CHAR.containsMatchIn(value) || HIDDEN.containsMatchIn(value)) return null
+        if (value.length > 7 && value.substring(0, 7).equals("mailto:", ignoreCase = true)) return if (value.contains('@')) value else null
+        return UrlRules.safe(value)
     }
     /** The host part of an authority (port removed), or null when it is malformed. */
     private fun hostOf(authority: String): String? {
@@ -235,6 +226,20 @@ object RichText {
     fun parseInline(source: String, marks: List<String> = emptyList(), links: Boolean = true): List<RtInline> {
         val out = ArrayList<RtInline>()
         val buffer = StringBuilder(); var i = 0
+        // Whether a position can close a delimiter does not depend on the opener, so each list is built once (linear) and searched.
+        val closerCache = HashMap<String, IntArray>()
+        var nextNewline = -1
+        fun closersFor(delimiter: String): IntArray = closerCache.getOrPut(delimiter) {
+            val found = ArrayList<Int>()
+            for (k in 1..source.length - delimiter.length) {
+                if (!source.startsWith(delimiter, k) || isSpace(source.getOrNull(k - 1))) continue
+                if (delimiter == "*" && (source.getOrNull(k + 1) == '*' || source.getOrNull(k - 1) == '*')) continue
+                if (delimiter == "_" && (source.getOrNull(k + 1) == '_' || source.getOrNull(k - 1) == '_')) continue
+                if (delimiter[0] == '_' && isWord(source.getOrNull(k + delimiter.length))) continue
+                found.add(k)
+            }
+            found.toIntArray()
+        }
         fun flush() { if (buffer.isNotEmpty()) { pushInline(out, textNode(buffer.toString(), marks)); buffer.setLength(0) } }
         scan@ while (i < source.length) {
             val char = source[i]
@@ -267,15 +272,15 @@ object RichText {
                 if (!source.startsWith(delimiter, i)) continue
                 val underscore = delimiter[0] == '_'; val after = source.getOrNull(i + delimiter.length)
                 if (isSpace(after) || (underscore && isWord(source.getOrNull(i - 1)))) break
-                var close = -1
-                var k = i + delimiter.length + 1
-                while (k <= source.length - delimiter.length) {
-                    if (!source.startsWith(delimiter, k) || isSpace(source.getOrNull(k - 1))) { k++; continue }
-                    if (delimiter == "*" && (source.getOrNull(k + 1) == '*' || source.getOrNull(k - 1) == '*')) { k++; continue }
-                    if (delimiter == "_" && (source.getOrNull(k + 1) == '_' || source.getOrNull(k - 1) == '_')) { k++; continue }
-                    if (underscore && isWord(source.getOrNull(k + delimiter.length))) { k++; continue }
-                    if (source.substring(i + delimiter.length, k).contains('\n')) break
-                    close = k; break
+                // First valid closer at or after `from`; a newline between the opener and it means no closer.
+                val closers = closersFor(delimiter)
+                val from = i + delimiter.length + 1
+                var lo = 0; var hi = closers.size
+                while (lo < hi) { val mid = (lo + hi) ushr 1; if (closers[mid] < from) lo = mid + 1 else hi = mid }
+                var close = if (lo < closers.size) closers[lo] else -1
+                if (close >= 0) {
+                    if (nextNewline < i + delimiter.length) nextNewline = source.indexOf('\n', i + delimiter.length).let { if (it < 0) Int.MAX_VALUE else it }
+                    if (nextNewline < close) close = -1
                 }
                 if (close < 0) break
                 flush()
@@ -297,10 +302,43 @@ object RichText {
         (out.lastOrNull() as? RtText)?.let { out[out.size - 1] = RtText(it.t.trimEnd { c -> isJsSpace(c) }, it.marks) }
         return out
     }
-    private val FENCE_OPEN = Regex("^ {0,3}```[$JS_S]*([\\w+#.-]*)[$JS_S]*\\z")
     private val FENCE_CLOSE = Regex("^ {0,3}```[$JS_S]*\\z")
     private val FENCE_START = Regex("^ {0,3}```")
-    private val HEADING = Regex("^(#{1,6})[ \\t]+($DOT+?)[ \\t]*#*[ \\t]*\\z")
+    private fun isLineTerminator(c: Char) = c == '\n' || c == '\r' || c == '\u2028' || c == '\u2029'
+    /**
+     * Linear scan equal to the old regex `^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*\z`: 1 to 6 hashes, blanks, then the shortest content
+     * that leaves only `[ \t]*#*[ \t]*` after it. Returns (hash count, content) or null.
+     */
+    internal fun matchHeading(line: String): Pair<Int, String>? {
+        if (line.any { isLineTerminator(it) }) return null
+        var n = 0
+        while (n < line.length && line[n] == '#') n++
+        if (n < 1 || n > 6) return null
+        var s = n
+        while (s < line.length && (line[s] == ' ' || line[s] == '\t')) s++
+        if (s == n) return null
+        if (s == line.length) return if (s - n >= 2) Pair(n, line.substring(s - 1)) else null
+        var e = line.length
+        while (e > s && (line[e - 1] == ' ' || line[e - 1] == '\t')) e--
+        while (e > s && line[e - 1] == '#') e--
+        while (e > s && (line[e - 1] == ' ' || line[e - 1] == '\t')) e--
+        return Pair(n, line.substring(s, maxOf(e, s + 1)))
+    }
+    /** Language of an opening fence line (``` plus optional blanks, language, blanks), or null. Linear form of the old FENCE_OPEN regex. */
+    private fun matchFenceOpen(line: String): String? {
+        var i = 0
+        while (i < line.length && i < 3 && line[i] == ' ') i++
+        if (!line.startsWith("```", i)) return null
+        i += 3
+        while (i < line.length && isJsSpace(line[i])) i++
+        val start = i
+        while (i < line.length && (line[i] in 'a'..'z' || line[i] in 'A'..'Z' || line[i] in '0'..'9' || line[i] == '_' || line[i] in "+#.-")) i++
+        val language = line.substring(start, i)
+        while (i < line.length && isJsSpace(line[i])) i++
+        return if (i == line.length) language else null
+    }
+    /** LIST's tail was `.*\z`, so a line with a terminator never matches; checking first keeps the regex from backtracking over blanks. */
+    private fun listFind(line: String): MatchResult? = if (line.any { isLineTerminator(it) }) null else LIST.find(line)
     private val HEADING_START = Regex("^#{1,6}[ \\t]")
     private val RULE = Regex("^ {0,3}([-*_])( *\\1){2,} *\\z")
     private val QUOTE_START = Regex("^ {0,3}>")
@@ -313,7 +351,7 @@ object RichText {
         val blocks: MutableList<RtBlock> = if (inlines.isNotEmpty()) mutableListOf(RtParagraph(inlines)) else mutableListOf()
         return RtItem(if (task != null) task.groupValues[1] != " " else null, blocks)
     }
-    private fun plainList(line: String): MatchResult? = LIST.find(line)?.takeIf { it.groupValues[1].length < 2 }
+    private fun plainList(line: String): MatchResult? = listFind(line)?.takeIf { it.groupValues[1].length < 2 }
     /** The light subset (spec §5.3): paragraphs, breaks, emphasis, code, lists (one nesting level), quotes, fences, headings, links. */
     fun parseLight(source: String?, depth: Int = 0): RtDoc {
         val lines = (source ?: "").replace(Regex("\r\n?"), "\n").split('\n')
@@ -323,20 +361,20 @@ object RichText {
         while (i < lines.size) {
             val line = lines[i]
             if (jsTrim(line).isEmpty()) { i++; continue }
-            val fence = FENCE_OPEN.find(line)
+            val fence = matchFenceOpen(line)
             if (fence != null) {
                 val body = ArrayList<String>(); i++
                 while (i < lines.size && !FENCE_CLOSE.containsMatchIn(lines[i])) body.add(lines[i++])
                 i++
                 val text = body.joinToString("\n").trimEnd('\n')
-                val language = fence.groupValues[1]
+                val language = fence
                 if (jsTrim(text).isNotEmpty()) blocks.add(if (language.isNotEmpty()) RtCode(language.lowercase(), text) else RtCode(null, text))
                 continue
             }
-            val heading = HEADING.find(line)
+            val heading = matchHeading(line)
             if (heading != null) {
-                val inlines = trimInlines(parseInline(heading.groupValues[2]))
-                if (inlines.isNotEmpty()) blocks.add(RtHeading(minOf(heading.groupValues[1].length, 3), inlines))
+                val inlines = trimInlines(parseInline(heading.second))
+                if (inlines.isNotEmpty()) blocks.add(RtHeading(minOf(maxOf(heading.first, 1), 3), inlines))
                 i++; continue
             }
             if (RULE.containsMatchIn(line)) { if (blocks.isNotEmpty() && blocks.last() !== RtRule) blocks.add(RtRule); i++; continue }
@@ -352,14 +390,14 @@ object RichText {
                 val ordered = marker.groupValues[2].any { it in '0'..'9' }; val items = ArrayList<RtItem>()
                 val start = if (ordered) marker.groupValues[2].takeWhile { it in '0'..'9' }.toInt() else 1
                 while (i < lines.size) {
-                    val current = LIST.find(lines[i])
+                    val current = listFind(lines[i])
                     if (current == null || current.groupValues[1].length >= 2 || current.groupValues[2].any { it in '0'..'9' } != ordered) break
                     val item = itemOf(current.groupValues[3])
                     i++
                     val nested = ArrayList<RtItem>()
                     var nestedOrdered: Boolean? = null
                     while (i < lines.size) {
-                        val child = LIST.find(lines[i])
+                        val child = listFind(lines[i])
                         if (child == null || child.groupValues[1].length < 2) break
                         val childOrdered = child.groupValues[2].any { it in '0'..'9' }
                         if (nestedOrdered == null) nestedOrdered = childOrdered

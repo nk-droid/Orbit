@@ -6,6 +6,7 @@ import githubIntents from '../../../../shared/config/github-intents.json'
 import githubPolicy from '../../../../shared/config/github-tools.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { plainMessage } from './text'
 
 /** GitHub through Orbit's backend (spec: .kiro/specs/github-integration). The model can only prepare; approval is a card control. */
 export interface GitHubInstallation { account: string; type: string; repositorySelection: string }
@@ -119,7 +120,7 @@ export class GitHubStore {
       for (const id of this.watched) if (!rows.has(id)) { try { rows.set(id, (await this.request('/actions/' + id)).action) } catch { this.watched.delete(id) } }
       this.emit({ actions: [...rows.values()] })
       for (const row of rows.values()) this.receive({ action: row }, false)
-    } catch (error) { if (show && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load GitHub accounts.' }) }
+    } catch (error) { if (show && generation === this.generation) this.emit({ error: plainMessage(error, 'Could not load GitHub accounts.') }) }
     finally { this.refreshing = false }
   }
   private receive(result: any, explicit = true) {
@@ -143,12 +144,12 @@ export class GitHubStore {
       if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(githubMember(action)) }
       if (action && !action.readOnly) return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary, message: action.status === 'pending' ? 'A review card is on screen. Nothing changes in GitHub until the user approves it there.' : undefined }
       return value
-    } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: error instanceof Error ? error.message : 'GitHub task failed. Check its status before retrying.' } }
+    } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: plainMessage(error, 'GitHub task failed. Check its status before retrying.') } }
   }
   async perform(task: () => Promise<any>) {
     if (this.state.busy) return
     const generation = this.generation; this.emit({ busy: true, error: '' })
-    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'GitHub task failed. Refresh status before retrying.' }) }
+    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'GitHub task failed. Refresh status before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   acceptDisclosure() { return this.perform(async () => { this.emit({ status: await this.request('/disclosure', { version: this.state.status?.disclosure?.version }) }) }) }

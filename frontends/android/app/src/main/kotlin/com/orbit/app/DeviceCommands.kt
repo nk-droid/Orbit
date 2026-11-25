@@ -43,6 +43,8 @@ object DeviceCommandModel {
     fun checkArgs(keys: Set<String>, operation: String?) {
         require(keys.all { it in argFields } && operation in operations) { "Unsupported device operation or field." }
     }
+    /** The web address for an open_url command, checked by the shared URL rule; throws a plain message when it can't be opened. */
+    fun checkedUrl(raw: String?): String = requireNotNull(UrlRules.safe(raw)) { "Use a full web address starting with http:// or https://." }
     /** The card fields a remote show_card command may carry; the local present() validates them fully. */
     fun cardArgs(args: JsonObject): JsonObject = JsonObject(args.filterKeys { it in cardFields })
 }
@@ -81,7 +83,7 @@ class DeviceCommandStore(private val tasks: TaskStore, private val cards: TaskCa
         return if (shown.optString("status") == "displayed") "done" to "Shown from $sender" else "failed" to shown.optString("error", "The card could not be shown.")
     }
     private suspend fun report(id: String, status: String, message: String) {
-        runCatching { tasks.request("POST", "/device-commands/${URLEncoder.encode(id, "UTF-8")}/result", buildJsonObject { put("status", status); put("message", message.take(DeviceCommandModel.messageLimit)) }) }
+        runCatching { tasks.request("POST", "/device-commands/${URLEncoder.encode(id, "UTF-8")}/result", buildJsonObject { put("status", status); put("message", TextRules.take(message, DeviceCommandModel.messageLimit)) }) }
     }
     private suspend fun get(id: String): JsonObject? {
         val reply = tasks.request("GET", "/device-commands/${URLEncoder.encode(id, "UTF-8")}")
@@ -104,13 +106,13 @@ class DeviceCommandStore(private val tasks: TaskStore, private val cards: TaskCa
             }
             else -> send(args)
         }
-    } catch (failure: CancellationException) { throw failure } catch (failure: Exception) { error(failure.message ?: "The device action failed.") }
+    } catch (failure: CancellationException) { throw failure } catch (failure: Exception) { error(Plain.of(failure, "The device action failed.")) }
     private suspend fun send(args: JSONObject): JSONObject {
         val action = args.optString("action")
         require(action in DeviceCommandModel.actions) { "Choose show_card or open_url." }
-        val device = args.optString("device").trim()
+        val device = TextRules.trim(args.optString("device"))
         require(device.isNotEmpty()) { "Say which device, for example mac or phone." }
-        val payload = if (action == "open_url") buildJsonObject { put("url", args.optString("url")) }
+        val payload = if (action == "open_url") buildJsonObject { put("url", DeviceCommandModel.checkedUrl(args.optString("url"))) }
             else Json.parseToJsonElement(JSONObject().also { out -> DeviceCommandModel.cardFields.filter(args::has).forEach { out.put(it, args.get(it)) } }.toString()).jsonObject
         val reply = tasks.request("POST", "/device-commands", buildJsonObject { put("operationId", UUID.randomUUID().toString()); put("device", device); put("action", action); put("args", payload) })
         if (reply.status != 200) {
@@ -126,7 +128,7 @@ class DeviceCommandStore(private val tasks: TaskStore, private val cards: TaskCa
             delay(1000); command = get((command["id"] as JsonPrimitive).content) ?: command
         }
         val where = ((command["target"] as? JsonObject)?.get("displayName") as? JsonPrimitive)?.content ?: "device"
-        cards.present(JSONObject().put("kind", "note").put("title", ((if (action == "open_url") "Open on " else "Sent to ") + where).take(120)).put("body", ("${(command["label"] as? JsonPrimitive)?.content.orEmpty()}\n${DeviceCommandModel.outcome(command)}").take(1200)))
+        cards.present(JSONObject().put("kind", "note").put("title", TextRules.take((if (action == "open_url") "Open on " else "Sent to ") + where, 120)).put("body", TextRules.take("${(command["label"] as? JsonPrimitive)?.content.orEmpty()}\n${DeviceCommandModel.outcome(command)}", 1200)))
         return JSONObject().put("status", status()).put("commandId", (command["id"] as JsonPrimitive).content).put("device", where).put("outcome", DeviceCommandModel.outcome(command))
     }
 }

@@ -70,7 +70,7 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
             val value = request("/sessions/current"); current(stamp); state = value; error = ""
             cards.recordBrowserSession(session?.let { BrowserSessionModel.text(it, "title") } ?: "", if (BrowserSessionModel.pending(value).isNotEmpty()) "pending" else session?.let { BrowserSessionModel.text(it, "status") } ?: "closed", show)
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { if (show && stamp == generation) error = cause.message ?: "Could not load the Orbit browser." }
+        catch (cause: Exception) { if (show && stamp == generation) error = Plain.of(cause, "Could not load the Orbit browser.") }
         finally { refreshing = false }
     }
     fun show() { scope.launch { refresh(true) } }
@@ -81,7 +81,7 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
         refresh(true)
         JSONObject(value.toString())
     } catch (cancelled: CancellationException) { throw cancelled }
-    catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "The browser request failed.") }
+    catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "The browser request failed.")) }
 
     private fun perform(operation: suspend () -> Unit) {
         if (busy) return
@@ -89,7 +89,7 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
         scope.launch {
             try { current(stamp); operation(); refresh(true) }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "The browser request failed. Check the card before retrying." }
+            catch (cause: Exception) { if (stamp == generation) error = Plain.of(cause, "The browser request failed. Check the card before retrying.") }
             finally { if (stamp == generation) busy = false }
         }
     }

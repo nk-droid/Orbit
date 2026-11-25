@@ -4,6 +4,7 @@ import service from '../../../../shared/config/service.json'
 import settings from '../../../../shared/config/workflows.json'
 import type { TaskCardStore } from './task-cards'
 import type { BrowserAction } from './browser-session'
+import { codePointLength, isBlank, plainMessage, truncate } from './text'
 
 export interface WorkflowParameter { name: string; label: string; type: string; kind: 'public' | 'private'; default?: string; required?: boolean }
 export interface WorkflowStep { id: string; kind: string; capability?: string; op?: string; args?: Record<string, unknown>; consequential?: boolean; steps?: WorkflowStep[]; [key: string]: unknown }
@@ -153,7 +154,7 @@ export class WorkflowStore {
       this.devicePaths.add(key)
       const result = this.device(step.request.args) as { status?: string; error?: string }
       const status = ['requires_tap', 'opening', 'ok'].includes(String(result.status)) ? String(result.status) : 'failed'
-      await this.keepRun(await this.request(`/runs/${step.runId}/device-result`, { path: step.path, status, detail: String(result.error || '').slice(0, 300) }))
+      await this.keepRun(await this.request(`/runs/${step.runId}/device-result`, { path: step.path, status, detail: truncate(String(result.error || ''), 300) }))
     }
   }
 
@@ -172,7 +173,7 @@ export class WorkflowStore {
       if (Object.keys(args).some(key => !(MODEL_FIELDS as readonly string[]).includes(key))) throw Error('Unsupported workflow field. Saving, approving and choosing happen only on Orbit’s cards.')
       const operation = String(args.operation)
       if (!(workflowOperations as readonly string[]).includes(operation)) throw Error('Unsupported workflow operation. Saving, approving and choosing happen only on Orbit’s cards.')
-      const text = (key: string, max = 200) => { const value = args[key]; if (typeof value !== 'string' || !value.trim() || value.length > max) throw Error(`${key} is required.`); return value.trim() }
+      const text = (key: string, max = 200) => { const value = args[key]; if (typeof value !== 'string' || isBlank(value) || codePointLength(value.trim()) > max) throw Error(`Give ${({ name: 'a name', param: 'the value to fill in', path: 'the step', ref: 'the reference', workflow: 'the workflow' } as Record<string, string>)[key] ?? 'a value'} (up to ${max} characters).`); return value.trim() }
       const id = (key: string) => { const value = text(key, 64); if (!/^[0-9a-f-]{36}$/i.test(value)) throw Error(`${key} must be an Orbit ID.`); return value }
       if (operation === 'list') {
         const value = await this.request(''); this.emit({ workflows: value.workflows })
@@ -198,7 +199,7 @@ export class WorkflowStore {
       }
       if (operation === 'run') {
         const params = json(args.paramsJson, {})
-        if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('paramsJson must be a JSON object of public values.')
+        if (!params || typeof params !== 'object' || Array.isArray(params)) throw Error('The workflow values must be a JSON object of public values.')
         const value = await this.request('/runs/start', { workflow: text('workflow', 120), params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)])), timezone: timezone(), operationId: crypto.randomUUID() })
         await this.keepRun(value.run); this.start()
         return { status: value.status, run: value.run }
@@ -207,14 +208,14 @@ export class WorkflowStore {
       let run: WorkflowRun
       if (operation === 'status') run = await this.request(`/runs/${runId}`)
       else if (operation === 'step_done') run = await this.request(`/runs/${runId}/step-done`, { path: text('path'), output: json(args.outputJson, null), operationId: crypto.randomUUID() })
-      else if (operation === 'answer') run = await this.request(`/runs/${runId}/answer`, { param: text('param', 32), value: typeof args.value === 'string' ? args.value.slice(0, 2000) : '' })
+      else if (operation === 'answer') run = await this.request(`/runs/${runId}/answer`, { param: text('param', 32), value: typeof args.value === 'string' ? truncate(args.value, 2000) : '' })
       else if (operation === 'guide') run = await this.request(`/runs/${runId}/guide`, { path: text('path'), ref: text('ref', 16) })
       else run = await this.request(`/runs/${runId}/cancel`, {})
       await this.keepRun(run)
       return { status: 'ok', run }
     } catch (error) {
       const detail = (error as { detail?: { code?: string; candidates?: unknown } }).detail
-      return { status: 'error', error: error instanceof Error ? error.message : 'The workflow request failed.', ...(detail?.code ? { code: detail.code } : {}), ...(detail?.candidates ? { candidates: detail.candidates } : {}) }
+      return { status: 'error', error: plainMessage(error, 'The workflow request failed.'), ...(detail?.code ? { code: detail.code } : {}), ...(detail?.candidates ? { candidates: detail.candidates } : {}) }
     }
   }
 
@@ -223,7 +224,7 @@ export class WorkflowStore {
     if (this.state.busy) return
     const generation = this.generation; this.emit({ busy: true, error: '' })
     try { await task() }
-    catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'The workflow request failed. Check the card before retrying.' }) }
+    catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'The workflow request failed. Check the card before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   async refresh() {
@@ -286,7 +287,7 @@ export class WorkflowStore {
   /** Stores a file for attach steps. Files stay on the Orbit server for this account. */
   addDocument(file: { name: string; type: string; size: number; arrayBuffer(): Promise<ArrayBuffer> }) {
     return this.perform(async () => {
-      if (!(file.type in settings.documentTypes)) throw Error('Store a PDF, DOCX, PNG or JPEG file.')
+      if (!Object.hasOwn(settings.documentTypes, file.type)) throw Error('Store a PDF, DOCX, PNG or JPEG file.')
       if (file.size > settings.limits.documentBytes) throw Error('Files can be at most 5 MB.')
       const bytes = new Uint8Array(await file.arrayBuffer()); let binary = ''
       for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))

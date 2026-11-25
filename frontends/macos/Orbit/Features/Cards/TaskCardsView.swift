@@ -56,7 +56,7 @@ struct TaskCardsView: View {
                 if let rect = place.rect, let card = store.cards.first(where: { $0.id == place.id }) {
                     let dx = Double(orb.x) - Double(rect.x + rect.w / 2), dy = Double(orb.y) - Double(rect.y + rect.h / 2)
                     let offset = state.drag?.id == place.id ? state.drag!.offset : .zero
-                    cardView(card, box: rect)
+                    cardView(card, box: rect, overlaps: place.level > 0 || place.moved)
                     .frame(width: CGFloat(rect.w), height: CGFloat(rect.h))
                     .position(x: CGFloat(rect.x) + CGFloat(rect.w) / 2, y: CGFloat(rect.y) + CGFloat(rect.h) / 2)
                     .offset(offset)
@@ -86,7 +86,7 @@ struct TaskCardsView: View {
                 }
             }
     }
-    @ViewBuilder private func cardView(_ card: OrbitTaskCard, box: StageBox?) -> some View {
+    @ViewBuilder private func cardView(_ card: OrbitTaskCard, box: StageBox?, overlaps: Bool = false) -> some View {
         let tone = cardTone(card)
         let big = card.id == store.maximizedId, fixed = box != nil
         let attention = store.needsAttention(card)
@@ -148,7 +148,8 @@ struct TaskCardsView: View {
                 }
             }
             if card.kind == "reminder" || card.kind == "reminder_list" {
-                let rows = card.reminderIds.compactMap { id in reminders.items.first { $0.id == id } }
+                // "Upcoming reminders" lists only reminders that are still pending; a cancelled or completed one drops out as soon as it changes.
+                let rows = card.reminderIds.compactMap { id in reminders.items.first { $0.id == id } }.filter { card.kind != "reminder_list" || card.includeHistory || $0.status == "pending" }
                 if rows.isEmpty && card.kind == "reminder" { Text("This reminder is no longer in this device’s current view.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 14) { ForEach(rows) { item in reminderRow(item, compact: card.kind == "reminder_list") } }
@@ -163,7 +164,7 @@ struct TaskCardsView: View {
                     .padding(.horizontal, 18).padding(.top, 10).padding(.bottom, 12)
                     .overlay(alignment: .top) { LinearGradient(colors: [.white.opacity(0.02), .white.opacity(0.1), .white.opacity(0.02)], startPoint: .leading, endPoint: .trailing).frame(height: 1) }
             }
-        }.frame(maxWidth: .infinity, minHeight: big && !fixed ? 420 : nil, alignment: .topLeading).modifier(OrbitCardShell(tone: tone, lifted: state.drag?.id == card.id || big))
+        }.frame(maxWidth: .infinity, minHeight: big && !fixed ? 420 : nil, alignment: .topLeading).modifier(OrbitCardShell(tone: tone, lifted: state.drag?.id == card.id || big, opaque: overlaps || big))
         .accessibilityElement(children: .contain).accessibilityLabel(big ? "\(card.title), maximized" : card.title)
         .accessibilityAction(named: big ? "Restore \(card.title) to normal size" : "Maximize \(card.title)") { big ? store.unmaximize() : store.maximize(card.id) }
         .accessibilityAction(named: "Minimize \(card.title)") { store.minimize(card.id) }
@@ -224,7 +225,7 @@ struct TaskCardsView: View {
             }.controlSize(.small)
         }
     }
-    private func attempt(_ action: () throws -> Void) { do { try action(); state.error = nil } catch { state.error = error.localizedDescription } }
+    private func attempt(_ action: () throws -> Void) { do { try action(); state.error = nil } catch { state.error = error.orbitMessage } }
     private func change(_ action: String, _ item: OrbitReminder) { attempt {
         try reminders.enqueue(action, id: item.id, revision: item.revision, due: action == "snooze" ? Date().addingTimeInterval(600) : nil, timezone: action == "snooze" ? reminders.deviceTimezone : nil)
     } }

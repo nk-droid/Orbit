@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
 import { deviceLabel, indicators, statusLabel, stepTime, type Task, type TaskStep, type TaskStore } from '../lib/tasks'
+import { plainMessage } from '../lib/text'
 const stepWords: Record<string, string> = { planned: 'Planned', awaiting_approval: 'Waiting for approval', applying: 'Creating…', succeeded: 'Reminder created', failed: 'Not created', cancelled: 'Cancelled', done: 'Done', skipped: 'Skipped' }
 function when(value: string | null) { return value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '' }
 /** One task on every device: status, where it started, where it continues, who approved, and each step's real result. */
@@ -11,7 +12,7 @@ export default function TaskPlanCard({ store, taskId, onShowReminder }: { store:
   const queued = state.outbox.filter(command => command.taskId === taskId)
   const failed = queued.find(command => command.error)
   const lines = indicators(task)
-  const act = (run: () => unknown) => { try { run(); setError('') } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not do that.') } }
+  const act = (run: () => unknown) => { try { run(); setError('') } catch (cause) { setError(plainMessage(cause, 'Could not do that.')) } }
   const waiting = task.status === 'awaiting_approval' && task.approval?.decision === 'pending'
   const open = !['completed', 'cancelled', 'expired', 'executing'].includes(task.status)
   const reminders = task.steps.filter(step => step.kind === 'reminder.create' && step.status !== 'succeeded')

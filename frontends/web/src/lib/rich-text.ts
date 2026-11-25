@@ -1,4 +1,5 @@
 import config from '../../../../shared/config/rich-text.json'
+import { webUrl } from './url'
 
 /**
  * Rich text in cards (spec: .kiro/specs/rich-text). Remote content arrives as a finished tree (`doc`) from the backend;
@@ -23,13 +24,10 @@ export function safeUrl(raw: unknown): string | null {
   if (typeof raw !== 'string') return null
   const value = raw.trim()
   if (!value || value.length > 2000 || /[\s\u0000-\u001f\u007f]/.test(value) || new RegExp(HIDDEN.source).test(value)) return null
-  try {
-    const url = new URL(value)
-    const scheme = url.protocol.slice(0, -1).toLowerCase()
-    if (!SCHEMES.has(scheme)) return null
-    if (scheme === 'mailto') return value.includes('@') ? value : null
-    return url.hostname && !url.username && !url.password ? value : null
-  } catch { return null }
+  if (/^mailto:/i.test(value)) {
+    try { return SCHEMES.has('mailto') && new URL(value).protocol === 'mailto:' && value.includes('@') ? value : null } catch { return null }
+  }
+  return webUrl(value) ? value : null
 }
 /** The host a link really opens, decoded from punycode for display. */
 export function linkHost(url: string): string {
@@ -83,6 +81,7 @@ const isSpace = (char: string | undefined) => char === undefined || /\s/.test(ch
 const isWord = (char: string | undefined) => char !== undefined && /[\p{L}\p{N}]/u.test(char)
 const DELIMITERS: [string, Mark[]][] = [['***', ['bold', 'italic']], ['**', ['bold']], ['__', ['bold']], ['~~', ['strike']], ['*', ['italic']], ['_', ['italic']]]
 const TRAILING = '.,;:!?\'")]}'
+const URL_STOP = /[\s<>()[\]]/
 function push(out: Inline[], node: Inline) {
   const last = out[out.length - 1]
   if (node.type === 'text') {
@@ -96,6 +95,28 @@ function text(t: string, marks: Mark[]): Inline { const sorted = sortMarks(marks
 export function parseInline(source: string, marks: Mark[] = [], links = true): Inline[] {
   const out: Inline[] = []
   let buffer = '', i = 0
+  // Closer candidates per delimiter are computed once per call (lazily), so an opener that never closes costs a lookup, not a rescan.
+  const closers = new Map<string, number[]>()
+  const candidates = (delimiter: string) => {
+    let list = closers.get(delimiter)
+    if (list) return list
+    list = []
+    const mark = delimiter[0]
+    for (let k = 1; k <= source.length - delimiter.length; k++) {
+      if (!source.startsWith(delimiter, k) || isSpace(source[k - 1])) continue
+      if (delimiter.length === 1 && mark !== '~' && (source[k + 1] === mark || source[k - 1] === mark)) continue
+      if (mark === '_' && isWord(source[k + delimiter.length])) continue
+      list.push(k)
+    }
+    closers.set(delimiter, list)
+    return list
+  }
+  let newline = -2, newlineFrom = 0 // first '\n' at or after newlineFrom (Infinity when none), so it is searched for once per stretch
+  const newlineAfter = (from: number) => {
+    if (newline === -2 || from < newlineFrom || newline < from) { const found = source.indexOf('\n', from); newline = found < 0 ? Infinity : found; newlineFrom = from }
+    return newline
+  }
+  let urlFrom = 0, urlEnd = -1, urlTrimmed = 0 // the run of URL characters around the last scanned start, and its end after trailing punctuation
   const flush = () => { if (buffer) { push(out, text(buffer, marks)); buffer = '' } }
   scan: while (i < source.length) {
     const char = source[i]
@@ -116,27 +137,33 @@ export function parseInline(source: string, marks: Mark[] = [], links = true): I
       }
     }
     if (links && (source.startsWith('https://', i) || source.startsWith('http://', i)) && !isWord(source[i - 1])) {
-      const match = /^https?:\/\/[^\s<>()[\]]+/.exec(source.slice(i))
-      if (match) {
-        let url = match[0]
-        while (url.length && TRAILING.includes(url[url.length - 1])) url = url.slice(0, -1)
-        const safe = safeUrl(url)
-        if (safe) { flush(); out.push({ type: 'link', url: safe, inlines: [text(url, marks)] }); i += url.length; continue }
+      const start = i + (source.startsWith('https://', i) ? 8 : 7)
+      if (start < source.length) {
+        if (!(start >= urlFrom && start < urlEnd)) {
+          let end = start
+          while (end < source.length && !URL_STOP.test(source[end])) end++
+          urlFrom = start; urlEnd = end; urlTrimmed = end
+          while (urlTrimmed > start && TRAILING.includes(source[urlTrimmed - 1])) urlTrimmed--
+        }
+        if (urlEnd > start) {
+          const stop = Math.max(urlTrimmed, start)
+          // safeUrl refuses anything over 2000 characters, so longer candidates are skipped without copying them.
+          const url = stop - i <= 2000 ? source.slice(i, stop) : ''
+          const safe = url ? safeUrl(url) : null
+          if (safe) { flush(); out.push({ type: 'link', url: safe, inlines: [text(url, marks)] }); i += url.length; continue }
+        }
       }
     }
     for (const [delimiter, added] of DELIMITERS) {
       if (!source.startsWith(delimiter, i)) continue
       const underscore = delimiter[0] === '_', after = source[i + delimiter.length]
       if (isSpace(after) || (underscore && isWord(source[i - 1]))) break
-      let close = -1
-      for (let k = i + delimiter.length + 1; k <= source.length - delimiter.length; k++) {
-        if (!source.startsWith(delimiter, k) || isSpace(source[k - 1])) continue
-        if (delimiter === '*' && (source[k + 1] === '*' || source[k - 1] === '*')) continue
-        if (delimiter === '_' && (source[k + 1] === '_' || source[k - 1] === '_')) continue
-        if (underscore && isWord(source[k + delimiter.length])) continue
-        if (source.slice(i + delimiter.length, k).includes('\n')) break
-        close = k; break
-      }
+      const list = candidates(delimiter), from = i + delimiter.length + 1
+      let low = 0, high = list.length
+      while (low < high) { const mid = (low + high) >> 1; if (list[mid] < from) low = mid + 1; else high = mid }
+      // The first valid closer wins; a line break before it means no emphasis.
+      let close = low < list.length ? list[low] : -1
+      if (close >= 0 && newlineAfter(i + delimiter.length) < close) close = -1
       if (close < 0) break
       flush()
       parseInline(source.slice(i + delimiter.length, close), [...marks, ...added], links).forEach(node => push(out, node))
@@ -152,13 +179,44 @@ function trimInlines(items: Inline[]): Inline[] {
   const out = [...items]
   while (out.length && (out[out.length - 1].type === 'break' || (out[out.length - 1].type === 'text' && !(out[out.length - 1] as { t: string }).t.trim()))) out.pop()
   while (out.length && (out[0].type === 'break' || (out[0].type === 'text' && !(out[0] as { t: string }).t.trim()))) out.shift()
-  if (out[0]?.type === 'text') out[0] = { ...out[0], t: out[0].t.replace(/^\s+/, '') }
+  if (out[0]?.type === 'text') out[0] = { ...out[0], t: out[0].t.trimStart() }
   const last = out.length - 1
-  if (out[last]?.type === 'text') out[last] = { ...(out[last] as { type: 'text'; t: string; marks?: Mark[] }), t: (out[last] as { t: string }).t.replace(/\s+$/, '') }
+  if (out[last]?.type === 'text') out[last] = { ...(out[last] as { type: 'text'; t: string; marks?: Mark[] }), t: (out[last] as { t: string }).t.trimEnd() }
   return out
 }
 const LIST = /^( *)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/
 const TASK = /^\[([ xX])\][ \t]+(.*)$/
+/** One to six `#`, a space or tab, the content, then optional closing `#`s. A single left-to-right scan; the regex it replaces backtracked quadratically. */
+function atxHeading(line: string): { level: number; content: string } | null {
+  let level = 0
+  while (level < 7 && line[level] === '#') level++
+  if (level === 0 || level > 6) return null
+  let start = level
+  while (line[start] === ' ' || line[start] === '\t') start++
+  if (start === level) return null
+  for (let k = start; k < line.length; k++) if (line[k] === '\u2028' || line[k] === '\u2029') return null // `.` never matched these
+  let end = line.length
+  while (end > start && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--
+  while (end > start && line[end - 1] === '#') end--
+  while (end > start && (line[end - 1] === ' ' || line[end - 1] === '\t')) end--
+  if (end > start) return { level, content: line.slice(start, end) }
+  // Only closing marks follow: the content is the first remaining character, or one blank when two or more follow the #s.
+  if (start < line.length) return { level, content: line[start] }
+  return start - level >= 2 ? { level, content: ' ' } : null
+}
+/** A line of ``` (up to three spaces of indent) with an optional language word and nothing else. Same groups the regex returned. */
+function openingFence(line: string): [string, string] | null {
+  let k = 0
+  while (k < 3 && line[k] === ' ') k++
+  if (!line.startsWith('```', k)) return null
+  k += 3
+  while (k < line.length && /\s/.test(line[k])) k++
+  const from = k
+  while (k < line.length && /[\w+#.-]/.test(line[k])) k++
+  const language = line.slice(from, k)
+  while (k < line.length && /\s/.test(line[k])) k++
+  return k === line.length ? [line, language] : null
+}
 /** The light subset (spec §5.3): paragraphs, breaks, emphasis, code, lists (one nesting level), quotes, fences, headings, links. */
 export function parseLight(source: string, depth = 0): Doc {
   const lines = (source ?? '').replace(/\r\n?/g, '\n').split('\n')
@@ -168,7 +226,7 @@ export function parseLight(source: string, depth = 0): Doc {
   while (i < lines.length) {
     const line = lines[i]
     if (!line.trim()) { i++; continue }
-    const fence = /^ {0,3}```\s*([\w+#.-]*)\s*$/.exec(line)
+    const fence = openingFence(line)
     if (fence) {
       const body: string[] = []; i++
       while (i < lines.length && !/^ {0,3}```\s*$/.test(lines[i])) body.push(lines[i++])
@@ -177,8 +235,8 @@ export function parseLight(source: string, depth = 0): Doc {
       if (text.trim()) blocks.push(fence[1] ? { type: 'code', language: fence[1].toLowerCase(), text } : { type: 'code', text })
       continue
     }
-    const heading = /^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$/.exec(line)
-    if (heading) { const inlines = trimInlines(parseInline(heading[2])); if (inlines.length) blocks.push({ type: 'heading', level: Math.min(heading[1].length, 3) as 1 | 2 | 3, inlines }); i++; continue }
+    const heading = atxHeading(line)
+    if (heading) { const inlines = trimInlines(parseInline(heading.content)); if (inlines.length) blocks.push({ type: 'heading', level: Math.min(heading.level, 3) as 1 | 2 | 3, inlines }); i++; continue }
     if (/^ {0,3}([-*_])( *\1){2,} *$/.test(line)) { if (blocks.length && blocks[blocks.length - 1].type !== 'rule') blocks.push({ type: 'rule' }); i++; continue }
     if (/^ {0,3}>/.test(line)) {
       const body: string[] = []

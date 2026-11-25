@@ -155,6 +155,32 @@ try {
  assert.equal(sessions.at(-1).sent.length,0,'Stop during connect prevents the queued message from being sent')
  assert.equal(sessions.at(-1).isClosed,true)
  deferConnect=undefined
+ // R8: composer limit, counter and restore rules (App.tsx uses exactly these helpers).
+ {
+  const { checkMessage, composerCounter, restoreComposer, MESSAGE_LIMIT, MESSAGE_TOO_LONG } = await server.ssrLoadModule('/src/lib/composer.ts')
+  assert.equal(MESSAGE_LIMIT,2000); assert.equal(MESSAGE_TOO_LONG,'That message is too long. Shorten it to 2000 characters or fewer.')
+  assert.deepEqual(checkMessage('x'.repeat(2000)),{ok:true}); assert.deepEqual(checkMessage('\ud83d\ude00'.repeat(2000)),{ok:true},'2000 emoji are 2000 characters')
+  assert.deepEqual(checkMessage('x'.repeat(2001)),{ok:false,reason:'too_long',message:MESSAGE_TOO_LONG}); assert.equal(checkMessage('\ud83d\ude00'.repeat(2001)).reason,'too_long')
+  assert.deepEqual(checkMessage(' \u200b\u3164 '),{ok:false,reason:'blank',message:null})
+  assert.equal(composerCounter('x'.repeat(1799)),null); assert.equal(composerCounter('x'.repeat(1800)),'1800/2000'); assert.equal(composerCounter('x'.repeat(1950)),'1950/2000'); assert.equal(composerCounter(''),null)
+  assert.equal(restoreComposer('','failed text'),'failed text'); assert.equal(restoreComposer('new text','failed text'),'new text','never merged with newer text'); assert.equal(restoreComposer(' ','failed text'),' ')
+  const source=await readFile('src/app/App.tsx','utf8')
+  assert.ok(source.includes('maxLength={MESSAGE_LIMIT}') && source.includes('checkMessage(value)') && source.includes('restoreComposer(current, value)') && source.includes("setInput('')"),'App wires the composer rules')
+  assert.ok(source.indexOf("setInput('')")<source.indexOf('await voice.sendText(value)'),'the composer clears before the send is awaited')
+ }
+ // R9: an end phrase (with trailing punctuation) ends the session, clears the stale reply and says so.
+ for (const phrase of ['Goodbye!','bye,','goodbye.','Goodbye!”','bye’','bye"',"bye'",'Bye orbit!!']) {
+  await controller.stop()
+  controller=new LiveVoice(value=>{state=value},{tool:async()=>({status:'error'})},cards,workspace)
+  assert.equal(await controller.sendText('Hi'),true)
+  sessions.at(-1).push({type:'serverContent',outputTranscription:{text:'Stale answer'},turnComplete:true}); await wait()
+  outputs.at(-1).playing=false; await wait()
+  assert.equal(state.reply,'Stale answer'); assert.equal(state.status,'')
+  assert.equal(await controller.sendText(phrase),true,phrase)
+  assert.equal(state.status,'Conversation ended. Type or tap the mic to start again.',phrase); assert.equal(state.reply,'',phrase+': stale reply cleared'); assert.equal(state.phase,'idle'); assert.equal(sessions.at(-1).isClosed,true)
+  assert.equal(await controller.sendText('Hello again'),true); assert.equal(state.status,'','a new message clears the ended status')
+ }
+ await controller.stop()
  // A screen tool can request approval, but the local panel never feeds its
  // question/answer into the real cloud controller or reopens its microphone.
  const { ScreenAwareness } = await server.ssrLoadModule('/src/lib/screen-awareness.ts')

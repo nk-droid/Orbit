@@ -163,8 +163,12 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     fun send() {
         val value = input
-        if (screen.privateMode || value.isBlank() || voice.busy) return
-        runtime.sendText(value) { if (input == value) input = "" }; notice = ""
+        if (screen.privateMode || voice.busy) return
+        val problem = Composer.problem(value)
+        if (problem != null) { if (problem.isNotEmpty()) { notice = problem; voice.refuse(problem) }; return } // too long: refused and said so, the text stays
+        // Clear at once. If the send fails, the text comes back only when the box is still empty, so a new message is never merged with it.
+        input = ""; notice = ""
+        runtime.sendText(value, failed = { message -> input = Composer.restore(input, value); if (message.isNotEmpty()) notice = message })
     }
     LaunchedEffect(openReminders, notificationId, reminders.items, reminders.online) {
         if (openReminders) {
@@ -273,7 +277,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
                 else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, runtime.notion, runtime.github, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
-                    notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f), group = runtime.group)
+                    notice.ifBlank { reminders.message }, running, ::toggleVoice, Modifier.weight(1f), group = runtime.group, ended = voice.endedMessage)
                 CardUndo(cards)
                 TaskCardShelf(cards)
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
@@ -284,14 +288,15 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             Column(Modifier.width(144.dp)) { Text(stateLabel.uppercase(), fontFamily = orbitDisplay, fontSize = 11.sp, color = if (phase == "approval") glass.warm else glass.accent); Text(runtime.microphoneLabel, fontSize = 11.sp, color = glass.muted) }
                         }
                         Row(Modifier.weight(1f).heightIn(min = 54.dp).background(glass.canvas.copy(alpha = 0.7f), RoundedCornerShape(6.dp)).border(1.dp, glass.accent.copy(alpha = 0.28f), RoundedCornerShape(6.dp)).padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            BasicTextField(input, { if (it.length <= 2000) input = it }, modifier = Modifier.weight(1f).semantics { contentDescription = "Message Orbit" }, singleLine = true, enabled = !screen.privateMode,
+                            BasicTextField(input, { input = it }, modifier = Modifier.weight(1f).semantics { contentDescription = "Message Orbit" }, singleLine = true, enabled = !screen.privateMode,
                                 textStyle = TextStyle(fontFamily = orbitBody, fontSize = 14.sp, color = glass.ink), cursorBrush = SolidColor(glass.accent),
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
                                 decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(vertical = 14.dp)) { if (input.isEmpty()) Text("Type to Orbit…", fontFamily = orbitBody, fontSize = 14.sp, color = glass.muted); inner() } })
                             OrbitIconButton(onClick = { toggleVoice() }, description = if (running) "End conversation" else "Use microphone", size = 44.dp, modifier = Modifier.semantics { contentDescription = if (running) "End conversation" else "Use microphone" }) { MicGlyph(voice.micOn || runtime.wakeState == "armed", if (voice.micOn || runtime.wakeState == "armed") glass.warm else glass.accent) }
-                            OrbitIconButton(onClick = { send() }, description = "Send message", kind = OrbitButtonKind.Primary, enabled = !screen.privateMode && input.isNotBlank() && !voice.busy, size = 40.dp, modifier = Modifier.semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
+                            OrbitIconButton(onClick = { send() }, description = "Send message", kind = OrbitButtonKind.Primary, enabled = !screen.privateMode && !TextRules.isBlank(input) && !Composer.overLimit(input) && !voice.busy, size = 40.dp, modifier = Modifier.semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
                         }
                     }
+                    Composer.counter(input)?.let { count -> Text(count, Modifier.padding(top = 6.dp).semantics { contentDescription = "Message length $count" }, fontFamily = orbitMono, fontSize = 11.sp, color = if (Composer.overLimit(input)) glass.alert else glass.muted) }
                     if (!wide) Text(runtime.microphoneLabel, Modifier.padding(top = 8.dp), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                 }
             }

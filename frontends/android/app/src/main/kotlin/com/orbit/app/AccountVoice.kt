@@ -17,7 +17,7 @@ enum class AccountVoiceField { Name, Email }
 fun accountDictation(value: String, email: Boolean): String {
     val prefix = if (email) "^(?:my email(?: address)? is|my address is|it is|it's)\\s+" else "^(?:my name is|call me|i am|i'm)\\s+"
     val text = value.trim().replace(Regex(prefix, RegexOption.IGNORE_CASE), "")
-    return if (email) text.lowercase(Locale.ROOT).replace(Regex("\\s+at\\s+"), "@").replace(Regex("\\s+dot\\s+"), ".").replace(Regex("\\s+underscore\\s+"), "_").replace(Regex("\\s+(?:dash|hyphen)\\s+"), "-").replace(Regex("\\s+plus\\s+"), "+").replace(Regex("\\s+"), "").replace(Regex("[.,!?]+$"), "").take(254) else text.take(80)
+    return if (email) text.lowercase(Locale.ROOT).replace(Regex("\\s+at\\s+"), "@").replace(Regex("\\s+dot\\s+"), ".").replace(Regex("\\s+underscore\\s+"), "_").replace(Regex("\\s+(?:dash|hyphen)\\s+"), "-").replace(Regex("\\s+plus\\s+"), "+").replace(Regex("\\s+"), "").replace(Regex("[.,!?]+$"), "").let { TextRules.take(it, 254) } else TextRules.take(text, 80)
 }
 
 /**

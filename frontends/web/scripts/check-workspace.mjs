@@ -30,7 +30,16 @@ try {
  assert.equal((await store.tool({operation:'approve',actionId:'task-1'})).status,'error')
  assert.equal(requests.length,before,'A model tool cannot reach the approval endpoint')
  assert.equal((await store.tool({operation:'call',argumentsJson:'[]'})).status,'error')
+ { // R4: no field names or parser text reach the model
+  const before=requests.length, seen=[]
+  for (const bad of [{operation:'call',argumentsJson:'{not json'},{operation:'call',paramsJson:'{not json'},{operation:'intent',intent:'x',paramsJson:'[1]'},{operation:'call',argumentsJson:5},{operation:'call',connectionId:'x'.repeat(200)},{operation:'call',toolName:5}]) seen.push((await store.tool(bad)).error)
+  for (const message of seen) assert.ok(message && !/argumentsJson|paramsJson|connectionId|toolName|JSON\.parse|Unexpected token|SyntaxError|position \d/.test(message),String(message))
+  assert.equal(requests.length,before,'refused before any network call')
+ }
  assert.equal(requests.length,before)
+ for (const bad of [{operation:['status']},{operation:{}},{operation:'status',connectionId:['google-1']},{operation:'status',connectionId:'x'.repeat(129)},{operation:'call',service:'sheets',toolName:{a:1}},{operation:'call',service:'sheets',toolName:'t'.repeat(201)},{operation:'status',taskId:['x']}]) {
+  assert.equal((await store.tool(bad)).status,'error',JSON.stringify(bad).slice(0,60)); assert.equal(requests.length,before,'refused before any network call')
+ }
  respond = () => ({code:200,body:{status:'task',action:row}})
  const result=await store.tool({operation:'call',service:'sheets',connectionId:'google-1',toolName:'update_values',argumentsJson:'{"range":"A1","values":[["Hello"]]}'})
  assert.equal(result.action.status,'pending'); assert.equal(cards.snapshot().at(-1).workspace.account,'work@example.invalid')

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import java.util.UUID
 import org.json.JSONObject
 import kotlinx.serialization.json.*
+import kotlin.coroutines.cancellation.CancellationException
 
 data class OrbitTaskCard(
     val id: String, val kind: String, val title: String, val body: String = "",
@@ -34,12 +35,51 @@ object CardTool {
     val attentionRules: Map<String, Any> = manage.getValue("attention").jsonObject.mapValues { (_, rule) -> if (rule is JsonArray) rule.map { it.jsonPrimitive.content } else rule.jsonPrimitive.content }
 }
 
-/** Zero-based index for a 1-based `item` argument of manage_cards check/uncheck, or null when it is missing, not a whole number, or outside 1..min(count, maxItem). */
+/** Zero-based index for a 1-based `item` argument of manage_cards check/uncheck, or null when it is missing, not a whole number (2 and 2.0 pass; 2.5, NaN, negatives and strings don't), or outside 1..min(count, maxItem). */
 fun checklistIndex(item: Any?, count: Int, max: Int = CardTool.maxItem): Int? {
-    val number = (item as? Int) ?: (item as? Long)?.takeIf { it in 1..max.toLong() }?.toInt() ?: return null
-    return if (number in 1..minOf(count, max)) number - 1 else null
+    val number: Long = when (item) {
+        is Int -> item.toLong()
+        is Long -> item
+        is Short -> item.toLong()
+        is Double -> if (item.isFinite() && item == Math.floor(item) && Math.abs(item) < 1e9) item.toLong() else return null
+        is Float -> if (item.isFinite() && item.toDouble() == Math.floor(item.toDouble()) && Math.abs(item.toDouble()) < 1e9) item.toLong() else return null
+        is java.math.BigDecimal -> item.takeIf { it.stripTrailingZeros().scale() <= 0 && it.abs() < java.math.BigDecimal(1_000_000_000) }?.toLong() ?: return null
+        else -> return null
+    }
+    return if (number in 1..minOf(count, max).toLong()) (number - 1).toInt() else null
 }
-
+/** What a show_task_card call asks for, checked with plain messages (rules R4 and R5). */
+class CardRequest(val kind: String, val title: String, val body: String, val items: List<String>, val chart: OrbitChart?) {
+    companion object {
+        const val KIND_MESSAGE = "Choose a note, checklist, or chart card."
+        /** Throws [IllegalArgumentException] with a message safe to show the user and the model. */
+        fun parse(args: JsonObject): CardRequest {
+            require(args.keys.all { it in listOf("kind", "title", "body", "items", "chart") }) { "That card has a field Orbit doesn't support." }
+            val kind = (args["kind"] as? JsonPrimitive)?.takeIf { it.isString }?.content
+            require(kind in listOf("note", "checklist", "chart")) { KIND_MESSAGE }
+            fun text(raw: JsonElement?, max: Int, what: String): String {
+                val value = (raw as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { TextRules.trim(it) }
+                require(value != null && value.isNotEmpty() && TextRules.length(value) <= max) { "$what must be text of 1 to $max characters." }
+                return value
+            }
+            val title = text(args["title"], 120, "The card title"); val body = text(args["body"], 1200, "The card body")
+            val raw = args["items"]
+            require(raw == null || raw is JsonArray) { "Checklist items must be a list of text." }
+            val items = (raw as? JsonArray)?.map { text(it, 200, "Each checklist item") } ?: emptyList()
+            require(items.size <= 12 && if (kind == "checklist") items.isNotEmpty() else items.isEmpty()) { "A checklist needs 1 to 12 items; a note or chart has none." }
+            require(kind == "chart" || !args.containsKey("chart")) { "Only a chart card can include chart data." }
+            val chart = if (kind == "chart") {
+                val data = args["chart"] as? JsonObject
+                require(data != null) { "A chart card needs chart data." }
+                try { OrbitChart.parse(data) } catch (cause: IllegalArgumentException) { throw IllegalArgumentException(Plain.of(cause, "The chart data isn't valid. Check the categories, series and values.")) }
+                catch (cause: IllegalStateException) { throw IllegalArgumentException(Plain.of(cause, "The chart data isn't valid. Check the categories, series and values.")) }
+            } else null
+            return CardRequest(kind!!, title, body, items, chart)
+        }
+    }
+}
+/** The reminders an "Upcoming reminders" list may show: only pending ones that this device holds. With history, every held reminder. */
+fun listedReminderIds(ids: List<String>, statusById: Map<String, String>, history: Boolean): List<String> = ids.filter { id -> id in statusById && (history || statusById[id] == "pending") }
 /** What the deck UI needs besides the cards: the maximized card, the pending undo and the last notice. */
 data class DeckNotice(val undoTitle: String? = null, val undoCount: Int = 0, val text: String = "")
 
@@ -123,26 +163,29 @@ class TaskCardStore : NotionCards, GitHubCards {
         val card = cards.find { it.id == id }?.takeIf { it.kind == "checklist" && index in it.items.indices } ?: return
         upsert(card.copy(checked = if (index in card.checked) card.checked - index else card.checked + index))
     }
+    /** True when the card is in the deck, not minimized, and has a drawn place on the stage (not hidden behind a maximized card). */
+    fun isShown(id: String): Boolean {
+        val card = cards.firstOrNull { it.id == id } ?: return false
+        val place = layoutState.placements.firstOrNull { it.id == id }
+        return !card.minimized && place != null && !place.hidden && place.rect.let { it != null && it.w > 0 && it.h > 0 }
+    }
+    /**
+     * The show_task_card tool. "displayed" is returned only after the card is in the deck and has a visible place on the stage; a
+     * card that was rejected, over the cap or hidden is reported as an error, never as success (the assistant must not tell the user it shows).
+     */
     fun present(args: JSONObject): JSONObject = try {
-        check(args.keys().asSequence().all { it in listOf("kind", "title", "body", "items", "chart") }) { "Unsupported card field." }
-        val kind = args.opt("kind") as? String
-        check(kind in listOf("note", "checklist", "chart")) { "Choose a note, checklist, or chart card." }
-        fun text(raw: Any?, max: Int): String {
-            val value = (raw as? String)?.trim()
-            check(value != null && value.isNotEmpty() && value.codePointCount(0, value.length) <= max) { "Card text is missing or too long." }
-            return value
-        }
-        val title = text(args.opt("title"), 120); val body = text(args.opt("body"), 1200)
-        check(!args.has("items") || args.optJSONArray("items") != null) { "Card items must be a text list." }
-        val list = args.optJSONArray("items")
-        val items = if (list == null) emptyList() else (0 until list.length()).map { text(list.get(it), 200) }
-        check(items.size <= 12 && if (kind == "checklist") items.isNotEmpty() else items.isEmpty()) { "A checklist needs 1-12 items; a note has no checklist items." }
-        check(kind == "chart" || !args.has("chart")) { "Only chart cards can include chart data." }
-        val chart = if (kind == "chart") OrbitChart.parse(Json.parseToJsonElement(args.getJSONObject("chart").toString())) else null
+        val request = CardRequest.parse(Json.parseToJsonElement(args.toString()).jsonObject)
         val id = UUID.randomUUID().toString()
-        check(upsert(OrbitTaskCard(id, kind!!, title, body, items, chart = chart)).result != "full") { "The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks." }
-        JSONObject().put("status", "displayed").put("cardId", id).put("localOnly", true).put("externalActionExecuted", false)
-    } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Invalid card.") }
+        // A maximized card would hide the new one, so the new card takes the stage.
+        if (deck.maximized != null) { deck.unmaximize(); publish() }
+        val added = upsert(OrbitTaskCard(id, request.kind, request.title, request.body, request.items, chart = request.chart))
+        if (added.result == "full") throw IllegalStateException("The screen has ${CardRules.HARD_MAX} cards, the most it can show. No card was added. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks.")
+        if (!isShown(id)) {
+            deck.close(id, CloseBy.User); deck.expireUndo(); payloads.remove(id); publish("")
+            throw IllegalStateException("The card could not be shown on the screen. No card was added.")
+        }
+        JSONObject().put("status", "displayed").put("cardId", id).put("shown", true).put("openCards", cards.size).put("localOnly", true).put("externalActionExecuted", false)
+    } catch (cause: CancellationException) { throw cause } catch (cause: Exception) { JSONObject().put("status", "error").put("shown", false).put("error", Plain.of(cause, "That card couldn't be made. Check its title, text and items.")) }
     fun recordWorkspace(result: JSONObject, explicit: Boolean = true) {
         if (result.has("connections")) {
             val id = "google-accounts"
@@ -191,27 +234,27 @@ class TaskCardStore : NotionCards, GitHubCards {
         val id = if (type == "list") "workflows" else "workflow-$type:$ref"
         if (guard(id, explicit)) return
         val kind = when (type) { "list" -> "workflows"; "draft" -> "workflow_draft"; else -> "workflow_run" }
-        upsert(OrbitTaskCard(id, kind, title.take(120), status = status, workflowRef = ref), explicit)
+        upsert(OrbitTaskCard(id, kind, TextRules.take(title, 120), status = status, workflowRef = ref), explicit)
     }
     /** Projected only from authenticated /api/tasks checkpoints; the assistant can't create this kind. */
     fun recordTask(task: JsonObject, explicit: Boolean = false) {
         val ref = TaskModel.text(task, "id") ?: return
         val id = "task:$ref"
         if (guard(id, explicit)) return
-        upsert(OrbitTaskCard(id, "task", (TaskModel.text(task, "title") ?: "Task").take(120), status = TaskModel.text(task, "status"), taskRef = ref), explicit)
+        upsert(OrbitTaskCard(id, "task", TextRules.take(TaskModel.text(task, "title")?.takeUnless { TextRules.isBlank(it) } ?: "Task", 120), status = TaskModel.text(task, "status"), taskRef = ref), explicit)
     }
     private var googleCards = 0
     /** Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the assistant can't create these kinds. */
     /** Memory cards (offer, continue, saved, suggestion, learned, forgotten). Projected only from authenticated memory responses. */
     fun recordMemory(key: String, title: String, data: JsonObject = JsonObject(emptyMap())) {
-        upsert(OrbitTaskCard("memory:$key", "memory", title.take(120), data = JsonObject(data + ("key" to JsonPrimitive(key)))), true)
+        upsert(OrbitTaskCard("memory:$key", "memory", TextRules.take(title, 120), data = JsonObject(data + ("key" to JsonPrimitive(key)))), true)
     }
     /** A memory card's buttons were used: show the outcome on the card instead of closing it. */
     fun resolveMemory(key: String, outcome: String) {
         val card = cards.firstOrNull { it.id == "memory:$key" } ?: return
         upsert(card.copy(data = JsonObject((card.data ?: JsonObject(emptyMap())) + ("resolved" to JsonPrimitive(outcome)))))
     }
-    fun recordGoogle(kind: String, title: String, data: JsonObject) { upsert(OrbitTaskCard("google:$kind:${++googleCards}", kind, title.take(120), data = data), true) }
+    fun recordGoogle(kind: String, title: String, data: JsonObject) { upsert(OrbitTaskCard("google:$kind:${++googleCards}", kind, TextRules.take(title.takeUnless { TextRules.isBlank(it) } ?: if (kind == "route") "Route" else "Result", 120), data = data), true) }
     fun recordReminder(args: JSONObject, result: JSONObject, reminders: RemindersViewModel, explicit: Boolean = true) {
         if (args.optString("action") == "clock") return
         val status = result.optString("status")
@@ -221,9 +264,10 @@ class TaskCardStore : NotionCards, GitHubCards {
         val owned = reminders.items.map { it.id }.toSet()
         val values = result.optJSONArray("items")
         if (args.optString("action") == "list" && values != null) {
-            val ids = values.objects().map { it.optString("id") }.filter { it in owned }
-            val complete = result.optBoolean("complete")
             val history = args.optBoolean("includeHistory")
+            // "Upcoming reminders" lists only pending ones, whatever the result held.
+            val ids = listedReminderIds(values.objects().map { it.optString("id") }, reminders.items.associate { it.id to it.status }, history)
+            val complete = result.optBoolean("complete")
             val offset = result.opt("nextOffset") as? Int
             upsert(OrbitTaskCard("reminder-list", "reminder_list", if (history) "Your reminders" else "Upcoming reminders",
                 if (ids.isNotEmpty()) "${ids.size} reminder(s) on this page" else if (complete) "No reminders on this page." else "No reminders in this cached page.",

@@ -12,10 +12,16 @@ enum ScreenPolicy {
         guard !question.isEmpty, question.count <= 1000, !["status", "stop"].contains(action) || args["question"] == nil else { throw failure("Use a local screen question of 1–1000 characters, or omit it.") }
         return (action, question)
     }
+    /// shared/fixtures/screen-consent.json "intentRule": the first sentence that names the screen and asks for it, unless negated, decides.
     static func intent(_ text: String) -> String? {
-        guard text.range(of: #"\b(screen|screenshot|screen shot)\b"#, options: [.regularExpression, .caseInsensitive]) != nil,
-              text.range(of: #"\b(see|look|read|describe|analy[sz]e|watch|share|capture|screenshot|screen shot|what(?:'s| is)|help)\b"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
-        return text.range(of: #"\b(stream|watch|continuously|live|sharing)\b"#, options: [.regularExpression, .caseInsensitive]) != nil ? "stream" : "snapshot"
+        func has(_ pattern: String, _ sentence: String) -> Bool { sentence.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
+        for sentence in text.split(whereSeparator: { ".!?;\n\r".contains($0) }).map(String.init) {
+            guard has(#"\b(screen|screenshot|screen shot)\b"#, sentence),
+                  has(#"\b(see|look|read|describe|analy[sz]e|watch|share|capture|screenshot|screen shot|what['’]s|what is|help)\b"#, sentence),
+                  !has(#"\b(don['’]?t|do not|never|not|no need|stop|can['’]t|cannot|without)\b"#, sentence) else { continue }
+            return has(#"\b(stream|watch|continuously|live|sharing)\b"#, sentence) ? "stream" : "snapshot"
+        }
+        return nil
     }
     static func failure(_ message: String) -> NSError { NSError(domain: "OrbitLocalScreen", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 }

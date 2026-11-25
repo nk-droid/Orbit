@@ -3,6 +3,7 @@ import type { MemoryItem, MemoryStore } from '../lib/memory'
 import { hybridSettings } from '../lib/hybrid-task'
 import { PanelSwitch } from './OrbitPanel'
 import { CardMenu } from './CardMenu'
+import { plainMessage } from '../lib/text'
 
 /** Settings → Memory: the two switches, everything remembered, and deletion (requirements 1, 7 and 9.10). */
 export function MemorySettings({ store, initialFilter = '' }: { store: MemoryStore; initialFilter?: '' | 'learned' | 'suggested' }) {
@@ -13,7 +14,7 @@ export function MemorySettings({ store, initialFilter = '' }: { store: MemorySto
   const [adding, setAdding] = useState('')
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState<'' | 'memories' | 'conversations'>('')
-  const run = (work: () => Promise<unknown>) => { setError(''); void work().catch(failure => setError(failure instanceof Error ? failure.message : 'That didn’t work.')) }
+  const run = (work: () => Promise<unknown>) => { setError(''); void work().catch(failure => setError(plainMessage(failure, 'That didn’t work.'))) }
   useEffect(() => { if (state.enabled) run(() => store.refresh(query, filter)) }, [state.enabled, filter])
   if (!state.loaded) return <p>Loading memory settings…</p>
   if (!state.available) return <p className="task-card-meta">Memory isn’t set up on this Orbit server yet. It needs an encryption key (<code>ORBIT_DATA_KEY</code>).</p>

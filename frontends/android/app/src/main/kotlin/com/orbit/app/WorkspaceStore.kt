@@ -124,7 +124,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
             }
             current(stamp); rows.values.forEach { receive(JSONObject().put("action", it), show) }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { if (reportErrors && stamp == generation) error = cause.message ?: "Could not load Google accounts." }
+        catch (cause: Exception) { if (reportErrors && stamp == generation) error = Plain.of(cause, "Could not load Google accounts.") }
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
@@ -146,7 +146,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     }
     suspend fun tool(args: JSONObject): JSONObject = try {
         GoogleModel.checkWorkspaceArgs(kotlinx.serialization.json.Json.parseToJsonElement(args.toString()) as kotlinx.serialization.json.JsonObject)
-        val arguments = if (args.has("argumentsJson")) { val raw = args.get("argumentsJson"); check(raw is String && raw.toByteArray().size <= 64000) { "Use a JSON object matching the discovered Google tool schema." }; JSONObject(raw) } else JSONObject()
+        val arguments = if (args.has("argumentsJson")) { val raw = args.get("argumentsJson"); check(raw is String && raw.toByteArray().size <= 64000) { "The tool arguments must be a valid JSON object written as text, up to 64,000 bytes." }; JSONObject(raw) } else JSONObject()
         val body = JSONObject().put("operation", args.getString("operation")).put("arguments", arguments).put("operationId", UUID.randomUUID().toString())
         listOf("service", "connectionId", "toolName", "taskId").forEach { key -> if (args.has(key)) body.put(key, args.get(key)) }
         if (!body.has("connectionId") && selected.isNotEmpty()) body.put("connectionId", selected)
@@ -162,11 +162,11 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         val shown = receive(value)
         if (shown.optJSONObject("action")?.optJSONObject("result")?.has("view") == true) JSONObject(GoogleModel.withoutView(kotlinx.serialization.json.Json.parseToJsonElement(shown.toString()) as kotlinx.serialization.json.JsonObject).toString()) else shown
     } catch (cancelled: CancellationException) { throw cancelled }
-    catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Google task failed. Check its status before retrying.") }
+    catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "Google task failed. Check its status before retrying.")) }
     private fun perform(operation: suspend () -> Unit) {
         if (busy) return
         busy = true; error = ""; val stamp = generation
-        scope.launch { try { current(stamp); operation() } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "Google task failed. Refresh status before retrying." } finally { if (stamp == generation) busy = false } }
+        scope.launch { try { current(stamp); operation() } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { if (stamp == generation) error = Plain.of(cause, "Google task failed. Refresh status before retrying.") } finally { if (stamp == generation) busy = false } }
     }
     fun connect(services: List<String>, id: String? = null) = perform { prepareConnection(services, id) }
     private suspend fun prepareConnection(services: List<String>, id: String?) {
@@ -183,7 +183,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
             JSONObject().put("status", "awaiting_google_consent").put("consentGranted", false).put("message", "The Google connection is ready. Use Continue with Google, choose your account, grant access, then return here. Orbit checks the actual connection status.")
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (cause: Exception) {
-            val message = cause.message ?: "Google did not return an authorization link."
+            val message = Plain.of(cause, "Google did not return an authorization link.")
             if (stamp == generation) error = message
             JSONObject().put("status", "error").put("error", message)
         } finally { if (stamp == generation) busy = false }

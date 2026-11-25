@@ -239,4 +239,4 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
     return androidx.compose.material3.RadioButtonDefaults.colors(selectedColor = glass.accent, unselectedColor = glass.muted, disabledSelectedColor = glass.accent.copy(alpha = 0.4f), disabledUnselectedColor = glass.muted.copy(alpha = 0.4f))
 }
 /** Card opacity on Android (no backdrop blur): high enough that overlapping cards never show each other's text. */
-const val CARD_GLASS_ALPHA = 0.95f
+const val CARD_GLASS_ALPHA = 1f

@@ -53,7 +53,7 @@ object HybridTask {
                 onDeviceConfig = OnDeviceConfig(mode = inference, maxOutputTokens = tokens))
             val reply = try { model.generateContent(if (local) "$system\n\n$prompt" else prompt) }
                 catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
-                catch (failure: Exception) { throw Failure("failed", failure.message ?: "The model couldn’t finish this. Try again.") }
+                catch (failure: Exception) { throw Failure("failed", Plain.of(failure, "The model couldn’t finish this. Try again.")) }
             val source = when (reply.inferenceSource) { InferenceSource.ON_DEVICE -> "on_device"; InferenceSource.IN_CLOUD -> "in_cloud"; else -> if (inference == InferenceMode.ONLY_ON_DEVICE) "on_device" else "in_cloud" }
             return reply.text.orEmpty() to source
         }

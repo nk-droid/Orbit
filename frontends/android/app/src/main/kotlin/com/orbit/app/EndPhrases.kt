@@ -8,16 +8,11 @@ import kotlinx.serialization.json.jsonPrimitive
 object EndPhrases {
     val phrases: List<String> by lazy { Json.parseToJsonElement(BuildConfig.VOICE_END_PHRASES).jsonArray.map { normalize(it.jsonPrimitive.content) } }
 
-    /** Lowercase, trim, drop surrounding quotes and trailing . ! ?, collapse spaces. */
+    private const val EDGE = ".!?,;:…\"'“”‘’«»„‟`"
+    /** Lowercase, straight quotes, then trailing and leading punctuation and quotes (. ! ? , ; : … and quotes of any style) and spaces dropped, inner spaces collapsed. */
     fun normalize(text: String): String {
-        var value = text.lowercase().replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"').trim()
-        while (true) {
-            val next = value.trim().trimEnd('.', '!', '?').trim().removeSurrounding("\"").removeSurrounding("'").trim()
-            if (next == value) break
-            value = next
-        }
-        return value.replace(Regex("\\s+"), " ")
+        val value = text.lowercase().replace('’', '\'').replace('‘', '\'').replace('“', '"').replace('”', '"')
+        return TextRules.trim(value).trim { it in EDGE || TextRules.isInvisible(it.code) }.replace(Regex("\\s+"), " ")
     }
 }
-
 fun isEndPhrase(text: String, phrases: List<String> = EndPhrases.phrases): Boolean = EndPhrases.normalize(text).let { it.isNotEmpty() && it in phrases }

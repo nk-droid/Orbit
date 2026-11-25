@@ -45,7 +45,7 @@ private fun fileIcon(kind: String) = when (kind) { "image" -> "🖼"; "pdf" -> "
         if (file.kind == "other") { state = FileState.Done(null); return@LaunchedEffect }
         if (store == null) { state = FileState.Failed("Sign in to preview this file."); return@LaunchedEffect }
         state = try { FileState.Done(store.previewContent(file.previewId)) } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { FileState.Failed(cause.message ?: "This file can't be previewed. Open it in Google instead.") }
+        catch (cause: Exception) { FileState.Failed(Plain.of(cause, "This file can't be previewed. Open it in Google instead.")) }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -159,7 +159,7 @@ private class PdfHolder(private val file: File) {
                     error = ""; open.value = "loading:$key" to null
                     scope.launch {
                         try { open.value = key to store!!.previewFile(body!!) } catch (cancelled: CancellationException) { throw cancelled }
-                        catch (cause: Exception) { open.value = null; error = cause.message ?: "This file can't be previewed." }
+                        catch (cause: Exception) { open.value = null; error = Plain.of(cause, "This file can't be previewed.") }
                     }
                 }) { Text(if (open.value?.first == key) "Hide" else "Preview") }
             }

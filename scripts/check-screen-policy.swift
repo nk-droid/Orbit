@@ -7,6 +7,11 @@ import Foundation
             do { _ = try ScreenPolicy.request(args) } catch { continue }
             throw ScreenPolicy.failure("A model-controlled capture approval was accepted.")
         }
+        // R1: replay the shared intent vectors.
+        for row in fixtures["intents"] as! [[String: Any]] {
+            let text = row["text"] as! String, expected = row["intent"] as? String
+            guard ScreenPolicy.intent(text) == expected else { throw ScreenPolicy.failure("Screen intent for “\(text)”: got \(ScreenPolicy.intent(text) ?? "none"), expected \(expected ?? "none")") }
+        }
         let consent = ScreenConsent(id: "current", owner: "user-a", mode: "snapshot", question: "Read.", expiresAt: Date(timeIntervalSince1970: 60))
         for row in fixtures["consents"] as! [[String: Any]] {
             let result = consent.valid(id: row["id"] as! String, owner: row["owner"] as? String, now: Date(timeIntervalSince1970: (row["now"] as! Double) / 1000))

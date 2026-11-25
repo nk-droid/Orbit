@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { fileDetail, safeViewURL, type FileContent, type FilePreview as Preview, type WorkspaceStore } from '../lib/workspace'
 import { DocOr } from './RichText'
+import { plainMessage } from '../lib/text'
 const typeIcon = (preview: Pick<Preview, 'kind'>) => preview.kind === 'image' ? '🖼' : preview.kind === 'pdf' ? '📄' : preview.kind === 'doc' ? '📝' : '📎'
 /** File chip header: icon, name (two lines at most) and a muted type and size. */
 export function FileHeader({ preview }: { preview: Preview }) {
@@ -22,7 +23,7 @@ export function FilePreview({ preview, store, onClose }: { preview: Preview; sto
       if (!live) return
       if (value.kind !== 'doc') { made = URL.createObjectURL(value.blob); setUrl(made) }
       setContent(value)
-    }, err => { if (live) setError(err instanceof Error ? err.message : 'Orbit could not show this preview.') })
+    }, err => { if (live) setError(plainMessage(err, 'Orbit could not show this preview.')) })
     return () => { live = false; if (made) URL.revokeObjectURL(made) }
   }, [preview.previewId, needsContent, store])
   const loading = needsContent && !content && !error

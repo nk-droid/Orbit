@@ -106,6 +106,29 @@ try {
   assert.equal(timed.reminder.dueAt, '2030-01-02T15:00:00.000Z')
   assert.equal(timed.reminder.displayTimezone, deviceTimezone())
   assert.equal(timed.reminder.localDueAt, '2030-01-02T20:30:00.000+05:30')
+  // R2: a due time more than 60 s in the past is refused for create, edit and snooze; the queue is untouched.
+  const passed = 'That time has already passed. Ask the user for a time in the future.'
+  const queued = restored.snapshot().queue.length
+  const past = await restored.tool({ action:'create', title:'Too late', dueLocal:'2020-01-02T10:00:00' })
+  assert.equal(past.status, 'error'); assert.equal(past.error, passed)
+  const pastEdit = await restored.tool({ action:'edit', id:timed.reminder.id, revision:timed.reminder.revision, dueLocal:'2020-01-02T10:00:00' })
+  assert.equal(pastEdit.error, passed)
+  const pastSnooze = await restored.tool({ action:'snooze', id:timed.reminder.id, revision:timed.reminder.revision, dueLocal:'2020-01-02T10:00:00' })
+  assert.equal(pastSnooze.error, passed)
+  assert.equal(restored.snapshot().queue.length, queued, 'Refused past times never reach the outbox')
+  const nearNow = new Date(Date.now() + 19_800_000 - 30_000).toISOString().slice(0, 19)
+  const recent = await restored.tool({ action:'create', title:'Within the 60 s grace', dueLocal:nearNow })
+  assert.notEqual(recent.status, 'error', 'A time less than 60 s ago is still accepted: ' + JSON.stringify(recent.error))
+  // R4: fixed, plain messages.
+  const plain = /delayMinutes|dueLocal|utcOffset|argumentsJson|RangeError|out of range|Temporal/
+  const messages = []
+  for (const args of [{ action:'create', title:'x', delayMinutes:0 }, { action:'create', title:'x', dueLocal:'2030-02-30T10:00:00' }, { action:'create', title:'x', dueLocal:'2030-02-03T10:00:00', utcOffset:'+99:00' }, { action:'create', title:'x', dueLocal:'later' }, { action:'create', title:'x', utcOffset:'+05:30' }]) messages.push((await restored.tool(args)).error)
+  assert.deepEqual(messages, ['Use a positive number of minutes.', 'That date doesn\u2019t exist.', 'That time zone offset isn\u2019t valid.', 'Use a date and time like 2026-03-05T14:30:00, without a time zone or offset.', 'A UTC offset needs a local date and time.'])
+  for (const message of messages) assert.ok(!plain.test(message), message)
+  // R5: invisible-only titles are empty; the limit counts code points.
+  for (const title of ['\u200b\u3164 ', '\u115f\u1160\uffa0', '\u2060\ufeff']) assert.equal((await restored.tool({ action:'create', title, delayMinutes:30 })).error, 'Use a title between 1 and 200 characters.')
+  assert.equal((await restored.tool({ action:'create', title:'\ud83d\ude00'.repeat(201), delayMinutes:30 })).error, 'Use a title between 1 and 200 characters.')
+  assert.notEqual((await restored.tool({ action:'create', title:'\ud83d\ude00'.repeat(150), delayMinutes:30 })).status, 'error', '150 emoji are 150 characters, not 300')
  } finally { if (previousTZ === undefined) delete process.env.TZ; else process.env.TZ = previousTZ }
  restored.start(); await settle(restored)
  localStorage.setItem('orbit:reminders:owner', 'account-one')

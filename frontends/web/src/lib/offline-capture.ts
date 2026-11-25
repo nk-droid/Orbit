@@ -1,5 +1,6 @@
 import { Schema } from 'firebase/ai'
 import { deviceClock, deviceTimezone, localTimestamp, reminderSchedule } from './device-time'
+import { codePointLength, isBlank, truncate } from './text'
 import { HybridError, hybridSettings, runHybrid, type HybridDeps, browserDeps } from './hybrid-task'
 
 /**
@@ -11,7 +12,7 @@ export interface ReminderDraft { title: string; dueLocal?: string; delayMinutes?
 
 export function isReminderRequest(text: string) {
   const value = text.toLowerCase().replace(/[’']/g, "'")
-  return value.trim().length > 0 && value.length <= config.localChars && config.keywords.some(word => value.includes(word))
+  return !isBlank(value) && codePointLength(value) <= config.localChars && config.keywords.some(word => value.includes(word))
 }
 
 const schema = Schema.object({ properties: { isReminder: Schema.boolean(), title: Schema.string(), delayMinutes: Schema.number(), dueLocal: Schema.string() }, optionalProperties: ['title', 'delayMinutes', 'dueLocal'] })
@@ -23,7 +24,7 @@ export async function draftReminder(text: string, now = new Date(), zone = devic
   const result = await runHybrid<{ isReminder: boolean; title?: string; delayMinutes?: number; dueLocal?: string }>({ task: 'offline_reminder', prompt, schema,
     validate: value => typeof value?.isReminder === 'boolean' }, deps)
   const value = result.value
-  if (!value.isReminder || typeof value.title !== 'string' || !value.title.trim()) return null
+  if (!value.isReminder || typeof value.title !== 'string' || isBlank(value.title)) return null
   if (result.source !== 'on_device') throw new HybridError('failed', 'This needs an on-device model.')
   const args: Record<string, unknown> = typeof value.delayMinutes === 'number' && value.delayMinutes > 0 ? { delayMinutes: Math.round(value.delayMinutes) }
     : typeof value.dueLocal === 'string' && value.dueLocal ? { dueLocal: value.dueLocal.length === 16 ? `${value.dueLocal}:00` : value.dueLocal } : {}
@@ -31,5 +32,5 @@ export async function draftReminder(text: string, now = new Date(), zone = devic
   const schedule = reminderSchedule(args, now, zone)
   if (!schedule.dueAt) throw new HybridError('invalid_output', 'Orbit couldn’t tell when to remind you. Try “remind me at 6 pm to …” or “in 20 minutes”.')
   if (Date.parse(schedule.dueAt) <= now.getTime()) throw new HybridError('invalid_output', 'That time has already passed. Try another time.')
-  return { title: value.title.trim().slice(0, 80), ...args, dueAt: schedule.dueAt, localDueAt: localTimestamp(schedule.dueAt, zone), source: 'on_device' } as ReminderDraft
+  return { title: truncate(value.title.trim(), 80), ...args, dueAt: schedule.dueAt, localDueAt: localTimestamp(schedule.dueAt, zone), source: 'on_device' } as ReminderDraft
 }

@@ -17,7 +17,7 @@ struct TaskPlanView: View {
         if let task = store.tasks.first(where: { $0["id"] as? String == taskId }), let model = store.model { content(task, model) }
         else { Text("This task is no longer on this device.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
     }
-    private func act(_ run: () throws -> Void) { do { try run(); state.error = "" } catch { state.error = error.localizedDescription } }
+    private func act(_ run: () throws -> Void) { do { try run(); state.error = "" } catch { state.error = error.orbitMessage } }
     private func verb(_ command: TaskCommand) -> String { command.type == "approve" ? "Approval" : command.type == "reject" ? "Rejection" : command.type == "cancel" ? "Cancel" : command.type == "focus" ? "Continue here" : "Your change" }
     @ViewBuilder private func content(_ task: [String: Any], _ model: TaskModel) -> some View {
         let lines = model.indicators(task), status = task["status"] as? String ?? "", approval = task["approval"] as? [String: Any]

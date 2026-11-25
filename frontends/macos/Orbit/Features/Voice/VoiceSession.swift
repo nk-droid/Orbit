@@ -21,6 +21,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     @Published private(set) var error: String?
     @Published private(set) var heard = ""
     @Published private(set) var reply = ""
+    /// Shown where the status shows after an end phrase closes the conversation; cleared by the next message or start.
+    @Published private(set) var ended: String?
     var active: Bool { session != nil || phase == "connecting" }
     var busy: Bool { phase == "connecting" || phase == "working" }
     private var generation = 0
@@ -149,7 +151,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                     }
                 }
                 self?.fail("The connection ended. Type or tap Orbit to reconnect.", expected: current)
-            } catch { if !Task.isCancelled { self?.fail(error.localizedDescription, expected: current) } }
+            } catch { if !Task.isCancelled { self?.fail(error.orbitMessage, expected: current) } }
         }
         monitor = Task { [weak self] in
             while !Task.isCancelled {
@@ -181,7 +183,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             guard let self else { return .skipped }
             let args = (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(call.args))) as? [String: Any] ?? [:]
             return .fresh(args, await self.dispatch(call.name, args, reminders: reminders, cards: cards, workspace: workspace))
-        }, fail: { (_: Int, error: Error) -> ToolOutcome in .fresh([:], ["status": "error", "error": error.localizedDescription.isEmpty ? "The action failed. Check its status before retrying." : error.localizedDescription]) })
+        }, fail: { (_: Int, error: Error) -> ToolOutcome in .fresh([:], ["status": "error", "error": error.orbitMessage.isEmpty ? "The action failed. Check its status before retrying." : error.orbitMessage]) })
         guard let outcomes, current == generation, !Task.isCancelled else { return }
         var images: [(Data, String)] = []
         var fresh: [(index: Int, name: String, output: [String: Any])] = []
@@ -257,7 +259,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     func start(reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, greeting: String? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
         guard !ScreenAwareness.shared.privateMode, !micOn, !busy else { return }
         let current = generation
-        phase = "connecting"; error = nil
+        phase = "connecting"; error = nil; ended = nil
         startTask = Task {
             do {
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
@@ -279,24 +281,26 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             } catch is CancellationError {} catch {
                 if current == generation {
                     // Speaker-only typing remains usable after a denied mic request.
-                    micOn = false; phase = session == nil ? "error" : "standby"; self.error = error.localizedDescription
+                    micOn = false; phase = session == nil ? "error" : "standby"; self.error = error.orbitMessage
                     if session != nil {
                         audio?.stop()
                         let output = LiveAudioIO(); audio = output; wireInterruption(output)
-                        do { try output.startPlayback() } catch { fail(error.localizedDescription, expected: current) }
+                        do { try output.startPlayback() } catch { fail(error.orbitMessage, expected: current) }
                     }
                 }
             }
         }
     }
     func sendText(_ text: String, reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, accepted: (@MainActor () -> Void)? = nil, failed: (@MainActor () -> Void)? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
-        let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        let text = OrbitText.trimmed(text)
         guard !ScreenAwareness.shared.privateMode, !text.isEmpty else { return }
+        // Never cut a message silently: the sender keeps the text and sees why.
+        guard !OrbitComposer.isOver(text) else { error = OrbitComposer.tooLong; return }
         if isEndPhrase(text) { accepted?(); if active { endAfterReply() }; return }
         guard !busy else { return }
         let current = generation
         if session == nil { phase = "connecting" }
-        error = nil
+        error = nil; ended = nil
         startTask = Task {
             do {
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
@@ -306,7 +310,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 await answer.typed(text)
                 await live.sendContent(text, turnComplete: true)
                 if current == generation { accepted?() }
-            } catch is CancellationError {} catch { fail(error.localizedDescription, expected: current); if current == generation { failed?() } }
+            } catch is CancellationError {} catch { fail(error.orbitMessage, expected: current); if current == generation { failed?() } }
         }
     }
     /// The user chose Continue on the card: give the open session the earlier turns as context.
@@ -334,7 +338,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard let self, self.generation == expected else { return }
-            self.stop()
+            self.stop(); self.reply = ""; self.ended = OrbitComposer.ended
         }
     }
     func stop() { stop(reconnecting: false) }
@@ -349,7 +353,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         phase = reply.isEmpty ? "idle" : "standby"
         if let previous { Task { await previous.close() } }
     }
-    func reset() { stop(); heard = ""; reply = ""; error = nil; phase = "idle" }
+    func reset() { stop(); heard = ""; reply = ""; error = nil; ended = nil; phase = "idle" }
     private func fail(_ message: String, expected: Int) {
         guard generation == expected else { return }
         stop(); error = message; phase = "error"

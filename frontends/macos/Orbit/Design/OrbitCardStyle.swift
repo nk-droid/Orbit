@@ -18,6 +18,8 @@ private extension Color {
 struct OrbitCardShell: ViewModifier {
     var tone: Color
     var lifted = false
+    /// A card that sits over another (cascaded, dragged, maximized, or any card on iPhone) is opaque, so text from the cards behind never shows through.
+    var opaque = false
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @Environment(\.colorSchemeContrast) private var contrast
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: OrbitCardMetrics.radius, style: .continuous) }
@@ -32,9 +34,7 @@ struct OrbitCardShell: ViewModifier {
             .shadow(color: .black.opacity(lifted ? 0.5 : 0.34), radius: lifted ? 34 : 26, y: lifted ? 22 : 14)
     }
     @ViewBuilder private var backing: some View {
-        if reduced || contrast == .increased { shape.fill(OrbitGlassDesign.color("surface")) }
-        // iPhone cards stack over each other, so their glass is near-opaque (Android: CARD_GLASS_ALPHA = 0.95).
-        else if Platform.isPhone { shape.fill(OrbitGlassDesign.color("surface").opacity(0.95)) }
+        if reduced || contrast == .increased || opaque || Platform.isPhone { shape.fill(OrbitGlassDesign.color("surface")) }
         else if #available(macOS 26.0, iOS 26.0, *) {
             shape.fill(Color.orbitCanvas.opacity(0.38)).glassEffect(.regular.tint(tone.opacity(0.05)), in: shape)
                 .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.06), .clear, tone.opacity(0.04)], startPoint: .top, endPoint: .bottom)))

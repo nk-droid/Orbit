@@ -24,6 +24,41 @@ class RichTextTest {
         for (input in listOf("# ", "```a b", "#######", ">", "- ", "1.", "***", "[](", "[a](", "_ _", "\\", "`", "~~", "* * *", "\u0000", "\ud83d")) RichText.parseLight(input)
         assertEquals(1, RichText.parseLight("# ").blocks.size)
     }
+    private fun timed(label: String, input: String, limitMs: Long = 1000) {
+        val start = System.nanoTime(); RichText.parseLight(input)
+        val ms = (System.nanoTime() - start) / 1_000_000
+        assertTrue("$label took $ms ms", ms < limitMs)
+    }
+    @Test fun pathologicalInputsParseInLinearTime() {
+        timed("heading spaces", "#" + " ".repeat(100_000) + "x")
+        timed("heading hashes", "# " + "#".repeat(100_000) + " x")
+        timed("heading tabs", "# " + "\t".repeat(100_000))
+        timed("fence blanks", "```" + " ".repeat(100_000) + "!")
+        timed("list blanks", "- " + " ".repeat(100_000) + "\u2028")
+        timed("unclosed bold", "**a".repeat(35_000))
+        timed("unclosed italic", "*a".repeat(50_000))
+        timed("unclosed underscore", " _a".repeat(35_000))
+        timed("unclosed strike", "~~a".repeat(35_000))
+        timed("unclosed mixed", "***a __b ~~c *d _e ".repeat(5_000))
+        timed("many lines", "# h\n- x\n**y\n".repeat(10_000))
+    }
+    @Test fun headingScanMatchesTheOldRegex() {
+        val old = Regex("^(#{1,6})[ \\t]+([^\\n\\r\\u2028\\u2029]+?)[ \\t]*#*[ \\t]*\\z")
+        val alphabet = listOf("#", " ", "\t", "a", "\r", "\u2028")
+        val random = java.util.Random(7)
+        repeat(20_000) {
+            val line = (0 until random.nextInt(14)).joinToString("") { alphabet[random.nextInt(alphabet.size)] }
+            val expected = old.find(line)?.let { Pair(it.groupValues[1].length, it.groupValues[2]) }
+            assertEquals("<" + line.replace("\t", "\\t") + ">", expected, RichText.matchHeading(line))
+        }
+    }
+    @Test fun headingLevelStaysWithinOneToThree() {
+        for (n in 1..9) {
+            val doc = RichText.parseLight("#".repeat(n) + " Title")
+            val block = doc.blocks.first()
+            if (n <= 6) assertTrue(block is RtHeading && block.level == minOf(n, 3)) else assertTrue(block is RtParagraph)
+        }
+    }
     @Test fun everyBackendCaseRoundTripsThroughTheTreeModel() {
         assertTrue(cases.size >= 15)
         for (case in cases) assertEquals(str(case, "name"), case.getValue("doc"), RichText.toJson(doc(case)))
@@ -93,7 +128,7 @@ class RichTextTest {
         for (ok in listOf("https://example.com", "http://example.com/a?b=c#d", "mailto:ada@example.com", "https://xn--bcher-kva.example/x", "HTTPS://Example.com:8443/p", "https://[::1]/x")) assertEquals(ok, RichText.safeUrl(ok))
         assertEquals("padding is trimmed, as on the web", "https://example.com", RichText.safeUrl("  https://example.com  "))
         for (bad in listOf("javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x", "file:///etc/passwd", "/docs", "docs/a", "//example.com", "example.com", "https://user:pw@example.com", "https://user@example.com",
-            "https://exa mple.com", "https://example.com/a b", "https://example.com\u202e/x", "https://exa\u200bmple.com", "https://example.com/\u0001", "https:example.com", "https://", "https:///x", "mailto:nobody", "ftp://example.com", "", "   ", "https://" + "a".repeat(2001)))
+            "https://exa mple.com", "https://example.com/a b", "https://example.com\u202e/x", "https://exa\u200bmple.com", "https://example.com/\u0001", "https:example.com", "https://", "https:///x", "mailto:nobody", "ftp://example.com", "", "   ", "https://" + "a".repeat(2050)))
             assertNull(bad, RichText.safeUrl(bad))
         assertNull(RichText.safeUrl(null))
     }

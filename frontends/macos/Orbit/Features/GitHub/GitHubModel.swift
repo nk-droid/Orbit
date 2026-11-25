@@ -115,7 +115,7 @@ struct GitHubModel: @unchecked Sendable {
         return out
     }
     static func errorResult(_ error: Error) -> [String: Any] {
-        var out: [String: Any] = ["status": "error", "error": error.localizedDescription.isEmpty ? "GitHub task failed. Check its status before retrying." : error.localizedDescription]
+        var out: [String: Any] = ["status": "error", "error": error.orbitMessage.isEmpty ? "GitHub task failed. Check its status before retrying." : error.orbitMessage]
         if let code = (error as NSError).userInfo["code"] as? String { out["code"] = code }
         return out
     }

@@ -27,7 +27,7 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
     val focus = task["focusDevice"] as? JsonObject
     val queued = store.pending(taskId); val failed = queued.firstOrNull { it.errorCode != null }
     var error by remember(taskId) { mutableStateOf("") }
-    fun act(run: () -> Unit) { error = ""; try { run() } catch (cause: Exception) { error = cause.message ?: "Could not do that." } }
+    fun act(run: () -> Unit) { error = ""; try { run() } catch (cause: Exception) { error = Plain.of(cause, "Could not do that.") } }
     val waiting = status == "awaiting_approval" && TaskModel.text(approval, "decision") == "pending"
     val open = status !in listOf("completed", "cancelled", "expired", "executing")
     val steps = (task["steps"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()

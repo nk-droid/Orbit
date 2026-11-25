@@ -1,5 +1,6 @@
 import config from '../../../../shared/config/setup-tool.json'
 import type { WorkspaceStore } from './workspace'
+import { plainMessage } from './text'
 
 export interface SetupReadiness { googleConfigured: boolean | null; googleConnections: number; googleServices: string[]; notificationsEnabled: boolean; voiceEnabled: boolean; screenReady: boolean }
 export interface SetupState { active: boolean; index: number; services: string[]; actionRequested: boolean; error: string }
@@ -89,7 +90,7 @@ export class SetupStore {
       } else throw Error('Unsupported setup action. This tool cannot approve or configure external services.')
       return this.status()
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Setup could not change.'
+      const message = plainMessage(error, 'Setup could not change.')
       if (this.alive) { this.state = { ...this.state, error: message }; this.listeners.forEach(listener => listener()) }
       return { ...this.status(), status: 'error', error: message }
     }

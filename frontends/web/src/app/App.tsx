@@ -26,6 +26,8 @@ import { SettingsPanel } from './SettingsPanel'
 import TaskCards, { CardUndo, TaskCardShelf } from './TaskCards'
 import { ScreenAwareness } from '../lib/screen-awareness'
 import { screenIntent } from '../lib/screen-policy'
+import { checkMessage, composerCounter, MESSAGE_LIMIT, restoreComposer } from '../lib/composer'
+import { isBlank, plainMessage } from '../lib/text'
 import ScreenAwarenessPanel from './ScreenAwareness'
 import OrbitOrb, { OrbitLogo } from '../components/OrbitOrb'
 import { SetupStore } from '../lib/setup'
@@ -126,20 +128,27 @@ function OrbitWorkspace({ user }: { user: User }) {
   async function submit(event: FormEvent) {
     event.preventDefault()
     const value = input
+    // Over-limit text is refused where the user can see it, never cut short.
+    const check = checkMessage(value)
+    if (!check.ok) { if (check.message) setNotice(check.message); return }
+    // The composer clears at once. A failed send puts the text back only if nothing new was typed meanwhile.
+    setInput(''); setNotice('')
+    const restore = (message: string) => { setInput(current => restoreComposer(current, value)); setNotice(message) }
     const intent = screenIntent(value)
-    if (intent) { screen.request({ action: intent, question: value }); setInput(''); return }
-    if (localMode) return
+    if (intent) { screen.request({ action: intent, question: value }); return }
+    if (localMode) { restore('Local screen mode is on. Finish or stop it to send messages.'); return }
     // Offline reminder capture: only when Orbit can't connect, and only with this device's own model (hybrid-inference slice 3).
     const capture = async () => {
       try {
         const draft = await draftReminder(value)
-        if (!draft) { setNotice('Orbit can’t connect right now. Only reminders can be captured offline.'); return }
-        cards.recordReminderDraft({ ...draft }); setInput(current => current === value ? '' : current); setNotice('')
-      } catch (error) { setNotice(error instanceof Error ? `Orbit can’t connect right now. ${error.message}` : 'Orbit can’t connect right now.') }
+        if (!draft) { restore('Orbit can’t connect right now. Only reminders can be captured offline.'); return }
+        cards.recordReminderDraft({ ...draft }); setNotice('')
+      } catch (error) { restore(`Orbit can’t connect right now. ${plainMessage(error, 'The reminder couldn’t be captured on this device.')}`) }
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false && isReminderRequest(value)) { await capture(); return }
-    if (await voice.sendText(value)) setInput(current => current === value ? '' : current)
-    else if (voice.phaseNow() === 'error' && isReminderRequest(value)) await capture()
+    if (await voice.sendText(value)) return
+    if (voice.phaseNow() === 'error' && isReminderRequest(value)) await capture()
+    else restore('Your message wasn’t sent. Check the connection and try again.')
   }
   async function signOut() {
     if ((saved.queue.length || taskState.outbox.length) && !window.confirm('Sign out with pending changes? Local unsynced reminder and task changes will be discarded. Synced reminders and tasks stay in your account.')) return
@@ -150,7 +159,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   if (setupState.active) return <Onboarding name={user.displayName?.split(' ')[0] ?? ''} store={setup} voice={voice} onSignOut={() => { void signOut() }} onLeaveSetup={() => screen.stop()} localMode={localMode}>
     {localMode ? <ScreenAwarenessPanel store={screen} state={screenState} /> : <>
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
-        onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(error instanceof Error ? error.message : 'Could not enable notifications.') } }}
+        onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(plainMessage(error, 'Could not enable notifications.')) } }}
         onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
       {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
@@ -181,7 +190,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           <div className="orbit-presence-text" data-mode={stageLayout.orb.mode}>
           <p className="orbit-state" role="status" aria-live="polite">{label}</p>
           <div className={`orbit-response${voice.reply ? ' is-reply' : ''}`} aria-live="polite" aria-atomic="false">
-            {localMode ? <p className="orbit-hint">Screen questions and answers stay in the local panel. Close it to resume cloud conversation.</p> : voice.error ? <p role="alert" className="orbit-error">{voice.error}</p> : voice.reply ? <LightText text={voice.reply} /> : <p className="orbit-hint">Type a thought. Or tap Orbit to talk.</p>}
+            {localMode ? <p className="orbit-hint">Screen questions and answers stay in the local panel. Close it to resume cloud conversation.</p> : voice.error ? <p role="alert" className="orbit-error">{voice.error}</p> : voice.status ? <p className="orbit-hint" role="status">{voice.status}</p> : voice.reply ? <LightText text={voice.reply} /> : <p className="orbit-hint">Type a thought. Or tap Orbit to talk.</p>}
           </div>
           {(notice || saved.message) && <p className="orbit-feedback" role="status">{notice || saved.message}{notice && <button className="icon-button sm" aria-label="Dismiss notice" onClick={() => setNotice('')}>×</button>}</p>}
           {conflict && <div className="orbit-feedback orbit-conflict"><p>{conflict.error}</p><button onClick={() => { reminders.discard(conflict.id); setNotice('Local changes discarded. Syncing the latest version.') }}>Use latest saved version</button></div>}
@@ -206,9 +215,10 @@ function OrbitWorkspace({ user }: { user: User }) {
       <OrbitOrb phase={displayPhase} small />
       <div className="orbit-dock-state"><b>{label}</b><span>{microphoneLabel}</span></div>
       <form className="orbit-composer" onSubmit={event => { void submit(event) }}>
-        <input disabled={localMode} value={input} onChange={event => setInput(event.target.value)} maxLength={2000} placeholder="Type to Orbit, or just say it…" aria-label="Message Orbit" autoComplete="off" />
+        <input disabled={localMode} value={input} onChange={event => setInput(event.target.value)} maxLength={MESSAGE_LIMIT} placeholder="Type to Orbit, or just say it…" aria-label="Message Orbit" autoComplete="off" />
+        {composerCounter(input) && <span className="orbit-composer-count" role="status" aria-live="polite">{composerCounter(input)}</span>}
         <button type="button" className={voice.micOn ? 'icon-button mic-active' : 'icon-button'} onClick={() => { if (!localMode) void (running ? voice.stop() : voice.start()) }} aria-label={running ? 'End conversation' : 'Use microphone'} title={running ? 'End conversation' : 'Use microphone'}><MicIcon on={voice.micOn} /></button>
-        <button type="submit" className="icon-button primary" disabled={localMode || !input.trim() || busy} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+        <button type="submit" className="icon-button primary" disabled={localMode || isBlank(input) || busy} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
       </form>
       <span className="orbit-mic-note">{microphoneLabel}</span>
     </footer>

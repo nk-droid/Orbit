@@ -18,24 +18,33 @@ object GoogleModel {
     val sourceLabel: String = disclosure.getValue("label").jsonPrimitive.content
     val intentNames: List<String> = intents.getValue("intents").jsonObject.keys.toList()
     val mapsFields = listOf("operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl")
+    /** The backend's empty-state text for a Google list (`empty`), else [fallback]. */
+    fun emptyText(view: JsonElement?, fallback: String): String = text(view, "empty")?.takeIf { it.isNotBlank() && it.length <= 200 } ?: fallback
     fun text(value: JsonElement?, key: String): String? = ((value as? JsonObject)?.get(key) as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
 
     val viewKinds = listOf("mail_list", "mail_thread", "chat_messages", "rows", "text", "table", "file")
     private val viewLinkHosts = setOf("calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com")
     /** Links in a Google result view open only when https, on one of the exact Google hosts, with no user info and the default port. */
     fun viewLink(value: String?): String? = runCatching {
-        val url = URI(value ?: return null)
+        val url = URI(value?.takeIf { UrlRules.safe(it) == it } ?: return null)
         value.takeIf { url.scheme == "https" && url.userInfo == null && url.port in listOf(-1, 443) && url.host in viewLinkHosts }
     }.getOrNull()
     /** A file preview record (spec: file-preview-spec). The bytes are fetched separately and only rendered. */
     data class FilePreview(val previewId: String, val name: String, val mimeType: String, val kind: String, val size: Long?, val source: String, val openUrl: String?)
     val previewKinds = listOf("image", "pdf", "doc", "other")
-    /** Parses a preview record from `view` (kind "file") or from `/api/files/preview`'s `preview`; null when it lacks an id, or its kind is unknown (then it is treated as "other"). */
+    private fun strict(value: JsonElement?, key: String): String? = (((value as? JsonObject)?.get(key)) as? JsonPrimitive)?.takeIf { it.isString }?.content
+    /** A file size: a finite, non-negative whole number up to 1e15, as a number (not text); anything else is omitted. */
+    fun fileSize(raw: JsonElement?): Long? {
+        val primitive = raw as? JsonPrimitive ?: return null
+        if (primitive.isString || primitive is JsonNull) return null
+        val number = primitive.doubleOrNull ?: return null
+        return if (number.isFinite() && number >= 0 && number <= 1e15 && number == Math.floor(number)) number.toLong() else null
+    }
+    /** Parses a preview record from `view` (kind "file") or from `/api/files/preview`'s `preview`. Null when the id isn't a non-empty string (the preview is refused); an unknown kind becomes "other"; names lose bidirectional and zero-width characters; a bad size is omitted. */
     fun filePreview(value: JsonElement?): FilePreview? {
-        val id = text(value, "previewId")?.takeIf { it.isNotBlank() } ?: return null
-        val kind = text(value, "kind")?.takeIf { it in previewKinds } ?: "other"
-        val size = ((value as JsonObject)["size"] as? JsonPrimitive)?.longOrNull
-        return FilePreview(id, text(value, "name").orEmpty(), text(value, "mimeType").orEmpty(), kind, size, text(value, "source").orEmpty(), viewLink(text(value, "openUrl")))
+        val id = strict(value, "previewId")?.takeIf { !TextRules.isBlank(it) } ?: return null
+        val kind = strict(value, "kind")?.takeIf { it in previewKinds } ?: "other"
+        return FilePreview(id, TextRules.cleanName(strict(value, "name").orEmpty()), strict(value, "mimeType").orEmpty(), kind, fileSize((value as JsonObject)["size"]), strict(value, "source").orEmpty(), viewLink(strict(value, "openUrl")))
     }
     fun sizeText(size: Long?): String? = size?.takeIf { it >= 0 }?.let {
         when { it < 1024 -> "$it B"; it < 1024 * 1024 -> "${it / 1024} KB"; else -> String.format(java.util.Locale.US, "%.1f MB", it / 1048576.0) }
@@ -51,8 +60,8 @@ object GoogleModel {
     /** A Gmail attachment chip entry from `messages[].files`. */
     data class MailFile(val name: String, val mimeType: String, val size: Long?, val messageId: String, val attachmentId: String)
     fun mailFiles(message: JsonElement?): List<MailFile> = ((message as? JsonObject)?.get("files") as? JsonArray).orEmpty().mapNotNull { f ->
-        val m = text(f, "messageId"); val a = text(f, "attachmentId")
-        if (m.isNullOrBlank() || a.isNullOrBlank()) null else MailFile(text(f, "name").orEmpty().ifBlank { "Attachment" }, text(f, "mimeType").orEmpty(), ((f as JsonObject)["size"] as? JsonPrimitive)?.longOrNull, m, a)
+        val m = strict(f, "messageId"); val a = strict(f, "attachmentId")
+        if (m.isNullOrBlank() || a.isNullOrBlank()) null else MailFile(TextRules.cleanName(strict(f, "name").orEmpty()).ifBlank { "Attachment" }, strict(f, "mimeType").orEmpty(), fileSize((f as JsonObject)["size"]), m, a)
     }
     /** The request body for previewing an attachment; null without a connection. */
     fun gmailPreviewBody(connectionId: String?, file: MailFile): JsonObject? = connectionId?.takeIf { it.isNotBlank() }?.let {
@@ -68,7 +77,7 @@ object GoogleModel {
         "mail_list" -> "Mail"
         "mail_thread" -> text(((view["messages"] as? JsonArray)?.firstOrNull()), "subject")?.takeIf { it.isNotBlank() } ?: "Email"
         "chat_messages" -> "Chat messages"
-        "file" -> text(view, "name") ?: "File"
+        "file" -> strict(view, "name")?.let { TextRules.cleanName(it) }?.takeIf { it.isNotEmpty() } ?: "File"
         else -> text(view, "title") ?: ""
     }
     /** The tool response for the model: the same response without `action.result.view`, which only the card needs. */
@@ -80,7 +89,7 @@ object GoogleModel {
     }
     /** Only https links on Google Maps hosts. Every link that opens Maps goes through this. */
     fun mapsUrl(value: String?): String? = runCatching {
-        val url = URI(value ?: return null); val host = url.host?.lowercase() ?: return null
+        val url = URI(value?.takeIf { UrlRules.safe(it) == it } ?: return null); val host = url.host?.lowercase() ?: return null
         if (url.scheme != "https" || url.userInfo != null || url.port !in listOf(-1, 443) || host !in mapsHosts) return null
         if (host in listOf("www.google.com", "google.com") && !(url.path == "/maps" || url.path.startsWith("/maps/"))) return null
         value
@@ -91,9 +100,15 @@ object GoogleModel {
     fun conditionGroup(type: String?): String? = type?.let { t -> conditionGroups.entries.firstOrNull { t in it.value }?.key }
     /** A source title without a trailing " - Google Maps": the card footer already says the content is from Google Maps. */
     /** Card kinds that show the fixed "From Google Maps" footer under the scrolling body. */
+    /** The card title for a Maps answer; a route without a usable duration is just "Route". */
+    fun mapsCardTitle(kind: String, card: JsonObject): String = when (kind) {
+        "route" -> text(card, "duration")?.let { TextRules.trim(it) }?.takeIf { it.isNotEmpty() }?.let { "Route · $it" } ?: "Route"
+        "weather" -> "Weather"
+        else -> "Places"
+    }
     fun cardHasFooter(kind: String): Boolean = kind == "places" || kind == "route" || kind == "weather"
     fun shortSourceTitle(title: String): String = sourceTitleSuffixes.firstOrNull { title.endsWith(it) && title.length > it.length }?.let { title.dropLast(it.length) } ?: title
-    fun mailUrl(value: String?): String? = runCatching { val url = URI(value ?: return null); value.takeIf { url.scheme == "https" && url.host == "mail.google.com" && url.userInfo == null && url.port in listOf(-1, 443) } }.getOrNull()
+    fun mailUrl(value: String?): String? = runCatching { val url = URI(value?.takeIf { UrlRules.safe(it) == it } ?: return null); value.takeIf { url.scheme == "https" && url.host == "mail.google.com" && url.userInfo == null && url.port in listOf(-1, 443) } }.getOrNull()
     /** About 1.1 km: never more precise than two decimals. */
     fun roundCoarse(value: Double): Double = Math.round(value * 100.0) / 100.0
     fun checkMapsArgs(args: JsonObject) {
@@ -103,7 +118,11 @@ object GoogleModel {
     fun checkWorkspaceArgs(args: JsonObject) {
         require(args.keys.all { it in listOf("operation", "service", "connectionId", "toolName", "argumentsJson", "taskId", "intent", "paramsJson") } && text(args, "operation") in listOf("status", "connections", "tools", "call", "task", "intent")) { "Unsupported Google operation. Approval is available only on a review card." }
         if (text(args, "operation") == "intent") require(text(args, "intent") in intentNames) { "Unknown intent. Use one of: " + intentNames.joinToString(", ") }
-        args["paramsJson"]?.let { raw -> require(raw is JsonPrimitive && raw.isString && raw.content.length <= 160000 && runCatching { Json.parseToJsonElement(raw.content) }.getOrNull() is JsonObject) { "paramsJson must be a JSON object." } }
+        for ((key, label) in listOf("paramsJson" to "The request details", "argumentsJson" to "The tool arguments")) args[key]?.let { raw -> requireJsonObject(raw, label) }
+    }
+    /** [raw] must be text holding a JSON object of at most 160,000 characters; checked before any network call. */
+    fun requireJsonObject(raw: JsonElement, label: String) {
+        require(raw is JsonPrimitive && raw.isString && raw.content.length <= 160000 && runCatching { Json.parseToJsonElement(raw.content) }.getOrNull() is JsonObject) { "$label must be a valid JSON object written as text." }
     }
     /** What the assistant hears about a Maps answer: names and facts, never links to repeat. */
     fun mapsModelView(card: JsonObject, summary: String?, first: Boolean): JsonObject = buildJsonObject {

@@ -7,6 +7,9 @@ import type { ConversationLog } from '../lib/conversation'
 import { CardSummary, DraftRewrite } from './HybridActions'
 import { OrbitPanel } from './OrbitPanel'
 import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
+import { plainMessage } from '../lib/text'
+/** The backend's empty-state text for a Google list (`empty`), else the fallback. Shown as plain text. */
+export const emptyText = (data: any, fallback: string) => typeof data?.empty === 'string' && data.empty.trim() && data.empty.length <= 200 ? data.empty : fallback
 const when = (value?: string) => { const date = value ? new Date(value) : null; return date && !Number.isNaN(+date) ? date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : value || '' }
 const who = (person?: { name?: string; email?: string }) => person?.name ? `${person.name} <${person.email}>` : person?.email || 'Unknown sender'
 const P = (d: string) => <path d={d} />
@@ -86,7 +89,7 @@ export function MapsResultCard({ card }: { card: MapsCard; onSources?: () => voi
 export function MailListCard({ data }: { data: any }) {
   const threads = data.threads ?? []
   return <div className="mail-card"><p className="task-card-meta">Untrusted content from your mail, shown as text.</p>
-    {!threads.length && <p>No matching email.</p>}
+    {!threads.length && <p>{emptyText(data, 'No matching emails.')}</p>}
     <ul className="mail-list">{threads.map((thread: any) => <li key={thread.threadId} data-unread={thread.unread}>
       <p>{thread.unread && <i className="card-attention-dot" aria-label="Unread" />}<strong>{thread.from?.name || thread.from?.email || 'Unknown sender'}</strong> <span className="task-card-meta">{when(thread.date)}</span></p>
       <p>{thread.subject}</p><p className="task-card-meta">{thread.snippet}</p></li>)}</ul></div>
@@ -102,7 +105,7 @@ function MailFiles({ data, message, store, open, setOpen }: { data: any; message
     if (!store || !data.connectionId) return
     setBusy(key); setError('')
     try { setOpen({ key, preview: await store.previewFile({ source: 'gmail', connectionId: String(data.connectionId), messageId: file.messageId, attachmentId: file.attachmentId }) }) }
-    catch (err) { setError(err instanceof Error ? err.message : 'Orbit could not show this preview.') }
+    catch (err) { setError(plainMessage(err, 'Orbit could not show this preview.')) }
     finally { setBusy('') }
   }
   return <div className="file-chips">{files.map((file: any) => {
@@ -125,7 +128,7 @@ export function MailThreadCard({ data, store }: { data: any; store?: WorkspaceSt
 }
 export function ChatMessagesCard({ data }: { data: any }) {
   return <div className="mail-card"><p className="task-card-meta">Untrusted content from Google Chat, shown as text.</p>
-    {!(data.messages ?? []).length && <p>No messages.</p>}
+    {!(data.messages ?? []).length && <p>{emptyText(data, 'No messages.')}</p>}
     <ul className="mail-list">{(data.messages ?? []).map((message: any) => <li key={message.messageId}><p><strong>{message.sender || 'Someone'}</strong> <span className="task-card-meta">{when(message.time)}</span></p><DocOr doc={message.doc} text={message.text} className="mail-body" /></li>)}</ul>
     <CardSummary text={(data.messages ?? []).map((message: any) => `${message.sender || 'Someone'} (${when(message.time)}): ${message.text}`).join('\n')} /></div>
 }

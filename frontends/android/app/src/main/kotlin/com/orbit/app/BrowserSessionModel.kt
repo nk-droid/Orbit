@@ -40,11 +40,7 @@ object BrowserSessionModel {
 
     fun label(status: String?): String = labels[when (status) { "failed" -> "failed_action"; "expired" -> "expired_action"; else -> status }] ?: status ?: ""
 
-    fun safeWebUrl(raw: String?): String? = runCatching {
-        val url = URI(raw ?: return null)
-        raw.takeIf { url.scheme in listOf("http", "https") && !url.host.isNullOrBlank() && url.userInfo == null }
-    }.getOrNull()
-
+    fun safeWebUrl(raw: String?): String? = UrlRules.safe(raw)?.takeIf { it == raw }
     fun session(state: JsonObject): JsonObject? = (state["session"] as? JsonObject)?.takeIf { text(it, "status") != null }
     fun actions(state: JsonObject): List<JsonObject> = (state["actions"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
     fun pending(state: JsonObject) = actions(state).filter { text(it, "status") == "pending_approval" }

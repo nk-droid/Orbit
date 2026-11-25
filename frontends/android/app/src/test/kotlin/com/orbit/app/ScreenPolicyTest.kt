@@ -18,6 +18,18 @@ class ScreenPolicyTest {
             assertEquals(row.getValue("valid").jsonPrimitive.boolean, consent.valid(row.getValue("id").jsonPrimitive.content, row.getValue("owner").jsonPrimitive.content, row.getValue("now").jsonPrimitive.long))
         }
     }
+    @Test fun sharedIntentVectors() {
+        val fixtures = Json.parseToJsonElement(File(requireNotNull(System.getProperty("orbit.screenFixtures"))).readText()).jsonObject
+        val rows = fixtures.getValue("intents").jsonArray
+        assertTrue(rows.size >= 15)
+        rows.forEach { row ->
+            val vector = row.jsonObject; val expected = vector.getValue("intent").let { if (it is JsonNull) null else it.jsonPrimitive.content }
+            assertEquals(vector.getValue("text").jsonPrimitive.content, expected, ScreenPolicy.intent(vector.getValue("text").jsonPrimitive.content))
+        }
+        assertEquals("stream", ScreenPolicy.intent("Watch my screen. Don't stop me."))
+        assertEquals("stream", ScreenPolicy.intent("share my screen live"))
+        assertNull(ScreenPolicy.intent("")); assertNull(ScreenPolicy.intent("screen"))
+    }
     @Test fun sourceSessionIsReusableUntilRevokedAndBoundToAccount() {
         val source = ScreenGrant("source-one", "user-a")
         assertTrue(source.valid("user-a")); assertFalse(source.valid("user-b"))

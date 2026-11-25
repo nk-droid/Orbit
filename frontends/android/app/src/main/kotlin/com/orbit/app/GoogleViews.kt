@@ -52,7 +52,7 @@ private fun items(value: JsonElement?, key: String) = (value as? JsonObject)?.ge
                 }
             }
         }
-        if (items(view, "rows").isEmpty()) Text("Nothing to show.", style = MaterialTheme.typography.bodySmall, color = glass.muted)
+        if (items(view, "rows").isEmpty()) Text(GoogleModel.emptyText(view, "Nothing to show."), style = MaterialTheme.typography.bodySmall, color = glass.muted)
         if ((view["truncated"] as? JsonPrimitive)?.booleanOrNull == true) Text("Showing the first 50.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { GoogleOpenButton(GoogleModel.text(view, "url"), "Open in Google") }
     }

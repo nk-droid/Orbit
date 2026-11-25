@@ -47,7 +47,7 @@ class ChromeActions(private val context: Context) {
             JSONObject().put("status", "requires_tap").put("message", "Tap the Open Chrome notification to open Chrome. Android restricts background apps from bringing activities to the front.")
         }
         }
-    } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "Could not open Chrome.") }
+    } catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "Could not open Chrome.")) }
 
     /** Called after the spoken acknowledgement drains, to avoid cutting it off when Orbit leaves. */
     fun finishReply(visible: Boolean): String? {
@@ -59,7 +59,7 @@ class ChromeActions(private val context: Context) {
         } catch (_: Exception) { "Chrome could not open. Check that it is installed and enabled, then try again." }
     }
     fun openFromMenu(): String? = try { clear(); context.startActivity(intent(JSONObject().put("action", "open"))); null }
-        catch (cause: Exception) { cause.message ?: "Chrome could not open." }
+        catch (cause: Exception) { Plain.of(cause, "Chrome could not open.") }
     fun openImmediately(args: JSONObject) { clear(); context.startActivity(intent(args)) }
     private fun notifyOpen(target: Intent) {
         val manager = context.getSystemService(NotificationManager::class.java)

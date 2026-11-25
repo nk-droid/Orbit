@@ -41,7 +41,7 @@ object HybridTaskModel {
             return value.takeIf(validate)
         }
         val limit = task["maxChars"]?.jsonPrimitive?.intOrNull ?: 4000
-        val value = text.trim().trim('"', '“', '”', '\'').take(limit).trim()
+        val value = text.trim().trim('"', '“', '”', '\'').let { TextRules.take(it, limit) }.trim()
         return JsonPrimitive(value).takeIf { value.isNotEmpty() && validate(it) }
     }
 }

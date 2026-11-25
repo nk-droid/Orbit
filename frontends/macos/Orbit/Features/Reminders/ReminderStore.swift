@@ -93,7 +93,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         do {
             if action == "complete" { try enqueue("complete", id: id, revision: item.revision) }
             else { try enqueue("snooze", id: id, revision: item.revision, due: Date().addingTimeInterval(600), timezone: item.timezone) }
-        } catch { message = error.localizedDescription }
+        } catch { message = error.orbitMessage }
     }
     private func applyHeldActions() { let held = heldActions; heldActions = []; for (id, action) in held { notificationAction(id, action) } }
 
@@ -176,10 +176,13 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
     @discardableResult func enqueue(_ action: String, id: String? = nil, revision: Int? = nil, title: String? = nil, due: Date? = nil, timezone: String? = nil) throws -> ReminderChange {
         try checkOwner()
         let old = items.first { $0.id == id }
-        guard action == "create" || (old != nil && old?.revision == revision) else { throw failure("This reminder changed. Review the latest version before editing.") }
+        if action != "create" && old == nil { throw failure(ReminderCall.notFound) }
+        guard action == "create" || old?.revision == revision else { throw failure(ReminderCall.changed) }
         if let old, queue.contains(where: { $0.id == old.id && $0.error != nil }) { throw failure("Resolve this reminder’s sync conflict first.") }
-        let title = title?.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let title, title.isEmpty || title.count > 200 { throw failure("Use a title between 1 and 200 characters.") }
+        let title = try title.map { raw -> String in
+            guard let valid = OrbitText.validTitle(raw, max: 200) else { throw failure("Use a title between 1 and 200 characters.") }
+            return valid
+        }
         if let timezone, TimeZone(identifier: timezone) == nil { throw failure("Use a valid IANA timezone.") }
         if action == "create" && (title == nil || due == nil || timezone == nil) { throw failure("Choose a title, due date/time, and timezone.") }
         if action == "snooze" && due == nil { throw failure("Choose a new due time.") }
@@ -245,7 +248,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
             let granted = try await center.requestAuthorization(options: [.alert, .sound])
             message = granted ? "\(Platform.deviceNoun) alerts enabled for reminders saved on this device." : Platform.notificationSettingsHint
             requestSchedule(); await notificationTask?.value
-        } catch { message = "Could not enable notifications: \(error.localizedDescription)" }
+        } catch { message = "Could not enable notifications: \(error.orbitMessage)" }
     }
     private func cancelAlerts(_ owner: String) async {
         let prefix = "orbit.reminder.\(owner)."
@@ -284,32 +287,30 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
     func tool(_ args: [String: Any]) async -> [String: Any] {
         do {
             try checkOwner()
-            guard let action = args["action"] as? String else { throw failure("Choose a reminder action.") }
-            if action == "clock" {
+            let call = try ReminderCall(args)
+            if call.action == "clock" {
                 var result: [String: Any] = DeviceTime.clock()
-                if let due = try DeviceTime.schedule(args) { result["resolvedTime"] = ["dueAt": DeviceTime.canonical(due), "localDueAt": DeviceTime.local(due), "timezone": TimeZone.autoupdatingCurrent.identifier] }
+                if let due = call.due { result["resolvedTime"] = ["dueAt": DeviceTime.canonical(due), "localDueAt": DeviceTime.local(due), "timezone": TimeZone.autoupdatingCurrent.identifier] }
                 return result
             }
-            if action == "list" {
+            if call.action == "list" {
                 await sync()
-                let active = items.filter { args["includeHistory"] as? Bool == true || $0.status == "pending" }.sorted { $0.date < $1.date }
-                let offset = args["offset"] as? Int ?? 0
-                guard offset >= 0 && offset <= Int.max - 50 else { throw failure("Use a nonnegative integer offset.") }
+                let offset = call.offset
+                let active = items.filter { call.includeHistory || $0.status == "pending" }.sorted { $0.date < $1.date }
+                guard offset <= Int.max - 50 else { throw failure("Use a whole number, 0 or more, to continue the list.") }
                 var result: [String: Any] = DeviceTime.clock()
                 result.merge(["items": try active.dropFirst(offset).prefix(50).map { try $0.forTool() }, "hasMore": active.count > offset + 50, "nextOffset": active.count > offset + 50 ? offset + 50 : NSNull(),
                         "complete": online && !syncing && queue.isEmpty, "source": online && !syncing && queue.isEmpty ? "synced" : "device cache"]) { _, new in new }
                 return result
             }
-            guard ["create", "edit", "complete", "cancel", "snooze", "reopen"].contains(action) else { throw failure("Unknown reminder action.") }
-            let due = try DeviceTime.schedule(args)
-            let change = try enqueue(action, id: args["id"] as? String, revision: args["revision"] as? Int, title: args["title"] as? String,
-                due: due, timezone: due != nil ? TimeZone.autoupdatingCurrent.identifier : nil)
+            let change = try enqueue(call.action, id: call.id, revision: call.revision, title: call.title,
+                due: call.due, timezone: call.due != nil ? TimeZone.autoupdatingCurrent.identifier : nil)
             for _ in 0..<100 where syncing { try await Task.sleep(for: .milliseconds(100)) }
             await notificationTask?.value
             let waiting = queue.first { $0.operationId == change.operationId }
-            let item = items.first { $0.id == change.id }!
+            guard let item = items.first(where: { $0.id == change.id }) else { throw failure(ReminderCall.notFound) }
             return ["status": waiting?.error != nil ? "conflict" : waiting != nil ? "queued" : "synced",
                     "reminder": try item.forTool(), "deviceTime": DeviceTime.clock(), "alerts": alertStatus, "error": waiting?.error ?? ""]
-        } catch { return ["status": "error", "error": error.localizedDescription, "deviceTime": DeviceTime.clock()] }
+        } catch { return ["status": "error", "error": error.orbitMessage, "deviceTime": DeviceTime.clock()] }
     }
 }

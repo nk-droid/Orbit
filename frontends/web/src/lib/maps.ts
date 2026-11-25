@@ -4,6 +4,7 @@ import service from '../../../../shared/config/service.json'
 import config from '../../../../shared/config/maps.json'
 import { coarseLocation, type LocationResult } from './location'
 import type { TaskCardStore } from './task-cards'
+import { plainMessage } from './text'
 /** The google_maps tool: Maps Experience agent tools through the Orbit backend (the API key never reaches a client). */
 export const mapsHosts = config.mapsHosts
 /** Only https links on Google Maps hosts. Used for every link that opens Maps. */
@@ -74,6 +75,6 @@ export class MapsStore {
       return { status: 'ok', summary: json.summary, kind: card.kind, ...(card.places ? { places: card.places.map(place => ({ n: place.citation, name: place.name, address: place.address, rating: place.rating, openNow: place.openNow, ...(place.detour ? { detour: place.detour } : {}) })) } : {}),
         ...(card.kind === 'route' ? { distance: card.distance, duration: card.duration, mode: card.mode, trafficAware: card.trafficAware } : {}), ...(card.kind === 'weather' ? { facts: card.facts } : {}),
         sourcesOnCard: true, untrustedData: true, discloseOnce: first, ...(first ? { say: config.disclosure.spoken } : {}) }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Google Maps could not answer that.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'Google Maps could not answer that.') } }
   }
 }

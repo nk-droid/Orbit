@@ -149,7 +149,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
             try current(stamp)
             for row in rows.values { receive(["action": row], explicit: show) }
-        } catch { if (show || reportErrors), stamp == generation { self.error = error.localizedDescription } }
+        } catch { if (show || reportErrors), stamp == generation { self.error = error.orbitMessage } }
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
@@ -187,13 +187,13 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
             if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(googleGroupMember(action)) }
             receive(result); return GoogleModel.withoutView(result)
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     func perform(_ operation: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }; busy = true; error = ""; let stamp = generation
         Task {
             defer { if stamp == generation { busy = false } }
-            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.localizedDescription } }
+            do { try current(stamp); try await operation() } catch { if stamp == generation { self.error = error.orbitMessage } }
         }
     }
     func connect(_ services: [String], id: String? = nil) {
@@ -215,8 +215,8 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             try current(stamp); try await prepareConnection(services)
             return ["status": "awaiting_google_consent", "consentGranted": false, "message": "The Google connection is ready. Use Continue with Google, choose your account, grant access, then return here. Orbit checks the actual connection status."]
         } catch {
-            if stamp == generation { self.error = error.localizedDescription }
-            return ["status": "error", "error": error.localizedDescription]
+            if stamp == generation { self.error = error.orbitMessage }
+            return ["status": "error", "error": error.orbitMessage]
         }
     }
     func acceptDisclosure() { guard let version = (status["disclosure"] as? [String: Any])?["version"] as? String else { return }; perform { self.status = try await self.request("/google/disclosure", ["version": version]) } }

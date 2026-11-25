@@ -248,7 +248,7 @@ class TaskStore(private val application: Application, private val owner: String,
             }
         }
         JSONObject(result.toString())
-    } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { JSONObject().put("status", "error").put("error", cause.message ?: "The task action failed.") }
+    } catch (cancelled: CancellationException) { throw cancelled } catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "The task action failed.")) }
     companion object {
         /** Forget an account's tasks, outbox and device credential (account change or sign-out). */
         fun wipe(application: Application, uid: String) {

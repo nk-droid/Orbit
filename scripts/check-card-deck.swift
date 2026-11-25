@@ -85,6 +85,9 @@ import Foundation
         precondition(maxItem == 50 && (tool["actions"] as! [String]).contains("check") && (tool["actions"] as! [String]).contains("uncheck"), "check and uncheck are shared actions")
         precondition(ChecklistItem.index(1, count: 3, maxItem: maxItem) == 0 && ChecklistItem.index(3, count: 3, maxItem: maxItem) == 2, "1-based items")
         for bad: Any? in [0, -1, 4, 1.5, true, "2", NSNull(), nil] { precondition(ChecklistItem.index(bad, count: 3, maxItem: maxItem) == nil, "rejects \(String(describing: bad))") }
+        // R10: 2 and 2.0 are accepted; 2.5, NaN, infinity, negatives, strings and Bool are not.
+        precondition(ChecklistItem.index(2, count: 3, maxItem: maxItem) == 1 && ChecklistItem.index(2.0, count: 3, maxItem: maxItem) == 1 && ChecklistItem.index(NSNumber(value: 2.0), count: 3, maxItem: maxItem) == 1, "2 and 2.0")
+        for bad: Any? in [2.5, Double.nan, Double.infinity, -Double.infinity, -2, -0.5, NSNumber(value: true), NSNumber(value: false), "2", "2.0", 1e30, [2] as [Int]] { precondition(ChecklistItem.index(bad, count: 3, maxItem: maxItem) == nil, "rejects \(String(describing: bad))") }
         precondition(ChecklistItem.index(51, count: 80, maxItem: maxItem) == nil && ChecklistItem.index(50, count: 80, maxItem: maxItem) == 49, "capped at maxItem")
         print("ORBIT_CARD_DECK_CHECK success: Swift replay of \(sequences.count) shared deck sequences, attention vectors, 300 seeded random runs and the check/uncheck item rules passed.")
     }

@@ -73,7 +73,7 @@ struct DeviceTool {
         var outcome: (String, String) = ("declined", "Dismissed on this \(Platform.deviceNoun)")
         if open {
             do { try ChromeActions.shared.launch(ChromeRequest(["action": "open", "url": url])); outcome = ("done", "Opened in Chrome") }
-            catch { outcome = ("failed", error.localizedDescription) }
+            catch { outcome = ("failed", error.orbitMessage) }
         }
         handled[id] = outcome
         cards?.recordDevice(id: id, title: outcome.0 == "done" ? "Opened on this \(Platform.deviceNoun)" : outcome.0 == "declined" ? "Not opened" : "Couldn’t open", data: data.merging(["state": outcome.0, "message": outcome.1]) { $1 })
@@ -117,7 +117,7 @@ struct DeviceTool {
             _ = cards?.present(["kind": "note", "title": String(((action == "open_url" ? "Open on " : "Sent to ") + where_).prefix(120)), "body": String("\(command["label"] as? String ?? "")\n\(model.outcome(command))".prefix(1200))])
             return ["status": command["status"] ?? "", "commandId": command["id"] ?? "", "device": where_, "outcome": model.outcome(command)]
         } catch is CancellationError { return ["status": "error", "error": "Cancelled."] }
-        catch { return ["status": "error", "error": error.localizedDescription] }
+        catch { return ["status": "error", "error": error.orbitMessage] }
     }
 }
 /// A page sent from another device: shown here, opened only when the user taps Open.

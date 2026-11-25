@@ -108,6 +108,12 @@ import Foundation
         precondition(!endPhrases.isEmpty)
         for yes in ["Goodbye!", "that's all.", "That’s all.", "  \"Goodbye.\"  ", "BYE   ORBIT?", "End the conversation", "thanks, that's all!"] { precondition(isEndPhrase(yes, phrases: endPhrases), "should end: \(yes)") }
         for no in ["goodbye to my old job", "stop", "", "!", "say goodbye to the team", "that's all folks"] { precondition(!isEndPhrase(no, phrases: endPhrases), "should not end: \(no)") }
+        // A long run of quotes around the phrase normalises in linear time (it was quadratic: 200k quotes took seconds).
+        let quoted = String(repeating: "\"", count: 200_000) + "goodbye" + String(repeating: "\"", count: 200_000) + "!"
+        let normaliseStart = Date()
+        precondition(normalizeEndPhrase(quoted) == "goodbye", "quotes around an end phrase are stripped")
+        precondition(Date().timeIntervalSince(normaliseStart) < 1.0, "normalizeEndPhrase on 400k quotes took \(Date().timeIntervalSince(normaliseStart)) s")
+        precondition(normalizeEndPhrase("  \u{201C}'Hi there!'\u{201D}  ") == "hi there" && normalizeEndPhrase("\"\"") == "", "quotes and trailing marks")
         print("ORBIT_MACOS_TOOL_SCHEDULER_CHECK success: \(cases.count) scheduler vectors (parallel lane capped at \(rules.clientCalls), ordered lane in order, request-order responses, dropped late results), \(budget.count + trim.count) budget vectors, \(groupCases.count) approval-group vectors and the group's model annotations.")
     }
 }

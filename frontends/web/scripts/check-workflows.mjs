@@ -84,6 +84,7 @@ try {
   routes = [['POST', '/api/workflows/runs/start', 'run_waiting_batch'], ['GET', `/api/browser/batches/${batch.id}`, 'batch'],
     ['POST', `/api/browser/batches/${batch.id}/approve`, 'batch_approved'], ['GET', `/api/workflows/runs/${started.id}`, 'run_waiting_submit'],
     ['GET', /\/api\/browser\/actions\//, 'submit_action'], ['GET', '/api/workflows/runs', 'run_waiting_submit'], ['GET', '/api/workflows/device-steps', 'list']]
+  for (const bad of [{ operation: 'run', workflow: '\u200b\u3164', paramsJson: '{}' }, { operation: 'run', workflow: 'x', paramsJson: '[1]' }]) { const refused = await store.tool(bad); assert.equal(refused.status, 'error'); assert.ok(!/paramsJson|workflow is required|argumentsJson/.test(refused.error), refused.error) }
   const ran = await store.tool({ operation: 'run', workflow: 'apply to form', paramsJson: '{}' })
   assert.equal(ran.status, 'started'); assert.equal(ran.run.status, 'waiting_approval')
   const runStart = requests.find(r => r.url.endsWith('/runs/start'))

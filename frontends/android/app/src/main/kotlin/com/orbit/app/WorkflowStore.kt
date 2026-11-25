@@ -133,7 +133,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         }
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cause: Exception) {
-        JSONObject().put("status", "error").put("error", cause.message ?: "The workflow request failed.").also { result ->
+        JSONObject().put("status", "error").put("error", Plain.of(cause, "The workflow request failed.")).also { result ->
             (cause as? Failure)?.detail?.let { detail -> WorkflowModel.text(detail, "code")?.let { result.put("code", it) }; detail["candidates"]?.let { result.put("candidates", org.json.JSONArray(it.toString())) } }
         }
     }
@@ -145,7 +145,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         scope.launch {
             try { current(stamp); operation() }
             catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "The workflow request failed. Check the card before retrying." }
+            catch (cause: Exception) { if (stamp == generation) error = Plain.of(cause, "The workflow request failed. Check the card before retrying.") }
             finally { if (stamp == generation) busy = false }
         }
     }

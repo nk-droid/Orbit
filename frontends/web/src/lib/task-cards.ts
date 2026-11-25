@@ -10,6 +10,7 @@ import type { Task } from './tasks'
 import type { BrowserRequest } from './browser-actions'
 import { CardDeck, needsAttention, type CloseBy } from './card-deck'
 import { CardLayout, type LayoutState } from './card-layout'
+import { codePointLength, isBlank, plainMessage, truncate } from './text'
 
 export interface BrowserCard { request: BrowserRequest; href?: string; fallback?: string; label: string; body: string; submitted?: boolean }
 
@@ -125,7 +126,7 @@ export class TaskCardStore {
     try {
       if (Object.keys(args).some(key => !['kind', 'title', 'body', 'items', 'chart'].includes(key))) throw Error('Unsupported card field.')
       if (!['note', 'checklist', 'chart'].includes(args.kind as string)) throw Error('Choose a note, checklist, or chart card.')
-      function text(value: unknown, max: number) { if (typeof value !== 'string' || !value.trim() || Array.from(value.trim()).length > max) throw Error('Card text is missing or too long.'); return value.trim() }
+      function text(value: unknown, max: number) { if (typeof value !== 'string' || isBlank(value) || codePointLength(value.trim()) > max) throw Error('Card text is missing or too long.'); return value.trim() }
       const title = text(args.title, 120), body = text(args.body, 1200)
       if (args.items !== undefined && !Array.isArray(args.items)) throw Error('Card items must be a list of text.')
       const items = (args.items as unknown[] | undefined || []).map(item => text(item, 200))
@@ -135,7 +136,7 @@ export class TaskCardStore {
       const id = crypto.randomUUID()
       if (this.upsert({ id, kind: args.kind as TaskCard['kind'], title, body, items, checked: [], reminderIds: [], chart }).result === 'full') throw Error('The screen has 16 cards, the most it can show. Tell the user how many cards were shown and ask whether to close some; close cards only if the user asks.')
       return { status: 'displayed', cardId: id, localOnly: true, externalActionExecuted: false }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'Invalid card.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'Invalid card.') } }
   }
   recordWorkspace(result: any, explicit = true) {
     if (result?.connections) {
@@ -166,7 +167,7 @@ export class TaskCardStore {
     const card = result?.card
     if (explicit && card && (card.kind === 'notion_list' || card.kind === 'notion_page' || card.kind === 'notion_pages')) {
       const title = card.kind === 'notion_pages' ? `${config.labels.pagesTitle} (${Array.isArray(card.items) ? card.items.length : 0})` : card.kind === 'notion_page' ? String(card.title || 'Notion page') : card.intent === 'recent' ? 'Recent Notion pages' : card.intent === 'all_pages' ? config.labels.allPagesTitle : card.intent === 'query_database' ? 'Notion database' : 'Notion search'
-      this.upsert({ id: `notion-card:${++this.notionCards}`, kind: card.kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, workspace: row?.workspace } }, true)
+      this.upsert({ id: `notion-card:${++this.notionCards}`, kind: card.kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, workspace: row?.workspace } }, true)
     }
   }
   private notionCards = 0
@@ -188,7 +189,7 @@ export class TaskCardStore {
     if (explicit && card && ['github_list', 'github_item', 'github_code'].includes(card.kind)) {
       const title = card.kind === 'github_list' ? (card.intent === 'inbox' ? 'GitHub · needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
         : card.kind === 'github_code' ? String(card.title || 'GitHub file') : `${card.repo || 'GitHub'}${card.number ? ` #${card.number}` : ''}`
-      this.upsert({ id: `github-card:${++this.githubCards}`, kind: card.kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, account: row?.account } }, true)
+      this.upsert({ id: `github-card:${++this.githubCards}`, kind: card.kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, account: row?.account } }, true)
     }
   }
   private githubCards = 0
@@ -212,17 +213,17 @@ export class TaskCardStore {
     const id = type === 'list' ? 'workflows' : `workflow-${type}:${ref}`
     if (this.explicitGuard(id, explicit)) return
     const kind = type === 'list' ? 'workflows' : type === 'draft' ? 'workflow_draft' : 'workflow_run'
-    this.upsert({ id, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], status, workflowRef: ref }, explicit)
+    this.upsert({ id, kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], status, workflowRef: ref }, explicit)
   }
   /** Projected only from authenticated /api/tasks checkpoints; the model can't create this kind. */
   recordTask(task: Task, explicit = false) {
     const id = `task:${task.id}`
     if (this.explicitGuard(id, explicit)) return
-    this.upsert({ id, kind: 'task', title: task.title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], status: task.status, taskRef: task.id }, explicit)
+    this.upsert({ id, kind: 'task', title: truncate(task.title, 120), body: '', items: [], checked: [], reminderIds: [], status: task.status, taskRef: task.id }, explicit)
   }
   /** Typed Google results (Maps, mail, chat). Projected only from authenticated backend responses; the model can't create these kinds. */
   recordGoogle(kind: 'places' | 'route' | 'weather' | 'mail_list' | 'mail_thread' | 'chat_messages', title: string, data: Record<string, unknown>) {
-    this.upsert({ id: `google:${kind}:${++this.googleCards}`, kind, title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data }, true)
+    this.upsert({ id: `google:${kind}:${++this.googleCards}`, kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data }, true)
   }
   private googleCards = 0
   /** Memory cards (saved, suggestion, learned, forgotten, continue, offer). Projected only from authenticated memory responses. */
@@ -235,7 +236,7 @@ export class TaskCardStore {
     this.upsert({ ...card, status, ...(reminderId ? { reminderIds: [reminderId] } : {}) }, false)
   }
   recordMemory(key: string, title: string, data: Record<string, unknown>) {
-    this.upsert({ id: `memory:${key}`, kind: 'memory', title: title.slice(0, 120), body: '', items: [], checked: [], reminderIds: [], data: { key, ...data } }, true)
+    this.upsert({ id: `memory:${key}`, kind: 'memory', title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data: { key, ...data } }, true)
   }
   /** A memory card's buttons were used: show the outcome on the card instead of closing it. */
   dropMemory(key: string, outcome = 'Done.') {
@@ -251,7 +252,7 @@ export class TaskCardStore {
     }
     const owned = new Set(reminders.snapshot().items.map(item => item.id))
     if (args.action === 'list' && Array.isArray(result.items)) {
-      const reminderIds = result.items.map((item: any) => item?.id).filter((id: unknown): id is string => typeof id === 'string' && owned.has(id))
+      const reminderIds = result.items.filter((item: any) => args.includeHistory === true || item?.status === 'pending').map((item: any) => item?.id).filter((id: unknown): id is string => typeof id === 'string' && owned.has(id))
       this.upsert({ ...base, id: 'reminder-list', kind: 'reminder_list', title: args.includeHistory === true ? 'Your reminders' : 'Upcoming reminders',
         body: reminderIds.length ? `${reminderIds.length} reminder(s) on this page` : result.complete ? 'No reminders on this page.' : 'No reminders in this cached page.',
         reminderIds, status: result.complete ? 'synced' : 'cache', includeHistory: args.includeHistory === true,
@@ -274,8 +275,8 @@ export class TaskCardStore {
   }
   manage(args: Record<string, unknown>): object {
     const done = (value: object) => ({ ...value, localOnly: true, externalActionExecuted: false })
-    if (Object.keys(args).some(key => !['action', 'cardId', 'item'].includes(key)) || !tool.actions.includes(String(args.action))) return done({ status: 'error', error: 'Unsupported card action or field.' })
-    const action = String(args.action)
+    if (Object.keys(args).some(key => !['action', 'cardId', 'item'].includes(key)) || typeof args.action !== 'string' || !tool.actions.includes(args.action)) return done({ status: 'error', error: 'Unsupported card action or field.' })
+    const action = args.action
     if (action === 'list') return done({ status: 'ok', ...this.list() })
     if (action === 'unmaximize') { this.unmaximize(); return done({ status: 'ok' }) }
     if (action === 'minimize_all') { this.minimizeAll(); return done({ status: 'ok', ...this.list() }) }

@@ -19,7 +19,7 @@ struct GoogleReadView: View {
     private var rows: some View {
         let items = view["rows"] as? [[String: Any]] ?? []
         return VStack(alignment: .leading, spacing: 6) {
-            if items.isEmpty { muted("Nothing found.") }
+            if items.isEmpty { muted(GoogleModel.emptyText(view, "Nothing to show.")) }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let title = item["title"] as? String ?? ""
                 let link = GoogleModel.viewLink(item["url"])

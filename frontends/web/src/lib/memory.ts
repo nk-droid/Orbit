@@ -1,6 +1,7 @@
 import settings from '../../../../shared/config/memory-tool.json'
 import type { ConversationEntry } from './conversation'
 import type { TaskCardStore } from './task-cards'
+import { isBlank, plainMessage, truncate } from './text'
 
 /** The task store's authenticated transport: Firebase token plus this device's credential. */
 export type MemoryRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<{ status: number; json: any }>
@@ -127,8 +128,8 @@ export class MemoryStore {
     if (!this.recording && this.state.offer) { this.pending.push(...fresh); return }
     if (!this.recording) return
     for (const entry of fresh) {
-      const text = entry.text.trim().slice(0, settings.limits.turnText)
-      if (text) this.queue.push({ seq: this.seq++, role: entry.role, text })
+      const text = truncate(entry.text.trim(), settings.limits.turnText)
+      if (!isBlank(text)) this.queue.push({ seq: this.seq++, role: entry.role, text })
     }
     if (this.queue.length > settings.limits.offlineTurns) { this.queue = this.queue.slice(-settings.limits.offlineTurns); this.emit({ unsaved: true }) }
     void this.flush()
@@ -136,7 +137,7 @@ export class MemoryStore {
   async flush() {
     if (this.sending) return this.sending
     this.sending = (async () => {
-      if (this.pending.length && this.recording) { const pending = this.pending; this.pending = []; for (const entry of pending) { const text = entry.text.trim().slice(0, settings.limits.turnText); if (text) this.queue.push({ seq: this.seq++, role: entry.role, text }) } }
+      if (this.pending.length && this.recording) { const pending = this.pending; this.pending = []; for (const entry of pending) { const text = truncate(entry.text.trim(), settings.limits.turnText); if (!isBlank(text)) this.queue.push({ seq: this.seq++, role: entry.role, text }) } }
       while (this.recording && this.queue.length && this.state.conversation) {
         const batch = this.queue.slice(0, settings.limits.uploadBatch)
         let reply
@@ -229,8 +230,8 @@ export class MemoryStore {
   /** The `memory` tool. There is no confirm, edit or settings operation (requirement 5.7). */
   async tool(args: Record<string, unknown>): Promise<object> {
     try {
-      const operation = String(args.operation)
-      if (!(operation in ARGS) || Object.keys(args).some(key => key !== 'operation' && !ARGS[operation].includes(key))) throw new Error('Unsupported memory operation or field.')
+      const operation = typeof args.operation === 'string' ? args.operation : ''
+      if (!Object.hasOwn(ARGS, operation) || Object.keys(args).some(key => key !== 'operation' && !ARGS[operation].includes(key))) throw new Error('Unsupported memory operation or field.')
       if (!this.on) return { status: 'error', code: this.state.available ? 'memory_off' : 'memory_unavailable', error: settings.errorCodes[this.state.available ? 'memory_off' : 'memory_unavailable'] }
       const text = typeof args.text === 'string' ? args.text : '', kind = typeof args.kind === 'string' && KINDS.has(args.kind) ? args.kind : 'fact'
       if (operation === 'remember' || operation === 'suggest') {
@@ -253,7 +254,7 @@ export class MemoryStore {
       const memory = reply.json.memory as MemoryItem
       this.cards.recordMemory(`forgot:${memory.id}`, 'Forgotten', { memory, undo: true })
       return { status: 'forgotten', text: memory.text, note: 'The user can undo this on the card for a few seconds.' }
-    } catch (error) { return { status: 'error', error: error instanceof Error ? error.message : 'The memory action failed.' } }
+    } catch (error) { return { status: 'error', error: plainMessage(error, 'The memory action failed.') } }
   }
 
   // ----- automatic learning --------------------------------------------------------------------------------------

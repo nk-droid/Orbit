@@ -104,7 +104,7 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
         scope.launch { flush() }
     }
     private fun enqueue(entry: SessionRecord.Entry) {
-        val text = entry.text.trim().take(MemoryModel.limit("turnText"))
+        val text = TextRules.take(TextRules.trim(entry.text), MemoryModel.limit("turnText"))
         if (text.isNotEmpty()) queue.addLast(buildJsonObject { put("seq", seq++); put("role", entry.role); put("text", text) })
     }
     suspend fun flush() {
@@ -216,7 +216,7 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
                 else { val memory = reply.json["memory"] as JsonObject; cards.recordMemory("forgot:${str(memory, "id")}", "Forgotten", buildJsonObject { put("memory", memory) }); org.json.JSONObject().put("status", "forgotten").put("text", str(memory, "text")).put("note", "The user can undo this on the card for a few seconds.") }
             }
         }
-    } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) { org.json.JSONObject().put("status", "error").put("error", failure.message ?: "The memory action failed.") }
+    } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) { org.json.JSONObject().put("status", "error").put("error", Plain.of(failure, "The memory action failed.")) }
 
     // ----- automatic learning --------------------------------------------------------------------------------------
     suspend fun learnPending() {

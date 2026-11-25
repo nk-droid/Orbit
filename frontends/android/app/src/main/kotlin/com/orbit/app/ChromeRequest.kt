@@ -11,7 +11,7 @@ data class ChromeRequest(val action: String, val destination: String?) {
             require(action in actions) { "Choose a supported Chrome action." }
             val mode = args["mode"] as? String ?: if (args.containsKey("profile")) "profile" else "current"
             require(mode in modes) { "Choose a supported Chrome mode." }
-            require(if (mode == "profile") !(args["profile"] as? String).isNullOrBlank() && (args["profile"] as String).length <= 120 else !args.containsKey("profile")) { "A profile name requires mode=profile." }
+            require(if (mode == "profile") !TextRules.isBlank(args["profile"] as? String) && TextRules.length(args["profile"] as String) <= 120 else !args.containsKey("profile")) { "A profile name requires mode=profile." }
             if (action == "capabilities" || action == "profiles") {
                 require(args.keys.all { it == "action" || it == "mode" } && mode == "current") { "Capability/profile queries take only action." }
                 return ChromeRequest(action, null)

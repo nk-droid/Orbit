@@ -33,7 +33,7 @@ object WorkflowModel {
         require(args.keys.all { it in modelFields }) { "Unsupported workflow field. Saving, approving and choosing happen only on Orbit’s cards." }
         val operation = text(args, "operation")
         require(operation in operations) { "Unsupported workflow operation. Saving, approving and choosing happen only on Orbit’s cards." }
-        fun need(key: String, max: Int = 200) = text(args, key)?.trim()?.takeIf { it.isNotEmpty() && it.length <= max } ?: throw IllegalArgumentException("$key is required.")
+        fun need(key: String, max: Int = 200) = text(args, key)?.let { TextRules.trim(it) }?.takeIf { it.isNotEmpty() && TextRules.length(it) <= max } ?: throw IllegalArgumentException("$key is required.")
         fun id(key: String) = need(key, 64).also { require(orbitId.matches(it)) { "$key must be an Orbit ID." } }
         return when (operation) {
             "list" -> WorkflowRequest("GET", "", null)
@@ -53,7 +53,7 @@ object WorkflowModel {
             }
             "status" -> WorkflowRequest("GET", "/runs/${id("runId")}", null)
             "step_done" -> WorkflowRequest("POST", "/runs/${id("runId")}/step-done", buildJsonObject { put("path", need("path")); put("output", json(text(args, "outputJson"), JsonNull) ?: JsonNull); put("operationId", operationId) })
-            "answer" -> WorkflowRequest("POST", "/runs/${id("runId")}/answer", buildJsonObject { put("param", need("param", 32)); put("value", (text(args, "value") ?: "").take(2000)) })
+            "answer" -> WorkflowRequest("POST", "/runs/${id("runId")}/answer", buildJsonObject { put("param", need("param", 32)); put("value", TextRules.take(text(args, "value") ?: "", 2000)) })
             "guide" -> WorkflowRequest("POST", "/runs/${id("runId")}/guide", buildJsonObject { put("path", need("path")); put("ref", need("ref", 16)) })
             else -> WorkflowRequest("POST", "/runs/${id("runId")}/cancel", JsonObject(emptyMap()))
         }

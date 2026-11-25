@@ -57,7 +57,17 @@ try {
     }
   }
   assert.equal(W.parseFilePreview(step('svg preview').response.preview).kind, 'other')
-  assert.equal(W.parseFilePreview({ ...step('image preview').response.preview, kind: 'video' }), null, 'unknown kinds are refused')
+  assert.equal(W.parseFilePreview({ ...step('image preview').response.preview, kind: 'video' }).kind, 'other', 'unknown kinds become other')
+  { // R6: size, names and ids
+    const good = step('image preview').response.preview
+    const parse = patch => W.parseFilePreview({ ...good, ...patch })
+    for (const size of [0, 5, 1e15]) assert.equal(parse({ size }).size, size)
+    for (const size of [-1, 1.5, NaN, Infinity, -Infinity, 1e15 + 2, 2 ** 60, '12', null, {}, true]) assert.equal(parse({ size }).size, null, 'size ' + String(size))
+    assert.equal(parse({ name: 'a\u202Eexe.png\u2066\u200B\u200E\u200F\u202A\u2069\u200C\uFEFF' }).name, 'aexe.png', 'bidi controls and zero-width characters are stripped')
+    assert.equal(parse({ name: '\u202E\u200B' }).name, 'File')
+    for (const previewId of [5, null, undefined, {}, ['x'], '']) assert.equal(parse({ previewId }), null, 'non-string id: ' + String(previewId))
+    assert.equal(parse({ kind: undefined }).kind, 'other'); assert.equal(parse({ kind: 42 }).kind, 'other')
+  }
   assert.equal(W.parseFilePreview({ ...step('image preview').response.preview, openUrl: 'https://evil.example/x' }).openUrl, null, 'only Google hosts are linked')
   // 2. The requests carry the Firebase token only; errors surface the backend's message.
   nextPost = step('image preview')

@@ -6,6 +6,7 @@ import notionIntents from '../../../../shared/config/notion-intents.json'
 import notionPolicy from '../../../../shared/config/notion-tools.json'
 import type { TaskCardStore } from './task-cards'
 import { ApprovalGroup, type GroupMember, type MemberActions } from './approval-group'
+import { plainMessage } from './text'
 
 /** Notion through Orbit's backend (spec: .kiro/specs/notion-integration). The model can only prepare; approval is a card control. */
 export interface NotionConnection { id: string; workspaceId: string; workspaceName: string; userName: string; userType: string; label: string; readOnly: boolean; status: string; revision: number }
@@ -113,7 +114,7 @@ export class NotionStore {
       for (const id of this.watched) if (!rows.has(id)) { try { rows.set(id, (await this.request('/actions/' + id)).action) } catch { this.watched.delete(id) } }
       this.emit({ actions: [...rows.values()] })
       for (const row of rows.values()) this.receive({ action: row }, false)
-    } catch (error) { if (show && generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Could not load Notion workspaces.' }) }
+    } catch (error) { if (show && generation === this.generation) this.emit({ error: plainMessage(error, 'Could not load Notion workspaces.') }) }
     finally { this.refreshing = false }
   }
   private receive(result: any, explicit = true) {
@@ -140,12 +141,12 @@ export class NotionStore {
           ...(action.status === 'pending' ? { approvalPrompt: action.approvalPrompt, message: 'Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.' } : {}) }
       }
       return value
-    } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: error instanceof Error ? error.message : 'Notion task failed. Check its status before retrying.' } }
+    } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: plainMessage(error, 'Notion task failed. Check its status before retrying.') } }
   }
   async perform(task: () => Promise<any>) {
     if (this.state.busy) return
     const generation = this.generation; this.emit({ busy: true, error: '' })
-    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: error instanceof Error ? error.message : 'Notion task failed. Refresh status before retrying.' }) }
+    try { await task() } catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'Notion task failed. Refresh status before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
   acceptDisclosure() { return this.perform(async () => { this.emit({ status: await this.request('/disclosure', { version: this.state.status?.disclosure?.version }) }) }) }

@@ -14,7 +14,7 @@ struct OrbitChart {
     static func parse(_ value: Any?) throws -> OrbitChart {
         func fail(_ message: String) -> NSError { NSError(domain: "OrbitChart", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
         func object(_ value: Any?, _ keys: Set<String>) throws -> [String: Any] { guard let raw = value as? [String: Any], Set(raw.keys).isSubset(of: keys) else { throw fail("Unsupported chart fields.") }; return raw }
-        func text(_ value: Any?, _ max: Int) throws -> String { guard let raw = value as? String else { throw fail("Chart text is missing.") }; let s = raw.trimmingCharacters(in: .whitespacesAndNewlines); guard !s.isEmpty, s.unicodeScalars.count <= max else { throw fail("Chart text is missing or too long.") }; return s }
+        func text(_ value: Any?, _ max: Int) throws -> String { guard let raw = value as? String else { throw fail("Chart text is missing.") }; let s = OrbitText.trimmed(raw); guard !s.isEmpty, s.unicodeScalars.count <= max else { throw fail("Chart text is missing or too long.") }; return s }
         let raw = try object(value, ["type", "labels", "series", "dataKind", "xLabel", "yLabel", "unit", "source"])
         let type = try text(raw["type"], 16), kind = try text(raw["dataKind"], 16)
         guard ["line", "bar", "area", "pie", "donut"].contains(type), ["illustrative", "provided", "calculated", "sourced"].contains(kind) else { throw fail("Unsupported chart type or data origin.") }
@@ -37,7 +37,7 @@ struct OrbitChart {
             return OrbitChartSeries(name: name, values: numbers)
         }
         guard Set(series.map(\.name)).count == series.count else { throw fail("Series names must be unique.") }
-        func optional(_ key: String, _ max: Int) throws -> String? { try raw[key].map { try text($0, max) } }
+        func optional(_ key: String, _ max: Int) throws -> String? { guard let value = raw[key], !(value is NSNull) else { return nil }; return try text(value, max) }
         let source = try optional("source", 160)
         guard kind != "sourced" || source != nil else { throw fail("Sourced data needs attribution.") }
         return try OrbitChart(type: type, labels: labels, series: series, dataKind: kind, xLabel: optional("xLabel", 80), yLabel: optional("yLabel", 80), unit: optional("unit", 32), source: source)

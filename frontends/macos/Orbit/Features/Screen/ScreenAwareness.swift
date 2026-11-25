@@ -75,14 +75,14 @@ import AppKit
             pending = ScreenConsent(id: UUID().uuidString.lowercased(), owner: owner, mode: mode, question: question, expiresAt: Date().addingTimeInterval(60))
             phase = "confirmation"
             return ["status": "confirmation_required", "requestId": pending!.id, "localOnly": true, "message": "Approve screen access once for this app session and select an OS source. Later requests reuse this approval. Nothing is captured yet; local answers never return to the cloud conversation."]
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     func checkModel() {
         guard !checking else { return }; checking = true; error = ""
         let current = epoch
         Task {
             do { try await runtime.check(); if current == epoch { ready = true } }
-            catch { if current == epoch { ready = false; self.error = error.localizedDescription } }
+            catch { if current == epoch { ready = false; self.error = error.orbitMessage } }
             if current == epoch { checking = false }
         }
     }
@@ -140,7 +140,7 @@ import AppKit
                 try await Task.sleep(for: .seconds(5))
             }
         } catch is CancellationError {} catch {
-            if current == epoch { sourceLost(); phase = "error"; ready = false; self.error = (error as NSError).domain == "OrbitLocalScreen" ? error.localizedDescription : "Apple’s local screen analysis could not complete. Check Apple Intelligence and choose a smaller text area; session approval is remembered. No cloud fallback is used." }
+            if current == epoch { sourceLost(); phase = "error"; ready = false; self.error = (error as NSError).domain == "OrbitLocalScreen" ? error.orbitMessage : "Apple’s local screen analysis could not complete. Check Apple Intelligence and choose a smaller text area; session approval is remembered. No cloud fallback is used." }
         }
     }
     private func installStopControl() {

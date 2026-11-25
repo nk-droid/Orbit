@@ -198,7 +198,7 @@ enum RichURL {
         for scalar in value.unicodeScalars where isSpace(scalar) || scalar.value < 0x20 || scalar.value == 0x7f || hidden(scalar) { return nil }
         guard let parts = URLComponents(string: value), let scheme = parts.scheme?.lowercased(), RichConfig.shared.linkSchemes.contains(scheme) else { return nil }
         if scheme == "mailto" { return value.contains("@") ? value : nil }
-        guard let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil, value.lowercased().hasPrefix(scheme + "://") else { return nil }
+        guard let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil, value.lowercased().hasPrefix(scheme + "://"), OrbitURL.validate(value) != nil else { return nil }
         return value
     }
     /// The host a link really opens, decoded from punycode for display.
@@ -270,15 +270,79 @@ private func groups(_ regex: NSRegularExpression, _ text: String) -> [String?]? 
     guard let match = regex.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { return nil }
     return (0..<match.numberOfRanges).map { match.range(at: $0).location == NSNotFound ? nil : ns.substring(with: match.range(at: $0)) }
 }
-private let fenceOpen = rx(#"^ {0,3}```\s*([A-Za-z0-9_+#.-]*)\s*$"#)
+// The fence-open, heading and list rules are single left-to-right scans. The regexes they replace backtracked quadratically
+// (`# x` + blanks + `y`, a fence followed by blanks and `!`, `- ` + blanks + U+2028). They keep the regexes' results, including
+// that `.` never matches \n \r U+0085 U+2028 U+2029 and that `$` also matches before one final line terminator.
+private func isLineTerminator(_ scalar: Unicode.Scalar) -> Bool { scalar == "\n" || scalar == "\r" || scalar == "\u{85}" || scalar == "\u{2028}" || scalar == "\u{2029}" }
+private func isBlank(_ scalar: Unicode.Scalar) -> Bool { scalar == " " || scalar == "\t" }
+/// The line's scalars without one final terminator, or nil when another terminator remains (`.` can't cross it).
+private func singleLine(_ line: String) -> [Unicode.Scalar]? {
+    var scalars = Array(line.unicodeScalars)
+    if let last = scalars.last, isLineTerminator(last) { scalars.removeLast() }
+    return scalars.contains(where: isLineTerminator) ? nil : scalars
+}
+private func scalarString(_ scalars: ArraySlice<Unicode.Scalar>) -> String { var view = String.UnicodeScalarView(); view.append(contentsOf: scalars); return String(view) }
+/// ICU's `\s`: white space, including the line terminators and the Unicode separators.
+private func isRegexSpace(_ scalar: Unicode.Scalar) -> Bool {
+    switch scalar.value { case 9...13, 0x20, 0x85: return true; default: break }
+    switch scalar.properties.generalCategory { case .spaceSeparator, .lineSeparator, .paragraphSeparator: return true; default: return false }
+}
+/// ```` ```lang ````: up to three spaces, three backticks, blanks, an optional language of `[A-Za-z0-9_+#.-]`, blanks, end. Returns the language.
+private func fenceLanguage(_ line: String) -> String? {
+    let s = Array(line.unicodeScalars)
+    var k = 0
+    while k < 3, k < s.count, s[k] == " " { k += 1 }
+    guard k + 3 <= s.count, s[k] == "`", s[k + 1] == "`", s[k + 2] == "`" else { return nil }
+    k += 3
+    while k < s.count, isRegexSpace(s[k]) { k += 1 }
+    let from = k
+    while k < s.count, s[k].isASCII, let c = Optional(s[k].value), (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c == 95 || c == 43 || c == 35 || c == 46 || c == 45 { k += 1 }
+    let language = scalarString(s[from..<k])
+    while k < s.count, isRegexSpace(s[k]) { k += 1 }
+    return k == s.count || (k == s.count - 1 && isLineTerminator(s[k])) ? language : nil
+}
+/// ATX heading: one to six `#`, a space or tab, the content, then optional closing `#`s. Level is not capped here.
+private func atxHeading(_ line: String) -> (level: Int, content: String)? {
+    guard let s = singleLine(line) else { return nil }
+    var level = 0
+    while level < 7, level < s.count, s[level] == "#" { level += 1 }
+    if level == 0 || level > 6 { return nil }
+    var start = level
+    while start < s.count, isBlank(s[start]) { start += 1 }
+    if start == level { return nil }
+    var end = s.count
+    while end > start, isBlank(s[end - 1]) { end -= 1 }
+    while end > start, s[end - 1] == "#" { end -= 1 }
+    while end > start, isBlank(s[end - 1]) { end -= 1 }
+    if end > start { return (level, scalarString(s[start..<end])) }
+    // Only closing marks follow: the content is the first remaining scalar, or the last blank when two or more blanks follow the #s (the regex gave the last one back to `.+?`).
+    if start < s.count { return (level, scalarString(s[start...start])) }
+    return start - level >= 2 ? (level, scalarString(s[(start - 1)...(start - 1)])) : nil
+}
+/// List item: indent spaces, a marker (`-*+` or 1–9 digits then `.` or `)`), blanks, content. Same groups as the old regex: [line, indent, marker, content].
+private func listGroups(_ line: String) -> [String?]? {
+    guard let s = singleLine(line) else { return nil }
+    var k = 0
+    while k < s.count, s[k] == " " { k += 1 }
+    let indent = k
+    guard k < s.count else { return nil }
+    let markerStart = k
+    if s[k] == "-" || s[k] == "*" || s[k] == "+" { k += 1 } else {
+        while k < s.count, k - markerStart < 9, s[k].value >= 48, s[k].value <= 57 { k += 1 }
+        guard k > markerStart, k < s.count, s[k] == "." || s[k] == ")" else { return nil }
+        k += 1
+    }
+    let markerEnd = k
+    while k < s.count, isBlank(s[k]) { k += 1 }
+    if k == markerEnd { return nil }
+    return [line, String(repeating: " ", count: indent), scalarString(s[markerStart..<markerEnd]), scalarString(s[k...])]
+}
 private let fenceClose = rx(#"^ {0,3}```\s*$"#)
 private let fenceStart = rx(#"^ {0,3}```"#)
-private let headingRule = rx(#"^(#{1,6})[ \t]+(.+?)[ \t]*#*[ \t]*$"#)
 private let headingStart = rx(#"^#{1,6}[ \t]"#)
 private let ruleRule = rx(#"^ {0,3}([-*_])( *\1){2,} *$"#)
 private let quoteStart = rx(#"^ {0,3}>"#)
 private let quoteStrip = rx(#"^ {0,3}> ?"#)
-private let listRule = rx(#"^( *)([-*+]|[0-9]{1,9}[.)])[ \t]+(.*)$"#)
 private let taskRule = rx(#"^\[([ xX])\][ \t]+(.*)$"#)
 
 enum RichText {
@@ -299,9 +363,12 @@ enum RichText {
     private static func string(_ scalars: ArraySlice<Unicode.Scalar>) -> String { var view = String.UnicodeScalarView(); view.append(contentsOf: scalars); return String(view) }
     private static func at(_ source: S, _ index: Int) -> Unicode.Scalar? { index >= 0 && index < source.count ? source[index] : nil }
     private static func starts(_ source: S, _ pattern: String, _ index: Int) -> Bool {
-        let pattern = Array(pattern.unicodeScalars)
-        guard index >= 0, index + pattern.count <= source.count else { return false }
-        for offset in 0..<pattern.count where source[index + offset] != pattern[offset] { return false }
+        guard index >= 0 else { return false }
+        var k = index
+        for scalar in pattern.unicodeScalars {
+            guard k < source.count, source[k] == scalar else { return false }
+            k += 1
+        }
         return true
     }
     private static func text(_ value: String, _ marks: [RichMark]) -> RichInline { .text(value, sortMarks(marks)) }
@@ -321,6 +388,30 @@ enum RichText {
         var buffer = String.UnicodeScalarView(), i = 0
         let n = source.count
         func flush() { if !buffer.isEmpty { push(&out, text(String(buffer), marks)); buffer = String.UnicodeScalarView() } }
+        var urlSpan = (from: Int.max, end: -1, trimmed: 0)
+        var closerCache: [String: [Int]] = [:], newlineCache: [Int]? = nil
+        func newlines() -> [Int] {
+            if let newlineCache { return newlineCache }
+            let found = (0..<n).filter { source[$0] == "\n" }
+            newlineCache = found; return found
+        }
+        /// Every position where `delimiter` can close an emphasis run, ascending.
+        func closers(_ delimiter: String) -> [Int] {
+            if let cached = closerCache[delimiter] { return cached }
+            let width = delimiter.unicodeScalars.count, underscore = delimiter.hasPrefix("_")
+            var found: [Int] = []
+            var k = 0
+            while k <= n - width {
+                defer { k += 1 }
+                if !starts(source, delimiter, k) || isSpace(at(source, k - 1)) { continue }
+                if delimiter == "*", at(source, k + 1) == "*" || at(source, k - 1) == "*" { continue }
+                if delimiter == "_", at(source, k + 1) == "_" || at(source, k - 1) == "_" { continue }
+                if underscore, isWord(at(source, k + width)) { continue }
+                found.append(k)
+            }
+            closerCache[delimiter] = found
+            return found
+        }
         scan: while i < n {
             let char = source[i]
             if char == "\\", i + 1 < n, escapable.contains(source[i + 1]) { buffer.append(source[i + 1]); i += 2; continue }
@@ -348,12 +439,18 @@ enum RichText {
                 }
             }
             if links, starts(source, "https://", i) || starts(source, "http://", i), !isWord(at(source, i - 1)) {
-                var j = i + (starts(source, "https://", i) ? 8 : 7)
-                let begin = j
-                while j < n, !RichURL.isSpace(source[j]), !"<>()[]".unicodeScalars.contains(source[j]) { j += 1 }
-                if j > begin {
-                    var url = Array(source[i..<j])
-                    while let last = url.last, trailing.contains(last) { url.removeLast() }
+                let begin = i + (starts(source, "https://", i) ? 8 : 7)
+                // The end of a URL doesn't depend on where it starts, so glued "http://http://…" runs share one scan.
+                if !(begin >= urlSpan.from && begin <= urlSpan.end) {
+                    var j = begin
+                    while j < n, !RichURL.isSpace(source[j]), !"<>()[]".unicodeScalars.contains(source[j]) { j += 1 }
+                    var trimmed = j
+                    while trimmed > begin, trailing.contains(source[trimmed - 1]) { trimmed -= 1 }
+                    urlSpan = (begin, j, trimmed)
+                }
+                // More than 2000 scalars can never pass RichURL.safe, so skip building the string.
+                if urlSpan.end > begin, urlSpan.trimmed - i <= 2000 {
+                    let url = Array(source[i..<urlSpan.trimmed])
                     if let safe = RichURL.safe(string(url[...])) {
                         flush(); out.append(.link(safe, [text(string(url[...]), marks)])); i += url.count; continue
                     }
@@ -364,16 +461,18 @@ enum RichText {
                 let width = delimiter.unicodeScalars.count
                 let underscore = delimiter.hasPrefix("_")
                 if isSpace(at(source, i + width)) || (underscore && isWord(at(source, i - 1))) { break }
+                // Closers don't depend on the opener, so each delimiter's closer positions are found once per call and searched by bisection.
                 var close = -1
-                var k = i + width + 1
-                while k <= n - width {
-                    defer { k += 1 }
-                    if !starts(source, delimiter, k) || isSpace(at(source, k - 1)) { continue }
-                    if delimiter == "*", at(source, k + 1) == "*" || at(source, k - 1) == "*" { continue }
-                    if delimiter == "_", at(source, k + 1) == "_" || at(source, k - 1) == "_" { continue }
-                    if underscore, isWord(at(source, k + width)) { continue }
-                    if source[(i + width)..<k].contains("\n") { break }
-                    close = k; break
+                let from = i + width + 1
+                let list = closers(delimiter)
+                var lo = 0, hi = list.count
+                while lo < hi { let mid = (lo + hi) / 2; if list[mid] < from { lo = mid + 1 } else { hi = mid } }
+                if lo < list.count {
+                    let candidate = list[lo]
+                    let breaks = newlines()
+                    var a = 0, b = breaks.count
+                    while a < b { let mid = (a + b) / 2; if breaks[mid] < i + width { a = mid + 1 } else { b = mid } }
+                    if !(a < breaks.count && breaks[a] < candidate) { close = candidate }
                 }
                 if close < 0 { break }
                 flush()
@@ -422,18 +521,18 @@ enum RichText {
         while i < lines.count {
             let line = lines[i]
             if jsTrim(line).isEmpty { i += 1; continue }
-            if let fence = groups(fenceOpen, line) {
+            if let language = fenceLanguage(line) {
                 var body: [String] = []; i += 1
                 while i < lines.count, !matches(fenceClose, lines[i]) { body.append(lines[i]); i += 1 }
                 i += 1
                 var value = body.joined(separator: "\n")
                 while value.hasSuffix("\n") { value.removeLast() }
-                if !jsTrim(value).isEmpty { blocks.append(.code(language: (fence[1] ?? "").isEmpty ? nil : fence[1]!.lowercased(), text: value, lines: nil)) }
+                if !jsTrim(value).isEmpty { blocks.append(.code(language: language.isEmpty ? nil : language.lowercased(), text: value, lines: nil)) }
                 continue
             }
-            if let heading = groups(headingRule, line) {
-                let inlines = trimInlines(parseInline(Array((heading[2] ?? "").unicodeScalars), [], true))
-                if !inlines.isEmpty { blocks.append(.heading(min((heading[1] ?? "").count, 3), inlines)) }
+            if let heading = atxHeading(line) {
+                let inlines = trimInlines(parseInline(Array(heading.content.unicodeScalars), [], true))
+                if !inlines.isEmpty { blocks.append(.heading(min(heading.level, 3), inlines)) }
                 i += 1; continue
             }
             if matches(ruleRule, line) {
@@ -452,18 +551,18 @@ enum RichText {
                 if !inner.isEmpty { blocks.append(.quote(inner)) }
                 continue
             }
-            if let marker = groups(listRule, line), (marker[1] ?? "").count < 2 {
+            if let marker = listGroups( line), (marker[1] ?? "").count < 2 {
                 let ordered = (marker[2] ?? "").contains { $0.isASCII && $0.isNumber }
                 let start = ordered ? Int((marker[2] ?? "").filter { $0.isASCII && $0.isNumber }) ?? 1 : 1
                 var items: [RichListItem] = []
                 while i < lines.count {
-                    guard let current = groups(listRule, lines[i]), (current[1] ?? "").count < 2, (current[2] ?? "").contains(where: { $0.isASCII && $0.isNumber }) == ordered else { break }
+                    guard let current = listGroups( lines[i]), (current[1] ?? "").count < 2, (current[2] ?? "").contains(where: { $0.isASCII && $0.isNumber }) == ordered else { break }
                     var item = itemOf(current[3] ?? "")
                     i += 1
                     var nested: [RichListItem] = []
                     var nestedOrdered: Bool? = nil
                     while i < lines.count {
-                        guard let child = groups(listRule, lines[i]), (child[1] ?? "").count >= 2 else { break }
+                        guard let child = listGroups( lines[i]), (child[1] ?? "").count >= 2 else { break }
                         let childOrdered = (child[2] ?? "").contains { $0.isASCII && $0.isNumber }
                         if nestedOrdered == nil { nestedOrdered = childOrdered }
                         if childOrdered != nestedOrdered { break }
@@ -477,7 +576,7 @@ enum RichText {
             }
             var body: [String] = []
             while i < lines.count, !jsTrim(lines[i]).isEmpty, !matches(fenceStart, lines[i]), !matches(headingStart, lines[i]), !matches(quoteStart, lines[i]),
-                  !(groups(listRule, lines[i]).map { ($0[1] ?? "").count < 2 } ?? false), !matches(ruleRule, lines[i]) {
+                  !(listGroups( lines[i]).map { ($0[1] ?? "").count < 2 } ?? false), !matches(ruleRule, lines[i]) {
                 body.append(lines[i]); i += 1
             }
             // A line that only looks like an opener ("# ", "```a b") is ordinary text, so the scan always moves forward.

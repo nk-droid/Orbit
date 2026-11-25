@@ -111,7 +111,7 @@ struct CardDeck {
 enum ChecklistItem {
     /// The zero-based index, or nil when `item` isn't a whole number from 1 to the checklist's size (and `maxItem`).
     static func index(_ item: Any?, count: Int, maxItem: Int) -> Int? {
-        guard let number = item as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue == number.doubleValue.rounded() else { return nil }
+        guard let number = item as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue.isFinite, number.doubleValue == number.doubleValue.rounded() else { return nil }
         let value = number.intValue
         return value >= 1 && value <= min(count, maxItem) ? value - 1 : nil
     }

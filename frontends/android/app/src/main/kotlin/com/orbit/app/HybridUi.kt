@@ -28,7 +28,7 @@ import org.json.JSONObject
         summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary · may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
             ?: OrbitIconButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
                 try { val result = HybridTask.run("card_summary", HybridTaskModel.framed(text)); summary = result.value.jsonPrimitive.content; source = result.source }
-                catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = false } } }, description = "Summarize", size = 36.dp,
+                catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = false } } }, description = "Summarize", size = 36.dp,
                 modifier = Modifier.semantics { contentDescription = "Summarize" }) { Text(if (busy) "…" else "✦", fontSize = 16.sp) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
@@ -46,7 +46,7 @@ import org.json.JSONObject
             val instruction = "${(task["styles"] as JsonObject)[style]!!.jsonPrimitive.content} ${task["instruction"]!!.jsonPrimitive.content}"
             val result = HybridTask.run("draft_rewrite", HybridTaskModel.framed(target.text), instruction = instruction)
             store.rewrite(row, result.value.jsonPrimitive.content)
-        } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = "" } } }
+        } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = "" } } }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var open by remember { mutableStateOf(false) }
         Box {
@@ -85,14 +85,14 @@ import org.json.JSONObject
                 val schema = Schema.obj(mapOf("name" to Schema.string(), "description" to Schema.string()))
                 val result = HybridTask.run("workflow_title", HybridTaskModel.framed(steps.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")), schema = schema,
                     validate = { (it.jsonObject["name"] as? JsonPrimitive)?.content?.isNotBlank() == true })
-                name = result.value.jsonObject["name"]!!.jsonPrimitive.content.take(40); description = (result.value.jsonObject["description"] as? JsonPrimitive)?.content.orEmpty().take(140); source = result.source
-            } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { working = false } } }) { Text(if (working) "Suggesting…" else "Suggest a name") }
+                name = result.value.jsonObject["name"]!!.jsonPrimitive.content.let { TextRules.take(it, 40) }; description = (result.value.jsonObject["description"] as? JsonPrimitive)?.content.orEmpty().let { TextRules.take(it, 140) }; source = result.source
+            } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { working = false } } }) { Text(if (working) "Suggesting…" else "Suggest a name") }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OrbitTextField(name!!, { name = it.take(40) }, label = { Text("Name") }, singleLine = true)
-        OrbitTextField(description, { description = it.take(140) }, label = { Text("Description") })
+        OrbitTextField(name!!, { name = TextRules.take(it, 40) }, label = { Text("Name") }, singleLine = true)
+        OrbitTextField(description, { description = TextRules.take(it, 140) }, label = { Text("Description") })
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Suggested · edit before using it  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) }
         Row { OrbitButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }) { Text("Use this name") }; OrbitButton(onClick = { name = null }) { Text("Dismiss") } }
     }

@@ -77,7 +77,7 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
             let value = try await request("/sessions/current"); try current(stamp); state = value; error = ""
             let status = !BrowserSessionModel.pending(value).isEmpty ? "pending" : session?["status"] as? String ?? "closed"
             cards?.recordBrowserSession(title: session?["title"] as? String ?? "", status: status, explicit: show)
-        } catch { if show, stamp == generation { self.error = error.localizedDescription } }
+        } catch { if show, stamp == generation { self.error = error.orbitMessage } }
     }
     func tool(_ args: [String: Any]) async -> [String: Any] {
         do {
@@ -85,13 +85,13 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
             let result = try await request("/tool", model.requestBody(args, operationID: UUID().uuidString.lowercased()))
             await refresh(show: true)
             return result
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     private func perform(_ operation: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return }; busy = true; error = ""; let stamp = generation
         Task {
             defer { if stamp == generation { busy = false } }
-            do { try current(stamp); try await operation(); await refresh(show: true) } catch { if stamp == generation { self.error = error.localizedDescription } }
+            do { try current(stamp); try await operation(); await refresh(show: true) } catch { if stamp == generation { self.error = error.orbitMessage } }
         }
     }
     func approve(_ action: [String: Any]) {

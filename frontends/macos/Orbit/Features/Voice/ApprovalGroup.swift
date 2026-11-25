@@ -109,7 +109,7 @@ func groupPrompt(_ members: [GroupMember], rules: ParallelRules = .shared) -> St
         guard let entry = entries.first(where: { $0.member.key == key }), entry.state == .pending, let handler = actions[entry.member.source] else { return }
         var state = approve ? MemberState.approved : .rejected, message: String?
         do { if approve { try await handler.approve(entry.member, via) } else { try await handler.reject(entry.member) } }
-        catch { state = .failed; message = error.localizedDescription.isEmpty ? "This change could not be decided." : error.localizedDescription } // fails alone
+        catch { state = .failed; message = error.orbitMessage.isEmpty ? "This change could not be decided." : error.orbitMessage } // fails alone
         if let at = entries.firstIndex(where: { $0.member.key == key }) { entries[at].state = state; entries[at].error = message }
         emit()
     }

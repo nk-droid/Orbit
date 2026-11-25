@@ -30,13 +30,13 @@ object NotionModel {
     /** Only https links on Notion's own hosts that the backend returned; anything else isn't opened. */
     fun safeNotionURL(raw: String?): String? = runCatching {
         if (raw == null || raw.length > 2000) return null
-        val url = URI(raw); val host = url.host?.lowercase() ?: return null
+        val url = URI(raw.takeIf { UrlRules.safe(it) == it } ?: return null); val host = url.host?.lowercase() ?: return null
         raw.takeIf { url.scheme == "https" && host in allowedHosts && url.userInfo == null && url.port in listOf(-1, 443) }
     }.getOrNull()
     /** The authorization page lives on the issuer Notion's metadata names; Orbit only opens https links on notion.com hosts. */
     fun safeAuthorizationURL(raw: String?): String? = runCatching {
         if (raw == null) return null
-        val url = URI(raw); val host = url.host?.lowercase() ?: return null
+        val url = URI(raw.takeIf { UrlRules.safe(it) == it } ?: return null); val host = url.host?.lowercase() ?: return null
         raw.takeIf { url.scheme == "https" && (host == "mcp.notion.com" || host.endsWith(".notion.com")) && url.userInfo == null }
     }.getOrNull()
     /** Refuses anything outside the shared allowlist before a request is made (spec Requirement 7.1). */
@@ -69,7 +69,7 @@ object NotionModel {
         if (!explicit || (kind != "notion_list" && kind != "notion_page" && kind != "notion_pages")) return null
         val title = if (kind == "notion_pages") "${label("pagesTitle")} (${list(card, "items").size})" else if (kind == "notion_page") text(card, "title") ?: "Notion page" else when (text(card, "intent")) { "recent" -> "Recent Notion pages"; "all_pages" -> label("allPagesTitle"); "query_database" -> "Notion database"; else -> "Notion search" }
         val data = JsonObject(card + (("workspace" to (row?.get("workspace") ?: JsonNull))))
-        return NotionCardPlan(kind!!, null, title.take(120), null, null, data)
+        return NotionCardPlan(kind!!, null, TextRules.take(title, 120), null, null, data)
     }
     /** A Notion review as an approval-group member: a spoken yes or no and a tap both work for every tier. */
     fun member(row: JsonObject): GroupMember = GroupMember(

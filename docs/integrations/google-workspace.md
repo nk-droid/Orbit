@@ -209,3 +209,5 @@ The assistant also has `operation=intent` on `google_workspace`, with the intent
 Calendar changes are not part of this work and remain as before.
 
 **How content looks in cards.** Pages, issues, comments, files and messages are rendered as documents, not raw markdown or HTML. Images never load and links show their real host. See [rich text in cards](../features/rich-text.md).
+
+Empty list results (Gmail search, Calendar events, Drive search or folders, Chat spaces and messages) come back as their own view with an `empty` text such as "No matching emails." or "This folder is empty."; clients show it in place of the rows and fall back to "Nothing to show.", "No matching emails." or "No messages." when it is missing. They never fall back to the Google accounts card.

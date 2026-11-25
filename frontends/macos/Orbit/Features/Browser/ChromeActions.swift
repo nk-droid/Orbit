@@ -76,7 +76,7 @@ import AppKit
             queued = plan; readyAt = nil
             return ["status": "opening", "target": plan.label, "action": request.action, "message": "Chrome launch queued until this spoken acknowledgement finishes; page loading is not verified."]
         } catch is ProfileAccessRequired { return ["status": "requires_permission", "error": ProfileAccessRequired().localizedDescription] }
-        catch { return ["status": "error", "error": error.localizedDescription] }
+        catch { return ["status": "error", "error": error.orbitMessage] }
     }
     /// A stable drained audio state prevents the browser switch from cutting off speech.
     func finishReply(ready: Bool) {
@@ -85,7 +85,7 @@ import AppKit
         if readyAt == nil { readyAt = Date(); return }
         guard Date().timeIntervalSince(readyAt!) >= 0.35, let plan = queued else { return }
         cancelQueued()
-        do { try launch(plan) } catch { message = error.localizedDescription }
+        do { try launch(plan) } catch { message = error.orbitMessage }
     }
     func launch(_ request: ChromeRequest) throws {
         try launch(prepare(request))
@@ -124,12 +124,12 @@ import AppKit
             self?.message = "Chrome received the request, but macOS did not bring it forward. Click Chrome in the Dock to view it."
         }
     }
-    func openFromMenu(guest: Bool = false) { do { cancelQueued(); try launch(ChromeRequest(["action": "open", "mode": guest ? "guest" : "default"])) } catch { message = error.localizedDescription } }
+    func openFromMenu(guest: Bool = false) { do { cancelQueued(); try launch(ChromeRequest(["action": "open", "mode": guest ? "guest" : "default"])) } catch { message = error.orbitMessage } }
     func showProfiles(_ cards: TaskCardStore) {
         do {
             let values = try profiles()
             _ = cards.present(["kind": "note", "title": "Chrome profiles on this Mac", "body": values.isEmpty ? "No local Chrome profiles found. Open Chrome and create a profile first." : values.map { $0.name + " — " + $0.id }.joined(separator: "\n").prefix(1200).description])
-        } catch { message = error.localizedDescription }
+        } catch { message = error.orbitMessage }
     }
     /// The system picker grants access to just Local State, not the whole Chrome data folder.
     func allowProfileAccess(_ cards: TaskCardStore? = nil) {
@@ -163,7 +163,7 @@ import AppKit
                     _ = try self.profiles()
                     self.needsProfileAccess = false; self.message = "Chrome profile names are available. Ask Orbit to list or open a profile."
                     if let cards { self.showProfiles(cards) }
-                } catch { self.message = error.localizedDescription }
+                } catch { self.message = error.orbitMessage }
             }
         }
     }

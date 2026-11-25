@@ -44,6 +44,7 @@ val debugProperties = Properties().apply {
 
 android {
     namespace = "com.orbit.app"
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileSdk = 36
 
     defaultConfig {
@@ -129,6 +130,8 @@ dependencies {
     // Explicit Nano installation/availability experiment; never a cloud fallback.
     debugImplementation("com.google.mlkit:genai-prompt:1.0.0-beta5")
     testImplementation("junit:junit:4.13.2")
+    // The real org.json, so JVM tests can build tool arguments (the Android jar only has stubs).
+    testImplementation("org.json:json:20240303")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
     // Gemini Nano through Firebase AI Logic (ML Kit Prompt API on AICore). Not in the BoM yet (spec: hybrid-inference).

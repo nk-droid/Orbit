@@ -226,7 +226,7 @@ struct MemoryTool {
                 cards?.recordMemory(key: "forgot:\(memory["id"] as? String ?? "")", title: "Forgotten", data: ["memory": memory])
                 return ["status": "forgotten", "text": memory["text"] ?? "", "note": "The user can undo this on the card for a few seconds."]
             }
-        } catch { return ["status": "error", "error": error.localizedDescription] }
+        } catch { return ["status": "error", "error": error.orbitMessage] }
     }
 
     // ----- automatic learning --------------------------------------------------------------------------------------

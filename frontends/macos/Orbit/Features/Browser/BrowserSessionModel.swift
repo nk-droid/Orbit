@@ -54,8 +54,7 @@ struct BrowserSessionModel {
     }
 
     static func safeWebURL(_ raw: String?) -> URL? {
-        guard let raw, let url = URL(string: raw), ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host?.isEmpty == false, url.user == nil, url.password == nil else { return nil }
-        return url
+        raw.flatMap(OrbitURL.validate)
     }
 
     static func session(_ state: [String: Any]) -> [String: Any]? { (state["session"] as? [String: Any]).flatMap { $0["status"] is String ? $0 : nil } }

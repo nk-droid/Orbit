@@ -140,7 +140,7 @@ struct MailListCardView: View {
         let threads = data["threads"] as? [[String: Any]] ?? []
         VStack(alignment: .leading, spacing: 8) {
             note("Untrusted content from your mail, shown as text.")
-            if threads.isEmpty { Text("No matching email.").font(OrbitTypography.body(12)) }
+            if threads.isEmpty { Text(GoogleModel.emptyText(data, "No matching emails.")).font(OrbitTypography.body(12)) }
             ForEach(Array(threads.enumerated()), id: \.offset) { _, thread in
                 VStack(alignment: .leading, spacing: 2) {
                     Divider()
@@ -184,7 +184,7 @@ struct ChatMessagesCardView: View {
         let messages = data["messages"] as? [[String: Any]] ?? []
         VStack(alignment: .leading, spacing: 8) {
             note("Untrusted content from Google Chat, shown as text.")
-            if messages.isEmpty { Text("No messages.").font(OrbitTypography.body(12)) }
+            if messages.isEmpty { Text(GoogleModel.emptyText(data, "No messages.")).font(OrbitTypography.body(12)) }
             ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
                 VStack(alignment: .leading, spacing: 2) {
                     Divider()

@@ -116,6 +116,41 @@ import Foundation
             }
         }
         check(scanned > 20, "static scan found only \(scanned) files")
+        // ---- stress: hostile 100 KB inputs finish fast (these were quadratic or worse as regexes and delimiter scans) ----
+        func timed(_ name: String, _ input: String, limit: Double = 1.0) -> RichDoc {
+            let start = Date(); let doc = RichText.parseLight(input); let seconds = Date().timeIntervalSince(start)
+            check(seconds < limit, "\(name): \(input.utf8.count) bytes took \(String(format: "%.2f", seconds)) s (limit \(limit) s)")
+            return doc
+        }
+        let big = 100_000
+        _ = timed("heading blanks then y", "# x" + String(repeating: " ", count: big) + "y")
+        _ = timed("heading blank-tab runs", "# a" + String(repeating: " \t", count: big / 2) + "b")
+        _ = timed("heading closing hashes", "# " + String(repeating: "#", count: big) + " x")
+        _ = timed("fence blanks then !", "```" + String(repeating: " ", count: big) + "!")
+        _ = timed("list blanks then U+2028", "- " + String(repeating: " ", count: big) + "\u{2028}x")
+        _ = timed("rule-like dashes", "- " + String(repeating: "- ", count: big / 2) + "x")
+        for opener in ["**a ", "*a ", "_a ", "~~a ", "***a ", "__a "] { _ = timed("unclosed \(opener)", String(repeating: opener, count: big / opener.count)) }
+        _ = timed("many closed pairs", String(repeating: "**a** ", count: big / 6))
+        _ = timed("glued http://", String(repeating: "http://", count: big / 7))
+        _ = timed("glued https://a", String(repeating: "https://a", count: big / 9))
+        _ = timed("unclosed brackets", String(repeating: "[a](b", count: big / 5))
+        _ = timed("backticks", String(repeating: "`a ", count: big / 3))
+        // headings: level, closing marks, edge cases (same results as the old regex, which a fuzz run compared on 20,000 lines)
+        func heading(_ line: String) -> (Int, String)? {
+            guard let block = RichText.parseLight(line).blocks.first, case let .heading(level, inlines) = block else { return nil }
+            return (level, inlines.map { if case let .text(value, _) = $0 { return value }; return "" }.joined())
+        }
+        check(heading("# Title")! == (1, "Title"), "heading level 1")
+        check(heading("#### Deep ##")! == (3, "Deep"), "heading level capped at 3, closing marks dropped")
+        check(heading("###### Six")?.0 == 3, "six hashes")
+        check(heading("####### seven") == nil, "seven hashes is a paragraph")
+        check(heading("#NoSpace") == nil, "no blank after the hashes")
+        check(heading("# \u{2028}x") == nil && heading("# a\u{2028}b") == nil, "a line separator inside never makes a heading")
+        check(heading("# #")! == (1, "#"), "a lone closing # is the content")
+        check(heading("#   ") == nil && heading("# ") == nil, "blanks only is not a heading")
+        // R7: the shared web-address rules apply to rich links.
+        for url in ["https:evil.com", "https:/evil.com", "https://.", "https://a..b", "https://%00.com", "https://exa mple.com", "https://example.com:0", "https://example.com:99999", "https://example.com:", "https://example.com/\u{202E}gpj", "https://exa\u{200B}mple.com", "https://example.com/a\nb", "ftp://example.com", "//example.com", "https://" + String(repeating: "a", count: 2100)] { check(RichURL.safe(url) == nil, "shared URL rule accepted \(url)") }
+        for url in ["HTTPS://EXAMPLE.COM", "https://exa_mple.com/x", "http://example.com:8080/a?b#c", "https://example.com:65535"] { check(RichURL.safe(url) != nil, "shared URL rule refused \(url)") }
         print("check-rich-text ok: \(vectors.count) light vectors, \(cases.count) backend cases, url, host, withoutDocs and \(scanned)-file static scan")
     }
 }

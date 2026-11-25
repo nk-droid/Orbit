@@ -103,7 +103,7 @@ class NotionStore(
             current(stamp); actions = rows.values.toList()
             rows.values.forEach { receive(buildJsonObject { put("action", it) }, false) }
         } catch (cancelled: CancellationException) { throw cancelled }
-        catch (cause: Exception) { if (show && stamp == generation) error = cause.message ?: "Could not load Notion workspaces." }
+        catch (cause: Exception) { if (show && stamp == generation) error = Plain.of(cause, "Could not load Notion workspaces.") }
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
@@ -134,7 +134,7 @@ class NotionStore(
     catch (cause: Exception) {
         buildJsonObject {
             put("status", "error"); (cause as? NotionException)?.code?.let { put("code", it) }
-            put("error", cause.message ?: "Notion task failed. Check its status before retrying.")
+            put("error", Plain.of(cause, "Notion task failed. Check its status before retrying."))
         }
     }
     private fun perform(task: suspend () -> Unit): Job {
@@ -142,7 +142,7 @@ class NotionStore(
         busy = true; error = ""; val stamp = generation
         return scope.launch {
             try { current(stamp); task() } catch (cancelled: CancellationException) { throw cancelled }
-            catch (cause: Exception) { if (stamp == generation) error = cause.message ?: "Notion task failed. Refresh status before retrying." }
+            catch (cause: Exception) { if (stamp == generation) error = Plain.of(cause, "Notion task failed. Refresh status before retrying.") }
             finally { if (stamp == generation) busy = false }
         }
     }

@@ -40,13 +40,13 @@ object GitHubModel {
     /** Only https links on github.com that the backend returned; anything else isn't opened (spec G16). */
     fun safeGitHubURL(raw: String?): String? = runCatching {
         if (raw == null || raw.length > 2000 || raw.contains('\\')) return null
-        val url = URI(raw); val host = url.host?.lowercase() ?: return null
+        val url = URI(raw.takeIf { UrlRules.safe(it) == it } ?: return null); val host = url.host?.lowercase() ?: return null
         raw.takeIf { url.scheme == "https" && host in allowedHosts && url.userInfo == null && url.port in listOf(-1, 443) }
     }.getOrNull()
     /** GitHub's authorization page; only https://github.com/login/oauth/authorize is opened. */
     fun safeAuthorizationURL(raw: String?): String? = runCatching {
         if (raw == null || raw.contains('\\')) return null
-        val url = URI(raw); val host = url.host?.lowercase() ?: return null
+        val url = URI(raw.takeIf { UrlRules.safe(it) == it } ?: return null); val host = url.host?.lowercase() ?: return null
         raw.takeIf { url.scheme == "https" && host == "github.com" && url.path == "/login/oauth/authorize" && url.userInfo == null && url.port in listOf(-1, 443) }
     }.getOrNull()
     /** Refuses anything outside the shared allowlist before a request is made (spec Requirement 7.1). */
@@ -84,7 +84,7 @@ object GitHubModel {
             else -> (text(card, "repo")?.takeIf { it.isNotEmpty() } ?: "GitHub") + (number?.let { " #$it" } ?: "")
         }
         val data = JsonObject(card + ("account" to (row?.get("account") ?: JsonNull)))
-        return GitHubCardPlan(kind!!, null, title.take(120), null, null, data)
+        return GitHubCardPlan(kind!!, null, TextRules.take(title, 120), null, null, data)
     }
     /** The model hears enough to talk about a prepared change, never a success and never the review itself. */
     fun modelView(value: JsonObject): JsonObject {

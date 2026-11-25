@@ -94,6 +94,27 @@ import Foundation
             for a in 0..<4 { for b in (a + 1)..<4 { precondition(!four[a].intersects(four[b]), "\(w)×\(h): four cards fit without overlapping") } }
             precondition(four.filter { $0.x + $0.w / 2 < w / 2 }.count == 2 && four.contains { $0.intersects(rects[4]) }, "\(w)×\(h): two per side, the fifth overlays")
         }
+        // A drop at NaN, infinity or a huge number must not trap on the Double → Int conversion; the card ends up inside the stage.
+        for bad in [Double.nan, .infinity, -.infinity, 1e30, -1e30, Double.greatestFiniteMagnitude] {
+            for (w, h) in [(1280, 800), (390, 844)] {
+                var layout = CardLayout(width: w, height: h, config: config); layout.add("a", attention: false); layout.add("b", attention: false)
+                layout.move("a", x: bad, y: bad); layout.move("b", x: bad, y: 5)
+                let state = layout.state()
+                for placement in state.placements where placement.moved {
+                    guard let rect = placement.rect else { preconditionFailure("\(w)×\(h): moved card \(placement.id) has no rect for \(bad)") }
+                    precondition(rect.x >= 0 && rect.y >= 0, "\(w)×\(h): moved card \(placement.id) inside the stage for \(bad)")
+                }
+            }
+        }
+        // W4: on a phone at most 4 older header strips show, so the front card keeps at least 60% of the height however many cards pile up.
+        for (w, h) in [(393, 852), (390, 844), (360, 640), (430, 932)] {
+            var layout = CardLayout(width: w, height: h, config: config)
+            for n in 1...12 { layout.add("c\(n)", attention: false) }
+            let rects = layout.state().placements.compactMap(\.rect), full = rects.map(\.h).max()!
+            precondition(layout.cls == "S" && rects.count == 12, "\(w)×\(h) is a phone layout with 12 cards")
+            precondition(rects.allSatisfy { Double($0.h) >= 0.6 * Double(full) }, "\(w)×\(h): every card, including the newest, keeps at least 60% of the height")
+            precondition(Set(rects.map(\.y)).count <= CardLayout.maxStrips + 1, "\(w)×\(h): at most \(CardLayout.maxStrips) strips plus the first card")
+        }
         print("ORBIT_CARD_LAYOUT_CHECK success: Swift replay of \((fixture["viewports"] as! [Any]).count) viewports, \(sequences.count) shared sequences and 200 seeded random layouts with \(drags) drags passed (independent full cards at the screen edges, dragged cards stay put).")
     }
 }
