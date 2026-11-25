@@ -44,7 +44,7 @@ npm ci
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173). Type into **Ask Orbit…** without granting microphone access, or tap Orbit/the microphone to speak. Tap again or choose **End conversation** in the overflow menu to stop. The Live SDK handles model transport; Orbit manages separate capture/playback graphs and displays the latest output transcript.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite binds only `127.0.0.1:5173` with `strictPort`, so it stops with an error if another program holds the port instead of moving to a new one; `localhost` may resolve to `::1` and reach a different app. Type into **Ask Orbit…** without granting microphone access, or tap Orbit/the microphone to speak. Tap again or choose **End conversation** in the overflow menu to stop. The Live SDK handles model transport; Orbit manages separate capture/playback graphs and displays the latest output transcript.
 
 Microphone access requires localhost or HTTPS. A plain HTTP URL using the Mac's Wi-Fi address does not provide microphone access on another device. Hiding or closing the tab, navigating away, or going offline ends the session. Type or tap Orbit to reconnect explicitly.
 

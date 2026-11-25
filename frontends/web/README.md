@@ -13,7 +13,7 @@ Orbit in the browser: React 19 and TypeScript 5.9 (strict), built with Vite 7. V
 ```sh
 cd frontends/web
 npm ci
-npm run dev        # http://localhost:5173
+npm run dev        # http://127.0.0.1:5173
 ```
 
 Or run `./scripts/run-web.sh` from the repository root. Start the backend too (`./scripts/run-backend.sh`) for anything past voice. Vite proxies `/api` to `http://127.0.0.1:8000`.

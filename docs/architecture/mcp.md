@@ -21,7 +21,7 @@ Never point one at the other: the development agent must not hold Orbit users' t
 | --- | --- | --- |
 | `firebase` | The official [Firebase MCP server](https://firebase.google.com/docs/ai-assistance/mcp-server) (`firebase-tools@15.37.0`). It finds `firebase.json` and `.firebaserc` in the directory it starts in | Core tools (project, apps, SDK config, environment, security rules, init, deploy), plus `--only auth,developerknowledge`: Authentication users and Google developer documentation search |
 | `orbit-diagnostics` | Orbit's own read-only diagnostics, `scripts/orbit_diagnostics_mcp.py` | `check_demo_readiness`, `get_client_capabilities`, `get_verification_report` |
-| `playwright` | A browser for testing the web client's flows at `http://localhost:5173` | Playwright's browser tools |
+| `playwright` | A browser for testing the web client's flows at `http://127.0.0.1:5173` | Playwright's browser tools |
 
 ### Firebase MCP server
 

@@ -59,7 +59,7 @@ There is no CI, no XCTest target and no Android instrumented tests. `python3 scr
 - Keep `mcp.json` portable: relative paths only (servers start in the workspace root), no user names, home paths or secrets. Machine-specific entries belong in `~/.kiro/settings/mcp.json`.
 - `firebase` (`firebase-tools@15.37.0 mcp --only auth,developerknowledge`): inspect the project, apps, SDK configs, rules and Auth. Ask before any write tool (create, init, deploy, update user, logout); never use them unless the user asked for that change.
 - `orbit-diagnostics` (`scripts/orbit_diagnostics_mcp.py`): use `check_demo_readiness` before saying a client can or can't run the demo, and `get_verification_report` before claiming what was tested. Quote check IDs and fixes; `unknown` means it must be checked by hand.
-- `playwright`: drive the web client at `http://localhost:5173` for frontend flow tests.
+- `playwright`: drive the web client at `http://127.0.0.1:5173` for frontend flow tests.
 
 ## Engineering rules
 

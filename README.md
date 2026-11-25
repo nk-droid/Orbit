@@ -45,7 +45,7 @@ From the repository root, launch the required client:
 ./scripts/run-android.sh
 ```
 
-Run each script in its own terminal. Web opens at [http://localhost:5173](http://localhost:5173); the Mac script builds and opens `frontends/macos/dist/Orbit.app`. Android installs on an authorized USB-connected phone; Android Studio is optional. Use `--build-only` with either native script to build without launching or installing. The phone needs enough free internal storage for installation.
+Run each script in its own terminal. Web opens at [http://127.0.0.1:5173](http://127.0.0.1:5173); the Mac script builds and opens `frontends/macos/dist/Orbit.app`. Android installs on an authorized USB-connected phone; Android Studio is optional. Use `--build-only` with either native script to build without launching or installing. The phone needs enough free internal storage for installation.
 
 Start the shared backend in another terminal to sync reminders:
 
