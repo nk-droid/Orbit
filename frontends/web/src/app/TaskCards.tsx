@@ -191,7 +191,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {card.data && (card.kind === 'places' || card.kind === 'route' || card.kind === 'weather') && <MapsResultCard card={card.data as any} />}
         {card.data && card.kind === 'memory' && memory && memoryActions && <MemoryCard data={card.data} store={memory} actions={memoryActions} />}
         {card.data && card.kind === 'mail_list' && <MailListCard data={card.data} />}
-        {card.data && card.kind === 'mail_thread' && <MailThreadCard data={card.data} />}
+        {card.data && card.kind === 'mail_thread' && <MailThreadCard data={card.data} store={workspace} />}
         {card.data && card.kind === 'chat_messages' && <ChatMessagesCard data={card.data} />}
         {card.data && card.kind === 'reminder_draft' && <ReminderDraftCard card={card} store={store} reminders={reminders} />}
         {tasks && card.kind === 'task' && card.taskRef && <TaskPlanCard store={tasks} taskId={card.taskRef} onShowReminder={id => store.recordReminder({ action: 'create' }, { status: 'synced', reminder: { id } }, reminders)} />}

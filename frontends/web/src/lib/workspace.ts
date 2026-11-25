@@ -14,6 +14,24 @@ export interface WorkspaceAction {
 }
 export interface GoogleDisclosure { version: string; title: string; text: string; accept: string; accepted: boolean }
 export interface WorkspaceStatus { configured: boolean; message: string; connections: GoogleConnection[]; services: { id: string; label: string }[]; disclosure?: GoogleDisclosure }
+export interface FilePreview { previewId: string; name: string; mimeType: string; kind: 'image' | 'pdf' | 'doc' | 'other'; size: number | null; source: 'drive' | 'gmail'; openUrl: string | null }
+export type FileContent = { kind: 'image' | 'pdf'; blob: Blob } | { kind: 'doc'; doc: any; truncated: boolean }
+/** Validates a preview record from the backend. Unknown kinds become null so the card shows nothing rather than guessing. */
+export function parseFilePreview(raw: any): FilePreview | null {
+  if (!raw || typeof raw !== 'object' || typeof raw.previewId !== 'string' || typeof raw.name !== 'string') return null
+  if (!['image', 'pdf', 'doc', 'other'].includes(raw.kind) || !['drive', 'gmail'].includes(raw.source)) return null
+  return { previewId: raw.previewId, name: raw.name, mimeType: String(raw.mimeType ?? ''), kind: raw.kind, size: typeof raw.size === 'number' ? raw.size : null, source: raw.source, openUrl: safeViewURL(raw.openUrl) }
+}
+/** The backend's own message for `{detail:{code,message}}`; a fixed one for anything else (for example a 422 list). */
+export function previewErrorMessage(value: any): string {
+  const message = value?.detail?.message
+  return typeof message === 'string' && message ? message : 'Orbit could not show this preview. Open it in Google instead.'
+}
+export function fileDetail(preview: Pick<FilePreview, 'kind' | 'mimeType' | 'name' | 'size'>): string {
+  const label = preview.kind === 'pdf' ? 'PDF' : preview.kind === 'image' ? 'Image' : preview.kind === 'doc' ? 'Document' : (preview.name.split('.').pop() || 'File').toUpperCase().slice(0, 6)
+  const size = preview.size == null ? '' : preview.size >= 1048576 ? `${(preview.size / 1048576).toFixed(1)} MB` : preview.size >= 1024 ? `${Math.round(preview.size / 1024)} KB` : `${preview.size} B`
+  return size ? `${label} · ${size}` : label
+}
 const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
 export const intentNames = Object.keys(intents.intents)
 /** A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card. */
@@ -81,6 +99,39 @@ export class WorkspaceStore {
       if (response.status === 401 && retry && !value.detail?.code) return this.request(path, body, false)
       if (!response.ok) throw Error(value.detail?.message || (typeof value.detail === 'string' ? value.detail : 'This Google task could not be completed. Refresh its status before trying again.'))
       this.current(generation); return value
+    } finally { clearTimeout(timeout) }
+  }
+  /** Asks the backend to prepare a file preview (user tap only; there is no model tool for this). */
+  async previewFile(body: { source: 'drive' | 'gmail'; connectionId: string; fileId?: string; messageId?: string; attachmentId?: string }): Promise<FilePreview> {
+    const result = await this.request('/files/preview', body)
+    const preview = parseFilePreview(result?.preview)
+    if (!preview) throw Error('Orbit could not read this preview.')
+    return preview
+  }
+  /** Fetches the preview's content with the same Firebase ID token. Images and PDFs come back as a Blob, documents as a tree. Nothing is stored or logged. */
+  async previewContent(previewId: string, retry = true): Promise<FileContent> {
+    if (!/^[A-Za-z0-9_-]+$/.test(previewId)) throw Error('Orbit could not read this preview.')
+    const generation = this.generation; this.current(generation)
+    const token = await this.user.getIdToken(!retry); this.current(generation)
+    const abort = new AbortController(), timeout = setTimeout(() => abort.abort(), 60_000)
+    try {
+      const response = await fetch(service.web + '/files/preview/' + encodeURIComponent(previewId), { headers: { Authorization: `Bearer ${token}` }, signal: abort.signal, cache: 'no-store', redirect: 'error' })
+      this.current(generation)
+      const type = (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
+      if (!response.ok) {
+        const value = await response.json().catch(() => null)
+        if (response.status === 401 && retry && !value?.detail?.code) return this.previewContent(previewId, false)
+        throw Error(previewErrorMessage(value))
+      }
+      if (type === 'application/json') {
+        const value = await response.json(); this.current(generation)
+        if (value?.kind !== 'doc' || !value.doc || !Array.isArray(value.doc.blocks)) throw Error('Orbit could not read this preview.')
+        return { kind: 'doc', doc: value.doc, truncated: value.truncated === true }
+      }
+      const blob = await response.blob(); this.current(generation)
+      if (type === 'application/pdf') return { kind: 'pdf', blob: new Blob([blob], { type: 'application/pdf' }) }
+      if (['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(type)) return { kind: 'image', blob: new Blob([blob], { type }) }
+      throw Error('Orbit can’t preview this type of file. Open it in Google instead.')
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }

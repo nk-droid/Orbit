@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react'
-import { googleServices, safeGoogleURL, safeViewURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { googleServices, safeGoogleURL, parseFilePreview, safeViewURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { FilePreview } from './FilePreview'
 import { useAutoRefresh } from './useAutoRefresh'
 import { ChatMessagesCard, ChatReviewCard, EmailReviewCard, MailListCard, MailThreadCard } from './GoogleCards'
 const json = (value: unknown) => JSON.stringify(value, null, 2)
@@ -60,7 +61,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
     {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
     {!row.readOnly && summary.length > 0 && <ul className="google-summary">{summary.map(([key, value]) => <li key={key}><span className="task-card-meta">{key}</span> {value}</li>)}</ul>}
-    {view && <GoogleView view={view} />}
+    {view && <GoogleView view={view} store={store} />}
     {((!row.readOnly) || (row.result != null && !view)) && <details className="card-disclosure"><summary>Details</summary><div>
       {!row.readOnly && <>{row.preview && Object.keys(row.preview).length > 0 && <pre>{json(row.preview)}</pre>}<pre>{json(row.arguments)}</pre></>}
       {row.result != null && !view && <><p className="task-card-meta">Google response</p><pre>{json(row.result)}</pre></>}</div></details>}
@@ -75,7 +76,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
   </div>
 }
 
-const viewKinds = ['mail_list', 'mail_thread', 'chat_messages', 'rows', 'text', 'table']
+const viewKinds = ['mail_list', 'mail_thread', 'chat_messages', 'rows', 'text', 'table', 'file']
 function knownView(view: any) { return view && typeof view === 'object' && viewKinds.includes(view.kind) ? view : null }
 function viewTitle(view: any) {
   if (view.kind === 'mail_list') return 'Mail'
@@ -83,9 +84,10 @@ function viewTitle(view: any) {
   if (view.kind === 'chat_messages') return 'Chat messages'
   return String(view.title || 'Google result')
 }
-function GoogleView({ view }: { view: any }) {
+function GoogleView({ view, store }: { view: any; store: WorkspaceStore }) {
   if (view.kind === 'mail_list') return <MailListCard data={view} />
-  if (view.kind === 'mail_thread') return <MailThreadCard data={view} />
+  if (view.kind === 'mail_thread') return <MailThreadCard data={view} store={store} />
+  if (view.kind === 'file') { const preview = parseFilePreview(view.preview); return preview ? <div className="google-view"><FilePreview preview={preview} store={store} /></div> : null }
   if (view.kind === 'chat_messages') return <ChatMessagesCard data={view} />
   if (view.kind === 'rows') return <div className="google-view">
     <ul className="google-rows">{(Array.isArray(view.rows) ? view.rows : []).map((item: any, index: number) => {

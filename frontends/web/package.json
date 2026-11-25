@@ -36,6 +36,7 @@
     "test:tasks-properties": "node scripts/check-tasks-properties.mjs",
     "live:tasks": "node scripts/check-tasks-live.mjs",
     "test:google": "node scripts/check-google.mjs",
+    "test:file-preview": "node scripts/check-file-preview.mjs",
     "test:device-commands": "node scripts/check-device-commands.mjs",
     "live:device-commands": "node scripts/check-device-commands-live.mjs",
     "test:memory": "node scripts/check-memory.mjs",

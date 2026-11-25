@@ -1,7 +1,8 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import maps from '../../../../shared/config/maps.json'
 import { conditionGroup, mapsUrl, shortSourceTitle, type MapsCard } from '../lib/maps'
-import { safeMailURL, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { fileDetail, parseFilePreview, safeMailURL, type FilePreview as Preview, type WorkspaceAction, type WorkspaceStore } from '../lib/workspace'
+import { FilePreview } from './FilePreview'
 import type { ConversationLog } from '../lib/conversation'
 import { CardSummary, DraftRewrite } from './HybridActions'
 import { OrbitPanel } from './OrbitPanel'
@@ -90,13 +91,36 @@ export function MailListCard({ data }: { data: any }) {
       <p>{thread.unread && <i className="card-attention-dot" aria-label="Unread" />}<strong>{thread.from?.name || thread.from?.email || 'Unknown sender'}</strong> <span className="task-card-meta">{when(thread.date)}</span></p>
       <p>{thread.subject}</p><p className="task-card-meta">{thread.snippet}</p></li>)}</ul></div>
 }
-export function MailThreadCard({ data }: { data: any }) {
+/** One compact chip per Gmail attachment. Only a tap on Preview asks the backend; one preview is open at a time. */
+function MailFiles({ data, message, store, open, setOpen }: { data: any; message: any; store?: WorkspaceStore; open: { key: string; preview: Preview } | null; setOpen: (value: { key: string; preview: Preview } | null) => void }) {
+  const [busy, setBusy] = useState(''), [error, setError] = useState('')
+  const files: any[] = Array.isArray(message.files) ? message.files.filter((file: any) => file && typeof file.attachmentId === 'string' && typeof file.messageId === 'string') : []
+  if (!files.length) return null
+  const toggle = async (file: any) => {
+    const key = `${file.messageId}:${file.attachmentId}`
+    if (open?.key === key) { setOpen(null); return }
+    if (!store || !data.connectionId) return
+    setBusy(key); setError('')
+    try { setOpen({ key, preview: await store.previewFile({ source: 'gmail', connectionId: String(data.connectionId), messageId: file.messageId, attachmentId: file.attachmentId }) }) }
+    catch (err) { setError(err instanceof Error ? err.message : 'Orbit could not show this preview.') }
+    finally { setBusy('') }
+  }
+  return <div className="file-chips">{files.map((file: any) => {
+    const key = `${file.messageId}:${file.attachmentId}`, name = String(file.name ?? 'Attachment')
+    return <div key={key} className="file-chip"><span aria-hidden="true" className="file-icon">{/^image\//.test(file.mimeType) ? '🖼' : /pdf/.test(file.mimeType) ? '📄' : '📎'}</span>
+      <span className="file-name">{name}</span><span className="task-card-meta">{fileDetail({ kind: 'other', mimeType: String(file.mimeType ?? ''), name, size: typeof file.size === 'number' ? file.size : null })}</span>
+      <button aria-label={`Preview ${name}`} aria-expanded={open?.key === key} disabled={busy === key || !store} onClick={() => { void toggle(file) }}>{busy === key ? 'Loading…' : open?.key === key ? 'Hide' : 'Preview'}</button></div>
+  })}{error && <p className="orbit-error" role="alert">{error}</p>}
+    {open && files.some((file: any) => `${file.messageId}:${file.attachmentId}` === open.key) && <FilePreview key={open.key} preview={open.preview} store={store} onClose={() => setOpen(null)} />}</div>
+}
+export function MailThreadCard({ data, store }: { data: any; store?: WorkspaceStore }) {
+  const [open, setOpen] = useState<{ key: string; preview: Preview } | null>(null)
   return <div className="mail-card"><p className="task-card-meta">Untrusted content from your mail, shown as text.</p>
     {(data.messages ?? []).map((message: any) => <article key={message.messageId} className="mail-message">
       <p><strong>{who(message.from)}</strong> <span className="task-card-meta">{when(message.date)}</span></p>
       {message.to?.length > 0 && <p className="task-card-meta">To {message.to.map(who).join(', ')}</p>}
       <p>{message.subject}</p><DocOr doc={message.doc} text={message.text} className="mail-body" />
-      {message.attachments?.length > 0 && <p className="task-card-meta">Attachments: {message.attachments.join(', ')} (not opened)</p>}</article>)}
+      {Array.isArray(message.files) && message.files.length > 0 ? <MailFiles data={data} message={message} store={store} open={open} setOpen={setOpen} /> : message.attachments?.length > 0 && <p className="task-card-meta">Attachments: {message.attachments.join(', ')} (not opened)</p>}</article>)}
     <CardSummary text={(data.messages ?? []).map((message: any) => `From ${who(message.from)} on ${when(message.date)}\nSubject: ${message.subject}\n${message.text}`).join('\n\n')} /></div>
 }
 export function ChatMessagesCard({ data }: { data: any }) {
