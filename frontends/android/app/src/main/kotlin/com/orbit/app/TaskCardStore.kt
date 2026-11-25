@@ -29,8 +29,15 @@ object CardTool {
     val description: String = manage.getValue("description").jsonPrimitive.content
     val instruction: String = manage.getValue("instruction").jsonPrimitive.content
     val actions: List<String> = manage.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
+    val maxItem: Int = manage.getValue("maxItem").jsonPrimitive.int
     val reasons: Map<String, String> = manage.getValue("reasons").jsonObject.mapValues { it.value.jsonPrimitive.content }
     val attentionRules: Map<String, Any> = manage.getValue("attention").jsonObject.mapValues { (_, rule) -> if (rule is JsonArray) rule.map { it.jsonPrimitive.content } else rule.jsonPrimitive.content }
+}
+
+/** Zero-based index for a 1-based `item` argument of manage_cards check/uncheck, or null when it is missing, not a whole number, or outside 1..min(count, maxItem). */
+fun checklistIndex(item: Any?, count: Int, max: Int = CardTool.maxItem): Int? {
+    val number = (item as? Int) ?: (item as? Long)?.takeIf { it in 1..max.toLong() }?.toInt() ?: return null
+    return if (number in 1..minOf(count, max)) number - 1 else null
 }
 
 /** What the deck UI needs besides the cards: the maximized card, the pending undo and the last notice. */
@@ -244,7 +251,7 @@ class TaskCardStore : NotionCards, GitHubCards {
         fun done(value: JSONObject) = value.put("localOnly", true).put("externalActionExecuted", false)
         fun merged(value: JSONObject, extra: JSONObject): JSONObject { extra.keys().forEach { value.put(it, extra.get(it)) }; return value }
         val action = args.optString("action")
-        if (args.keys().asSequence().any { it !in listOf("action", "cardId") } || action !in CardTool.actions) return done(JSONObject().put("status", "error").put("error", "Unsupported card action or field."))
+        if (args.keys().asSequence().any { it !in listOf("action", "cardId", "item") } || action !in CardTool.actions) return done(JSONObject().put("status", "error").put("error", "Unsupported card action or field."))
         when (action) {
             "list" -> return done(merged(JSONObject().put("status", "ok"), listing()))
             "unmaximize" -> { unmaximize(); return done(JSONObject().put("status", "ok")) }
@@ -256,6 +263,15 @@ class TaskCardStore : NotionCards, GitHubCards {
         val id = handles.entries.firstOrNull { it.value == args.optString("cardId") }?.key
         val card = cards.firstOrNull { it.id == id } ?: return done(merged(JSONObject().put("status", "not_found").put("error", "That card isn’t on screen. Use the current list."), listing()))
         val attention = needsAttention(card)
+        if (action == "check" || action == "uncheck") {
+            if (card.kind != "checklist") return done(JSONObject().put("status", "error").put("error", "That card isn’t a checklist."))
+            val index = checklistIndex(args.opt("item"), card.items.size)
+            val item = index?.plus(1)
+            if (index == null || item == null) return done(JSONObject().put("status", "error").put("error", "Give an item number from 1 to ${card.items.size} for this checklist."))
+            val on = action == "check"
+            if ((index in card.checked) != on) toggle(card.id, index)
+            return done(JSONObject().put("status", "ok").put("cardId", args.optString("cardId")).put("item", item).put("checked", on))
+        }
         if (action == "close") {
             if (dismiss(card.id, CloseBy.Model).result == "needs_user") return done(JSONObject().put("status", "needs_user").put("error", "This card is waiting for the user (${CardTool.reasons[card.kind] ?: "an action"}). Ask them to handle it on the card; closing it wouldn't cancel or complete anything."))
             return done(JSONObject().put("status", "ok").put("closed", card.title))

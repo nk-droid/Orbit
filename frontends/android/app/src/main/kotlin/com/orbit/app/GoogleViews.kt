@@ -1,6 +1,7 @@
 package com.orbit.app
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,13 +41,14 @@ private fun items(value: JsonElement?, key: String) = (value as? JsonObject)?.ge
         items(view, "rows").forEachIndexed { index, row ->
             if (index > 0) HorizontalDivider(color = glass.muted.copy(alpha = 0.25f))
             val title = GoogleModel.text(row, "title").orEmpty()
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                SelectionContainer(Modifier.weight(1f)) { Column {
+            val safe = GoogleModel.viewLink(GoogleModel.text(row, "url")); val context = LocalContext.current
+            val open = if (safe == null) Modifier else Modifier.heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = "Open $title") { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            Row(Modifier.fillMaxWidth().then(open).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     GoogleModel.text(row, "detail")?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = glass.muted) }
                     GoogleModel.text(row, "meta")?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = glass.muted, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                } }
-                GoogleOpenButton(GoogleModel.text(row, "url"), "Open $title")
+                }
             }
         }
         if (items(view, "rows").isEmpty()) Text("Nothing to show.", style = MaterialTheme.typography.bodySmall, color = glass.muted)

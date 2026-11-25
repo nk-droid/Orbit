@@ -63,7 +63,6 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (open && (focus?.get("current") as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.continueHere(taskId) } }) { Text("Continue here") }
-            if (open) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.cancel(taskId) } }) { Text("Cancel task") }
         }
     }
 }

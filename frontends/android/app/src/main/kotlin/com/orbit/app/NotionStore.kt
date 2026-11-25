@@ -107,6 +107,8 @@ class NotionStore(
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
+    /** Quiet refresh when the card appears or the app returns to the foreground. */
+    fun refreshStatus() { scope.launch { refresh(false) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
         NotionModel.obj(result, "action")?.let { row -> NotionModel.text(row, "id")?.let { id -> if (NotionModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
         NotionModel.obj(result, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group.settle("notion", id, NotionModel.text(row, "status") ?: "") } } // decided elsewhere (card, another device, expiry)

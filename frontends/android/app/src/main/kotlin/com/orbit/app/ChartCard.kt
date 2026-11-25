@@ -42,8 +42,6 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
 @Composable fun ChartCard(graph: OrbitChart) {
     val glass = orbitGlassPalette()
     val pie = graph.type in listOf("pie", "donut")
-    var showData by remember(graph) { mutableStateOf(false) }
-    val formatter = remember { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 6 } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(graph.origin, style = MaterialTheme.typography.labelSmall, color = glass.accent)
         graph.source?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = glass.muted) }
@@ -54,13 +52,6 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
         (if (pie) graph.labels else graph.series.map { it.name }).forEachIndexed { index, name ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.padding(top = 4.dp).size(8.dp).background(graphColors[index], CircleShape)); Text(name, style = MaterialTheme.typography.bodySmall) }
         }
-        OrbitButton(onClick = { showData = !showData }) { Text(if (showData) "Hide data" else "Show data") }
-        if (showData) {
-            Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState()).horizontalScroll(rememberScrollState()).semantics { contentDescription = "Chart data table" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row { Text(graph.xLabel ?: "Category", Modifier.width(130.dp), style = MaterialTheme.typography.labelSmall); graph.series.forEach { Text(it.name + (graph.unit?.let { unit -> " ($unit)" } ?: ""), Modifier.width(110.dp), style = MaterialTheme.typography.labelSmall) } }
-                graph.labels.forEachIndexed { index, label -> Row { Text(label, Modifier.width(130.dp), style = MaterialTheme.typography.bodySmall); graph.series.forEach { series -> Text(series.values[index]?.let { formatter.format(it) } ?: "—", Modifier.width(110.dp), style = MaterialTheme.typography.bodySmall) } } }
-            }
-        }
     }
 }
 
@@ -68,7 +59,7 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
     val producer = remember(graph) { PieChartModelProducer() }
     val indices = graph.labels.indices.filter { graph.series[0].values[it]!! > 0 }
     LaunchedEffect(graph) { producer.runTransaction { pieSeries { series(indices.map { graph.series[0].values[it]!! }) } } }
-    PieChartHost(chart = rememberPieChart(sliceProvider = PieChart.SliceProvider.series(indices.map { PieChart.Slice(fill = Fill(graphColors[it])) }), innerSize = if (graph.type == "donut") PieSize.Inner.fixed(120.dp) else PieSize.Inner.Zero, spacing = 2.dp), modelProducer = producer, modifier = Modifier.fillMaxWidth().height(250.dp).semantics { contentDescription = "${graph.type} chart. Values are available under Show data." })
+    PieChartHost(chart = rememberPieChart(sliceProvider = PieChart.SliceProvider.series(indices.map { PieChart.Slice(fill = Fill(graphColors[it])) }), innerSize = if (graph.type == "donut") PieSize.Inner.fixed(120.dp) else PieSize.Inner.Zero, spacing = 2.dp), modelProducer = producer, modifier = Modifier.fillMaxWidth().height(250.dp).semantics { contentDescription = "${graph.type} chart. ${chartSummary(graph)}" })
 }
 
 @Composable private fun CartesianGraph(graph: OrbitChart) {
@@ -90,5 +81,11 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
         val color = graphColors[chunk.series]
         LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(color)), areaFill = if (graph.type == "area") LineCartesianLayer.AreaFill.single(Fill(color.copy(alpha = .18f))) else null, pointProvider = LineCartesianLayer.PointProvider.single(LineCartesianLayer.Point(ShapeComponent(Fill(color), CircleShape), 5.dp)))
     }), rangeProvider = range), startAxis = vertical, bottomAxis = horizontal)
-    CartesianChartHost(chart = chart, modelProducer = producer, scrollState = rememberVicoScrollState(scrollEnabled = false), modifier = Modifier.fillMaxWidth().height(270.dp).semantics { contentDescription = "${graph.type} chart. Values are available under Show data." })
+    CartesianChartHost(chart = chart, modelProducer = producer, scrollState = rememberVicoScrollState(scrollEnabled = false), modifier = Modifier.fillMaxWidth().height(270.dp).semantics { contentDescription = "${graph.type} chart. ${chartSummary(graph)}" })
+}
+
+/** The chart's numbers as text for screen readers (the on-screen data table was removed; voice answers questions about the data). */
+internal fun chartSummary(graph: OrbitChart): String {
+    val formatter = NumberFormat.getNumberInstance().apply { maximumFractionDigits = 6 }
+    return graph.labels.mapIndexed { index, label -> label + ": " + graph.series.joinToString(", ") { series -> (if (graph.type in listOf("pie", "donut")) "" else series.name + " ") + (series.values.getOrNull(index)?.let { formatter.format(it) } ?: "no value") } }.joinToString("; ")
 }

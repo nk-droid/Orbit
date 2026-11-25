@@ -57,7 +57,6 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
         if (stage) ghosts.toList().forEach { ghost -> key(ghost.first) { CardGhost(ghost.third, layout.orb) { ghosts.remove(ghost) } } }
         reminders.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         val maximized = store.maximizedId?.let { id -> store.cards.firstOrNull { it.id == id } }
-        if (!stage && maximized != null && store.cards.size > 1) Text("+${store.cards.size - 1} more card${if (store.cards.size == 2) "" else "s"} · go back or restore size to see them", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         (if (stage) store.visible.sortedByDescending { placed[it.id]?.z ?: 0 } else if (maximized != null) listOf(maximized) else store.visible.reversed()).forEach { card ->
             key(card.id) {
                 val big = card.id == store.maximizedId
@@ -72,7 +71,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                         CustomAccessibilityAction(if (big) "Restore ${card.title} to normal size" else "Maximize ${card.title}") { if (big) store.unmaximize() else store.maximize(card.id); true },
                         CustomAccessibilityAction("Minimize ${card.title}") { store.minimize(card.id); true },
                         CustomAccessibilityAction("Close ${card.title}") { store.dismiss(card.id); true }) }) {
-                    OrbitCardHeader(glyph = if (card.kind == "chart") "▥" else if (card.kind == "checklist") "✓" else if (card.kind.startsWith("reminder")) "◷" else if (card.kind == "google_accounts") "G" else if (card.kind == "workspace") "↗" else if (card.kind.startsWith("notion")) "N" else if (card.kind.startsWith("github")) "GH" else if (card.kind == "browser_session") "◎" else if (card.kind.startsWith("workflow")) "↻" else if (card.kind == "task") "☑" else if (card.kind in listOf("places", "route", "weather")) "⌖" else if (card.kind.startsWith("mail")) "✉" else if (card.kind == "chat_messages") "✎" else "≡", eyebrow = when (card.kind) { "places", "route", "weather" -> "GOOGLE MAPS"; "mail_list", "mail_thread" -> "GMAIL · UNTRUSTED CONTENT"; "chat_messages" -> "GOOGLE CHAT · UNTRUSTED CONTENT"; "memory" -> "MEMORY · ALL YOUR DEVICES"; "task" -> "TASK · CONTINUES ON ANY OF YOUR DEVICES"; "workflow_draft" -> "WORKFLOW DRAFT · REVIEW BEFORE SAVING"; "workflow_run" -> "WORKFLOW RUN"; "workflows" -> "SAVED WORKFLOWS"; "browser_session" -> "ORBIT BROWSER · SIGNED OUT, ON ORBIT’S SERVER"; "workspace", "google_accounts" -> "GOOGLE WORKSPACE"; "notion_accounts" -> "NOTION"; "notion_review" -> "NOTION · REVIEW BEFORE ANYTHING CHANGES"; "notion_list", "notion_page", "notion_pages" -> "NOTION · UNTRUSTED CONTENT"; "pending_changes" -> "PENDING CHANGES · NOTHING RUNS UNTIL YOU APPROVE"; "github_accounts" -> "GITHUB"; "github_review" -> "GITHUB · REVIEW BEFORE ANYTHING CHANGES"; "github_list", "github_item", "github_code" -> "GITHUB · UNTRUSTED CONTENT"; "checklist" -> "SUGGESTED CHECKLIST · THIS SESSION"; "note" -> "NOTE · THIS SESSION"; "chart" -> "GRAPH · THIS SESSION"; "result" -> "ACTION RESULT"; else -> "REMINDERS" }, title = card.title, tone = tone, attention = attention) {
+                    OrbitCardHeader(glyph = if (card.kind == "chart") "▥" else if (card.kind == "checklist") "✓" else if (card.kind.startsWith("reminder")) "◷" else if (card.kind == "google_accounts") "G" else if (card.kind == "workspace") "↗" else if (card.kind.startsWith("notion")) "N" else if (card.kind.startsWith("github")) "GH" else if (card.kind == "browser_session") "◎" else if (card.kind.startsWith("workflow")) "↻" else if (card.kind == "task") "☑" else if (card.kind in listOf("places", "route", "weather")) "⌖" else if (card.kind.startsWith("mail")) "✉" else if (card.kind == "chat_messages") "✎" else "≡", eyebrow = cardEyebrow(card.kind), title = card.title, tone = tone, attention = attention) {
                         OrbitHeaderButton(if (big) "⤡" else "⤢", if (big) "Restore ${card.title} to normal size" else "Maximize ${card.title}", { if (big) store.unmaximize() else store.maximize(card.id) })
                         OrbitHeaderButton("−", "Minimize ${card.title} card", { store.minimize(card.id) })
                         OrbitHeaderButton("×", "Close ${card.title} card", { store.dismiss(card.id) })
@@ -108,20 +107,14 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                                 Text(text, Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = if (index in card.checked) glass.muted else glass.ink, textDecoration = if (index in card.checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
                             }
                         }
-                        Text("${card.checked.size} of ${card.items.size} checked · this session", style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     }
                     if (card.kind == "reminder" || card.kind == "reminder_list") {
-                        if (card.kind == "reminder_list") Text(if (card.status == "synced" && reminders.online && reminders.queue.isEmpty()) "Account snapshot" else "Device cache", style = MaterialTheme.typography.labelSmall, color = glass.muted)
                         val rows = card.reminderIds.mapNotNull { id -> reminders.items.find { it.id == id } }
                         if (rows.isEmpty() && card.kind == "reminder") Text("This reminder is no longer in this device’s current view.", style = MaterialTheme.typography.bodySmall, color = glass.muted)
                         Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             rows.forEach { item -> key(item.id) { ReminderCardRow(item, reminders, card.kind == "reminder_list") } }
                         }
-                        Text(reminders.alertStatus.ifBlank { "Enable notifications in the menu." }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
-                        card.nextOffset?.let { offset -> OrbitButton(enabled = !reminders.syncing, onClick = { reminders.perform {
-                            val args = JSONObject().put("action", "list").put("includeHistory", card.includeHistory).put("offset", offset)
-                            val result = reminders.tool(args); store.recordReminder(args, result, reminders)
-                        } }) { Text("Next page") } }
+                        if (reminders.alertStatus.startsWith("Alerts are off")) Text(reminders.alertStatus, style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     }
                     }
                     if (GoogleModel.cardHasFooter(card.kind)) card.data?.let { data -> OrbitCardDivider(); Spacer(Modifier.height(6.dp)); MapsCardFooter(data, onSources) }
@@ -198,12 +191,11 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         Text(conflict?.optString("error") ?: if (pending.isNotEmpty()) "Saved on this device · awaiting sync" else if (reminders.online) "Saved to your account" else "Device copy · offline", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (conflict != null) OrbitButton(onClick = { reminders.perform { reminders.discard(item.id) } }) { Text("Use latest saved version") }
         else if (item.status == "pending") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OrbitButton(kind = OrbitButtonKind.Primary, onClick = { change("complete") }, modifier = Modifier.semantics { contentDescription = "Complete ${item.title}" }) { Text("Done") }
-                if (!compact) OrbitButton(onClick = { change("snooze") }) { Text("Snooze 10 min") }
+                OrbitMenuButton("More actions for ${item.title}", "⋯", listOf("Snooze 10 min" to { change("snooze") }, "Cancel reminder" to { change("cancel") }))
             }
-            if (!compact) OrbitButton(onClick = { change("cancel") }) { Text("Cancel reminder") }
-        } else OrbitButton(onClick = { change("reopen") }) { Text("Reopen") }
+        } else Row(verticalAlignment = Alignment.CenterVertically) { OrbitMenuButton("More actions for ${item.title}", "⋯", listOf("Reopen" to { change("reopen") })) }
     }
 }
 
@@ -215,8 +207,6 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         background.forEach { card ->
             val attention = store.needsAttention(card)
             OrbitButton(onClick = { store.restore(card.id) }, modifier = Modifier.semantics { contentDescription = "Restore ${card.title} card" + if (attention) ", needs you" else "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text((if (attention) "● " else "") + card.title + "  ↗", fontSize = 11.sp, maxLines = 1, color = if (attention) glass.warm else LocalContentColor.current) }
-            OrbitHeaderButton("⤢", "Maximize ${card.title}", { store.maximize(card.id) })
-            OrbitHeaderButton("×", "Close ${card.title} card", { store.dismiss(card.id) })
         }
         if (background.size > 1) OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.restoreAll() }) { Text("Restore all", fontSize = 11.sp) }
     }
@@ -229,4 +219,26 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         Text(if (notice.undoCount > 1) "Closed ${notice.undoCount} cards" else if (notice.undoCount == 1) "Closed ‘${notice.undoTitle ?: "card"}’" else notice.text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = glass.muted)
         if (notice.undoCount > 0) OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.undo() }) { Text("Undo") } else OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.clearNotice() }, modifier = Modifier.semantics { contentDescription = "Dismiss notice" }) { Text("×") }
     }
+}
+
+/** Card eyebrows: at most three words, no status suffixes. */
+fun cardEyebrow(kind: String) = when (kind) {
+    "places", "route", "weather" -> "GOOGLE MAPS"
+    "mail_list", "mail_thread" -> "GMAIL"
+    "chat_messages" -> "GOOGLE CHAT"
+    "memory" -> "MEMORY"
+    "task" -> "TASK"
+    "workflow_draft" -> "WORKFLOW DRAFT"
+    "workflow_run" -> "WORKFLOW RUN"
+    "workflows" -> "SAVED WORKFLOWS"
+    "browser_session" -> "ORBIT BROWSER"
+    "workspace", "google_accounts" -> "GOOGLE WORKSPACE"
+    "notion_accounts", "notion_review", "notion_list", "notion_page", "notion_pages" -> "NOTION"
+    "pending_changes" -> "PENDING CHANGES"
+    "github_accounts", "github_review", "github_list", "github_item", "github_code" -> "GITHUB"
+    "checklist" -> "CHECKLIST"
+    "note" -> "NOTE"
+    "chart" -> "GRAPH"
+    "result" -> "ACTION RESULT"
+    else -> "REMINDERS"
 }

@@ -56,6 +56,7 @@ android {
         ndk { abiFilters += providers.gradleProperty("orbitAbis").orElse("arm64-v8a").get().split(",") }
         buildConfigField("boolean", "VOICE_PROTECT_REPLIES", voiceConfig["protectSpeakerReplies"].toString())
         buildConfigField("int", "VOICE_ECHO_GUARD_MS", voiceConfig["replyEchoGuardMs"].toString())
+        buildConfigField("String", "VOICE_END_PHRASES", JsonOutput.toJson(JsonOutput.toJson(voiceConfig["endPhrases"])))
         buildConfigField("int", "VOICE_MAX_OUTPUT_TOKENS", voiceConfig["maxOutputTokens"].toString())
         buildConfigField("int", "VOICE_PLAYBACK_BUFFER_MS", voiceConfig["playbackBufferMs"].toString())
         buildConfigField("String", "LIVE_MODEL", JsonOutput.toJson(voiceConfig["model"]))

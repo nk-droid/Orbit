@@ -1,6 +1,7 @@
 package com.orbit.app
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -27,17 +28,14 @@ private fun OpenInNotion(url: String?, stopVoice: () -> Unit) {
     OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("openInNotion")) }
 }
 @Composable
-private fun Details(title: String, body: String, open: Boolean = false, language: String? = null) {
-    var shown by remember(title, open) { mutableStateOf(open) }
-    OrbitButton(onClick = { shown = !shown }) { Text((if (shown) "▾ " else "▸ ") + title) }
-    if (shown) { if (language != null) CodeBlock(body, language) else SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) } }
-}
-@Composable
 fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
     val context = LocalContext.current
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var readOnly by remember { mutableStateOf(false) }
     val disclosure = NotionModel.obj(store.status, "disclosure")
+    // Refresh when the card appears and when the app returns to the foreground.
+    LaunchedEffect(Unit) { store.refreshStatus() }
+    OnForeground { store.refreshStatus() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text(store.status, "message") ?: "Loading Notion connection status…", style = MaterialTheme.typography.bodySmall)
         if (disclosure != null && !NotionModel.flag(disclosure, "accepted") && store.configured) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -56,17 +54,19 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
                 }
                 Text((text(row, "workspaceName") ?: "") + (text(row, "userName")?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                 if (text(row, "status") == "reconnect_required") Text(L("reconnectNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OrbitCheckbox(NotionModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
-                }
-                OrbitTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Row {
-                    OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
-                    OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
-                }
-                Row {
-                    OrbitButton(enabled = !store.busy && connected, onClick = { store.checkConnection(id) }) { Text(L("check")) }
-                    OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                OrbitDisclosure("Manage") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OrbitCheckbox(NotionModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    OrbitTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row {
+                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
+                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
+                    }
+                    Row {
+                        OrbitButton(enabled = !store.busy && connected, onClick = { store.checkConnection(id) }) { Text(L("check")) }
+                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                    }
                 }
                 }
             }
@@ -75,7 +75,6 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
         Row {
             OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || NotionModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }) { Text(L("connect")) }
-            OrbitButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text(L("refresh")) }
         }
         }
         NotionModel.safeAuthorizationURL(store.authorizationUrl.ifEmpty { null })?.let { url ->
@@ -125,8 +124,11 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkNotion")) }
         }
-        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it), language = "json") }
-        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded", language = "json") }
+        val raw = row["arguments"]; val outcome = row["result"]?.takeIf { it !is JsonNull }
+        if (raw != null || outcome != null) OrbitDisclosure("Details") {
+            raw?.let { Text(L("exactArguments"), style = MaterialTheme.typography.labelMedium); CodeBlock(pretty.encodeToString(JsonElement.serializer(), it), "json") }
+            outcome?.let { Text(L("result"), style = MaterialTheme.typography.labelMedium); CodeBlock(pretty.encodeToString(JsonElement.serializer(), it), "json") }
+        }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }
@@ -139,12 +141,13 @@ fun NotionListCard(data: JsonObject, stopVoice: () -> Unit) {
         items.forEach { item ->
             val path = NotionModel.pathText((item as? JsonObject)?.get("path"))
             val properties = (item as? JsonObject)?.get("properties") as? JsonObject
-            Column {
+            val safe = NotionModel.safeNotionURL(text(item, "url"))
+            val context = LocalContext.current
+            Column(if (safe == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = L("openInNotion")) { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                 Text(text(item, "title") ?: "Untitled", style = MaterialTheme.typography.titleSmall)
                 val place = listOfNotNull(text(item, "section"), path.ifEmpty { null }).joinToString(" · ")
                 if (place.isNotEmpty()) Text(place, style = MaterialTheme.typography.labelSmall)
                 properties?.let { p -> Text(p.entries.take(4).joinToString(" · ") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }, style = MaterialTheme.typography.labelSmall) }
-                OpenInNotion(text(item, "url"), stopVoice)
             }
         }
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)

@@ -138,6 +138,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.onResumptionHandle = { memory?.rememberHandle(it) }
         voice.onDropHandle = { memory?.dropHandle() }
         voice.onTypedText = { record = record.typed(it) }
+        voice.onEndPhrase = { endConversation() }
         voice.onReplay = { plan -> record = record.replay(plan.turns.map { turn -> Triple(turn["role"]?.jsonPrimitive?.content ?: "user", turn["text"]?.jsonPrimitive?.content ?: "", (turn["device"] as? kotlinx.serialization.json.JsonObject)?.get("displayName")?.jsonPrimitive?.content) }, plan.from ?: "Continued on this device") }
         voice.deviceTool = { args -> devices?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use your other devices.") }
         voice.taskTool = { args -> tasks?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use tasks.") }
@@ -305,6 +306,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     fun sendText(text: String, accepted: () -> Unit) {
         ScreenPolicy.intent(text)?.let { screen.request(org.json.JSONObject().put("action", it).put("question", text.take(1000))); accepted(); return }
         if (screen.privateMode) return
+        if (isEndPhrase(text)) { accepted(); if (voice.active) voice.endWhenIdle() else endConversation(); return }
         if (voice.busy || transitioning) return
         chrome.cancelQueued()
         operation?.cancel()

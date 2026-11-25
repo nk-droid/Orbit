@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +18,9 @@ import kotlinx.serialization.json.*
     val state = store.progress; val step = store.step; val id = store.stepId
     val glass = orbitGlassPalette()
     val canContinue = store.canContinue()
+    // Google status refreshes by itself when this step appears and when the app returns to the foreground.
+    LaunchedEffect(id) { if (id == "google") workspace.refreshSetup() }
+    OnForeground { if (id == "google") workspace.refreshSetup() }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(step.getValue("title").jsonPrimitive.content, style = MaterialTheme.typography.titleLarge)
         Text(step.getValue("prompt").jsonPrimitive.content, style = MaterialTheme.typography.bodyMedium)
@@ -27,10 +31,9 @@ import kotlinx.serialization.json.*
                 })
                 Text(label)
             } }
-            Text(if (!workspace.status.has("configured")) "Google availability is not known yet. Keep the shared backend running, refresh, or skip for now." else if (!workspace.configured) "Google is not configured yet. You can skip this step." else "${workspace.connections.size} Google account(s) connected. You can add more.", color = glass.muted)
+            Text(if (!workspace.status.has("configured")) "Google availability is not known yet. Keep the shared backend running, or skip for now." else if (!workspace.configured) "Google is not configured yet. You can skip this step." else "${workspace.connections.size} Google account(s) connected. You can add more.", color = glass.muted)
             OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); workspace.connect(state.services) }, enabled = workspace.configured && !workspace.busy && state.services.isNotEmpty()) { Text("Connect Google account") }
             if (workspace.authorizationUrl.isNotEmpty() && workspace.authorizationServices.toSet() == state.services.toSet()) OrbitButton(onClick = { safeGoogleURL(workspace.authorizationUrl, true)?.let { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }) { Text("Continue with Google ↗") }
-            OrbitButton(onClick = workspace::refreshSetup, enabled = !workspace.busy) { Text("Refresh Google status") }
             if (workspace.error.isNotEmpty()) Text(workspace.error, color = glass.alert)
         }
         if (id == "notifications") { Text("Reminder times follow this device’s timezone.", color = glass.muted); OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.choose("prepare"); onNotifications() }) { Text("Enable notifications") }; Text(notificationStatus, style = MaterialTheme.typography.bodySmall, color = glass.muted) }

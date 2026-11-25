@@ -1,6 +1,7 @@
 package com.orbit.app
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.*
@@ -39,6 +40,9 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
     var labels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var readOnly by remember { mutableStateOf(false) }
     val disclosure = GitHubModel.obj(store.status, "disclosure")
+    // Refresh when the card appears and when the app returns to the foreground.
+    LaunchedEffect(Unit) { store.refreshStatus() }
+    OnForeground { store.refreshStatus() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(text(store.status, "message") ?: "Loading GitHub connection status…", style = MaterialTheme.typography.bodySmall)
         if (disclosure != null && !GitHubModel.flag(disclosure, "accepted") && store.configured) Column(Modifier.orbitInset(orbitGlassPalette().accent), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -61,14 +65,17 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
                 if (installations != null) Text(
                     if (installations.isEmpty()) L("noInstallations") else "${L("installations")}: " + installations.joinToString(", ") { item -> "${text(item, "account") ?: ""} (${if (text(item, "repositorySelection") == "all") "all repositories" else "selected repositories"})" },
                     style = MaterialTheme.typography.labelSmall)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    OrbitCheckbox(GitHubModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
-                }
-                OrbitTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Row {
-                    OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
-                    OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
-                    OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                OrbitDisclosure("Manage") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OrbitCheckbox(GitHubModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
+                    }
+                    OrbitTextField(value = current, onValueChange = { labels = labels + (id to it.take(80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row {
+                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
+                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
+                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                    }
+                    OpenInGitHub(text(store.status, "installUrl"), stopVoice, L("installMore"))
                 }
                 }
             }
@@ -77,10 +84,8 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
         Row {
             OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || GitHubModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }) { Text(L("connect")) }
-            OrbitButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text(L("refresh")) }
         }
         }
-        OpenInGitHub(text(store.status, "installUrl"), stopVoice, L("installMore"))
         GitHubModel.safeAuthorizationURL(store.authorizationUrl.ifEmpty { null })?.let { url ->
             OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("continue")) }
             Text(L("continueHint"), style = MaterialTheme.typography.labelSmall)
@@ -136,8 +141,11 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
             OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkGithub")) }
         }
         OpenInGitHub(text(GitHubModel.obj(row, "result"), "url"), stopVoice)
-        (row["arguments"])?.let { Details(L("exactArguments"), pretty.encodeToString(JsonElement.serializer(), it), language = "json") }
-        row["result"]?.takeIf { it !is JsonNull }?.let { Details(L("result"), pretty.encodeToString(JsonElement.serializer(), it), open = status != "succeeded", language = "json") }
+        val raw = row["arguments"]; val outcome = row["result"]?.takeIf { it !is JsonNull }
+        if (raw != null || outcome != null) OrbitDisclosure("Details") {
+            raw?.let { Text(L("exactArguments"), style = MaterialTheme.typography.labelMedium); CodeBlock(pretty.encodeToString(JsonElement.serializer(), it), "json") }
+            outcome?.let { Text(L("result"), style = MaterialTheme.typography.labelMedium); CodeBlock(pretty.encodeToString(JsonElement.serializer(), it), "json") }
+        }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
     }
@@ -150,10 +158,10 @@ fun GitHubListCard(data: JsonObject, stopVoice: () -> Unit) {
         items.forEach { item ->
             val number = text(item, "number")?.takeIf { it.isNotEmpty() && it != "0" }?.let { "#$it" }
             val author = text(item, "author")?.takeIf { it.isNotEmpty() }?.let { "@$it" }
-            Column {
+            val safe = GitHubModel.safeGitHubURL(text(item, "url")); val context = LocalContext.current
+            Column(if (safe == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = L("openInGithub")) { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                 Text(text(item, "title") ?: "", style = MaterialTheme.typography.titleSmall)
                 Text(listOfNotNull(text(item, "repo")?.takeIf { it != text(item, "title") }, number, text(item, "state"), author).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-                OpenInGitHub(text(item, "url"), stopVoice)
             }
         }
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)

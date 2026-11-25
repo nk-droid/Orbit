@@ -21,6 +21,9 @@ import java.time.format.DateTimeFormatter
 fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
     val context = LocalContext.current
     var services by remember { mutableStateOf(googleServiceLabels.keys.toSet()) }
+    // Refresh when the card appears and when the app returns to the foreground.
+    LaunchedEffect(Unit) { store.refreshSetup() }
+    OnForeground { store.refreshSetup() }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(store.status.optString("message", "Loading Google connection status…"), style = MaterialTheme.typography.bodySmall)
         val notice = store.status.optJSONObject("disclosure")
@@ -43,18 +46,19 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
             }
             SelectionContainer { Text(row.optString("email"), style = MaterialTheme.typography.bodySmall) }
             Text((row.optJSONArray("services")?.let { list -> (0 until list.length()).map { googleServiceLabels[list.getString(it)] ?: list.getString(it) } } ?: emptyList()).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-            OrbitTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-            Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") }
-            OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") } }
+            OrbitDisclosure("Manage") {
+                OrbitTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") }
+                OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") } }
+            }
             }
         } }
         Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
-        OrbitButton(enabled = !store.busy, onClick = { store.showAccounts() }) { Text("Refresh accounts and tasks") }
         }
         safeGoogleURL(store.authorizationUrl, true)?.let { url ->
             OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Continue with Google ↗") }
-            Text("Return here after consent and refresh. This link expires in ten minutes.", style = MaterialTheme.typography.labelSmall)
+            Text("Return here after consent. This link expires in ten minutes.", style = MaterialTheme.typography.labelSmall)
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
@@ -84,12 +88,13 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
             Text("Review expires $expiry", style = MaterialTheme.typography.labelSmall)
         }
         if (status == "unknown") Text("The outcome is unknown. Check Google before requesting another change.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        if (!row.optBoolean("readOnly")) {
-            Text("Change to review", style = MaterialTheme.typography.labelMedium)
-            row.optJSONObject("preview")?.takeIf { it.length() > 0 }?.let { WorkspaceData(it) }
-            WorkspaceData(row.optJSONObject("arguments") ?: JSONObject())
+        if (!row.optBoolean("readOnly")) row.optJSONObject("preview")?.takeIf { it.length() > 0 }?.let { WorkspaceData(it) }
+        if (view != null) GoogleViewBody(view)
+        OrbitDisclosure("Details") {
+            if (!row.optBoolean("readOnly")) { Text("Exact arguments", style = MaterialTheme.typography.labelMedium); WorkspaceData(row.optJSONObject("arguments") ?: JSONObject()) }
+            if (view == null) row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
+            else row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
         }
-        if (view != null) GoogleViewBody(view) else row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
         if (status == "pending") Row {
             OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Approve change") }
             OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") }
