@@ -4,6 +4,7 @@ history becomes a collapsed "Quoted text" block, tracking pixels disappear and l
 import re
 from html.parser import HTMLParser
 from .limits import CONFIG
+MAX_DEPTH = 100  # deeper nesting is flattened to text (recursion below follows the tree)
 DROP = {"script", "style", "head", "title", "iframe", "object", "embed", "form", "svg", "math", "noscript", "template", "select", "textarea", "button", "audio", "video", "canvas", "meta", "link", "base"}
 VOID = {"br", "hr", "img", "input", "meta", "link", "base", "col", "area", "source", "wbr", "param", "track"}
 BLOCK = {"p", "div", "section", "article", "main", "header", "footer", "aside", "nav", "center", "body", "html", "figure", "figcaption", "address", "dl", "dt", "dd", "fieldset", "legend", "details", "summary"}
@@ -17,8 +18,10 @@ class _Tree(HTMLParser):
     """A tolerant light DOM: unknown end tags are ignored, unclosed tags close with their parent, dropped tags lose their contents."""
     def __init__(self):
         super().__init__(convert_charrefs=True)
-        self.root = self.node = Node("root"); self.dropping = 0
+        self.root = self.node = Node("root"); self.dropping = 0; self.depth = 0; self.flat = False
     def handle_starttag(self, tag, attrs):
+        if self.flat: return
+        if self.depth >= MAX_DEPTH and not self.dropping: self.flat = True; return  # past the depth limit only text is kept
         if self.dropping: self.dropping += tag not in VOID; return
         if tag in DROP:
             if tag not in VOID: self.dropping = 1
@@ -29,11 +32,12 @@ class _Tree(HTMLParser):
         if tag == "tr" and self._open("tr", stop=("table",)): self._close("tr")
         node = Node(tag, [(key, value or "") for key, value in attrs], self.node)
         self.node.children.append(node)
-        if tag not in VOID: self.node = node
+        if tag not in VOID: self.node = node; self.depth += 1
     def handle_startendtag(self, tag, attrs):
         if self.dropping or tag in DROP: return
         self.node.children.append(Node(tag, [(key, value or "") for key, value in attrs], self.node))
     def handle_endtag(self, tag):
+        if self.flat: return
         if self.dropping:
             if tag not in VOID: self.dropping -= 1
             return
@@ -49,7 +53,7 @@ class _Tree(HTMLParser):
         return False
     def _close(self, tag):
         while self.node.tag != "root":
-            closing = self.node; self.node = self.node.parent
+            closing = self.node; self.node = self.node.parent; self.depth -= 1
             if closing.tag == tag: return
 def parse(value):
     tree = _Tree()

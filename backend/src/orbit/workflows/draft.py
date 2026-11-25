@@ -281,7 +281,20 @@ def _replace_literal(value, literal, placeholder):
     return value
 
 
+REQUIRED = {"rename": ("name",), "rename_param": ("from", "to"), "make_private": ("param",), "parameterize": ("stepId", "literal", "param"), "add_parameter": ("name",),
+            "insert": ("step",), "remove_step": ("stepId",), "mark_consequential": ("stepId",), "unmark_consequential": ("stepId",), "set_default": ("param", "value"),
+            "set_private_value": ("param", "value"), "set_document": ("param", "documentId"), "add_site": ("origin",), "remove_site": ("origin",)}
 def apply_change(definition, change, source, draft_private, user_sites, suggestions):
+    """One edit to a draft. A change missing a field, or naming a parameter, step or suggestion that isn't there, is a 422 (never a KeyError)."""
+    if not isinstance(change, dict): raise WorkflowError("invalid_change", "A change must be an object.", 422)
+    op = change.get("op")
+    missing = [key for key in REQUIRED.get(op, ()) if key not in change]
+    if op == "wrap_foreach" and "suggestion" not in change: missing += [key for key in ("stepIds", "over") if key not in change]
+    if missing: raise WorkflowError("invalid_change", f"The {op} change needs {', '.join(missing)}.", 422)
+    try: return _apply_change(definition, change, source, draft_private, user_sites, suggestions)
+    except (KeyError, IndexError, TypeError, AttributeError, StopIteration, ValueError) as error:
+        raise WorkflowError("invalid_change", f"The {op} change refers to something that isn't in this draft or has the wrong shape.", 422) from error
+def _apply_change(definition, change, source, draft_private, user_sites, suggestions):
     op = change.get("op")
     if op not in (MODEL_OPS if source == "model" else MODEL_OPS | USER_OPS):
         raise WorkflowError("change_not_allowed", f"{op!r} isn't a change this {'assistant' if source == 'model' else 'card'} can make.", 403)

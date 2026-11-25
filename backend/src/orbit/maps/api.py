@@ -21,6 +21,13 @@ class MapsRequest(BaseModel):
     nearMe: NearMe | None = None
 class Text(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    @field_validator("*")
+    @classmethod
+    def not_blank(cls, value):
+        """A query, place or stop made only of spaces would be sent to Google as an empty search."""
+        if isinstance(value, str) and not value.strip() or isinstance(value, list) and any(isinstance(item, str) and not item.strip() for item in value):
+            raise ValueError("Enter some text, not only spaces.")
+        return value
 class Places(Text):
     query: str = Field(min_length=1, max_length=LIMITS["text"]); pageSize: int = Field(default=LIMITS["pageSize"], ge=1, le=LIMITS["pageSizeMax"]); details: bool = False; near: bool = False
 class Route(Text):
@@ -66,7 +73,7 @@ async def run(uid: str, body: MapsRequest) -> dict:
     elif body.operation == "weather": card = shape.weather(data, params.kinds)
     else:
         link = shape.directions_link(None if _here(params.origin) else params.origin, params.destination, params.mode, params.stops)
-        card = shape.route(data, params.mode, link, params.traffic, params.departAt and _stamp(params.departAt), params.arriveAt and _stamp(params.arriveAt))
+        card = shape.route(data, params.mode, link, params.traffic, params.departAt and _stamp(params.departAt), params.arriveAt and _stamp(params.arriveAt), shape.route_title(params.origin, params.destination))
         if card["retrievalToken"] and params.mode == "DRIVE": _remember(uid, f"{params.origin.strip().lower()}>{params.destination.strip().lower()}", card["retrievalToken"])
     card.pop("retrievalToken", None)
     return {"status": "ok", "operation": body.operation, "card": card, "summary": card.get("summary") or (f"{card['duration']}, {card['distance']}" if card["kind"] == "route" else ""),

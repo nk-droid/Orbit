@@ -13,6 +13,7 @@ from uuid import uuid4
 from orbit.maps.client import conform, schema_hash
 from . import gateway, transport
 from .config import ROOT, WorkspaceError
+from .display import clean
 from .screening import screen
 from .store import connection, database, resolve_connection
 
@@ -106,8 +107,8 @@ def html_to_text(value: str) -> str:
 ADDRESS = re.compile(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}")
 def person(value) -> dict:
     """A header value's display name and address. Only a well-formed address counts; nothing is ever completed or guessed."""
-    name, address = parseaddr(value or "")
-    return {"name": name.strip()[:80], "email": address.lower() if ADDRESS.fullmatch(address) else ""}
+    name, address = parseaddr(clean(value))
+    return {"name": clean(name)[:80], "email": address.lower() if ADDRESS.fullmatch(address) else ""}
 def threads(data, own=""):
     rows = []
     for thread in (data.get("threads") or [])[: LIMITS["max"]]:
@@ -116,9 +117,9 @@ def threads(data, own=""):
         last = messages[-1]; first = messages[0]
         labels = {label for m in messages for label in (m.get("labelIds") or [])}
         sender = person(last.get("sender"))
-        rows.append({"threadId": str(thread.get("id", ""))[:64], "messageId": str(last.get("id", ""))[:64], "from": sender, "subject": str(first.get("subject") or last.get("subject") or "(no subject)")[:200],
-                     "snippet": str(last.get("snippet") or "")[: LIMITS["snippet"]], "date": str(last.get("date") or "")[:40], "unread": "UNREAD" in labels, "messages": len(messages)})
-    return {"kind": "mail_list", "threads": rows, "estimate": str(data.get("resultCountEstimate") or "")}
+        rows.append({"threadId": str(thread.get("id", ""))[:64], "messageId": str(last.get("id", ""))[:64], "from": sender, "subject": clean(first.get("subject") or last.get("subject")) [:200] or "(no subject)",
+                     "snippet": clean(last.get("snippet"))[: LIMITS["snippet"]], "date": str(last.get("date") or "")[:40], "unread": "UNREAD" in labels, "messages": len(messages)})
+    return {"kind": "mail_list", "threads": rows, "estimate": str(data.get("resultCountEstimate") or ""), **({"empty": "No matching emails."} if not rows else {})}
 def thread(data):
     messages = []
     for message in [m for m in (data.get("messages") or []) if isinstance(m, dict)][-10:]:
@@ -126,7 +127,7 @@ def thread(data):
         # The card renders the HTML through the allow-list when there is one (quoted history collapsed, no images loaded).
         doc = richtext.from_html(message["htmlBody"][:200_000]) if isinstance(message.get("htmlBody"), str) and message["htmlBody"].strip() else richtext.from_plain(str(body)[: LIMITS["body"]])
         messages.append({"messageId": str(message.get("id", ""))[:64], "from": person(message.get("sender")), "to": [person(x) for x in (message.get("toRecipients") or [])[:10]], "cc": [person(x) for x in (message.get("ccRecipients") or [])[:10]],
-                         "subject": str(message.get("subject") or "")[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "doc": doc, "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10],
+                         "subject": clean(message.get("subject"))[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "doc": doc, "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10],
                          "files": [{"name": str(a.get("filename", ""))[:200], "mimeType": str(a.get("mimeType") or "")[:120], "size": a.get("size") if isinstance(a.get("size"), int) else None,
                                     "messageId": str(message.get("id", ""))[:64],
                                     # Gmail issues a new attachmentId on every fetch; the part's position is stable, so the card gets that.
@@ -154,7 +155,7 @@ def conversations(data, uid, connection_id):
     rows = []
     for item in (data.get("conversations") or [])[:20]:
         if not isinstance(item, dict) or not isinstance(item.get("conversationId"), str): continue
-        rows.append({"conversationId": item["conversationId"][:128], "name": str(item.get("displayName") or item["conversationId"])[:120], "type": str(item.get("conversationType") or "")[:30], "lastActive": str(item.get("lastActiveTimestamp") or "")[:40]})
+        rows.append({"conversationId": item["conversationId"][:128], "name": clean(item.get("displayName")) [:120] or item["conversationId"][:120], "type": str(item.get("conversationType") or "")[:30], "lastActive": str(item.get("lastActiveTimestamp") or "")[:40]})
     with database() as db:
         for row in rows: db.execute("INSERT INTO chat_conversations VALUES (?,?,?,?,?) ON CONFLICT(uid,connection_id,conversation_id) DO UPDATE SET name=excluded.name,seen_at=excluded.seen_at", (uid, connection_id, row["conversationId"], row["name"], time.time()))
     return {"kind": "chat_spaces", "conversations": rows}
@@ -163,9 +164,9 @@ def chat_messages(data):
     for item in (data.get("messages") or [])[: LIMITS["chatMax"]]:
         if not isinstance(item, dict): continue
         sender = item.get("sender") if isinstance(item.get("sender"), dict) else {}
-        rows.append({"messageId": str(item.get("messageId") or "")[:200], "threadId": str(item.get("threadId") or "")[:200], "sender": str(sender.get("displayName") or sender.get("email") or "")[:80],
-                     "text": str(item.get("plaintextBody") or "")[: LIMITS["chatText"]], "doc": richtext.from_chat(str(item.get("plaintextBody") or "")[: LIMITS["chatText"]]), "time": str(item.get("createTime") or "")[:40]})
-    return {"kind": "chat_messages", "messages": rows}
+        rows.append({"messageId": str(item.get("messageId") or "")[:200], "threadId": str(item.get("threadId") or "")[:200], "sender": clean(sender.get("displayName") or sender.get("email"))[:80],
+                     "text": clean(item.get("plaintextBody"), lines=True)[: LIMITS["chatText"]], "doc": richtext.from_chat(clean(item.get("plaintextBody"), lines=True)[: LIMITS["chatText"]]), "time": str(item.get("createTime") or "")[:40]})
+    return {"kind": "chat_messages", "messages": rows, **({"empty": "No messages."} if not rows else {})}
 def conversation_name(uid, connection_id, conversation_id):
     with database() as db: row = db.execute("SELECT name FROM chat_conversations WHERE uid=? AND connection_id=? AND conversation_id=?", (uid, connection_id, conversation_id)).fetchone()
     if row is None: raise WorkspaceError("conversation_unknown", "Find the conversation first with chat.spaces so Orbit can show its real name on the review.", 409)

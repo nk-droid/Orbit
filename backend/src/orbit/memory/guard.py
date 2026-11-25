@@ -65,16 +65,34 @@ SECRET_WORDS = re.compile(r"\b(?:password|passwd|pwd|passphrase|secret key|api k
 TOKENS = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bAIza[0-9A-Za-z_\-]{30,}|\bsk-[A-Za-z0-9_\-]{16,}|\bgh[pousr]_[A-Za-z0-9_\-]{30,}|\bxox[abpr]-[A-Za-z0-9-]{10,}|\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.")
 IDS = re.compile(r"\b\d{3}-\d{2}-\d{4}\b|\b\d{4}\s?\d{4}\s?\d{4}\b|\b[A-Z]{5}\d{4}[A-Z]\b|\b[A-Z]\d{7}\b|\bpassport\b|\baadhaar\b|\bsocial security\b|\bpan card\b", re.I)
 
+# Look-alike letters (Cyrillic and Greek) that people use to slip a word past a Latin-letter check.
+_CONFUSABLES = str.maketrans({**dict(zip("авекмнорстухіјѕԁԛԝ", "abekmhopctuxijsdqw")), **dict(zip("АВЕКМНОРСТХУІЈЅ", "ABEKMHOPCTXYIJS")),
+                              **dict(zip("αβεικνορτυχ", "abeiknoptux")), **dict(zip("ΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "ABEZHIKMNOPTYX"))})
+_SEPARATED_DIGITS = re.compile(r"(?<=\d)[.\s\-_/\u00a0]+(?=\d)")
+def normalize(text: str) -> str:
+    """The copy the checks read: NFKC (fullwidth to ASCII), invisible format characters (category Cf: zero-width, bidi) removed,
+    Cyrillic and Greek look-alikes mapped to Latin. The stored text is never changed."""
+    folded = unicodedata.normalize("NFKC", text or "")
+    return "".join(char for char in folded if unicodedata.category(char) != "Cf").translate(_CONFUSABLES)
 def sensitive(text: str) -> str | None:
     """A reason when the text looks like a credential, code, card, bank or ID number; otherwise None."""
+    text = normalize(text)
     if TOKENS.search(text): return "key or token"
     if SECRET_WORDS.search(text): return "password or secret"
     for match in CARD.finditer(text):
         digits = re.sub(r"\D", "", match.group())
         if 13 <= len(digits) <= 19 and luhn(digits): return "payment card number"
+    # Card numbers written with dots, slashes, underscores, NBSP or runs of spaces and dashes between the digits.
+    for match in re.finditer(r"\d(?:[.\s\-_/\u00a0]*\d){12,18}", text):
+        digits = re.sub(r"\D", "", match.group())
+        if 13 <= len(digits) <= 19 and luhn(digits): return "payment card number"
+        if len(digits) > 19:
+            for start in range(len(digits) - 12):
+                if any(luhn(digits[start:start + size]) for size in range(13, 20) if start + size <= len(digits)): return "payment card number"
+    squeezed = _SEPARATED_DIGITS.sub("", text)
     if IBAN.search(text.upper().replace("-", " ")) and re.search(r"\d{6,}", text.replace(" ", "")): return "bank account number"
-    if CODE_WORDS.search(text) and SHORT_NUMBER.search(text): return "one-time code or PIN"
-    if IDS.search(text): return "identity document number"
+    if CODE_WORDS.search(text) and (SHORT_NUMBER.search(text) or SHORT_NUMBER.search(squeezed)): return "one-time code or PIN"
+    if IDS.search(text) or IDS.search(squeezed): return "identity document number"
     return None
 
 BLOCKED = {
@@ -91,6 +109,7 @@ BLOCKED_RE = {name: re.compile(pattern, re.I) for name, pattern in BLOCKED.items
 def blocked(text: str, category: str | None, blocked_categories: list[str]) -> str | None:
     """For automatic learning only: a blocked category named by the model, or detected in the text."""
     if category and category in blocked_categories: return category
+    text = normalize(text)
     for name, pattern in BLOCKED_RE.items():
         if name in blocked_categories and pattern.search(text): return name
     if sensitive(text): return "credentials"

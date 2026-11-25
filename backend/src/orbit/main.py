@@ -6,7 +6,9 @@ from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from orbit import guards
 from orbit.accounts import Account, current_account
 from orbit.reminders import router as reminders_router
 
@@ -53,6 +55,9 @@ async def lifespan(app):
     await github_shutdown()
 
 app = FastAPI(title="Orbit API", version="0.2.0", lifespan=lifespan)
+app.add_exception_handler(RequestValidationError, guards.validation_error)
+app.add_exception_handler(RecursionError, guards.too_deep)
+app.add_middleware(guards.JsonBodyGuard)
 app.include_router(workspace_router)
 app.include_router(notion_router)
 app.include_router(github_router)

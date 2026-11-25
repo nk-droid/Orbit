@@ -14,6 +14,7 @@ keeps its raw data view. All text is Google content: untrusted data, shown as pl
 from datetime import datetime
 from urllib.parse import urlparse
 from . import intents
+from .display import clean
 from .screening import screen
 
 LINK_HOSTS = {"calendar.google.com", "www.google.com", "docs.google.com", "drive.google.com", "mail.google.com", "meet.google.com"}
@@ -27,7 +28,7 @@ def link(value):
     return value if parts.scheme == "https" and parts.hostname in LINK_HOSTS and not parts.username and parts.port in (None, 443) else None
 
 
-def text(value, most=300): return str(value or "").strip()[:most]
+def text(value, most=300): return clean(value)[:most]
 
 
 def when(value) -> str:
@@ -49,7 +50,7 @@ def span(start, end) -> str:
     return f"{first}–{last.split(', ', 1)[1]}" if same_day else f"{first} – {last}"
 
 
-def rows(title, items): return {"kind": "rows", "title": title, "rows": items[:MAX_ROWS], "truncated": len(items) > MAX_ROWS}
+def rows(title, items, empty="Nothing to show."): return {"kind": "rows", "title": title, "rows": items[:MAX_ROWS], "truncated": len(items) > MAX_ROWS, **({"empty": empty} if not items else {})}
 
 
 def event_row(e):
@@ -70,7 +71,13 @@ def file_row(f):
     return {"title": text(f.get("name")) or "(untitled)", "detail": " · ".join(x for x in (text(f.get("kind"), 40), f"changed {changed}" if changed else "") if x), "meta": meta, "url": link(f.get("url"))}
 
 
+KNOWN = {"gmail": {"search_threads", "get_thread", "get_message", "list_labels", "list_drafts"}, "calendar": {"list_events", "get_event", "list_calendars", "query_free_busy"},
+         "chat": {"search_conversations", "list_messages", "search_messages"}, "docs": {"read_doc"}, "sheets": {"get_values", "get_spreadsheet"}, "drive": {"search_files", "list_folder", "get_file", "read_file", "list_permissions"}}
+EMPTY = {("gmail", "search_threads"): "No matching emails.", ("gmail", "list_labels"): "No labels.", ("gmail", "list_drafts"): "No drafts.", ("calendar", "list_events"): "No events.", ("calendar", "list_calendars"): "No calendars.",
+         ("chat", "search_conversations"): "No matching chat spaces.", ("drive", "search_files"): "No matching files.", ("drive", "list_folder"): "This folder is empty.", ("drive", "list_permissions"): "Not shared with anyone."}
 def build(uid, connection_id, service, tool, data):
+    # An empty result can arrive with no structured content at all. List tools still get their own view (with an empty state), never the generic accounts card.
+    if data in (None, {}, []) and tool in KNOWN.get(service, ()) and tool in ("search_threads", "list_labels", "list_drafts", "list_events", "list_calendars", "search_conversations", "list_messages", "search_messages", "search_files", "list_folder", "list_permissions"): data = {}
     if not isinstance(data, dict): return None
     view = None
     if service == "gmail":
@@ -124,5 +131,6 @@ def build(uid, connection_id, service, tool, data):
             roles = {"owner": "Owner", "organizer": "Manager", "fileOrganizer": "Content manager", "writer": "Editor", "commenter": "Commenter", "reader": "Viewer"}
             view = rows("Shared with", [{"title": text(p.get("displayName") or p.get("emailAddress") or p.get("domain") or ("Anyone with the link" if p.get("type") == "anyone" else p.get("type"))),
                                          "detail": roles.get(p.get("role"), text(p.get("role"))), "meta": text(p.get("emailAddress")) if p.get("displayName") else "", "url": None} for p in data.get("permissions") or []])
+    if view is not None and view.get("kind") == "rows" and not view["rows"]: view["empty"] = EMPTY.get((service, tool), "Nothing to show.")
     if view is not None: screen(view)
     return view

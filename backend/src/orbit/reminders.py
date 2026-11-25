@@ -74,7 +74,8 @@ class ReminderOperation(BaseModel):
     @field_validator("dueAt")
     @classmethod
     def normalize_due(cls, value):
-        return value.astimezone(timezone.utc) if value else value
+        try: return value.astimezone(timezone.utc) if value else value
+        except OverflowError as error: raise ValueError("That due date is out of range once converted to UTC.") from error
 
     @field_validator("timezone")
     @classmethod

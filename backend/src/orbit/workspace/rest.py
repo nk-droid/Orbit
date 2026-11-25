@@ -65,11 +65,19 @@ class Result:
 class Http:
     """One account's authorised client. Google's error reason is kept for tool results; tokens never leave this object."""
     def __init__(self, client: httpx.AsyncClient): self.client = client
+    async def send(self, method, url, **kwargs):
+        """One request with the body read in chunks and capped, so an upstream answer can't fill memory."""
+        async with self.client.stream(method, url, **kwargs) as response:
+            body = bytearray()
+            async for chunk in response.aiter_bytes():
+                body += chunk
+                if len(body) > MAX_RESPONSE: raise WorkspaceError("google_unavailable", "Google's answer was too large to handle. No success was confirmed.", 502)
+        return httpx.Response(response.status_code, headers={k: v for k, v in response.headers.items() if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")}, content=bytes(body), request=response.request)
     async def request(self, method, url, **kwargs):
-        response = await self.client.request(method, url, **kwargs)
+        response = await self.send(method, url, **kwargs)
         if response.status_code == 401: raise WorkspaceError("reconnect_required", "Google needs this account to be reconnected.", 401)
         if response.status_code == 429: raise limiter.rate_limited(WorkspaceError, "Google is rate limiting requests. Wait before trying again.", limiter.wait_hint(response.headers))
-        if response.status_code >= 400: raise GoogleRefused(response)
+        if response.status_code >= 300: raise GoogleRefused(response)  # redirects are never followed, so a 3xx is a failure
         return response.json() if response.content else {}
     async def get(self, url, **params): return await self.request("GET", url, params={k: v for k, v in params.items() if v is not None})
     async def post(self, url, body=None, **params): return await self.request("POST", url, json=body, params={k: v for k, v in params.items() if v is not None})
@@ -89,6 +97,24 @@ class GoogleRefused(Exception):
         super().__init__(self.message)
 
 
+ID_SEGMENT = re.compile(r"[A-Za-z0-9_-]{1,1024}")
+CALENDAR_SEGMENT = re.compile(r"[A-Za-z0-9_.@#+-]{1,1024}")  # primary, name@example.com, xyz@group.calendar.google.com, en.usa#holiday@group.v.calendar.google.com
+SPACE_NAME = re.compile(r"spaces/[A-Za-z0-9_-]{1,128}")
+THREAD_NAME = re.compile(r"spaces/[A-Za-z0-9_-]{1,128}/threads/[A-Za-z0-9_-]{1,128}")
+MAX_RESPONSE = 10 * 1024 * 1024
+class InvalidId(GoogleRefused):
+    """An ID that isn't shaped like a Google ID is refused before any request, so it can't change the request path."""
+    def __init__(self, label):
+        self.status, self.message = 400, f"{label} isn't a valid Google ID, so no request was made."
+        Exception.__init__(self, self.message)
+def seg(value, label="id", pattern=ID_SEGMENT):
+    """One URL path segment from an ID: allow-listed, then percent-encoded with nothing left unescaped (quote's default keeps '/')."""
+    if not isinstance(value, str) or not pattern.fullmatch(value) or value.strip(".") == "": raise InvalidId(label)
+    return quote(value, safe="")
+def space_name(value, label="conversationId", pattern=SPACE_NAME):
+    """A Chat resource name such as spaces/AAA, used as a multi-segment path and in filters."""
+    if not isinstance(value, str) or not pattern.fullmatch(value): raise InvalidId(label)
+    return value
 # ---------- Gmail ----------
 def _headers(message):
     return {h.get("name", "").lower(): h.get("value", "") for h in (message.get("payload") or {}).get("headers") or []}
@@ -118,22 +144,22 @@ METADATA = ["From", "To", "Cc", "Subject", "Date"]
 async def search_threads(http, a):
     listing = await http.get(f"{GMAIL}/threads", q=a.get("query"), maxResults=a.get("pageSize", 10), pageToken=a.get("pageToken"), includeSpamTrash=a.get("includeTrash"))
     async def one(item):
-        data = await http.request("GET", f"{GMAIL}/threads/{quote(item['id'])}", params=[("format", "metadata")] + [("metadataHeaders", h) for h in METADATA])
+        data = await http.request("GET", f"{GMAIL}/threads/{seg(item['id'], 'id')}", params=[("format", "metadata")] + [("metadataHeaders", h) for h in METADATA])
         return {"id": data.get("id"), "messages": [_message(m) for m in data.get("messages") or []]}
     threads = await asyncio.gather(*(one(item) for item in (listing.get("threads") or [])[:25]))
     return {"threads": threads, "nextPageToken": listing.get("nextPageToken"), "resultCountEstimate": listing.get("resultSizeEstimate")}
 async def get_thread(http, a):
     full = a.get("messageFormat", "FULL_CONTENT") != "MINIMAL"
-    data = await http.get(f"{GMAIL}/threads/{quote(a['threadId'])}", format="full" if full else "metadata")
+    data = await http.get(f"{GMAIL}/threads/{seg(a['threadId'], 'threadId')}", format="full" if full else "metadata")
     return {"id": data.get("id"), "messages": [_message(m, full) for m in data.get("messages") or []]}
-async def get_message(http, a): return _message(await http.get(f"{GMAIL}/messages/{quote(a['messageId'])}", format="full"), True)
+async def get_message(http, a): return _message(await http.get(f"{GMAIL}/messages/{seg(a['messageId'], 'messageId')}", format="full"), True)
 async def list_labels(http, a):
     data = await http.get(f"{GMAIL}/labels")
     return {"labels": [{"id": l.get("id"), "name": l.get("name"), "type": l.get("type")} for l in data.get("labels") or []]}
 async def list_drafts(http, a):
     data = await http.get(f"{GMAIL}/drafts", maxResults=a.get("pageSize", 10), pageToken=a.get("pageToken"))
     async def one(item):
-        draft = await http.request("GET", f"{GMAIL}/drafts/{quote(item['id'])}", params=[("format", "metadata")] + [("metadataHeaders", h) for h in METADATA])
+        draft = await http.request("GET", f"{GMAIL}/drafts/{seg(item['id'], 'id')}", params=[("format", "metadata")] + [("metadataHeaders", h) for h in METADATA])
         return {"id": draft.get("id"), "message": _message(draft.get("message") or {})}
     return {"drafts": await asyncio.gather(*(one(item) for item in (data.get("drafts") or [])[:25])), "nextPageToken": data.get("nextPageToken")}
 async def create_draft(http, a):
@@ -144,7 +170,7 @@ async def create_draft(http, a):
     email.set_content(a["body"])
     message = {}
     if a.get("replyToMessageId"):
-        original = await http.request("GET", f"{GMAIL}/messages/{quote(a['replyToMessageId'])}", params=[("format", "metadata"), ("metadataHeaders", "Message-ID"), ("metadataHeaders", "References")])
+        original = await http.request("GET", f"{GMAIL}/messages/{seg(a['replyToMessageId'], 'replyToMessageId')}", params=[("format", "metadata"), ("metadataHeaders", "Message-ID"), ("metadataHeaders", "References")])
         head = _headers(original)
         if head.get("message-id"):
             email["In-Reply-To"] = head["message-id"]
@@ -154,7 +180,7 @@ async def create_draft(http, a):
     draft = await http.post(f"{GMAIL}/drafts", {"message": message})
     return {"draftId": draft.get("id"), "messageId": (draft.get("message") or {}).get("id"), "threadId": (draft.get("message") or {}).get("threadId"), "status": "draft_created"}
 async def modify_labels(http, a):
-    data = await http.post(f"{GMAIL}/threads/{quote(a['threadId'])}/modify", {"addLabelIds": a.get("addLabelIds") or [], "removeLabelIds": a.get("removeLabelIds") or []})
+    data = await http.post(f"{GMAIL}/threads/{seg(a['threadId'], 'threadId')}/modify", {"addLabelIds": a.get("addLabelIds") or [], "removeLabelIds": a.get("removeLabelIds") or []})
     return {"threadId": data.get("id"), "status": "labels_changed"}
 
 ADDRESSES = A(S("Email address"), "Recipient email addresses", 20)
@@ -183,7 +209,7 @@ def _event(e):
             "start": e.get("start"), "end": e.get("end"), "status": e.get("status"), "htmlLink": e.get("htmlLink"),
             "organizer": (e.get("organizer") or {}).get("email"), "attendees": [{"email": x.get("email"), "responseStatus": x.get("responseStatus")} for x in (e.get("attendees") or [])[:50]],
             "hangoutLink": e.get("hangoutLink")}
-def _calendar(a): return quote(a.get("calendarId") or "primary", safe="@.")
+def _calendar(a): return seg(a.get("calendarId") or "primary", "calendarId", CALENDAR_SEGMENT)
 async def list_calendars(http, a):
     data = await http.get(f"{CALENDAR}/users/me/calendarList", maxResults=a.get("pageSize", 50), pageToken=a.get("pageToken"))
     return {"calendars": [{"calendarId": c.get("id"), "summary": c.get("summary"), "primary": bool(c.get("primary")), "timeZone": c.get("timeZone"), "accessRole": c.get("accessRole")} for c in data.get("items") or []], "nextPageToken": data.get("nextPageToken")}
@@ -191,7 +217,7 @@ async def list_events(http, a):
     data = await http.get(f"{CALENDAR}/calendars/{_calendar(a)}/events", timeMin=a.get("startTime"), timeMax=a.get("endTime"), q=a.get("fullText"), timeZone=a.get("timeZone"),
                           maxResults=a.get("pageSize", 25), pageToken=a.get("pageToken"), singleEvents="true", orderBy="startTime")
     return {"events": [_event(e) for e in data.get("items") or []], "timeZone": data.get("timeZone"), "nextPageToken": data.get("nextPageToken")}
-async def get_event(http, a): return _event(await http.get(f"{CALENDAR}/calendars/{_calendar(a)}/events/{quote(a['eventId'])}"))
+async def get_event(http, a): return _event(await http.get(f"{CALENDAR}/calendars/{_calendar(a)}/events/{seg(a['eventId'], 'eventId')}"))
 async def query_free_busy(http, a):
     ids = a.get("calendarIds") or ["primary"]
     data = await http.post(f"{CALENDAR}/freeBusy", {"timeMin": a["startTime"], "timeMax": a["endTime"], "timeZone": a.get("timeZone"), "items": [{"id": i} for i in ids]})
@@ -205,9 +231,9 @@ def _event_body(a):
 async def create_event(http, a):
     return {**_event(await http.post(f"{CALENDAR}/calendars/{_calendar(a)}/events", _event_body(a), sendUpdates=a.get("sendUpdates", "none"))), "status_change": "created"}
 async def update_event(http, a):
-    return {**_event(await http.patch(f"{CALENDAR}/calendars/{_calendar(a)}/events/{quote(a['eventId'])}", _event_body(a), sendUpdates=a.get("sendUpdates", "none"))), "status_change": "updated"}
+    return {**_event(await http.patch(f"{CALENDAR}/calendars/{_calendar(a)}/events/{seg(a['eventId'], 'eventId')}", _event_body(a), sendUpdates=a.get("sendUpdates", "none"))), "status_change": "updated"}
 async def delete_event(http, a):
-    await http.request("DELETE", f"{CALENDAR}/calendars/{_calendar(a)}/events/{quote(a['eventId'])}", params={"sendUpdates": a.get("sendUpdates", "none")})
+    await http.request("DELETE", f"{CALENDAR}/calendars/{_calendar(a)}/events/{seg(a['eventId'], 'eventId')}", params={"sendUpdates": a.get("sendUpdates", "none")})
     return {"eventId": a["eventId"], "status": "deleted"}
 
 CAL = S("Calendar ID; primary when omitted", **ID)
@@ -247,15 +273,15 @@ def _doc_text(document):
     text = "".join(out)
     return text[:MAX_TEXT], len(text) > MAX_TEXT
 async def read_doc(http, a):
-    document = await http.get(f"{DOCS}/{quote(a['documentId'])}")
+    document = await http.get(f"{DOCS}/{seg(a['documentId'], 'documentId')}")
     text, clipped = _doc_text(document)
     return {"documentId": document.get("documentId"), "title": document.get("title", ""), "revisionId": document.get("revisionId"), "text": text, "truncated": clipped,
             "url": f"https://docs.google.com/document/d/{document.get('documentId')}/edit"}
 async def append_text(http, a):
-    await http.post(f"{DOCS}/{quote(a['documentId'])}:batchUpdate", {"requests": [{"insertText": {"endOfSegmentLocation": {}, "text": ("\n" if a.get("newParagraph", True) else "") + a["text"]}}]})
+    await http.post(f"{DOCS}/{seg(a['documentId'], 'documentId')}:batchUpdate", {"requests": [{"insertText": {"endOfSegmentLocation": {}, "text": ("\n" if a.get("newParagraph", True) else "") + a["text"]}}]})
     return {"documentId": a["documentId"], "status": "text_appended"}
 async def replace_text(http, a):
-    data = await http.post(f"{DOCS}/{quote(a['documentId'])}:batchUpdate", {"requests": [{"replaceAllText": {"containsText": {"text": a["find"], "matchCase": bool(a.get("matchCase"))}, "replaceText": a["replace"]}}]})
+    data = await http.post(f"{DOCS}/{seg(a['documentId'], 'documentId')}:batchUpdate", {"requests": [{"replaceAllText": {"containsText": {"text": a["find"], "matchCase": bool(a.get("matchCase"))}, "replaceText": a["replace"]}}]})
     changed = ((data.get("replies") or [{}])[0].get("replaceAllText") or {}).get("occurrencesChanged", 0)
     return {"documentId": a["documentId"], "occurrencesChanged": changed, "status": "text_replaced"}
 
@@ -270,20 +296,20 @@ DOCS_TOOLS = [
 
 # ---------- Sheets ----------
 async def get_spreadsheet(http, a):
-    data = await http.get(f"{SHEETS}/{quote(a['spreadsheetId'])}", fields="spreadsheetId,properties.title,sheets.properties(sheetId,title,index,gridProperties)")
+    data = await http.get(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}", fields="spreadsheetId,properties.title,sheets.properties(sheetId,title,index,gridProperties)")
     return {"spreadsheetId": data.get("spreadsheetId"), "title": (data.get("properties") or {}).get("title"),
             "sheets": [{"sheetId": s["properties"].get("sheetId"), "title": s["properties"].get("title"), "rows": (s["properties"].get("gridProperties") or {}).get("rowCount"),
                         "columns": (s["properties"].get("gridProperties") or {}).get("columnCount")} for s in data.get("sheets") or [] if "properties" in s],
             "url": f"https://docs.google.com/spreadsheets/d/{data.get('spreadsheetId')}/edit"}
 async def get_values(http, a):
-    data = await http.get(f"{SHEETS}/{quote(a['spreadsheetId'])}/values/{quote(a['range'], safe='')}", valueRenderOption="FORMATTED_VALUE")
+    data = await http.get(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}/values/{quote(a['range'], safe='')}", valueRenderOption="FORMATTED_VALUE")
     values = data.get("values") or []
     return {"range": data.get("range"), "values": values[:500], "rows": len(values), "truncated": len(values) > 500}
 async def update_values(http, a):
-    data = await http.put(f"{SHEETS}/{quote(a['spreadsheetId'])}/values/{quote(a['range'], safe='')}", {"range": a["range"], "values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"))
+    data = await http.put(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}/values/{quote(a['range'], safe='')}", {"range": a["range"], "values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"))
     return {"updatedRange": data.get("updatedRange"), "updatedCells": data.get("updatedCells"), "status": "values_updated"}
 async def append_values(http, a):
-    data = await http.post(f"{SHEETS}/{quote(a['spreadsheetId'])}/values/{quote(a['range'], safe='')}:append", {"values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"), insertDataOption="INSERT_ROWS")
+    data = await http.post(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}/values/{quote(a['range'], safe='')}:append", {"values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"), insertDataOption="INSERT_ROWS")
     return {"updatedRange": (data.get("updates") or {}).get("updatedRange"), "updatedCells": (data.get("updates") or {}).get("updatedCells"), "status": "rows_appended"}
 
 SHEET_ID = S("Spreadsheet ID: the part of the docs.google.com/spreadsheets/d/<ID>/ link", **ID)
@@ -318,15 +344,15 @@ async def search_conversations(http, a):
     rows.sort(key=lambda s: s.get("lastActiveTime") or "", reverse=True)
     return {"conversations": [_space(s) for s in rows[: a.get("pageSize", 20)]]}
 async def list_messages(http, a):
-    flt = f'thread.name = "{a["threadId"]}"' if a.get("threadId") else None
-    data = await http.get(f"{CHAT}/{a['conversationId']}/messages", pageSize=a.get("pageSize", 20), pageToken=a.get("pageToken"), orderBy="createTime desc", filter=flt)
+    flt = f'thread.name = "{space_name(a["threadId"], "threadId", THREAD_NAME)}"' if a.get("threadId") else None
+    data = await http.get(f"{CHAT}/{space_name(a['conversationId'], 'conversationId')}/messages", pageSize=a.get("pageSize", 20), pageToken=a.get("pageToken"), orderBy="createTime desc", filter=flt)
     return {"messages": [_chat_message(m) for m in data.get("messages") or []], "nextPageToken": data.get("nextPageToken")}
 async def search_messages(http, a):
     """The Chat REST API has no text search, so this scans recent messages in the most recently active spaces."""
     keywords = [k.lower() for k in ((a.get("searchParameters") or {}).get("keywords") or []) if isinstance(k, str) and k.strip()]
     spaces = sorted(await _spaces(http, 1), key=lambda s: s.get("lastActiveTime") or "", reverse=True)[:8]
     async def scan(space):
-        try: data = await http.get(f"{CHAT}/{space['name']}/messages", pageSize=50, orderBy="createTime desc")
+        try: data = await http.get(f"{CHAT}/{space_name(space['name'], 'space')}/messages", pageSize=50, orderBy="createTime desc")
         except GoogleRefused: return []
         return [{**_chat_message(m), "spaceName": space["name"], "spaceDisplayName": space.get("displayName")} for m in data.get("messages") or [] if all(k in (m.get("text") or "").lower() for k in keywords)]
     found = [m for chunk in await asyncio.gather(*(scan(s) for s in spaces)) for m in chunk]
@@ -335,8 +361,8 @@ async def search_messages(http, a):
 async def send_message(http, a):
     body = {"text": a["messageText"]}
     params = {}
-    if a.get("threadId"): body["thread"] = {"name": a["threadId"]}; params["messageReplyOption"] = "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD"
-    message = await http.post(f"{CHAT}/{a['conversationId']}/messages", body, **params)
+    if a.get("threadId"): body["thread"] = {"name": space_name(a["threadId"], "threadId", THREAD_NAME)}; params["messageReplyOption"] = "REPLY_MESSAGE_FALLBACK_TO_NEW_THREAD"
+    message = await http.post(f"{CHAT}/{space_name(a['conversationId'], 'conversationId')}/messages", body, **params)
     return {"messageId": message.get("name"), "threadId": (message.get("thread") or {}).get("name"), "status": "sent"}
 
 SPACE = S("Space name such as spaces/AAAA1234", pattern=r"^spaces/[A-Za-z0-9_-]+$")
@@ -387,25 +413,25 @@ async def _list(http, query, a, order):
 async def search_files(http, a): return await _list(http, drive_query(a), a, None if a.get("text") else (a.get("orderBy") or "modifiedTime desc"))
 async def list_folder(http, a):
     return {**await _list(http, drive_query({**a, "folderId": a.get("folderId") or "root"}), a, "folder,name"), "folderId": a.get("folderId") or "root"}
-async def get_file(http, a): return _file(await http.get(f"{DRIVE}/files/{quote(a['fileId'])}", fields=FILE_FIELDS, **ALL))
+async def get_file(http, a): return _file(await http.get(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", fields=FILE_FIELDS, **ALL))
 async def read_file(http, a):
     meta = await get_file(http, a)
-    mime, url = meta["mimeType"], f"{DRIVE}/files/{quote(a['fileId'])}"
+    mime, url = meta["mimeType"], f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}"
     if mime in EXPORTS:
         if EXPORTS[mime] is None: return {**meta, "text": "", "readable": False, "note": "This kind of Google file can't be exported as text."}
-        response = await http.client.get(f"{url}/export", params={"mimeType": EXPORTS[mime]})
+        response = await http.send("GET", f"{url}/export", params={"mimeType": EXPORTS[mime]})
     elif mime.startswith(TEXT_TYPES) or mime == "text/csv":
         if (meta["size"] or 0) > MAX_DOWNLOAD * 5: return {**meta, "text": "", "readable": False, "note": "This file is too large to read here."}
-        response = await http.client.get(url, params={"alt": "media", **ALL})
+        response = await http.send("GET", url, params={"alt": "media", **ALL})
     else: return {**meta, "text": "", "readable": False, "note": f"A {meta['kind'].lower()} ({mime}) can't be read as text. Open it in Google Drive."}
-    if response.status_code >= 400: raise GoogleRefused(response)
+    if response.status_code >= 300: raise GoogleRefused(response)
     body = response.content[:MAX_DOWNLOAD].decode("utf-8", "replace")
     return {**meta, "text": body[:MAX_TEXT], "readable": True, "truncated": len(response.content) > MAX_DOWNLOAD or len(body) > MAX_TEXT}
 async def preview_file(http, a):
     """Only the file's details: the preview card fetches the content itself (files.py). The model never gets the bytes or text."""
     return {**await get_file(http, a), "previewable": True}
 async def list_permissions(http, a):
-    data = await http.get(f"{DRIVE}/files/{quote(a['fileId'])}/permissions", fields="permissions(id,type,role,emailAddress,displayName,domain)", **ALL)
+    data = await http.get(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}/permissions", fields="permissions(id,type,role,emailAddress,displayName,domain)", **ALL)
     return {"fileId": a["fileId"], "permissions": [{k: p.get(k) for k in ("id", "type", "role", "emailAddress", "displayName", "domain")} for p in data.get("permissions") or []]}
 async def create_folder(http, a):
     body = {"name": a["name"], "mimeType": FOLDER, **({"parents": [a["parentId"]]} if a.get("parentId") else {})}
@@ -417,34 +443,34 @@ async def create_file(http, a):
     boundary = "orbit-drive-upload"
     payload = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n"
                f"--{boundary}\r\nContent-Type: {source}; charset=UTF-8\r\n\r\n{a.get('content', '')}\r\n--{boundary}--").encode()
-    response = await http.client.post(UPLOAD, params={"uploadType": "multipart", "fields": FILE_FIELDS, **ALL}, content=payload,
+    response = await http.send("POST", UPLOAD, params={"uploadType": "multipart", "fields": FILE_FIELDS, **ALL}, content=payload,
                                       headers={"Content-Type": f"multipart/related; boundary={boundary}"})
-    if response.status_code >= 400: raise GoogleRefused(response)
+    if response.status_code >= 300: raise GoogleRefused(response)
     return {**_file(response.json()), "status": "file_created"}
 async def update_file_content(http, a):
     meta = await get_file(http, a)
     if meta["mimeType"].startswith("application/vnd.google-apps"): return {"fileId": a["fileId"], "status": "unsupported", "note": "Google Docs, Sheets and Slides are edited with the docs and sheets tools."}
-    response = await http.client.patch(f"{UPLOAD}/{quote(a['fileId'])}", params={"uploadType": "media", "fields": FILE_FIELDS, **ALL},
+    response = await http.send("PATCH", f"{UPLOAD}/{seg(a['fileId'], 'fileId')}", params={"uploadType": "media", "fields": FILE_FIELDS, **ALL},
                                        content=a["content"].encode(), headers={"Content-Type": meta["mimeType"] or "text/plain"})
-    if response.status_code >= 400: raise GoogleRefused(response)
+    if response.status_code >= 300: raise GoogleRefused(response)
     return {**_file(response.json()), "status": "content_replaced"}
-async def rename_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"name": a["name"]}, fields=FILE_FIELDS, **ALL)), "status": "renamed"}
+async def rename_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", {"name": a["name"]}, fields=FILE_FIELDS, **ALL)), "status": "renamed"}
 async def move_file(http, a):
-    current = await http.get(f"{DRIVE}/files/{quote(a['fileId'])}", fields="parents", **ALL)
-    moved = await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {}, addParents=a["newParentId"], removeParents=",".join(current.get("parents") or []) or None, fields=FILE_FIELDS, **ALL)
+    current = await http.get(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", fields="parents", **ALL)
+    moved = await http.patch(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", {}, addParents=a["newParentId"], removeParents=",".join(current.get("parents") or []) or None, fields=FILE_FIELDS, **ALL)
     return {**_file(moved), "status": "moved"}
 async def copy_file(http, a):
     body = {k: v for k, v in (("name", a.get("name")), ("parents", [a["parentId"]] if a.get("parentId") else None)) if v}
-    return {**_file(await http.post(f"{DRIVE}/files/{quote(a['fileId'])}/copy", body, fields=FILE_FIELDS, **ALL)), "status": "copied"}
-async def trash_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"trashed": True}, fields=FILE_FIELDS, **ALL)), "status": "trashed"}
-async def restore_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{quote(a['fileId'])}", {"trashed": False}, fields=FILE_FIELDS, **ALL)), "status": "restored"}
+    return {**_file(await http.post(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}/copy", body, fields=FILE_FIELDS, **ALL)), "status": "copied"}
+async def trash_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", {"trashed": True}, fields=FILE_FIELDS, **ALL)), "status": "trashed"}
+async def restore_file(http, a): return {**_file(await http.patch(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}", {"trashed": False}, fields=FILE_FIELDS, **ALL)), "status": "restored"}
 async def share_file(http, a):
-    permission = await http.post(f"{DRIVE}/files/{quote(a['fileId'])}/permissions", {"type": "user", "role": a["role"], "emailAddress": a["emailAddress"]},
+    permission = await http.post(f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}/permissions", {"type": "user", "role": a["role"], "emailAddress": a["emailAddress"]},
                                  sendNotificationEmail="true" if a.get("notify", True) else "false", emailMessage=a.get("message") if a.get("notify", True) else None,
                                  fields="id,type,role,emailAddress", **ALL)
     return {"fileId": a["fileId"], "permission": permission, "status": "shared"}
 async def unshare_file(http, a):
-    await http.request("DELETE", f"{DRIVE}/files/{quote(a['fileId'])}/permissions/{quote(a['permissionId'])}", params=ALL)
+    await http.request("DELETE", f"{DRIVE}/files/{seg(a['fileId'], 'fileId')}/permissions/{seg(a['permissionId'], 'permissionId')}", params=ALL)
     return {"fileId": a["fileId"], "permissionId": a["permissionId"], "status": "unshared"}
 
 FILE_ID = S("Drive file or folder ID (the part of its drive.google.com or docs.google.com link)", **ID)
@@ -487,7 +513,7 @@ async def describe_drive_target(uid, connection_id, arguments):
             value = arguments.get(key)
             if not isinstance(value, str) or not value: continue
             if value == "root": found[key] = {"name": "My Drive", "kind": "Folder"}; continue
-            try: meta = _file(await http.get(f"{DRIVE}/files/{quote(value)}", fields="id,name,mimeType,owners(displayName,emailAddress),shared", **ALL))
+            try: meta = _file(await http.get(f"{DRIVE}/files/{seg(value, key)}", fields="id,name,mimeType,owners(displayName,emailAddress),shared", **ALL))
             except (GoogleRefused, WorkspaceError, httpx.HTTPError): found[key] = {"name": "(not found)", "kind": "Unknown"}; continue
             found[key] = {"name": meta["name"], "kind": meta["kind"], "owner": meta["owner"], "shared": meta["shared"]}
     return found

@@ -12,6 +12,7 @@ from orbit.tasks import store
 
 router = APIRouter(prefix="/api/devices", tags=["devices"])
 Owner = Annotated[Account, Depends(current_account)]
+MAX_DEVICES = 50
 
 def problem(status: int, code: str, message: str, **extra) -> HTTPException:
     return HTTPException(status, {"code": code, "message": message, **extra})
@@ -77,6 +78,8 @@ def register(body: Registration, owner: Owner, response: Response):
     now = store.stamp()
     with store.transaction() as db:
         row = db.execute("SELECT * FROM devices WHERE uid=? AND installation_id=?", (owner.uid, str(body.installationId))).fetchone()
+        if (row is None or row["status"] != "active") and db.execute("SELECT COUNT(*) FROM devices WHERE uid=? AND status='active'", (owner.uid,)).fetchone()[0] >= MAX_DEVICES:
+            raise problem(409, "too_many_devices", f"An account can have at most {MAX_DEVICES} active devices. Remove one you no longer use first.")
         if row:  # same installation: keep the ID, rotate the secret, and reactivate after a sign-out
             db.execute("UPDATE devices SET secret_hash=?, status='active', platform=?, last_seen_at=? WHERE uid=? AND id=?", (hash_secret(secret), body.platform, now, owner.uid, row["id"]))
             device_id = row["id"]

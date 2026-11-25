@@ -12,7 +12,7 @@ from orbit.browser.urls import origin, validate_navigation
 from orbit.workspace.config import WorkspaceError
 from orbit.workspace.screening import screen
 from .adapters import ADAPTERS
-from .config import LIMITS, TERMINAL, WAITING, WorkflowError, seal, unseal
+from .config import LIMITS, TERMINAL, WAITING, WorkflowError, digest, seal, unseal
 from .store import database, loads
 from .templates import Context, names, render_text
 from .draft import find_step, walk as walk_steps
@@ -354,13 +354,6 @@ def kick(uid, run_id):
 
 async def start_run(uid, workflow, params, timezone, operation_id):
     definition = workflow["definition"]
-    with database() as db:
-        prior = db.execute("SELECT id FROM workflow_runs WHERE uid=? AND operation_id=?", (uid, operation_id)).fetchone()
-        active = db.execute("SELECT id FROM workflow_runs WHERE uid=? AND workflow_id=? AND status NOT IN ('completed','failed','cancelled') ORDER BY created_at DESC LIMIT 1", (uid, workflow["id"])).fetchone()
-    if prior:
-        return prior["id"], False
-    if active:
-        return active["id"], False
     public = {p["name"]: p.get("default", "") for p in definition["parameters"] if p["kind"] == "public"}
     for name, value in (params or {}).items():
         param = next((p for p in definition["parameters"] if p["name"] == name), None)
@@ -370,12 +363,22 @@ async def start_run(uid, workflow, params, timezone, operation_id):
     for param in definition["parameters"]:
         if param["type"] == "document" and param.get("default"):
             public[param["name"]] = param["default"]
+    with database() as db:
+        prior = db.execute("SELECT id,state FROM workflow_runs WHERE uid=? AND operation_id=?", (uid, operation_id)).fetchone()
+        active = db.execute("SELECT id FROM workflow_runs WHERE uid=? AND workflow_id=? AND status NOT IN ('completed','failed','cancelled') ORDER BY created_at DESC LIMIT 1", (uid, workflow["id"])).fetchone()
+    fingerprint = digest({"workflow": workflow["id"], "params": public, "timezone": timezone})  # params change during a run, so the start request is kept as a hash
+    if prior:
+        if json.loads(prior["state"]).get("requestHash", fingerprint) != fingerprint:
+            raise WorkflowError("operation_reused", "This request ID was already used for a different run.", 409)
+        return prior["id"], False
+    if active:
+        return active["id"], False
     private = (unseal(workflow["privateSealed"]) or {}) if workflow["privateSealed"] else {}
     run_id, now = str(uuid4()), time.time()
     with database() as db:
         db.execute("INSERT INTO workflow_runs (uid,id,workflow_id,version,operation_id,status,reason,params,private,outputs,state,timezone,executed,waiting_since,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (uid, run_id, workflow["id"], workflow["version"], operation_id, "running", None, json.dumps(public), seal(private) if private else None,
-                    "{}", json.dumps({"lastOpen": {}, "cards": []}), timezone, 0, None, now, now))
+                    "{}", json.dumps({"lastOpen": {}, "cards": [], "requestHash": fingerprint}), timezone, 0, None, now, now))
     if private and seal(private) is None:
         RUN_PRIVATE[(uid, run_id)] = private
     return run_id, True

@@ -142,9 +142,33 @@ def _blocks(tokens, start, end, inline):
             out.extend(html_rich.to_blocks(token.content)); i += 1; continue
         i += 1
     return out
+MAX_INPUT = 300_000
+LABEL_BUDGET = 200_000
+_BRACKETS = re.compile(r"\\.|[\[\]]", re.S)
+def _limit_brackets(text):
+    """markdown-it looks for the end of a link label from every '[' and re-reads everything in between, so cost grows with
+    brackets x length (50,000 unclosed '[' take 10 s). Each '[' is charged the length it makes the parser read (to its ']',
+    or to the end if none); once the total passes LABEL_BUDGET the rest are escaped and stay literal text. Linear, skips
+    backslash pairs, and leaves ordinary documents untouched."""
+    if text.count("[") < 50: return text
+    opens, costs, stack = [], [], []
+    for match in _BRACKETS.finditer(text):
+        token = match.group(0)
+        if token == "[": stack.append(len(opens)); opens.append(match.start()); costs.append(len(text) - match.start())
+        elif token == "]" and stack:
+            index = stack.pop(); costs[index] = match.start() - opens[index]
+    total, escape = 0, []
+    for position, cost in zip(opens, costs):
+        total += cost
+        if total > LABEL_BUDGET: escape.append(position)
+    if not escape: return text
+    out, last = [], 0
+    for position in escape: out.append(text[last:position]); out.append("\\["); last = position + 1
+    out.append(text[last:])
+    return "".join(out)
 def to_blocks(text, soft_breaks=True, github_repo=None):
     inline = _Inline(soft_breaks, github_repo)
-    tokens = _md.parse(text or "")
+    tokens = _md.parse(_limit_brackets((text or "")[:MAX_INPUT]))
     return _blocks(tokens, 0, len(tokens), inline)
 def inline_of(text, soft_breaks=True):
     """Inline nodes for a short markdown string (a Notion <summary>, a table cell)."""

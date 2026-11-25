@@ -3263,22 +3263,11 @@
    "response": {
     "detail": [
      {
-      "type": "value_error",
       "loc": [
        "body"
       ],
       "msg": "Value error, A new task uses revision 0; every other command uses the current revision.",
-      "input": {
-       "commandId": "00000000-0000-0000-0000-00000000002f",
-       "taskId": "00000000-0000-0000-0000-000000000024",
-       "type": "create",
-       "expectedRevision": 4,
-       "payload": {},
-       "source": "user"
-      },
-      "ctx": {
-       "error": {}
-      }
+      "type": "value_error"
      }
     ]
    }

@@ -6,7 +6,8 @@ import time
 from typing import Annotated, Any
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Response
-from pydantic import BaseModel, ConfigDict, Field
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from orbit.accounts import Account, current_account
 from . import draft as drafts, engine, trace
 from .adapters import ADAPTERS
@@ -44,6 +45,12 @@ class RunRequest(Model):
     params: dict[str, str] = Field(default_factory=dict)
     timezone: str = Field(default="UTC", max_length=64)
     operationId: UUID = Field(default_factory=uuid4)
+    @field_validator("timezone")
+    @classmethod
+    def known_timezone(cls, value):
+        try: ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError) as error: raise ValueError("Use a valid IANA timezone.") from error
+        return value
 
 
 class StepDone(Model):

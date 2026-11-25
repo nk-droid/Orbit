@@ -62,6 +62,12 @@ class StepIn(BaseModel):
     @field_validator("title")
     @classmethod
     def title_ok(cls, value): return _text(value, LIMITS["stepTitle"], "a step title")
+    @field_validator("dueAt")
+    @classmethod
+    def due_in_range(cls, value):
+        try: value and value.astimezone(timezone.utc)  # year 1 at +14:00 or year 9999 at -12:00 overflows when stored as UTC
+        except OverflowError as error: raise ValueError("That due date is out of range once converted to UTC.") from error
+        return value
     @model_validator(mode="after")
     def fields_for_kind(self):
         if self.kind == "checklist":

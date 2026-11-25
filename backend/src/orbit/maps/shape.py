@@ -85,10 +85,13 @@ def directions_link(origin: str | None, destination: str, mode: str, stops=()) -
     if origin: query["origin"] = origin
     if stops: query["waypoints"] = "|".join(stops)
     return "https://www.google.com/maps/dir/?" + urlencode(query)
-def route(data: dict, mode: str, link: str, traffic: bool, depart=None, arrive=None) -> dict:
+def route_title(origin=None, destination=None) -> str:
+    a, b = re.sub(r"\s+", " ", str(origin or "")).strip()[:80], re.sub(r"\s+", " ", str(destination or "")).strip()[:80]
+    return f"{a} to {b}" if a and b else f"Route to {b}" if b else f"Route from {a}" if a else "Route"
+def route(data: dict, mode: str, link: str, traffic: bool, depart=None, arrive=None, title: str = "Route") -> dict:
     routes = g(data, "routes") or []
     first = routes[0] if routes and isinstance(routes[0], dict) else {}
-    return {"kind": "route", "mode": mode, "distance": distance_text(g(first, "distanceMeters")), "duration": duration_text(seconds(g(first, "duration"))), "trafficAware": traffic,
+    return {"kind": "route", "title": title or "Route", "mode": mode, "distance": distance_text(g(first, "distanceMeters")), "duration": duration_text(seconds(g(first, "duration"))), "trafficAware": traffic,
             "departAt": depart, "arriveAt": arrive, "openUrl": maps_url(link), "sources": sources(g(first, "attribution")),
             "found": bool(first), "retrievalToken": g(first, "retrievalToken") if isinstance(g(first, "retrievalToken"), str) else None}
 def along(data: dict) -> dict:

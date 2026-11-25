@@ -13,13 +13,13 @@ Kinds the clients render:
   dropped; links are kept but never opened automatically).
 - other: anything else, shown as its details with an Open link.
 """
+import asyncio
 import base64
 import csv
 import io
 import json
 import time
 import uuid
-from urllib.parse import quote
 import httpx
 from orbit import richtext
 from . import auth, rest
@@ -28,6 +28,9 @@ from .screening import screen
 from .store import connection, database, resolve_connection
 
 MAX_BYTES = 20 * 1024 * 1024
+MAX_PARSE_CHARS = 200_000  # text handed to the parsers; the card's own limit is far lower (rich-text.json chars)
+MAX_JSON_DEPTH = 50
+PARSE_TIMEOUT = 5  # seconds
 TTL = 30 * 60
 IMAGES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 GOOGLE_EXPORT = {"application/vnd.google-apps.document", "application/vnd.google-apps.spreadsheet", "application/vnd.google-apps.presentation"}
@@ -44,6 +47,10 @@ EXTENSIONS = {".md": "text/markdown", ".markdown": "text/markdown", ".html": "te
               ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp", ".pdf": "application/pdf"}
 
 
+def _id(value):
+    """A path segment for a Drive or Gmail ID; anything else is refused before any request (S1)."""
+    try: return rest.seg(value)
+    except rest.InvalidId: raise WorkspaceError("invalid_request", "That isn't a valid Google file or message ID.", 422) from None
 def table():
     with database() as db:
         db.execute("CREATE TABLE IF NOT EXISTS file_previews (uid TEXT NOT NULL, id TEXT NOT NULL, connection_id TEXT NOT NULL, source TEXT NOT NULL, ref TEXT NOT NULL,"
@@ -75,9 +82,11 @@ def public(row):
 
 def create(uid, connection_id, source, ref, name, mime, size, open_url):
     table()
+    name, mime = name if isinstance(name, str) else "", mime if isinstance(mime, str) else ""
+    open_url = open_url if isinstance(open_url, str) else None
     mime = effective_mime(mime, name)
     record = {"uid": uid, "id": str(uuid.uuid4()), "connection_id": connection_id, "source": source, "ref": json.dumps(ref), "name": str(name or "File")[:200],
-              "mime": mime[:120], "kind": kind_of(mime), "size": size if isinstance(size, int) else None, "open_url": open_url, "expires_at": time.time() + TTL}
+              "mime": mime[:120], "kind": kind_of(mime), "size": size if isinstance(size, int) and not isinstance(size, bool) else None, "open_url": open_url, "expires_at": time.time() + TTL}
     with database() as db:
         db.execute("INSERT INTO file_previews VALUES (:uid,:id,:connection_id,:source,:ref,:name,:mime,:kind,:size,:open_url,:expires_at)", record)
     return public(record)
@@ -106,11 +115,14 @@ async def _read(response):
 # ---------- creating previews ----------
 async def for_drive(uid, connection_id, file_id):
     async with await _client(uid, connection_id) as client:
-        meta = await _read(await client.get(f"{rest.DRIVE}/files/{quote(file_id)}", params={"fields": "id,name,mimeType,size,webViewLink", **rest.ALL}))
-    meta = json.loads(meta)
-    return create(uid, connection_id, "drive", {"fileId": meta["id"]}, meta.get("name"), meta.get("mimeType"), int(meta["size"]) if str(meta.get("size", "")).isdigit() else None, meta.get("webViewLink"))
-
-
+        meta = await _read(await client.get(f"{rest.DRIVE}/files/{_id(file_id)}", params={"fields": "id,name,mimeType,size,webViewLink", **rest.ALL}))
+    try: meta = json.loads(meta)
+    except ValueError: meta = None
+    if not isinstance(meta, dict): raise WorkspaceError("preview_failed", "Google returned details for this file that Orbit can't read.", 502)
+    size = meta.get("size")
+    size = int(size) if isinstance(size, str) and size.isascii() and size.isdigit() else size if isinstance(size, int) and not isinstance(size, bool) else None
+    file_id = meta.get("id") if isinstance(meta.get("id"), str) and meta.get("id") else file_id
+    return create(uid, connection_id, "drive", {"fileId": file_id}, meta.get("name"), meta.get("mimeType"), size, meta.get("webViewLink"))
 def find_part(message, reference):
     """An attachment by the card's reference: "p_<partId>" (stable) or a raw attachmentId from the same fetch."""
     part_id = reference[2:].replace("_", ".") if reference.startswith("p_") else None
@@ -125,7 +137,7 @@ def find_part(message, reference):
 
 async def for_gmail(uid, connection_id, message_id, attachment_id):
     async with await _client(uid, connection_id) as client:
-        message = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{quote(message_id)}", params={"format": "full"})))
+        message = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{_id(message_id)}", params={"format": "full"})))
     part = find_part(message, attachment_id)
     if part is None: raise WorkspaceError("preview_missing", "That attachment is no longer in this email.", 404)
     return create(uid, connection_id, "gmail", {"messageId": message_id, "attachmentId": attachment_id}, part.get("filename"), part.get("mimeType"),
@@ -144,45 +156,63 @@ async def prepare(uid, body):
 
 # ---------- serving content ----------
 async def _drive_bytes(client, file_id, mime):
-    url = f"{rest.DRIVE}/files/{quote(file_id)}"
+    url = f"{rest.DRIVE}/files/{_id(file_id)}"
     if mime in GOOGLE_EXPORT:
         return await _read(await client.get(f"{url}/export", params={"mimeType": "application/pdf"})), "application/pdf"
     if mime in OFFICE:
         # Decision 3: a temporary Google copy, exported to PDF, deleted straight away (also if the export fails).
         copy = json.loads(await _read(await client.post(f"{url}/copy", params={"fields": "id", **rest.ALL}, json={"name": "Orbit preview (temporary)", "mimeType": OFFICE[mime]})))
-        try: return await _read(await client.get(f"{rest.DRIVE}/files/{quote(copy['id'])}/export", params={"mimeType": "application/pdf"})), "application/pdf"
-        finally: await client.delete(f"{rest.DRIVE}/files/{quote(copy['id'])}", params=rest.ALL)
+        try: return await _read(await client.get(f"{rest.DRIVE}/files/{_id(copy['id'])}/export", params={"mimeType": "application/pdf"})), "application/pdf"
+        finally: await client.delete(f"{rest.DRIVE}/files/{_id(copy['id'])}", params=rest.ALL)
     return await _read(await client.get(url, params={"alt": "media", **rest.ALL})), mime
 
 
 async def _gmail_bytes(client, ref):
     # Resolve the stable reference to this fetch's attachmentId, then download it.
-    message = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{quote(ref['messageId'])}", params={"format": "full"})))
+    message = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{_id(ref['messageId'])}", params={"format": "full"})))
     part = find_part(message, ref["attachmentId"])
     if part is None: raise WorkspaceError("preview_missing", "That attachment is no longer in this email.", 404)
-    data = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{quote(ref['messageId'])}/attachments/{quote(part['body']['attachmentId'])}")))
+    data = json.loads(await _read(await client.get(f"{rest.GMAIL}/messages/{_id(ref['messageId'])}/attachments/{_id(part['body']['attachmentId'])}")))
     raw = data.get("data", "")
     return base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4))
 
 
+def _json_too_deep(text):
+    """True when brackets nest deeper than MAX_JSON_DEPTH (strings skipped); a linear scan, so a 100k-deep body costs milliseconds."""
+    depth, in_string, escaped = 0, False, False
+    for char in text:
+        if in_string:
+            if escaped: escaped = False
+            elif char == "\\": escaped = True
+            elif char == '"': in_string = False
+        elif char == '"': in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > MAX_JSON_DEPTH: return True
+        elif char in "]}": depth -= 1
+    return False
 def document(mime, name, body: bytes):
-    text = body[:2_000_000].decode("utf-8", "replace")
+    text = body[:MAX_PARSE_CHARS * 4].decode("utf-8", "replace")[:MAX_PARSE_CHARS]
     kind = TEXT.get(mime, "text")
     if kind == "markdown": doc = richtext.from_markdown(text)
     elif kind == "html": doc = richtext.from_html(text)
     elif kind == "csv":
-        rows = [row[:20] for row, _ in zip(csv.reader(io.StringIO(text)), range(200))]
-        doc = richtext.from_markdown("\n".join(["| " + " | ".join(c.replace("|", "\\|")[:200] for c in rows[0]) + " |", "|" + " --- |" * len(rows[0])]
-                                               + ["| " + " | ".join(c.replace("|", "\\|")[:200] for c in r) + " |" for r in rows[1:]])) if rows and rows[0] else richtext.from_plain("")
+        try: rows = [row[:20] for row, _ in zip(csv.reader(io.StringIO(text)), range(200))]
+        except csv.Error: rows = []  # a field over the csv module's size limit: show the text as it is
+        if not rows: doc = richtext.from_plain(text[:20_000])
+        elif rows[0]:
+            doc = richtext.from_markdown("\n".join(["| " + " | ".join(c.replace("|", "\\|")[:200] for c in rows[0]) + " |", "|" + " --- |" * len(rows[0])]
+                                                   + ["| " + " | ".join(c.replace("|", "\\|")[:200] for c in r) + " |" for r in rows[1:]]))
+        else: doc = richtext.from_plain("")
     elif kind == "json":
-        try: pretty = json.dumps(json.loads(text), indent=2, ensure_ascii=False)
-        except ValueError: pretty = text
+        try:
+            if _json_too_deep(text): raise ValueError("too deep")
+            pretty = json.dumps(json.loads(text), indent=2, ensure_ascii=False)
+        except (ValueError, RecursionError): pretty = text
         doc = richtext.from_markdown("```json\n" + pretty[:200_000] + "\n```")
     else: doc = richtext.from_plain(text[:200_000])
     screen({"name": name})
-    return {"kind": "doc", "format": kind, "name": name, "doc": doc, "untrustedData": True, "truncated": len(body) > 2_000_000}
-
-
+    return {"kind": "doc", "format": kind, "name": name, "doc": doc, "untrustedData": True, "truncated": len(body) > MAX_PARSE_CHARS}
 async def content(uid, identifier):
     """Returns (bytes, media type) for image and PDF previews, or a JSON document for text kinds."""
     row = record(uid, identifier)
@@ -192,7 +222,10 @@ async def content(uid, identifier):
         if row["source"] == "drive": body, served = await _drive_bytes(client, ref["fileId"], row["mime"])
         else: body, served = await _gmail_bytes(client, ref), row["mime"]
     if len(body) > MAX_BYTES: raise WorkspaceError("too_large", "This file is larger than 20 MB, so it can't be previewed. Open it in Google instead.", 413)
-    if row["kind"] == "doc": return document(row["mime"], row["name"], body), None
+    if row["kind"] == "doc":
+        # Parsing runs off the event loop with a time limit, so a hostile file can't stall /api/health (S3).
+        try: return await asyncio.wait_for(asyncio.to_thread(document, row["mime"], row["name"], body), PARSE_TIMEOUT), None
+        except asyncio.TimeoutError: raise WorkspaceError("preview_unavailable", "This file took too long to prepare, so it can't be previewed. Open it in Google instead.", 422) from None
     if row["kind"] == "image" and served not in IMAGES: raise WorkspaceError("unsupported", "This file can't be shown as an image.", 415)
     if row["kind"] == "pdf" and served != "application/pdf": raise WorkspaceError("unsupported", "This file can't be shown as a PDF.", 415)
     if row["kind"] == "other": raise WorkspaceError("unsupported", "Orbit can't preview this type of file. Open it in Google instead.", 415)

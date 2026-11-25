@@ -305,16 +305,12 @@
    "response": {
     "detail": [
      {
-      "type": "string_pattern_mismatch",
       "loc": [
        "body",
        "fileId"
       ],
       "msg": "String should match pattern '^[A-Za-z0-9_-]+$'",
-      "input": "../etc",
-      "ctx": {
-       "pattern": "^[A-Za-z0-9_-]+$"
-      }
+      "type": "string_pattern_mismatch"
      }
     ]
    }

@@ -5,12 +5,17 @@ import re
 from . import chat as _chat, html as _html, markdown as _markdown, notion as _notion
 from .limits import CONFIG, finish, strip_ansi
 def _safe(build, fallback):
+    """`fallback` is the plain text to show if parsing fails, or a function that makes it (it can fail too, so it runs here)."""
     try: return finish(build())
-    except Exception: return finish([{"type": "paragraph", "inlines": [{"type": "text", "t": fallback or ""}]}]) if fallback else finish([])
+    except Exception:  # RecursionError included
+        try:
+            text = fallback() if callable(fallback) else fallback
+            return finish([{"type": "paragraph", "inlines": [{"type": "text", "t": text}]}]) if text else finish([])
+        except Exception: return finish([])
 def from_markdown(text, soft_breaks=True, github_repo=None):
     return _safe(lambda: _markdown.to_blocks(text, soft_breaks, github_repo), text)
 def from_notion(text, title=None, url=None): return _safe(lambda: _notion.to_blocks(text, title, url), text)
-def from_html(value): return _safe(lambda: _html.to_blocks(value), _html.text_of(_html.parse(value)) if value else "")
+def from_html(value): return _safe(lambda: _html.to_blocks(value), lambda: _html.text_of(_html.parse(value)) if value else "")
 def from_chat(text): return _safe(lambda: _chat.to_blocks(text), text)
 def from_plain(text):
     """Plain text: blank lines split paragraphs, single line breaks stay breaks."""

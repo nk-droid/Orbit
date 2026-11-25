@@ -116,6 +116,7 @@
     "operation": "route",
     "card": {
      "kind": "route",
+     "title": "Indiranagar to Kempegowda Airport",
      "mode": "DRIVE",
      "distance": "18.4 km",
      "duration": "31 min",

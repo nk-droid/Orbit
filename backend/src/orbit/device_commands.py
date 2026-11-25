@@ -70,12 +70,12 @@ def safe_url(value: Any) -> str:
     if not isinstance(value, str) or not value or len(value) > LIMITS["url"] or UNSAFE.search(value):
         raise problem(422, "invalid_url", "That isn't a web address Orbit can open.")
     candidate = value if "://" in value else "https://" + value
-    parts = urlsplit(candidate)
     try:
+        parts = urlsplit(candidate)  # ValueError for an address like https://[::1
         port = parts.port
     except ValueError:
-        port = -1
-    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password or port == -1:
+        raise problem(422, "invalid_url", "That isn't a web address Orbit can open.") from None
+    if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
         raise problem(422, "invalid_url", "Only http and https web pages can be opened.")
     return candidate
 
