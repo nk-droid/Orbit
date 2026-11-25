@@ -11,6 +11,7 @@ struct GoogleReadView: View {
         case "rows": rows
         case "text": text
         case "table": table
+        case "file": if let preview = GoogleModel.filePreview(view["preview"] as? [String: Any] ?? [:]) { FilePreviewView(preview: preview) }
         default: EmptyView()
         }
     }

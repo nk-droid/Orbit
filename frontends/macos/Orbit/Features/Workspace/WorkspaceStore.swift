@@ -76,7 +76,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
     var configured: Bool { status["configured"] as? Bool == true }
     func activate(_ account: AccountStore, cards: TaskCardStore) {
-        stop(); self.account = account; self.cards = cards; owner = account.user?.id ?? ""
+        stop(); Self.active = self; self.account = account; self.cards = cards; owner = account.user?.id ?? ""
         watcher = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }; await self.refresh()
@@ -84,13 +84,35 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
         }
     }
-    func stop() { generation += 1; watcher?.cancel(); watcher = nil; watched = []; reviews = [:]; authorizationURL = nil }
+    /// Starts a preview for a Drive file or Gmail attachment. Only a user tap or a Drive `file` view calls this; there is no model tool.
+    func previewFile(_ body: [String: Any]) async throws -> GoogleModel.FilePreview {
+        let value = try await request("/files/preview", body)
+        guard let preview = GoogleModel.filePreview(value["preview"]) else { throw failure("Orbit couldn't preview this file.") }
+        return preview
+    }
+    enum PreviewContent { case bytes(Data, contentType: String), doc([String: Any]) }
+    /// The preview's content with the same ID token. Kept in memory for rendering only.
+    func previewContent(_ previewId: String) async throws -> PreviewContent {
+        guard !previewId.isEmpty, previewId.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { throw failure("Orbit couldn't preview this file.") }
+        var (data, http, _) = try await send("/files/preview/" + previewId, nil, retry: true)
+        if http.statusCode == 401 { (data, http, _) = try await send("/files/preview/" + previewId, nil, retry: false) }
+        let type = (http.value(forHTTPHeaderField: "Content-Type") ?? "").split(separator: ";").first.map { $0.trimmingCharacters(in: .whitespaces).lowercased() } ?? ""
+        guard (200..<300).contains(http.statusCode) else { throw failure(GoogleModel.previewError(status: http.statusCode, body: try? JSONSerialization.jsonObject(with: data))) }
+        if type == "application/json" {
+            guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any], value["kind"] as? String == "doc" else { throw failure("Orbit couldn't preview this file.") }
+            return .doc(value)
+        }
+        return .bytes(data, contentType: type)
+    }
+    func stop() { if Self.active === self { Self.active = nil }; generation += 1; watcher?.cancel(); watcher = nil; watched = []; reviews = [:]; authorizationURL = nil }
     private func current(_ stamp: Int) throws {
         guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw failure("The Orbit account changed. Open the task again after signing in.") }
         try Task.checkCancellation()
     }
     private func failure(_ message: String) -> NSError { NSError(domain: "OrbitWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
-    private func request(_ path: String, _ body: [String: Any]? = nil, retry: Bool = true) async throws -> [String: Any] {
+    /// The store the signed-in session uses; file previews on cards reach the backend through it.
+    static weak var active: WorkspaceStore?
+    private func send(_ path: String, _ body: [String: Any]?, retry: Bool) async throws -> (Data, HTTPURLResponse, Int) {
         let stamp = generation; try current(stamp)
         guard let account, let config = Bundle.main.url(forResource: "Service", withExtension: "json"),
               let urls = try JSONSerialization.jsonObject(with: Data(contentsOf: config)) as? [String: String], let base = urls[Platform.serviceKey], let url = URL(string: base + path) else { throw failure("The Orbit service address is missing.") }
@@ -99,7 +121,12 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
         request.httpMethod = body == nil ? "GET" : "POST"; request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let body { request.httpBody = try JSONSerialization.data(withJSONObject: body); request.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let (data, response) = try await network.data(for: request); try current(stamp)
-        guard let http = response as? HTTPURLResponse, let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Orbit returned an unreadable Google task status.") }
+        guard let http = response as? HTTPURLResponse else { throw failure("Orbit returned an unreadable response.") }
+        return (data, http, stamp)
+    }
+    private func request(_ path: String, _ body: [String: Any]? = nil, retry: Bool = true) async throws -> [String: Any] {
+        let (data, http, _) = try await send(path, body, retry: retry)
+        guard let value = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw failure("Orbit returned an unreadable Google task status.") }
         let detail = value["detail"] as? [String: Any]
         if http.statusCode == 401, retry, detail?["code"] == nil { return try await self.request(path, body, retry: false) }
         guard (200..<300).contains(http.statusCode) else { throw failure(detail?["message"] as? String ?? value["detail"] as? String ?? "This Google task could not be completed. Refresh its status before trying again.") }

@@ -37,6 +37,61 @@ struct GoogleModel {
     var intentNames: [String] { Array(((intents["intents"] as? [String: Any]) ?? [:]).keys).sorted() }
     static let mapsFields = ["operation", "query", "origin", "destination", "stops", "mode", "departAt", "arriveAt", "traffic", "details", "pageSize", "nearMe", "kinds", "place", "placeUrl"]
     static func text(_ value: Any?, _ key: String) -> String? { (value as? [String: Any])?[key] as? String }
+    // MARK: File previews (spec: file-preview-spec.md). Card-only: bytes, text and docs are rendered, never sent anywhere.
+    struct FilePreview: Equatable {
+        let previewId: String, name: String, mimeType: String, kind: String, size: Int?, source: String, openUrl: URL?
+    }
+    static let previewKinds: Set<String> = ["image", "pdf", "doc", "other"]
+    /// Parses a backend `preview` record or a `file` view. An unknown kind becomes "other"; a record without an ID is refused.
+    static func filePreview(_ value: Any?) -> FilePreview? {
+        guard let p = value as? [String: Any], let id = p["previewId"] as? String, !id.isEmpty else { return nil }
+        let kind = p["kind"] as? String ?? "other", source = p["source"] as? String ?? "drive"
+        return FilePreview(previewId: id, name: (p["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "File", mimeType: p["mimeType"] as? String ?? "",
+                           kind: previewKinds.contains(kind) ? kind : "other", size: (p["size"] as? NSNumber).map { $0.intValue }, source: source == "gmail" ? "gmail" : "drive", openUrl: viewLink(p["openUrl"]))
+    }
+    static func fileSizeLabel(_ bytes: Int?) -> String? {
+        guard let bytes, bytes >= 0 else { return nil }
+        if bytes < 1024 { return "\(bytes) B" }
+        if bytes < 1024 * 1024 { return String(format: "%.1f KB", Double(bytes) / 1024) }
+        return String(format: "%.1f MB", Double(bytes) / 1_048_576)
+    }
+    static func fileKindLabel(_ kind: String, mimeType: String = "") -> String {
+        switch kind {
+        case "image": return "Image"
+        case "pdf": return mimeType.contains("pdf") ? "PDF" : "Document"
+        case "doc": return "Text"
+        default: return "File"
+        }
+    }
+    /// "PDF · 2.0 MB" under the file name.
+    static func fileDetail(_ preview: FilePreview) -> String { [fileKindLabel(preview.kind, mimeType: preview.mimeType), fileSizeLabel(preview.size)].compactMap { $0 }.joined(separator: " · ") }
+    static func fileOpenLabel(_ source: String) -> String { source == "gmail" ? "Open in Gmail" : "Open in Google Drive" }
+    static func fileSymbol(mimeType: String, name: String = "") -> String {
+        let type = mimeType.lowercased(), lower = name.lowercased()
+        if type.hasPrefix("image/") { return "photo" }
+        if type.contains("pdf") || lower.hasSuffix(".pdf") { return "doc.richtext" }
+        if type.hasPrefix("text/") || lower.hasSuffix(".md") || lower.hasSuffix(".txt") { return "doc.text" }
+        if type.contains("sheet") || type.contains("excel") || type.contains("csv") { return "tablecells" }
+        return "doc"
+    }
+    /// The backend's message for a failed preview or content request (`{detail:{code,message}}`); a validation error has no message.
+    static func previewError(status: Int, body: Any?) -> String {
+        if let detail = (body as? [String: Any])?["detail"] as? [String: Any], let message = detail["message"] as? String, !message.isEmpty { return message }
+        switch status {
+        case 404: return "This preview has expired. Ask Orbit to show the file again."
+        case 413: return "This file is larger than 20 MB, so it can't be previewed."
+        case 415: return "Orbit can't preview this type of file."
+        default: return "Orbit couldn't preview this file."
+        }
+    }
+    /// A Gmail attachment chip from `message.files`; entries without both IDs can't be previewed and are skipped.
+    struct MailFile: Equatable { let name: String, mimeType: String, size: Int?, messageId: String, attachmentId: String }
+    static func mailFiles(_ message: [String: Any]) -> [MailFile] {
+        (message["files"] as? [[String: Any]] ?? []).compactMap { f in
+            guard let m = f["messageId"] as? String, let a = f["attachmentId"] as? String, !m.isEmpty, !a.isEmpty else { return nil }
+            return MailFile(name: (f["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Attachment", mimeType: f["mimeType"] as? String ?? "", size: (f["size"] as? NSNumber).map { $0.intValue }, messageId: m, attachmentId: a)
+        }
+    }
     /// Only https links on Google Maps hosts. Every link that opens Maps goes through this.
     func mapsUrl(_ value: String?) -> URL? {
         guard let value, let url = URL(string: value), url.scheme == "https", url.user == nil, url.password == nil, url.port == nil || url.port == 443, let host = url.host?.lowercased(), hosts.contains(host) else { return nil }
@@ -44,7 +99,7 @@ struct GoogleModel {
         return url
     }
     /// Google read views (backend workspace/views.py) the cards render instead of raw JSON.
-    static let viewKinds: Set<String> = ["mail_list", "mail_thread", "chat_messages", "rows", "text", "table"]
+    static let viewKinds: Set<String> = ["mail_list", "mail_thread", "chat_messages", "rows", "text", "table", "file"]
     static func view(of action: [String: Any]) -> [String: Any]? {
         guard action["status"] as? String == "succeeded", let view = (action["result"] as? [String: Any])?["view"] as? [String: Any],
               let kind = view["kind"] as? String, viewKinds.contains(kind) else { return nil }
@@ -55,6 +110,7 @@ struct GoogleModel {
         case "mail_list": return "Mail"
         case "mail_thread": return ((view["messages"] as? [[String: Any]])?.first?["subject"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Email"
         case "chat_messages": return "Chat messages"
+        case "file": return (view["name"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "File"
         default: return (view["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Google result"
         }
     }

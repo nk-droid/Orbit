@@ -169,7 +169,9 @@ struct MailThreadCardView: View {
                     if let to = message["to"] as? [[String: Any]], !to.isEmpty { note("To " + to.map(who).joined(separator: ", ")) }
                     Text(message["subject"] as? String ?? "").font(OrbitTypography.body(12))
                     DocOrText(doc: message["doc"], text: message["text"] as? String, fallback: OrbitTypography.body(12))
-                    if let files = message["attachments"] as? [String], !files.isEmpty { note("Attachments: \(files.joined(separator: ", ")) (not opened)") }
+                    let chips = GoogleModel.mailFiles(message)
+                    if !chips.isEmpty, let connection = data["connectionId"] as? String, !connection.isEmpty { MailFileChips(files: chips, connectionId: connection) }
+                    else if let files = message["attachments"] as? [String], !files.isEmpty { note("Attachments: \(files.joined(separator: ", ")) (not opened)") }
                 }.textSelection(.enabled)
             }
             HybridSummaryView(text: (data["messages"] as? [[String: Any]] ?? []).map { "From \(who($0["from"])) on \(when($0["date"]))\nSubject: \($0["subject"] as? String ?? "")\n\($0["text"] as? String ?? "")" }.joined(separator: "\n\n"))
