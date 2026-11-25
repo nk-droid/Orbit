@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import config from '../../../../shared/config/github-intents.json'
 import { safeGitHubURL, type GitHubAction, type GitHubStore } from '../lib/github'
+import { useAutoRefresh } from './useAutoRefresh'
 import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
 
 /** GitHub cards (spec §9). Labels come from github-intents.json so web, Android and macOS show the same words in the same order. */
@@ -16,6 +17,7 @@ export function GitHubAccountsCard({ store, stopVoice }: { store: GitHubStore; s
   const [labels, setLabels] = useState<Record<string, string>>({})
   const [readOnly, setReadOnly] = useState(false)
   const disclosure = state.status?.disclosure
+  useAutoRefresh(() => store.refresh())
   return <div className="workspace-content github-accounts">
     <p>{state.status?.message || 'Loading GitHub connection status…'}</p>
     {disclosure && !disclosure.accepted && state.status?.configured && <section className="google-notice" aria-label={disclosure.title}><h3>{disclosure.title}</h3><p>{disclosure.text}</p>
@@ -26,21 +28,22 @@ export function GitHubAccountsCard({ store, stopVoice }: { store: GitHubStore; s
       <p>@{row.login}</p>
       {row.status === 'reconnect_required' && <p className="orbit-error">{L.reconnectNote}</p>}
       {row.installations && <p className="task-card-meta">{row.installations.length ? `${L.installations}: ${row.installations.map(item => `${item.account} (${item.repositorySelection === 'all' ? 'all repositories' : 'selected repositories'})`).join(', ')}` : L.noInstallations}</p>}
+      <details className="card-disclosure manage"><summary>Manage</summary><div>
       <label className="notion-readonly"><input type="checkbox" checked={row.readOnly} disabled={state.busy} onChange={event => { void store.setReadOnly(row.id, event.target.checked) }} />{L.readOnly}</label>
       <div className="task-card-actions"><input aria-label={`Label for ${row.login}`} placeholder={L.labelPlaceholder} maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>{L.saveLabel}</button>
         <button disabled={state.busy} onClick={() => { void store.connect({ connectionId: row.id }) }}>{L.reconnect}</button>
         <button className="destructive end" disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>{L.disconnect}</button>
-      </div>
+        <OpenInGitHub url={state.status?.installUrl} stopVoice={stopVoice} label={L.installMore} />
+      </div></div></details>
     </div>)}
     <div className="workspace-connect orbit-inset">
     <label className="notion-readonly"><input type="checkbox" checked={readOnly} onChange={event => setReadOnly(event.target.checked)} />{L.readOnly}</label>
     <div className="task-card-actions">
       <button className="primary" disabled={!state.status?.configured || state.busy || disclosure?.accepted === false} onClick={() => { void store.connect({ readOnly }) }}>{L.connect}</button>
-      <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>{L.refresh}</button>
     </div>
     </div>
-    <OpenInGitHub url={state.status?.installUrl} stopVoice={stopVoice} label={L.installMore} />
+    {!state.status?.connections.length && <OpenInGitHub url={state.status?.installUrl} stopVoice={stopVoice} label={L.installMore} />}
     {state.authorizationUrl && <a className="workspace-continue primary" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{L.continue}</a>}
     {state.authorizationUrl && <p className="task-card-meta">{L.continueHint}</p>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
@@ -69,8 +72,9 @@ export function GitHubReviewCard({ row, store, stopVoice }: { row: GitHubAction;
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy || !ready} onClick={() => { void store.approve(row, typed) }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkGithub}</button></div></>}
     {row.result?.url && <OpenInGitHub url={row.result.url} stopVoice={stopVoice} />}
-    <details><summary>{L.exactArguments}</summary><CodeBlock text={json(row.arguments)} language="json" /></details>
-    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><CodeBlock text={json(row.result)} language="json" /></details>}
+    <details className="card-disclosure"><summary>Details</summary><div>
+      <p className="task-card-meta">{L.exactArguments}</p><CodeBlock text={json(row.arguments)} language="json" />
+      {row.result != null && <><p className="task-card-meta">{L.result}</p><CodeBlock text={json(row.result)} language="json" /></>}</div></details>
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
@@ -79,10 +83,11 @@ export function GitHubListCard({ data, stopVoice }: { data: Record<string, any>;
   const items: any[] = Array.isArray(data.items) ? data.items : []
   return <div className="workspace-content github-list">
     {items.length === 0 && <p>Nothing found.</p>}
-    <ul>{items.map((item, index) => <li key={item.url || index}>
-      <strong>{item.title}</strong>{(() => { const meta = [item.repo !== item.title ? item.repo : '', item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(' · '); return meta ? <span className="task-card-meta"> · {meta}</span> : null })()}
-      {item.url && <> · <OpenInGitHub url={item.url} stopVoice={stopVoice} /></>}
-    </li>)}</ul>
+    <ul>{items.map((item, index) => {
+      const safe = safeGitHubURL(item.url)
+      const text = <><strong>{item.title}</strong>{(() => { const meta = [item.repo !== item.title ? item.repo : '', item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(' · '); return meta ? <span className="task-card-meta"> · {meta}</span> : null })()}</>
+      return <li key={item.url || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
+    })}</ul>
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
 }
@@ -94,7 +99,10 @@ export function GitHubItemCard({ data, stopVoice }: { data: Record<string, any>;
     {Array.isArray(data.labels) && data.labels.length > 0 && <p className="task-card-meta">{data.labels.join(' · ')}</p>}
     {data.body && <DocOr doc={data.bodyDoc} text={data.body} open={url => { stopVoice(); defaultOpen(url) }} />}
     {Array.isArray(data.reviews) && data.reviews.length > 0 && <p className="task-card-meta">Reviews: {data.reviews.map((review: any) => `@${review.author} ${String(review.state || '').toLowerCase()}`).join(' · ')}</p>}
-    {Array.isArray(data.runs) && <ul>{data.runs.map((run: any, index: number) => <li key={run.id || index}>{run.name} · {run.conclusion || run.status} · {run.branch} {run.url && <OpenInGitHub url={run.url} stopVoice={stopVoice} />}</li>)}</ul>}
+    {Array.isArray(data.runs) && <ul>{data.runs.map((run: any, index: number) => {
+      const safe = safeGitHubURL(run.url), text = `${run.name} · ${run.conclusion || run.status} · ${run.branch}`
+      return <li key={run.id || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
+    })}</ul>}
     {comments.length > 0 && <ul className="github-comments">{comments.map((comment, index) => <li key={index}><p className="task-card-meta"><strong>@{comment.author}</strong></p><DocOr doc={comment.doc} text={comment.body} open={url => { stopVoice(); defaultOpen(url) }} /></li>)}</ul>}
     {data.extra && <CodeBlock text={data.extra} language={data.extraLanguage || "diff"} />}
     <OpenInGitHub url={data.url} stopVoice={stopVoice} />

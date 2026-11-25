@@ -94,8 +94,14 @@ struct MemorySettingsView: View {
                 HStack { TextField("Add something to remember", text: $form.adding); Button("Add") { let text = form.adding.trimmingCharacters(in: .whitespaces); guard !text.isEmpty else { return }; form.run { try await store.add(String(text.prefix(300))); form.adding = "" } } }
             }
             OrbitFlow {
-                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }.orbitDestructive(); Button("Keep them") { form.confirm = "" } } else { Button("Delete all memories…") { form.confirm = "memories" }.orbitDestructive() }
-                if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }.orbitDestructive(); Button("Keep it") { form.confirm = "" } } else { Button("Delete conversation history…") { form.confirm = "conversations" }.orbitDestructive() }
+                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }.orbitDestructive(); Button("Keep them") { form.confirm = "" } }
+                else if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }.orbitDestructive(); Button("Keep it") { form.confirm = "" } }
+                else {
+                    Menu("Delete…") {
+                        Button("Delete all memories…") { form.confirm = "memories" }
+                        Button("Delete conversation history…") { form.confirm = "conversations" }
+                    }.fixedSize()
+                }
             }.controlSize(.small)
             if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }

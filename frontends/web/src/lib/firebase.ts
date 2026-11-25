@@ -127,8 +127,8 @@ function voiceModelParams(options: Parameters<typeof createVoiceModel>[1]) {
     }] : []), ...(options.cards ? [{ name: cardTool.name, description: cardTool.description, parameters: Schema.object({ properties: {
       kind: Schema.enumString({ enum: ['note', 'checklist', 'chart'] }), title: Schema.string(), body: Schema.string(), items: Schema.array({ items: Schema.string() }), chart: chartSchema,
     }, optionalProperties: ['items', 'chart'] }) }, { name: cardTool.manageCards.name, description: cardTool.manageCards.description, parameters: Schema.object({ properties: {
-      action: Schema.enumString({ enum: cardTool.manageCards.actions }), cardId: Schema.string(),
-    }, optionalProperties: ['cardId'] }) }] : []), ...(options.workspace ? [{ name: workspaceTool.name, description: workspaceTool.description, parameters: Schema.object({ properties: {
+      action: Schema.enumString({ enum: cardTool.manageCards.actions }), cardId: Schema.string(), item: Schema.integer({ description: 'Checklist item number, counting from 1, for check and uncheck' }),
+    }, optionalProperties: ['cardId', 'item'] }) }] : []), ...(options.workspace ? [{ name: workspaceTool.name, description: workspaceTool.description, parameters: Schema.object({ properties: {
       operation: Schema.enumString({ enum: ['status', 'connections', 'tools', 'call', 'task', 'intent'] }), service: Schema.enumString({ enum: ['gmail', 'chat', 'calendar', 'docs', 'sheets', 'drive'] }), connectionId: Schema.string(), toolName: Schema.string(), argumentsJson: Schema.string(), taskId: Schema.string(),
       intent: Schema.enumString({ enum: Object.keys(intentConfig.intents) }), paramsJson: Schema.string(),
     }, optionalProperties: ['service', 'connectionId', 'toolName', 'argumentsJson', 'taskId', 'intent', 'paramsJson'] }) }] : []), ...(options.setupContext ? [{ name: setupTool.name, description: setupTool.description, parameters: Schema.object({ properties: {

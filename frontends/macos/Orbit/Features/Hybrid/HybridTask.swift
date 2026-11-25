@@ -96,7 +96,7 @@ struct HybridSummaryView: View {
                 Text(summary).font(OrbitTypography.body(12)).textSelection(.enabled)
                 HStack(spacing: 6) { Text("Summary").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")); HybridSourceBadge(source: state.source); Text("may miss details").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             } else if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button(state.busy ? "Summarizing…" : "Summarize") { state.run(text) }.controlSize(.small).disabled(state.busy)
+                Button { state.run(text) } label: { Image(systemName: state.busy ? "hourglass" : "sparkles") }.buttonStyle(OrbitHeaderButtonStyle()).accessibilityLabel("Summarize").help("Summarize").disabled(state.busy)
             }
             if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
@@ -128,10 +128,10 @@ struct HybridRewriteView: View {
     var body: some View {
         if let target = GoogleModel.rewriteTarget(row), row["status"] as? String == "pending" {
             VStack(alignment: .leading, spacing: 4) {
-                OrbitFlow {
-                    Button(state.busy == "shorter" ? "Rewriting…" : "Shorter") { state.rewrite("shorter", text: target.text, row: row, store: store) }
-                    Button(state.busy == "friendlier" ? "Rewriting…" : "Friendlier") { state.rewrite("friendlier", text: target.text, row: row, store: store) }
-                }.controlSize(.small).disabled(!state.busy.isEmpty || store.busy)
+                Menu(state.busy.isEmpty ? "Rewrite" : "Rewriting…") {
+                    Button("Shorter") { state.rewrite("shorter", text: target.text, row: row, store: store) }
+                    Button("Friendlier") { state.rewrite("friendlier", text: target.text, row: row, store: store) }
+                }.controlSize(.small).fixedSize().disabled(!state.busy.isEmpty || store.busy)
                 Text("Rewriting makes a new draft for you to review. Nothing is sent until you approve it.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             }

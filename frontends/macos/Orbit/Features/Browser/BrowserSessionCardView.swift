@@ -8,7 +8,7 @@ struct BrowserSessionCardView: View {
                 if let session = store.session { content(session, now: context.date) }
                 else { Text("The Orbit browser is closed.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                 if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            }
+            }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
     private func remaining(_ until: Double, _ now: Date) -> String {
@@ -20,10 +20,10 @@ struct BrowserSessionCardView: View {
         let origin = session["origin"] as? String
         Text("\(label(session["status"] as? String)) · \(origin ?? "No page yet")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         if let url = session["url"] as? String, !url.isEmpty {
-            Text(((session["title"] as? String).flatMap { $0.isEmpty ? nil : $0 + " — " } ?? "") + url).font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
+            Text(((session["title"] as? String).flatMap { $0.isEmpty ? nil : $0 + " — " } ?? "") + url).font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("muted")).lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
         }
         if let shot = session["screenshot"] as? String, let range = shot.range(of: "base64,"), let data = Data(base64Encoded: String(shot[range.upperBound...])), let image = Platform.image(fromPNG: data) {
-            image.resizable().scaledToFit().frame(maxHeight: 300).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.3), lineWidth: 1))
+            image.resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 300).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.3), lineWidth: 1))
                 .accessibilityLabel("Latest view of \(session["url"] as? String ?? "the Orbit browser")")
         }
         Text(store.state["notice"] as? String ?? store.model?.notice ?? "").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -58,7 +58,8 @@ struct BrowserSessionCardView: View {
         if let log = session["log"] as? [[String: Any]], !log.isEmpty {
             Text("Steps: " + log.suffix(5).compactMap { $0["summary"] as? String }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
-        HStack {
+        // A wrapping row: on a phone the buttons go to the next line instead of widening the card past its slot.
+        OrbitFlow {
             if let origin {
                 if let grant = (session["grants"] as? [[String: Any]])?.first(where: { $0["origin"] as? String == origin }) {
                     Text("Clicks allowed on \(origin) for \(remaining(grant["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))

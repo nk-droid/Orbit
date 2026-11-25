@@ -15,7 +15,7 @@ Owner=Annotated[Account,Depends(current_account)]
 Service=Literal["gmail","chat","calendar","docs","sheets","drive"]
 class Model(BaseModel): model_config=ConfigDict(extra="forbid")
 class Connect(Model):
-    services: list[Service]=Field(min_length=1,max_length=5)
+    services: list[Service]=Field(min_length=1,max_length=len(SERVICES))  # every configured service at once
     connectionId: str|None=Field(default=None,max_length=128)
     label: str=Field(default="",max_length=80)
 class Label(Model): label: str=Field(min_length=1,max_length=80)

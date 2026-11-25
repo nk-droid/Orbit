@@ -118,10 +118,16 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
             }
         }
         OrbitButtonRow {
+            var deleteMenu by remember { mutableStateOf(false) }
             if (confirm == "memories") { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.removeAll(); confirm = "" } }) { Text("Delete all memories") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep them") } }
-            else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "memories" }) { Text("Delete all memories…") }
-            if (confirm == "conversations") { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.forgetAllConversations(); confirm = "" } }) { Text("Delete conversation history") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep it") } }
-            else OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirm = "conversations" }) { Text("Delete conversation history…") }
+            else if (confirm == "conversations") { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { run { store.forgetAllConversations(); confirm = "" } }) { Text("Delete conversation history") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirm = "" }) { Text("Keep it") } }
+            else Box {
+                OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { deleteMenu = true }) { Text("Delete…") }
+                DropdownMenu(deleteMenu, { deleteMenu = false }) {
+                    DropdownMenuItem(text = { Text("Delete all memories…") }, onClick = { deleteMenu = false; confirm = "memories" })
+                    DropdownMenuItem(text = { Text("Delete conversation history…") }, onClick = { deleteMenu = false; confirm = "conversations" })
+                }
+            }
         }
         if (error.isNotEmpty()) OrbitHint(error, error = true)
     }

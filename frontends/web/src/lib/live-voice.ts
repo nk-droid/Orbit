@@ -1,4 +1,5 @@
 import { UserAnswer } from './voice-approval'
+import { isEndPhrase } from './end-phrase'
 import { budgetedTools, runBatch, trimForModel } from './tool-scheduler'
 import { withoutDocs } from './rich-text'
 import { GROUP, type ApprovalGroup, type GroupSource } from './approval-group'
@@ -47,6 +48,7 @@ export class LiveVoice {
   phaseNow() { return this.state.phase }
   setVoiceInterruptions(allowed: boolean) { if (this.audio) this.audio.protectReplies = !allowed; this.publish({ allowVoiceInterruptions: allowed }) }
   private refresh() {
+    if (this.endWhenQuiet && this.session && !this.waiting && !this.audio?.playing) { this.endWhenQuiet = false; void this.stop(); return }
     if (!this.session || this.state.phase === 'connecting' || this.state.phase === 'error') return
     if (this.audio?.playing || (this.state.micOn && this.audio?.replyProtected)) { this.idleAt = Date.now(); this.publish({ phase: 'speaking' }) }
     else if (this.waiting) { this.idleAt = Date.now(); this.publish({ phase: 'working' }) }
@@ -230,9 +232,15 @@ export class LiveVoice {
     }
   }
   /** Pending reviews the assistant asked about are decided by the user's own short yes or no where the integration allows it (Notion; spec: parallel-tools §4.5). */
-  private answer = new UserAnswer((text, via) => (this.group ?? this.notion?.group)?.hear(text, via) ?? Promise.resolve(null))
+  private answer = new UserAnswer((text, via) => {
+    // The user's own words only: an end phrase ends the conversation after the current reply finishes.
+    if (isEndPhrase(text)) { if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else void this.stop() }
+    return (this.group ?? this.notion?.group)?.hear(text, via) ?? Promise.resolve(null)
+  })
+  private endWhenQuiet = false
   async sendText(text: string) {
     text = text.trim().slice(0, 2000)
+    if (isEndPhrase(text)) { if (!this.session) return true; if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else await this.stop(); return true }
     if (this.screen?.privateMode || !text || this.waiting || this.state.phase === 'connecting') return false
     const generation = this.generation
     try {
@@ -259,7 +267,7 @@ export class LiveVoice {
     await this.stop(true)
     try { await this.connect(); if (mic) await this.start() } catch { /* connect() already reported the failure */ }
   }
-  async stop(reconnecting = false) { this.answer.reset(); 
+  async stop(reconnecting = false) { this.answer.reset(); this.endWhenQuiet = false; 
     this.cards?.cancelBrowser()
     if (!reconnecting) {
       // Memory: upload what's left and pause, so another device can continue and learning can run.

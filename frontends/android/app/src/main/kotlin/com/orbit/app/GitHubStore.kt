@@ -108,6 +108,8 @@ class GitHubStore(
         finally { refreshing = false }
     }
     fun showAccounts() { scope.launch { refresh(true) } }
+    /** Quiet refresh when the card appears or the app returns to the foreground. */
+    fun refreshStatus() { scope.launch { refresh(false) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
         GitHubModel.obj(result, "action")?.let { row -> GitHubModel.text(row, "id")?.let { id -> if (GitHubModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
         GitHubModel.obj(result, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("github", id, GitHubModel.text(row, "status") ?: "") } }

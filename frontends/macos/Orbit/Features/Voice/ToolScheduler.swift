@@ -96,3 +96,34 @@ enum ToolClass: Sendable { case parallel, ordered }
         }
     }
 }
+/// Ending the conversation by voice (voice-first cards §21): the user's OWN final input transcription for a turn, or a typed
+/// message, normalised, equals one of `voice.json` `endPhrases`. Model output and tool arguments are never matched.
+enum EndPhrases {
+    /// The phrases from the bundled shared/config/voice.json (empty when the bundle has no Voice.json, as in the check scripts).
+    static var bundled: [String] {
+        guard let url = Bundle.main.url(forResource: "Voice", withExtension: "json"), let data = try? Data(contentsOf: url),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [] }
+        return (object["endPhrases"] as? [String] ?? []).map(normalizeEndPhrase)
+    }
+}
+/// Lowercase, trim, strip surrounding quotes and trailing . ! ?, collapse spaces.
+func normalizeEndPhrase(_ text: String) -> String {
+    let quotes = CharacterSet(charactersIn: "\"'\u{201C}\u{201D}\u{2018}\u{2019}")
+    let trailing = CharacterSet(charactersIn: ".!?")
+    var scalars = Array(text.lowercased().replacingOccurrences(of: "\u{2019}", with: "'").unicodeScalars)
+    func trim() { while let first = scalars.first, CharacterSet.whitespacesAndNewlines.contains(first) { scalars.removeFirst() }; while let last = scalars.last, CharacterSet.whitespacesAndNewlines.contains(last) { scalars.removeLast() } }
+    trim()
+    var changed = true
+    while changed {
+        changed = false
+        if let first = scalars.first, quotes.contains(first) { scalars.removeFirst(); changed = true }
+        if let last = scalars.last, quotes.contains(last) || trailing.contains(last) { scalars.removeLast(); changed = true }
+        trim()
+    }
+    var view = String.UnicodeScalarView(); view.append(contentsOf: scalars)
+    return String(view).split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+}
+func isEndPhrase(_ text: String, phrases: [String] = EndPhrases.bundled) -> Bool {
+    let normal = normalizeEndPhrase(text)
+    return !normal.isEmpty && phrases.map(normalizeEndPhrase).contains(normal)
+}

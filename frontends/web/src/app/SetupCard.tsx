@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { handleSetup, SetupStore } from '../lib/setup'
 import { googleServices, type WorkspaceStore } from '../lib/workspace'
 
@@ -7,6 +7,12 @@ export default function SetupCard({ store, workspace, onVoice, onNotifications, 
 }) {
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const google = useSyncExternalStore(workspace.subscribe, workspace.snapshot)
+  // Google status refreshes when the card appears and when the app returns to the foreground (no Refresh button).
+  useEffect(() => {
+    const again = () => { if (document.visibilityState !== 'hidden') void workspace.refresh(false, true) }
+    again(); document.addEventListener('visibilitychange', again); window.addEventListener('focus', again)
+    return () => { document.removeEventListener('visibilitychange', again); window.removeEventListener('focus', again) }
+  }, [workspace])
   if (!state.active) return null
   const step = store.step, ready = store.canContinue()
   function choose(action: string) { store.choose(action) }
@@ -19,7 +25,6 @@ export default function SetupCard({ store, workspace, onVoice, onNotifications, 
         <p role="status">{google.status ? google.status.configured ? `${google.status.connections.length} Google account(s) connected. You can add more.` : 'Google is not configured yet. You can skip this step.' : 'Checking Google availability…'}</p>
         <button className="setup-action" disabled={!google.status?.configured || google.busy || !state.services.length} onClick={() => { void handleSetup({ action: 'connect', step: 'google', services: state.services }, store, workspace) }}>{google.busy ? 'Preparing Google connection…' : step.button}</button>
         {google.authorizationUrl && [...google.authorizationServices].sort().join(',') === [...state.services].sort().join(',') && <a className="workspace-continue" href={google.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={onStopVoice}>Continue with Google ↗</a>}
-        <button disabled={google.busy} onClick={() => { void workspace.refresh(false, true) }}>Refresh Google status</button>
         {google.error && <p className="orbit-error" role="alert">{google.error}</p>}
       </>}
       {step.id === 'notifications' && <><p className="task-card-meta">Reminder times follow this device’s timezone.</p><button className="setup-action" onClick={() => { choose('prepare'); void onNotifications().then(() => { if (store.step.id === 'notifications' && typeof Notification !== 'undefined' && Notification.permission === 'granted') choose('next') }) }}>{step.button}</button></>}

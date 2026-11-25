@@ -52,6 +52,12 @@ try {
   await render(createElement(GitHubAccountsCard, { store: github, stopVoice: () => {} }))
   for (const label of [L.connect, L.disconnect, L.readOnly, L.saveLabel, L.reconnect]) assert.ok(container.textContent.includes(label), `accounts card shows ${label}`)
   assert.ok(container.textContent.includes(L.installations) && container.textContent.includes('ada'), 'installations are listed')
+  assert.ok(!container.textContent.includes(L.refresh), 'no Refresh button: the card refreshes itself')
+  {
+    const manage = container.querySelector('.workspace-account details.manage')
+    assert.ok(manage && manage.querySelector('summary').textContent === 'Manage' && !manage.open, 'row actions sit in a collapsed Manage disclosure')
+    for (const label of [L.saveLabel, L.reconnect, L.disconnect, L.readOnly]) assert.ok(manage.textContent.includes(label), `Manage holds ${label}`)
+  }
   assert.ok(!container.textContent.includes(L.installMore), 'the recorded install link is on a test host, so it is not offered')
   queue = ['read-only on', 'pending actions']
   await act(async () => { await github.refresh() })
@@ -65,6 +71,7 @@ try {
   for (const title of ['Fix login', 'Speed up build']) assert.ok(listCard.data.items.some(item => item.title === title), title)
   assert.equal(requests.at(-1).body.connectionId, github.snapshot().selected); assert.ok(requests.at(-1).body.operationId)
   await render(createElement(GitHubListCard, { data: listCard.data, stopVoice: () => {} }))
+  assert.ok(container.querySelectorAll('a.task-row-link').length > 0 && !container.querySelector('a.browser-handoff'), 'list rows are links themselves, with no separate Open button')
   assert.ok(container.textContent.includes('Fix login') && container.textContent.includes(L.untrusted) && container.querySelectorAll('a').length >= 2)
   queue = ['pr with checks']
   const pr = await github.tool({ operation: 'intent', intent: 'pr', paramsJson: JSON.stringify({ repo: 'ada/site', number: 4 }) })
@@ -87,6 +94,11 @@ try {
   assert.ok(reviewCard && cardNeedsAttention(reviewCard))
   assert.notEqual(cards.manage({ action: 'close', cardId: reviewCard.id }).status, 'ok', 'the assistant cannot close a pending review')
   await render(createElement(GitHubReviewCard, { row: reviewCard.github, store: github, stopVoice: () => {} }))
+  {
+    const details = [...container.querySelectorAll('details.card-disclosure')].filter(node => node.querySelector('summary').textContent === 'Details')
+    assert.equal(details.length, 1, 'one Details disclosure'); assert.equal(details[0].open, false, 'collapsed')
+    assert.ok(details[0].textContent.includes(L.exactArguments), 'raw arguments live in Details')
+  }
   let text = container.textContent
   assert.ok(text.indexOf('GitHub · Personal · @ada') < text.indexOf('ada/site') && text.indexOf('ada/site') < text.indexOf('#3 Fix login'), 'account, then repository, then target')
   assert.ok(text.includes(L.visibility.public) && text.includes(L.approve) && text.includes(L.reject))

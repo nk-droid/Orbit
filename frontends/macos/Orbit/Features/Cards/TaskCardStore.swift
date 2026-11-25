@@ -6,7 +6,7 @@ struct CardTool: Decodable {
     let name: String; let description: String; let instruction: String; let maxCards: Int
     let manageCards: ManageCards
     struct ManageCards: Decodable {
-        let name: String; let description: String; let instruction: String; let actions: [String]
+        let name: String; let description: String; let instruction: String; let actions: [String]; let maxItem: Int
         let reasons: [String: String]; let attention: [String: CardRules.Rule]
     }
     static func load() throws -> CardTool {
@@ -20,7 +20,7 @@ struct CardTool: Decodable {
         ], optionalParameters: ["items", "chart"])
     }
     var manageDeclaration: FunctionDeclaration {
-        FunctionDeclaration(name: manageCards.name, description: manageCards.description, parameters: ["action": .enumeration(values: manageCards.actions), "cardId": .string()], optionalParameters: ["cardId"])
+        FunctionDeclaration(name: manageCards.name, description: manageCards.description, parameters: ["action": .enumeration(values: manageCards.actions), "cardId": .string(), "item": .integer(description: "Checklist item number, counting from 1, for check and uncheck")], optionalParameters: ["cardId", "item"])
     }
 }
 struct OrbitTaskCard: Identifiable {
@@ -119,6 +119,12 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
     func toggle(_ id: String, _ index: Int) {
         guard var card = cards.first(where: { $0.id == id && $0.kind == "checklist" }), card.items.indices.contains(index) else { return }
         if card.checked.contains(index) { card.checked.remove(index) } else { card.checked.insert(index) }
+        upsert(card)
+    }
+    /// Sets one checklist item exactly as tapping it would (manage_cards check/uncheck).
+    func setChecked(_ id: String, _ index: Int, _ on: Bool) {
+        guard var card = cards.first(where: { $0.id == id && $0.kind == "checklist" }), card.items.indices.contains(index) else { return }
+        if on { card.checked.insert(index) } else { card.checked.remove(index) }
         upsert(card)
     }
     func present(_ args: [String: Any]) -> [String: Any] {
@@ -279,7 +285,7 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
     }
     func manage(_ args: [String: Any]) -> [String: Any] {
         func done(_ value: [String: Any]) -> [String: Any] { value.merging(["localOnly": true, "externalActionExecuted": false]) { $1 } }
-        guard Set(args.keys).isSubset(of: ["action", "cardId"]), let action = args["action"] as? String, tool?.manageCards.actions.contains(action) == true else { return done(["status": "error", "error": "Unsupported card action or field."]) }
+        guard Set(args.keys).isSubset(of: ["action", "cardId", "item"]), let action = args["action"] as? String, tool?.manageCards.actions.contains(action) == true else { return done(["status": "error", "error": "Unsupported card action or field."]) }
         switch action {
         case "list": return done(["status": "ok"].merging(listing()) { $1 })
         case "unmaximize": unmaximize(); return done(["status": "ok"])
@@ -295,6 +301,12 @@ struct DeckNotice: Equatable { var undoTitle: String?; var undoCount = 0; var te
         }
         guard let handleValue = args["cardId"] as? String, let id = handles.first(where: { $0.value == handleValue })?.key, let card = cards.first(where: { $0.id == id }) else {
             return done(["status": "not_found", "error": "That card isn’t on screen. Use the current list."].merging(listing()) { $1 })
+        }
+        if action == "check" || action == "uncheck" {
+            guard card.kind == "checklist" else { return done(["status": "error", "error": "That card isn’t a checklist."]) }
+            guard let index = ChecklistItem.index(args["item"], count: card.items.count, maxItem: tool?.manageCards.maxItem ?? 50) else { return done(["status": "error", "error": "Give the checklist item number, counting from 1 (this checklist has \(card.items.count))."]) }
+            setChecked(card.id, index, action == "check")
+            return done(["status": "ok", "cardId": handleValue, "item": index + 1, "checked": action == "check"])
         }
         let attention = needsAttention(card)
         if action == "close" {

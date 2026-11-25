@@ -59,7 +59,6 @@ struct TaskPlanView: View {
             OrbitFlow {
                 if waiting { Button("Approve") { act { try store.approve(taskId) } }.orbitPrimary().disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); Button("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
                 if open && !focusCurrent { Button("Continue here") { act { try store.continueHere(taskId) } }.disabled(!queued.isEmpty) }
-                if open { Button("Cancel task") { act { try store.cancel(taskId) } }.disabled(!queued.isEmpty) }
             }.controlSize(.small)
         }
     }

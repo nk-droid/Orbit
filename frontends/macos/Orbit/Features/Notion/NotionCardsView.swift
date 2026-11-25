@@ -43,7 +43,6 @@ struct NotionAccountsCardView: View {
             Toggle(L("readOnly"), isOn: $form.readOnly)
             OrbitFlow {
                 Button(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
-                Button(L("refresh")) { Task { await store.refresh(show: true) } }.disabled(store.busy)
             }.controlSize(.small)
             }.orbitInset()
             if let url = store.authorizationURL {
@@ -53,6 +52,8 @@ struct NotionAccountsCardView: View {
             Text(L("removeHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
         }
+        // Status refreshes when the card appears and when the app returns to the foreground; there is no Refresh button.
+        .task { await store.refresh(show: false) }
     }
     private func workspace(_ row: [String: Any], _ id: String) -> some View {
         let connected = row["status"] as? String == "connected"
@@ -62,17 +63,21 @@ struct NotionAccountsCardView: View {
             Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.select(id) } })) { Text(row["label"] as? String ?? "Notion").font(OrbitTypography.title(14)) }.disabled(!connected)
             Text((row["workspaceName"] as? String ?? "") + (user.isEmpty ? "" : " · \(user)")).font(OrbitTypography.body(12)).textSelection(.enabled)
             if row["status"] as? String == "reconnect_required" { Text(L("reconnectNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
-            Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
-            HStack {
-                TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
-                Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
-            }.controlSize(.small)
-            OrbitFlow {
-                Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
-                Button(L("check")) { store.checkConnection(id) }.disabled(store.busy || !connected)
-                Spacer(minLength: 0)
-                Button(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
-            }.controlSize(.small)
+            DisclosureGroup("Manage") {
+                VStack(alignment: .leading, spacing: 11) {
+                    Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
+                    HStack {
+                        TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
+                        Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }.controlSize(.small)
+                    OrbitFlow {
+                        Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
+                        Button(L("check")) { store.checkConnection(id) }.disabled(store.busy || !connected)
+                        Spacer(minLength: 0)
+                        Button(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
+                    }.controlSize(.small)
+                }.padding(.top, 8)
+            }.font(OrbitTypography.body(12))
         }.orbitInset(tone: store.selected == id ? OrbitGlassDesign.color("accent") : nil)
     }
 }
@@ -117,10 +122,17 @@ struct NotionReviewCardView: View {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
                 Button(L("checkNotion")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
-            DisclosureGroup(L("exactArguments")) { JSONCodeView(text: workspaceJSON(row["arguments"] as? [String: Any] ?? [:])) }.font(OrbitTypography.body(12))
-            if let result = row["result"], !(result is NSNull) {
-                DisclosureGroup(L("result"), isExpanded: .constant(status != "succeeded")) { JSONCodeView(text: workspaceJSON(result)) }.font(OrbitTypography.body(12))
-            }
+            // The raw arguments and the raw result share one collapsed disclosure; the approve controls stay visible.
+            DisclosureGroup("Details") {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(L("exactArguments")).font(OrbitTypography.body(12)).fontWeight(.medium)
+                    JSONCodeView(text: workspaceJSON(row["arguments"] as? [String: Any] ?? [:]))
+                    if let result = row["result"], !(result is NSNull) {
+                        Text(L("result")).font(OrbitTypography.body(12)).fontWeight(.medium)
+                        JSONCodeView(text: workspaceJSON(result))
+                    }
+                }.padding(.top, 8)
+            }.font(OrbitTypography.body(12))
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
@@ -140,7 +152,7 @@ struct NotionListCardView: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let place = [item["section"] as? String ?? "", NotionModel.pathText(item["path"])].filter { !$0.isEmpty }
                 let properties = (item["properties"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key }.prefix(4).map { "\($0.key): \($0.value)" }
-                OrbitListRow(title: item["title"] as? String ?? "Untitled", detail: (place + properties).joined(separator: " · ")) { OpenInNotionButton(url: item["url"], stopVoice: stopVoice) }
+                OrbitListRow(title: item["title"] as? String ?? "Untitled", detail: (place + properties).joined(separator: " · "), open: notionModel?.safeNotionURL(item["url"]).map { url in { stopVoice(); Platform.open(url) } })
             }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }

@@ -299,3 +299,8 @@ def test_an_account_can_be_named_by_email_label_or_domain_but_never_guessed(setu
         db.execute("INSERT INTO google_connections SELECT uid,?,subject||'-2',replace(email,'one','three'),label,scopes,services,tokens,revision,status,created_at,updated_at FROM google_connections WHERE id=?",(str(uuid4()),identifier))
     with pytest.raises(WorkspaceError) as caught: resolve_connection('alice','sheets','Work')  # two accounts labelled Work: ask, don't pick
     assert caught.value.detail['code']=='account_selection_required' and 'Several' in caught.value.detail['message']
+def test_connect_accepts_every_configured_service_at_once(setup):
+    """Adding Drive made six services; the card ticks all of them by default (regression seen 25 Nov 2026)."""
+    client,owner,identifier,second,calls,toolset=setup
+    response=client.post('/api/google/connect',json={'services':sorted(SERVICES)})
+    assert response.status_code==200 and response.json()['authorizationUrl'].startswith('https://accounts.google.com/')

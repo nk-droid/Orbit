@@ -180,6 +180,15 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             OrbitValueRow("Signed in as", account.email)
             OrbitButtonRow { OrbitButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") } }
         }
+        OrbitSection("Connections") {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                OrbitButton(onClick = { panel = null; workspace.showAccounts() }) { Text("Google accounts") }
+                OrbitButton(onClick = { panel = null; runtime.notion?.showAccounts() }) { Text("Notion workspaces") }
+                OrbitButton(onClick = { panel = null; runtime.github?.showAccounts() }) { Text("GitHub accounts") }
+                OrbitButton(onClick = { panel = null; runtime.workflows?.show() }) { Text("Saved workflows") }
+                OrbitButton(onClick = { panel = null; runtime.browse?.show() }) { Text("Orbit browser") }
+            }
+        }
         runtime.memory?.let { store -> OrbitSection("Memory") { MemorySettingsSection(store, memoryFilter) } }
         OrbitSection("Voice") {
             SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
@@ -191,7 +200,6 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 OrbitButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
                 OrbitButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
                 if (!ReminderNotifications.precise(context)) OrbitButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
-                OrbitButton(onClick = { reminders.syncNow(); notice = "Sync requested." }) { Text("Sync saved changes" + if (reminders.queue.isNotEmpty()) " (${reminders.queue.size})" else "") }
             }
         }
         OrbitSection("Privacy") {
@@ -217,7 +225,6 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         }
         OrbitSection("Screen") {
             OrbitValueRow("Screen access", if (screen.sessionApproved) "on for this session" else "off")
-            if (screen.sessionApproved) OrbitButtonRow { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { screen.stop() }) { Text("Stop screen access") } }
         }
         OrbitSection("Google content") { OrbitHint(GoogleModel.aboutText) }
     }
@@ -247,7 +254,6 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                     if (wide) Text("VOICE · ${stateLabel.uppercase()}", fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     if (showDate) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")).uppercase(), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
-                    OrbitIconButton(onClick = { workspace.showAccounts() }, description = "Google accounts and tasks", size = 36.dp, modifier = Modifier.semantics { contentDescription = "Google accounts and tasks" }) { OrbitSettingsGlyph(glass.muted) }
                     Box {
                         OrbitIconButton(onClick = { menu = true }, description = "Account and controls", size = 36.dp, modifier = Modifier.semantics { contentDescription = "Account and controls" }) {
                             Text(account.email.take(1).uppercase(), fontFamily = orbitMono, fontSize = 10.sp, modifier = Modifier.size(28.dp).border(1.dp, glass.accent.copy(alpha = 0.5f), CircleShape).wrapContentSize())
@@ -255,26 +261,10 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                         DropdownMenu(menu, { menu = false }) {
                             Text(account.email, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelSmall)
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; memoryFilter = ""; panel = "settings" })
-                            MenuGroup("Open")
-                            DropdownMenuItem(text = { Text("Google accounts and tasks") }, onClick = { menu = false; workspace.showAccounts() })
-                            DropdownMenuItem(text = { Text("Notion workspaces") }, onClick = { menu = false; runtime.notion?.showAccounts() })
-                            DropdownMenuItem(text = { Text("GitHub accounts") }, onClick = { menu = false; runtime.github?.showAccounts() })
-                            DropdownMenuItem(text = { Text("Saved workflows") }, onClick = { menu = false; runtime.workflows?.show() })
-                            DropdownMenuItem(text = { Text("Orbit browser") }, onClick = { menu = false; runtime.browse?.show() })
                             DropdownMenuItem(text = { Text("Conversation") }, onClick = { menu = false; panel = "conversation" })
-                            MenuGroup("Screen")
-                            DropdownMenuItem(text = { Text("See my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "snapshot")) })
-                            DropdownMenuItem(text = { Text("Watch my screen") }, onClick = { menu = false; screen.request(org.json.JSONObject().put("action", "stream")) })
-                            if (screen.sessionApproved) DropdownMenuItem(text = { Text("Stop screen access") }, onClick = { menu = false; screen.stop() })
-                            MenuGroup("Chrome")
-                            DropdownMenuItem(text = { Text("Open Chrome") }, onClick = { menu = false; runtime.openChrome() })
-                            if (cards.cards.isNotEmpty()) MenuGroup("Cards")
-                            if (cards.visible.isNotEmpty()) DropdownMenuItem(text = { Text("Minimize all cards") }, onClick = { menu = false; cards.minimizeAll() })
-                            if (cards.cards.any { it.minimized }) DropdownMenuItem(text = { Text("Restore all cards") }, onClick = { menu = false; cards.restoreAll() })
-                            if (cards.cards.isNotEmpty()) DropdownMenuItem(text = { Text("Close all cards") }, onClick = { menu = false; cards.closeAll() })
-                            HorizontalDivider()
-                            if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
                             if (voice.active) DropdownMenuItem(text = { Text("End conversation") }, onClick = { menu = false; runtime.endConversation() })
+                            if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
+                            if (screen.sessionApproved) DropdownMenuItem(text = { Text("Stop screen access") }, onClick = { menu = false; screen.stop() })
                             DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
                         }
                     }
@@ -309,17 +299,6 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
 }
 
-@Composable private fun OrbitSettingsGlyph(color: Color) {
-    Canvas(Modifier.size(18.dp)) {
-        val unit = size.width / 24f
-        for ((y,x) in listOf(6f to 15f, 12f to 8f, 18f to 17f)) {
-            drawLine(color, Offset(3f*unit,y*unit),Offset((x-2.5f)*unit,y*unit),1.3f*unit)
-            drawLine(color, Offset((x+2.5f)*unit,y*unit),Offset(21f*unit,y*unit),1.3f*unit)
-            drawCircle(color,2.5f*unit,Offset(x*unit,y*unit),style=Stroke(1.3f*unit))
-        }
-    }
-}
-
 @Composable
 private fun MicGlyph(on: Boolean, color: Color) {
     Canvas(Modifier.size(20.dp)) {
@@ -329,9 +308,6 @@ private fun MicGlyph(on: Boolean, color: Color) {
         drawLine(color, Offset(12 * unit, 18 * unit), Offset(12 * unit, 22 * unit), 1.6f * unit, cap = StrokeCap.Round)
         if (on) drawLine(color, Offset(2 * unit, 2 * unit), Offset(22 * unit, 22 * unit), 1.6f * unit, cap = StrokeCap.Round)
     }
-}
-@Composable private fun MenuGroup(title: String) {
-    Text(title.uppercase(), Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.5.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 @Composable private fun SettingsSwitch(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) { OrbitSwitchRow(title, checked, onChange); OrbitHint(detail) }

@@ -60,6 +60,12 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var onDropHandle: () -> Unit = {}
     var onReplay: (MemoryPlan) -> Unit = {}
     var onTypedText: (String) -> Unit = {}
+    /** The user said an end phrase (voice.json endPhrases); the runtime ends the conversation as the menu item does. */
+    var onEndPhrase: () -> Unit = {}
+    private var pendingEnd = false
+    private val endHeard = StringBuilder()
+    /** End once the assistant's current reply has finished, or at once when it isn't speaking. */
+    fun endWhenIdle() { if (session != null) pendingEnd = true }
     private var lastStart: Triple<RemindersViewModel, TaskCardStore?, WorkspaceStore?>? = null
     /** Transcripts for the Conversation panel: input text, output text, turn end, card shown, and session end. */
     var onInputText: (String) -> Unit = {}; var onOutputText: (String) -> Unit = {}; var onTurnEnd: () -> Unit = {}; var onCardShown: (String) -> Unit = {}; var onSessionEnd: () -> Unit = {}
@@ -100,6 +106,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     fun protectReadyTone() { audio?.suppressReadyTone() }
     private fun refresh() {
         if (session == null || phase == "connecting" || phase == "error") return
+        if (pendingEnd && !waiting && audio?.playing != true && audio?.replyProtected != true) { pendingEnd = false; onEndPhrase(); return }
         if (waiting && SystemClock.elapsedRealtime() - lastProgressAt > 75_000) {
             fail("Orbit stopped receiving a response. Type or tap Orbit to reconnect. Check any Google task’s status before repeating a change.", generation); return
         }
@@ -143,7 +150,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             "kind" to Schema.enumeration(listOf("note", "checklist", "chart")), "title" to Schema.string(), "body" to Schema.string(), "items" to Schema.array(Schema.string()),
             "chart" to Schema.obj(properties = mapOf("type" to Schema.enumeration(listOf("line", "bar", "area", "pie", "donut")), "dataKind" to Schema.enumeration(listOf("illustrative", "provided", "calculated", "sourced")), "labels" to Schema.array(Schema.string()), "series" to Schema.array(Schema.obj(properties = mapOf("name" to Schema.string(), "values" to Schema.array(Schema.double(nullable = true))))), "xLabel" to Schema.string(), "yLabel" to Schema.string(), "unit" to Schema.string(), "source" to Schema.string()), optionalProperties = listOf("xLabel", "yLabel", "unit", "source"))
         ), optionalParameters = listOf("items", "chart")))
-        if (cards != null) declarations.add(FunctionDeclaration(CardTool.name, CardTool.description, parameters = mapOf("action" to Schema.enumeration(CardTool.actions), "cardId" to Schema.string()), optionalParameters = listOf("cardId")))
+        if (cards != null) declarations.add(FunctionDeclaration(CardTool.name, CardTool.description, parameters = mapOf("action" to Schema.enumeration(CardTool.actions), "cardId" to Schema.string(), "item" to Schema.integer(description = "Checklist item number, counting from 1, for check and uncheck")), optionalParameters = listOf("cardId", "item")))
         val browse = JSONObject(BuildConfig.BROWSER_AUTOMATION)
         if (browseTool != null) declarations.add(FunctionDeclaration(browse.getString("name"), browse.getString("description"), parameters = mapOf(
             "operation" to Schema.enumeration(BrowserSessionModel.operations.toList()), "url" to Schema.string(), "ref" to Schema.string(), "element" to Schema.string(),
@@ -291,10 +298,14 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
                         is LiveServerContent -> {
                             if (event.interrupted) Log.d("OrbitVoice", "Server interrupted the turn; microphone=$micOn")
                             if (event.turnComplete) Log.d("OrbitVoice", "Turn complete: ${audio?.diagnostics}")
-                            if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true }
-                            event.inputTranscription?.text?.let { onInputText(it); answer.speech(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
+                            if (event.interrupted) { onTurnInterrupted(); audio?.interrupt(); waiting = false; newReply = true; endHeard.clear() }
+                            event.inputTranscription?.text?.let { endHeard.append(it); onInputText(it); answer.speech(it); if (!waiting) newReply = true; heard = (heard + it).takeLast(6000); waiting = true; lastInteractionAt = SystemClock.elapsedRealtime() }
                             // The user's own words for this turn are complete once the model starts answering or the turn ends.
-                            if (!event.outputTranscription?.text.isNullOrEmpty() || event.turnComplete) launch { answer.boundary() }
+                            if (!event.outputTranscription?.text.isNullOrEmpty() || event.turnComplete) {
+                                // The user's own words only: the model's output and tool arguments are never matched.
+                                if (endHeard.isNotEmpty()) { if (isEndPhrase(endHeard.toString())) pendingEnd = true; endHeard.clear() }
+                                launch { answer.boundary() }
+                            }
                             event.outputTranscription?.text?.let { onOutputText(it); reply = ((if (newReply) "" else reply) + it).takeLast(6000); newReply = false }
                             event.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { if (it.mimeType.startsWith("audio/pcm")) audio?.play(it.inlineData) }
                             if (event.turnComplete) { audio?.finishTurn(); waiting = false; onTurnEnd() }
@@ -363,7 +374,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         if (mic && args != null) start(args.first, args.second, args.third)
     }
     fun stop(reconnecting: Boolean = false) {
-        answer.reset()
+        answer.reset(); pendingEnd = false; endHeard.clear()
         if (!reconnecting) onSessionEnd()
         ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
         audio?.close(); audio = null

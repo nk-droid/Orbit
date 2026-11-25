@@ -3,7 +3,11 @@ package com.orbit.app
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.firebase.ai.type.Schema
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.*
@@ -22,9 +26,10 @@ import org.json.JSONObject
     var source by remember(text) { mutableStateOf("") }; var error by remember(text) { mutableStateOf("") }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary · may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
-            ?: OrbitButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
+            ?: OrbitIconButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
                 try { val result = HybridTask.run("card_summary", HybridTaskModel.framed(text)); summary = result.value.jsonPrimitive.content; source = result.source }
-                catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = false } } }) { Text(if (busy) "Summarizing…" else "Summarize") }
+                catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = false } } }, description = "Summarize", size = 36.dp,
+                modifier = Modifier.semantics { contentDescription = "Summarize" }) { Text(if (busy) "…" else "✦", fontSize = 16.sp) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -43,9 +48,13 @@ import org.json.JSONObject
             store.rewrite(row, result.value.jsonPrimitive.content)
         } catch (failure: Exception) { error = failure.message ?: "That didn’t work." } finally { busy = "" } } }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("shorter") }) { Text(if (busy == "shorter") "Rewriting…" else "Shorter") }
-            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { rewrite("friendlier") }) { Text(if (busy == "friendlier") "Rewriting…" else "Friendlier") }
+        var open by remember { mutableStateOf(false) }
+        Box {
+            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { open = true }) { Text(if (busy.isNotEmpty()) "Rewriting…" else "Rewrite ▾") }
+            DropdownMenu(open, { open = false }) {
+                DropdownMenuItem(text = { Text("Shorter") }, onClick = { open = false; rewrite("shorter") })
+                DropdownMenuItem(text = { Text("Friendlier") }, onClick = { open = false; rewrite("friendlier") })
+            }
         }
         Text("Rewriting makes a new draft for you to review. Nothing is sent until you approve it.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

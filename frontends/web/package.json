@@ -26,6 +26,7 @@
     "test:browser-session": "node scripts/check-browser-session.mjs",
     "test:workflows": "node scripts/check-workflows.mjs",
     "test:card-controls": "node scripts/check-card-controls.mjs",
+    "test:voice-first": "node scripts/check-voice-first.mjs",
     "test:notion": "node scripts/check-notion.mjs",
     "test:tool-scheduler": "node scripts/check-tool-scheduler.mjs",
     "test:rich-text": "node scripts/check-rich-text.mjs",

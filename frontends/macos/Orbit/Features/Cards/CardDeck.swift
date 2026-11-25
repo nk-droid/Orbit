@@ -107,3 +107,12 @@ struct CardDeck {
     /// Account change or sign-out: empty the deck but keep trusted cards suppressed so late background updates can't resurrect them.
     mutating func clearAll() { let trusted = items.filter(\.trusted).map(\.id); reset(); suppressed.formUnion(trusted) }
 }
+/// manage_cards check/uncheck: the 1-based `item` the model gives, validated against the checklist and `maxItem` from card-tool.json.
+enum ChecklistItem {
+    /// The zero-based index, or nil when `item` isn't a whole number from 1 to the checklist's size (and `maxItem`).
+    static func index(_ item: Any?, count: Int, maxItem: Int) -> Int? {
+        guard let number = item as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(), number.doubleValue == number.doubleValue.rounded() else { return nil }
+        let value = number.intValue
+        return value >= 1 && value <= min(count, maxItem) ? value - 1 : nil
+    }
+}

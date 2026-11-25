@@ -5,6 +5,7 @@ import android.content.Context
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -41,13 +42,15 @@ import androidx.compose.ui.unit.dp
             OutlinedTextField(value = screen.question, onValueChange = { screen.question = it.take(1000) }, enabled = !busy, label = { Text("Question for the local model") }, modifier = Modifier.fillMaxWidth())
             if (screen.engine == "nano") Text("Gemini Nano on this phone (Firebase AI Logic, on-device only).")
             else if (screen.modelSelected) Text("Local vision model installed · verified again before use.")
-            if (GeminiNano.state == "downloadable") OrbitButton(onClick = screen::downloadNano) { Text("Download Gemini Nano (recommended for this phone)") }
             if (GeminiNano.state == "downloading") Text("Downloading Gemini Nano… ${if (GeminiNano.totalBytes > 0) "${100 * GeminiNano.downloadedBytes / GeminiNano.totalBytes}%" else ""}", style = MaterialTheme.typography.bodySmall)
             if (GeminiNano.error.isNotEmpty()) Text(GeminiNano.error, style = MaterialTheme.typography.bodySmall)
             if (!screen.modelSelected) {
-                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !screen.importing, onClick = screen::downloadModel) { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Download local vision model (1.2 GB)") }
-                OrbitButton(enabled = !screen.importing, onClick = { model.launch(arrayOf("*/*")) }) { Text("Import an existing model file") }
-                Text("FastVLM-0.5B.litertlm installs in Orbit’s private storage. An in-app download stores one copy.", style = MaterialTheme.typography.bodySmall)
+                // One primary action: Gemini Nano when this phone can download it, otherwise the FastVLM model.
+                val nano = GeminiNano.state == "downloadable"
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !screen.importing && GeminiNano.state != "downloading", onClick = if (nano) screen::downloadNano else screen::downloadModel) { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Set up local model") }
+                Text("Import a model file", Modifier.heightIn(min = 48.dp).wrapContentHeight(androidx.compose.ui.Alignment.CenterVertically).clickable(enabled = !screen.importing, role = androidx.compose.ui.semantics.Role.Button) { model.launch(arrayOf("*/*")) },
+                    style = MaterialTheme.typography.bodySmall.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), color = MaterialTheme.colorScheme.primary)
+                Text(if (nano) "Gemini Nano is downloaded through Android and runs only on this phone." else "FastVLM-0.5B.litertlm (about 1.1 GB) installs in Orbit’s private storage. An in-app download stores one copy.", style = MaterialTheme.typography.bodySmall)
             }
             if (pending != null) {
                 OrbitButton(kind = OrbitButtonKind.Quiet, onClick = screen::finish) { Text("Cancel") }

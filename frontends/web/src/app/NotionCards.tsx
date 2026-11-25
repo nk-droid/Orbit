@@ -1,6 +1,7 @@
 import { useState, useSyncExternalStore } from 'react'
 import config from '../../../../shared/config/notion-intents.json'
 import { safeNotionURL, type NotionAction, type NotionStore, type NotionTarget } from '../lib/notion'
+import { useAutoRefresh } from './useAutoRefresh'
 import { CodeBlock, DocOr, LightText, defaultOpen } from './RichText'
 
 /** Notion cards (spec §9). Labels come from notion-intents.json so web, Android and macOS show the same words in the same order. */
@@ -16,6 +17,7 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
   const [labels, setLabels] = useState<Record<string, string>>({})
   const [readOnly, setReadOnly] = useState(false)
   const disclosure = state.status?.disclosure
+  useAutoRefresh(() => store.refresh())
   return <div className="workspace-content notion-accounts">
     <p>{state.status?.message || 'Loading Notion connection status…'}</p>
     {disclosure && !disclosure.accepted && state.status?.configured && <section className="google-notice" aria-label={disclosure.title}><h3>{disclosure.title}</h3><p>{disclosure.text}</p>
@@ -25,19 +27,19 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
       <label><input type="radio" name="notion-workspace" disabled={row.status !== 'connected'} checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
       <p>{row.workspaceName}{row.userName ? ` · ${row.userName}` : ''}</p>
       {row.status === 'reconnect_required' && <p className="orbit-error">{L.reconnectNote}</p>}
+      <details className="card-disclosure manage"><summary>Manage</summary><div>
       <label className="notion-readonly"><input type="checkbox" checked={row.readOnly} disabled={state.busy} onChange={event => { void store.setReadOnly(row.id, event.target.checked) }} />{L.readOnly}</label>
       <div className="task-card-actions"><input aria-label={`Label for ${row.workspaceName}`} placeholder={L.labelPlaceholder} maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>{L.saveLabel}</button>
         <button disabled={state.busy} onClick={() => { void store.connect({ connectionId: row.id }) }}>{L.reconnect}</button>
         <button disabled={state.busy || row.status !== 'connected'} onClick={() => { void store.checkConnection(row.id) }}>{L.check}</button>
         <button className="destructive end" disabled={state.busy} onClick={() => { void store.disconnect(row.id) }}>{L.disconnect}</button>
-      </div>
+      </div></div></details>
     </div>)}
     <div className="workspace-connect orbit-inset">
     <label className="notion-readonly"><input type="checkbox" checked={readOnly} onChange={event => setReadOnly(event.target.checked)} />{L.readOnly}</label>
     <div className="task-card-actions">
       <button className="primary" disabled={!state.status?.configured || state.busy || disclosure?.accepted === false} onClick={() => { void store.connect({ readOnly }) }}>{L.connect}</button>
-      <button disabled={state.busy} onClick={() => { void store.refresh(true) }}>{L.refresh}</button>
     </div>
     </div>
     {state.authorizationUrl && <a className="workspace-continue primary" href={state.authorizationUrl} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{L.continue}</a>}
@@ -69,8 +71,9 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
     {row.approvedVia && row.status !== 'pending' && <p className="task-card-meta">{(L.approvedVia as Record<string, string>)[row.approvedVia]}</p>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkNotion}</button></div></>}
-    <details><summary>{L.exactArguments}</summary><CodeBlock text={json(row.arguments)} language="json" /></details>
-    {row.result != null && <details open={row.status !== 'succeeded'}><summary>{L.result}</summary><CodeBlock text={json(row.result)} language="json" /></details>}
+    <details className="card-disclosure"><summary>Details</summary><div>
+      <p className="task-card-meta">{L.exactArguments}</p><CodeBlock text={json(row.arguments)} language="json" />
+      {row.result != null && <><p className="task-card-meta">{L.result}</p><CodeBlock text={json(row.result)} language="json" /></>}</div></details>
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
@@ -79,11 +82,12 @@ export function NotionListCard({ data, stopVoice }: { data: Record<string, any>;
   const items: any[] = Array.isArray(data.items) ? data.items : []
   return <div className="workspace-content notion-list">
     {items.length === 0 && <p>{data.text || 'Nothing found.'}</p>}
-    <ul>{items.map((item, index) => <li key={item.id || index}>
-      <strong>{item.title || 'Untitled'}</strong>{item.section && <span className="task-card-meta"> · {item.section}</span>}{path(item.path) && <span className="task-card-meta"> · {path(item.path)}</span>}
-      {item.properties && <span className="task-card-meta"> · {Object.entries(item.properties).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(' · ')}</span>}
-      {item.url && <> · <OpenInNotion url={item.url} stopVoice={stopVoice} /></>}
-    </li>)}</ul>
+    <ul>{items.map((item, index) => {
+      const safe = safeNotionURL(item.url)
+      const text = <><strong>{item.title || 'Untitled'}</strong>{item.section && <span className="task-card-meta"> · {item.section}</span>}{path(item.path) && <span className="task-card-meta"> · {path(item.path)}</span>}
+        {item.properties && <span className="task-card-meta"> · {Object.entries(item.properties).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(' · ')}</span>}</>
+      return <li key={item.id || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
+    })}</ul>
     <p className="task-card-meta">{L.untrusted}</p>
   </div>
 }

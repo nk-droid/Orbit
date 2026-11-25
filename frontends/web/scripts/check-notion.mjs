@@ -54,6 +54,13 @@ try {
   assert.ok(cards.snapshot().some(card => card.kind === 'notion_review' && card.notion.status === 'pending'), 'pending reviews from the backend appear on every device')
   await render(createElement(NotionAccountsCard, { store: notion, stopVoice: () => {} }))
   for (const label of [L.connect, L.disconnect, L.check, L.readOnly, L.saveLabel, L.reconnect]) assert.ok(container.textContent.includes(label), `accounts card shows ${label}`)
+  assert.ok(!container.textContent.includes(L.refresh), 'no Refresh button: the card refreshes itself')
+  {
+    const manage = container.querySelector('.workspace-account details.manage')
+    assert.ok(manage && manage.querySelector('summary').textContent === 'Manage' && !manage.open, 'row actions sit in a collapsed Manage disclosure')
+    for (const label of [L.saveLabel, L.reconnect, L.check, L.disconnect, L.readOnly]) assert.ok(manage.textContent.includes(label), `Manage holds ${label}`)
+    assert.ok(container.querySelector('input[type=radio]'), 'the row keeps its selection control')
+  }
   // ---- reads become cards ----
   await act(async () => root.render(null))
   queue = ['search']
@@ -64,6 +71,7 @@ try {
   assert.equal(requests.at(-1).body.connectionId, notion.snapshot().selected, 'the selected workspace is sent explicitly')
   assert.ok(requests.at(-1).body.operationId, 'every request carries an operationId')
   await render(createElement(NotionListCard, { data: listCard.data, stopVoice: () => {} }))
+  assert.ok(!container.textContent.includes(L.openInNotion) || container.querySelectorAll('a.task-row-link').length > 0, 'list rows are links themselves, with no separate Open button')
   assert.ok(container.textContent.includes('Launch plan') && container.textContent.includes(L.untrusted))
   queue = ['page']
   const page = await notion.tool({ operation: 'intent', intent: 'page', paramsJson: JSON.stringify({ pageId: 'x' }) })
@@ -102,6 +110,12 @@ try {
   const text = container.textContent
   assert.ok(text.indexOf('Notion · Work · Acme') < text.indexOf('Launch plan') && text.includes(L.approve) && text.includes(L.reject) && text.includes(L.voiceHint) && text.includes(reviewCard.notion.approvalPrompt), 'review card order, the question and the hint')
   assert.equal(container.querySelector('input'), null, 'nothing to type on the card')
+  {
+    const details = [...container.querySelectorAll('details.card-disclosure')].filter(node => node.querySelector('summary').textContent === 'Details')
+    assert.equal(details.length, 1, 'one Details disclosure'); assert.equal(details[0].open, false, 'collapsed')
+    assert.ok(details[0].textContent.includes(L.exactArguments), 'raw arguments live in Details')
+    assert.ok(!details[0].contains(container.querySelector('.task-card-actions button.primary')), 'approve stays outside Details')
+  }
   await act(async () => root.render(null))
   let before = requests.length
   assert.equal(await notion.hearUser('what does it change?', 'voice'), null); assert.equal(requests.length, before, 'a question decides nothing')

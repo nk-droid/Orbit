@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import type { MemoryItem, MemoryStore } from '../lib/memory'
 import { hybridSettings } from '../lib/hybrid-task'
 import { PanelSwitch } from './OrbitPanel'
+import { CardMenu } from './CardMenu'
 
 /** Settings → Memory: the two switches, everything remembered, and deletion (requirements 1, 7 and 9.10). */
 export function MemorySettings({ store, initialFilter = '' }: { store: MemoryStore; initialFilter?: '' | 'learned' | 'suggested' }) {
@@ -43,8 +44,9 @@ export function MemorySettings({ store, initialFilter = '' }: { store: MemorySto
       </form>
     </>}
     <div className="task-card-actions">
-      {confirm === 'memories' ? <><button className="destructive" onClick={() => run(async () => { await store.removeAll(); setConfirm('') })}>Delete all memories</button><button className="quiet" onClick={() => setConfirm('')}>Keep them</button></> : <button className="destructive" onClick={() => setConfirm('memories')}>Delete all memories…</button>}
-      {confirm === 'conversations' ? <><button className="destructive" onClick={() => run(async () => { await store.forgetAllConversations(); setConfirm('') })}>Delete conversation history</button><button className="quiet" onClick={() => setConfirm('')}>Keep it</button></> : <button className="destructive" onClick={() => setConfirm('conversations')}>Delete conversation history…</button>}
+      {confirm === 'memories' ? <><button className="destructive" onClick={() => run(async () => { await store.removeAll(); setConfirm('') })}>Delete all memories</button><button className="quiet" onClick={() => setConfirm('')}>Keep them</button></>
+        : confirm === 'conversations' ? <><button className="destructive" onClick={() => run(async () => { await store.forgetAllConversations(); setConfirm('') })}>Delete conversation history</button><button className="quiet" onClick={() => setConfirm('')}>Keep it</button></>
+        : <CardMenu className="delete-menu" label="Delete…" items={[{ label: 'Delete all memories…', destructive: true, onClick: () => setConfirm('memories') }, { label: 'Delete conversation history…', destructive: true, onClick: () => setConfirm('conversations') }]} />}
     </div>
     {error && <p className="orbit-error" role="alert">{error}</p>}
   </div>

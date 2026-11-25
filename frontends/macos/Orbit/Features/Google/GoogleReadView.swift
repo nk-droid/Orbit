@@ -15,28 +15,16 @@ struct GoogleReadView: View {
         }
     }
     private func muted(_ value: String) -> some View { Text(value).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-    private func openButton(_ url: URL, _ label: String) -> some View {
-        Button { Platform.open(url) } label: { Image(systemName: "arrow.up.right") }.buttonStyle(OrbitHeaderButtonStyle())
-            .accessibilityLabel(label).help(label)
-    }
     private var rows: some View {
         let items = view["rows"] as? [[String: Any]] ?? []
         return VStack(alignment: .leading, spacing: 6) {
             if items.isEmpty { muted("Nothing found.") }
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let title = item["title"] as? String ?? ""
-                HStack(alignment: .center, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(OrbitTypography.body(13)).fontWeight(.medium).lineLimit(2)
-                        if let detail = item["detail"] as? String, !detail.isEmpty { muted(detail) }
-                        if let meta = item["meta"] as? String, !meta.isEmpty { muted(meta).lineLimit(2) }
-                    }.textSelection(.enabled)
-                    Spacer(minLength: 4)
-                    if let url = GoogleModel.viewLink(item["url"]) { openButton(url, "Open \(title)") }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.025)))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.05), lineWidth: 1))
+                let link = GoogleModel.viewLink(item["url"])
+                let detail = [item["detail"] as? String, item["meta"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                // The row itself opens the link (same URL check); there is no separate open button.
+                OrbitListRow(title: title, detail: detail, open: link.map { url in { Platform.open(url) } })
             }
             if view["truncated"] as? Bool == true { muted("Showing the first 50.") }
             if let url = GoogleModel.viewLink(view["url"]) { Button("Open in Google ↗") { Platform.open(url) }.controlSize(.small) }

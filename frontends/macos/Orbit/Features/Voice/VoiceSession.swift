@@ -6,7 +6,7 @@ import Combine
 import Foundation
 import os
 
-struct VoiceConfiguration: Decodable { let model: String; let voice: String; let promptModel: String?; let promptStyle: String?; let systemInstruction: String; let maxOutputTokens: Int; let playbackBufferMs: Int; let protectSpeakerReplies: Bool; let replyEchoGuardMs: Int }
+struct VoiceConfiguration: Decodable { let model: String; let voice: String; let promptModel: String?; let promptStyle: String?; let systemInstruction: String; let maxOutputTokens: Int; let playbackBufferMs: Int; let protectSpeakerReplies: Bool; let replyEchoGuardMs: Int; let endPhrases: [String]? }
 
 @MainActor final class VoiceSession: ObservableObject {
     @Published private(set) var phase = "idle"
@@ -35,6 +35,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     private var idleAt = Date()
     private var receivedBytes = 0
     private var mutePlayback = false
+    /// The user's own words for the current turn (input transcription only), matched against `voice.json` `endPhrases`.
+    private var endHeard = ""
+    private var endPending = false
     var setupTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var setupContext: (() -> String)?
     var browseTool: (@MainActor ([String: Any]) async -> [String: Any])?
@@ -122,16 +125,21 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                             if !self.waiting { self.newReply = true }
                             self.onInputText?(text); self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
                             self.answer.speech(text) // only the user's own transcription feeds the yes/no matcher
+                            self.endHeard += text; self.endPending = false
                         }
                         // The user's words are complete once the model starts answering or the turn ends.
-                        if content.outputAudioTranscription?.text != nil || content.isTurnComplete { self.answer.flush() }
+                        if content.outputAudioTranscription?.text != nil || content.isTurnComplete {
+                            self.answer.flush()
+                            if isEndPhrase(self.endHeard) { self.endPending = true }
+                            self.endHeard = ""
+                        }
                         if let text = content.outputAudioTranscription?.text {
                             self.onOutputText?(text); self.reply = String(((self.newReply ? "" : self.reply) + text).suffix(6000)); self.newReply = false
                         }
                         for part in content.modelTurn?.parts ?? [] {
                             if let data = part as? InlineDataPart, data.mimeType.hasPrefix("audio/pcm") { self.receivedBytes += data.data.count; self.audio?.play(data.data) }
                         }
-                        if content.isTurnComplete { self.waiting = false; self.onTurnEnd?() }
+                        if content.isTurnComplete { self.waiting = false; self.onTurnEnd?(); if self.endPending { self.endAfterReply() } }
                         self.refresh()
                     case .sessionResumptionUpdate(let update):
                         if update.resumable, let next = update.newHandle { self.onResumptionHandle?(next) }
@@ -283,7 +291,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     }
     func sendText(_ text: String, reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, accepted: (@MainActor () -> Void)? = nil, failed: (@MainActor () -> Void)? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
         let text = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
-        guard !ScreenAwareness.shared.privateMode, !text.isEmpty, !busy else { return }
+        guard !ScreenAwareness.shared.privateMode, !text.isEmpty else { return }
+        if isEndPhrase(text) { accepted?(); if active { endAfterReply() }; return }
+        guard !busy else { return }
         let current = generation
         if session == nil { phase = "connecting" }
         error = nil
@@ -313,9 +323,23 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     }
     /// iOS: a call or Siri that ends the audio without permission to resume ends the conversation cleanly.
     private func wireInterruption(_ io: LiveAudioIO) { io.onInterrupted = { [weak self] in Task { @MainActor in self?.stop() } } }
+    /// Ends the conversation exactly like the End conversation menu item, once Orbit has finished speaking (or at once if it isn't).
+    private func endAfterReply() {
+        endPending = false
+        let expected = generation
+        Task { [weak self] in
+            for _ in 0..<200 {
+                guard let self, self.generation == expected else { return }
+                if self.audio?.isPlaying != true { break }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard let self, self.generation == expected else { return }
+            self.stop()
+        }
+    }
     func stop() { stop(reconnecting: false) }
     func stop(reconnecting: Bool) {
-        answer.reset()
+        answer.reset(); endHeard = ""; endPending = false
         if !reconnecting { onSessionEnd?() }
         ChromeActions.shared.cancelQueued()
         generation += 1
