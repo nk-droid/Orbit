@@ -79,7 +79,7 @@ def test_get_thread_decodes_plain_html_and_attachments(google):
     google.route("GET", "/gmail/v1/users/me/threads/t1", {"id": "t1", "messages": [{"id": "m1", "payload": {"headers": [{"name": "To", "value": "a@x.com, \"B, C\" <b@x.com>"}], "parts": [
         {"mimeType": "text/plain", "body": {"data": b64("Plain body")}}, {"mimeType": "text/html", "body": {"data": b64("<p>Html</p>")}}, {"mimeType": "application/pdf", "filename": "deck.pdf", "body": {}}]}}]})
     message = call("gmail", "get_thread", {"threadId": "t1"})["structuredContent"]["messages"][0]
-    assert message["plaintextBody"] == "Plain body" and message["htmlBody"] == "<p>Html</p>" and message["attachments"] == [{"filename": "deck.pdf"}]
+    assert message["plaintextBody"] == "Plain body" and message["htmlBody"] == "<p>Html</p>" and message["attachments"] == [{"filename": "deck.pdf", "mimeType": "application/pdf", "size": None, "attachmentId": None, "partId": None}]
     assert message["toRecipients"] == ["a@x.com", "\"B, C\" <b@x.com>"]
     assert intents.thread({"id": "t1", "messages": [message]})["messages"][0]["text"] == "Plain body"
 
@@ -212,3 +212,9 @@ def test_drive_views_and_review_targets(google):
     google.route("GET", "/drive/v3/files/f1", {"id": "f1", "name": "Budget", "mimeType": "application/pdf", "owners": [{"displayName": "Ada"}], "shared": True})
     targets = asyncio.run(rest.describe_drive_target(UID, CID, {"fileId": "f1", "newParentId": "root"}))
     assert targets == {"fileId": {"name": "Budget", "kind": "PDF", "owner": "Ada", "shared": True}, "newParentId": {"name": "My Drive", "kind": "Folder"}}
+
+
+def test_mail_thread_files_use_a_stable_part_reference():
+    """Gmail issues a new attachmentId on every fetch (seen live on 25 Nov 2026), so the card carries p_<partId>."""
+    card = intents.thread({"id": "t1", "messages": [{"id": "m1", "attachments": [{"filename": "a.pdf", "mimeType": "application/pdf", "size": 5, "attachmentId": "volatile", "partId": "1.2"}]}]})
+    assert card["messages"][0]["files"] == [{"name": "a.pdf", "mimeType": "application/pdf", "size": 5, "messageId": "m1", "attachmentId": "p_1_2"}]

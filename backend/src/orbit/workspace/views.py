@@ -6,6 +6,7 @@ Built once when a read succeeds and stored next to the result (`result.view`). M
 - rows:  {"kind": "rows", "title", "rows": [{"title", "detail", "meta", "url"}]}
 - text:  {"kind": "text", "title", "text", "url", "linkLabel", "truncated"}
 - table: {"kind": "table", "title", "rows": [[cell, ...], ...], "truncated"}
+- file:  {"kind": "file", "title", "preview": {previewId, name, mimeType, kind, size, source, openUrl, expiresAt}} (files.py; clients fetch the content by previewId)
 
 Links are kept only for https Google hosts the clients also allow (`LINK_HOSTS`). Unknown tools return None and the card
 keeps its raw data view. All text is Google content: untrusted data, shown as plain text and screened before storage.
@@ -74,7 +75,7 @@ def build(uid, connection_id, service, tool, data):
     view = None
     if service == "gmail":
         if tool == "search_threads": view = intents.threads(data)
-        elif tool == "get_thread": view = intents.thread(data)
+        elif tool == "get_thread": view = {**intents.thread(data), "connectionId": connection_id}
         elif tool == "get_message": view = intents.thread({"id": data.get("threadId", ""), "messages": [data]})
         elif tool == "list_labels":
             view = rows("Gmail labels", [{"title": text(l.get("name")), "detail": "System label" if l.get("type") == "system" else "Your label", "meta": "", "url": None} for l in data.get("labels") or []])
@@ -110,6 +111,10 @@ def build(uid, connection_id, service, tool, data):
         if tool in ("search_files", "list_folder"):
             view = rows("Folder" if tool == "list_folder" else "Drive files", [file_row(f) for f in data.get("files") or []])
         elif tool == "get_file": view = rows(text(data.get("name")) or "Drive file", [file_row(data)])
+        elif tool == "preview_file":
+            from . import files
+            # The view kind stays "file"; the record carries its own kind (image, pdf, doc, other).
+            view = {"kind": "file", "title": text(data.get("name")) or "Drive file", "preview": files.create(uid, connection_id, "drive", {"fileId": data.get("fileId")}, data.get("name"), data.get("mimeType"), data.get("size"), link(data.get("url")))}
         elif tool == "read_file":
             if data.get("readable"):
                 view = {"kind": "text", "title": text(data.get("name")) or "Drive file", "text": str(data.get("text") or "")[:20000], "url": link(data.get("url")),

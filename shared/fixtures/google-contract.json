@@ -562,9 +562,11 @@
          }
         ]
        },
-       "attachments": []
+       "attachments": [],
+       "files": []
       }
-     ]
+     ],
+     "connectionId": "id-8"
     },
     "untrustedData": true,
     "externalContent": true

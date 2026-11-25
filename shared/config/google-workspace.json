@@ -101,6 +101,7 @@
       "list_folder",
       "get_file",
       "read_file",
+      "preview_file",
       "list_permissions"
     ]
   }

@@ -1,0 +1,323 @@
+{
+ "description": "Recorded from the real /api/files/preview routes against a fake Google API. Clients replay the preview records and errors.",
+ "steps": [
+  {
+   "name": "image preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-image",
+     "name": "photo.png",
+     "mimeType": "image/png",
+     "kind": "image",
+     "size": 70,
+     "source": "drive",
+     "openUrl": "https://drive.google.com/file/d/img1/view",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "image content",
+   "status": 200,
+   "response": {
+    "bytes": 70,
+    "contentType": "image/png"
+   },
+   "headers": {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox"
+   }
+  },
+  {
+   "name": "google doc preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-google",
+     "name": "Plan",
+     "mimeType": "application/vnd.google-apps.document",
+     "kind": "pdf",
+     "size": null,
+     "source": "drive",
+     "openUrl": "https://docs.google.com/document/d/doc1/edit",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "google doc content",
+   "status": 200,
+   "response": {
+    "bytes": 44,
+    "contentType": "application/pdf"
+   },
+   "headers": {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox"
+   }
+  },
+  {
+   "name": "office preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-office",
+     "name": "Report.docx",
+     "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+     "kind": "pdf",
+     "size": 2048,
+     "source": "drive",
+     "openUrl": "https://docs.google.com/document/d/word1/edit",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "office content",
+   "status": 200,
+   "response": {
+    "bytes": 44,
+    "contentType": "application/pdf"
+   },
+   "headers": {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox"
+   }
+  },
+  {
+   "name": "markdown preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-markdown",
+     "name": "README.md",
+     "mimeType": "text/markdown",
+     "kind": "doc",
+     "size": 40,
+     "source": "drive",
+     "openUrl": "https://drive.google.com/file/d/md1/view",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "markdown content",
+   "status": 200,
+   "response": {
+    "kind": "doc",
+    "format": "markdown",
+    "name": "README.md",
+    "doc": {
+     "v": 1,
+     "blocks": [
+      {
+       "type": "heading",
+       "level": 1,
+       "inlines": [
+        {
+         "type": "text",
+         "t": "Title"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "inlines": [
+        {
+         "type": "text",
+         "t": "Some "
+        },
+        {
+         "type": "text",
+         "t": "bold",
+         "marks": [
+          "bold"
+         ]
+        },
+        {
+         "type": "text",
+         "t": " text."
+        }
+       ]
+      }
+     ]
+    },
+    "untrustedData": true,
+    "truncated": false
+   }
+  },
+  {
+   "name": "svg preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-svg",
+     "name": "logo.svg",
+     "mimeType": "image/svg+xml",
+     "kind": "other",
+     "size": 90,
+     "source": "drive",
+     "openUrl": "https://drive.google.com/file/d/svg1/view",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "svg content refused",
+   "status": 415,
+   "response": {
+    "detail": {
+     "code": "unsupported",
+     "message": "Orbit can't preview this type of file. Open it in Google instead."
+    }
+   }
+  },
+  {
+   "name": "too large",
+   "status": 413,
+   "response": {
+    "detail": {
+     "code": "too_large",
+     "message": "This file is larger than 20 MB, so it can't be previewed. Open it in Google instead."
+    }
+   }
+  },
+  {
+   "name": "gmail html preview",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-gmail",
+     "name": "notes.html",
+     "mimeType": "text/html",
+     "kind": "doc",
+     "size": 90,
+     "source": "gmail",
+     "openUrl": "https://mail.google.com/mail/#all/t1",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "gmail html content",
+   "status": 200,
+   "response": {
+    "kind": "doc",
+    "format": "html",
+    "name": "notes.html",
+    "doc": {
+     "v": 1,
+     "blocks": [
+      {
+       "type": "heading",
+       "level": 1,
+       "inlines": [
+        {
+         "type": "text",
+         "t": "Notes"
+        }
+       ]
+      },
+      {
+       "type": "paragraph",
+       "inlines": [
+        {
+         "type": "text",
+         "t": "Hello"
+        }
+       ]
+      },
+      {
+       "type": "ref",
+       "kind": "image",
+       "title": "Image not loaded",
+       "url": "https://evil.example/x.png"
+      }
+     ]
+    },
+    "untrustedData": true,
+    "truncated": false
+   }
+  },
+  {
+   "name": "gmail octet-stream pdf",
+   "status": 200,
+   "response": {
+    "status": "ok",
+    "preview": {
+     "previewId": "preview-gmail",
+     "name": "scan.pdf",
+     "mimeType": "application/pdf",
+     "kind": "pdf",
+     "size": 44,
+     "source": "gmail",
+     "openUrl": "https://mail.google.com/mail/#all/t1",
+     "expiresAt": 0
+    }
+   }
+  },
+  {
+   "name": "gmail pdf content after a new fetch",
+   "status": 200,
+   "response": {
+    "bytes": 44,
+    "contentType": "application/pdf"
+   },
+   "headers": {
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; sandbox"
+   }
+  },
+  {
+   "name": "missing attachment",
+   "status": 404,
+   "response": {
+    "detail": {
+     "code": "preview_missing",
+     "message": "That attachment is no longer in this email."
+    }
+   }
+  },
+  {
+   "name": "other user's preview",
+   "status": 404,
+   "response": {
+    "detail": {
+     "code": "preview_missing",
+     "message": "This preview has expired. Ask Orbit to show the file again."
+    }
+   }
+  },
+  {
+   "name": "invalid file id",
+   "status": 422,
+   "response": {
+    "detail": [
+     {
+      "type": "string_pattern_mismatch",
+      "loc": [
+       "body",
+       "fileId"
+      ],
+      "msg": "String should match pattern '^[A-Za-z0-9_-]+$'",
+      "input": "../etc",
+      "ctx": {
+       "pattern": "^[A-Za-z0-9_-]+$"
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

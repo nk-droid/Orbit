@@ -126,7 +126,12 @@ def thread(data):
         # The card renders the HTML through the allow-list when there is one (quoted history collapsed, no images loaded).
         doc = richtext.from_html(message["htmlBody"][:200_000]) if isinstance(message.get("htmlBody"), str) and message["htmlBody"].strip() else richtext.from_plain(str(body)[: LIMITS["body"]])
         messages.append({"messageId": str(message.get("id", ""))[:64], "from": person(message.get("sender")), "to": [person(x) for x in (message.get("toRecipients") or [])[:10]], "cc": [person(x) for x in (message.get("ccRecipients") or [])[:10]],
-                         "subject": str(message.get("subject") or "")[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "doc": doc, "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10]})
+                         "subject": str(message.get("subject") or "")[:200], "date": str(message.get("date") or "")[:40], "text": str(body)[: LIMITS["body"]], "doc": doc, "attachments": [str(a.get("filename", ""))[:100] for a in (message.get("attachments") or []) if isinstance(a, dict)][:10],
+                         "files": [{"name": str(a.get("filename", ""))[:200], "mimeType": str(a.get("mimeType") or "")[:120], "size": a.get("size") if isinstance(a.get("size"), int) else None,
+                                    "messageId": str(message.get("id", ""))[:64],
+                                    # Gmail issues a new attachmentId on every fetch; the part's position is stable, so the card gets that.
+                                    "attachmentId": ("p_" + str(a["partId"]).replace(".", "_")) if a.get("partId") not in (None, "") else str(a.get("attachmentId"))[:512]}
+                                   for a in (message.get("attachments") or []) if isinstance(a, dict) and (a.get("attachmentId") or a.get("partId"))][:10]})
     return {"kind": "mail_thread", "threadId": str(data.get("id", ""))[:64], "messages": messages}
 def recipients(data, query: str, own: str):
     tokens = [t for t in re.split(r"[\s@._-]+", query.lower()) if len(t) > 1]
@@ -179,6 +184,7 @@ async def run(uid: str, body) -> dict:
             name = spec["card"]
             card = (threads(data) if name == "mail_list" else thread(data) if name == "mail_thread" else recipients(data, values["name"], row["email"]) if name == "recipients"
                     else conversations(data, uid, row["id"]) if name == "chat_spaces" else chat_messages(data))
+            if name == "mail_thread": card["connectionId"] = row["id"]  # lets the card preview an attachment of this account
             if name == "recipients": card["note"] = "These addresses come only from your own mail. Ask the user which one when there are several or none; never guess."
             screen(card)
             return {"status": "ok", "intent": body.intent, "account": row["email"], "connectionId": row["id"], "card": card, "untrustedData": True, "externalContent": True}

@@ -99,7 +99,8 @@ def _decode(data):
 def _bodies(part, out):
     mime = part.get("mimeType", "")
     data = (part.get("body") or {}).get("data")
-    if part.get("filename"): out["attachments"].append({"filename": part["filename"][:200]})
+    if part.get("filename"): out["attachments"].append({"filename": part["filename"][:200], "mimeType": str(part.get("mimeType") or "")[:120],
+        "size": (part.get("body") or {}).get("size"), "attachmentId": (part.get("body") or {}).get("attachmentId"), "partId": part.get("partId")})
     elif data and mime == "text/plain" and not out["plain"]: out["plain"] = _decode(data)[:MAX_TEXT]
     elif data and mime == "text/html" and not out["html"]: out["html"] = _decode(data)[:200_000]
     for child in part.get("parts") or []: _bodies(child, out)
@@ -400,6 +401,9 @@ async def read_file(http, a):
     if response.status_code >= 400: raise GoogleRefused(response)
     body = response.content[:MAX_DOWNLOAD].decode("utf-8", "replace")
     return {**meta, "text": body[:MAX_TEXT], "readable": True, "truncated": len(response.content) > MAX_DOWNLOAD or len(body) > MAX_TEXT}
+async def preview_file(http, a):
+    """Only the file's details: the preview card fetches the content itself (files.py). The model never gets the bytes or text."""
+    return {**await get_file(http, a), "previewable": True}
 async def list_permissions(http, a):
     data = await http.get(f"{DRIVE}/files/{quote(a['fileId'])}/permissions", fields="permissions(id,type,role,emailAddress,displayName,domain)", **ALL)
     return {"fileId": a["fileId"], "permissions": [{k: p.get(k) for k in ("id", "type", "role", "emailAddress", "displayName", "domain")} for p in data.get("permissions") or []]}
@@ -455,6 +459,7 @@ DRIVE_TOOLS = [
     Tool("list_folder", "List what is in a Drive folder (My Drive when folderId is omitted), folders first.", obj({"folderId": FOLDER_ID, "pageSize": I("Items to return", 1, 50), "pageToken": S("Page token")}), True, list_folder),
     Tool("get_file", "Details of one Drive file or folder: name, type, owner, size, dates, link and whether it is shared.", obj({"fileId": FILE_ID}, ["fileId"]), True, get_file),
     Tool("read_file", "Read a Drive file's text: Google Docs and Slides as text, Google Sheets as CSV, and text, CSV, JSON or Markdown files. Other types return their details only.", obj({"fileId": FILE_ID}, ["fileId"]), True, read_file),
+    Tool("preview_file", "Show a Drive file on a preview card: images, PDFs, Google Docs, Sheets and Slides, Word, PowerPoint and Excel files, Markdown, HTML, text and CSV. You get only the file's name, type and size, never its content; use read_file when you need the text.", obj({"fileId": FILE_ID}, ["fileId"]), True, preview_file),
     Tool("list_permissions", "Who a Drive file or folder is shared with, and their roles.", obj({"fileId": FILE_ID}, ["fileId"]), True, list_permissions),
     Tool("create_folder", "Create a Drive folder (needs approval).", obj({"name": S("Folder name", maxLength=200), "parentId": FOLDER_ID}, ["name"]), False, create_folder),
     Tool("create_file", "Create a Drive file from text, or a Google Doc with asGoogleDoc (needs approval).",

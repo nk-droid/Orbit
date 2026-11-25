@@ -3,10 +3,10 @@ from html import escape
 from typing import Annotated, Any, Literal
 from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query, Response
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from orbit.accounts import Account, current_account
-from . import auth, gateway, gmail_send, intents, transport
+from . import auth, files, gateway, gmail_send, intents, transport
 from .config import SERVICES, WorkspaceError, ready, unseal
 from .store import action, database, connections, connection, disclosure_accepted
 
@@ -96,6 +96,24 @@ async def tool(body: ToolRequest,owner: Owner,response: Response):
     if body.operation=="tools": return await gateway.tools(owner.uid,body.service,body.connectionId,body.toolName)
     return await gateway.invoke(owner.uid,body)
 
+class FilePreview(Model):
+    source: Literal["drive","gmail"]
+    connectionId: str|None=Field(default=None,max_length=200)
+    fileId: str|None=Field(default=None,max_length=300,pattern=r"^[A-Za-z0-9_-]+$")
+    messageId: str|None=Field(default=None,max_length=64,pattern=r"^[A-Za-z0-9_-]+$")
+    attachmentId: str|None=Field(default=None,max_length=1024,pattern=r"^[A-Za-z0-9_-]+$")
+@router.post("/files/preview")
+async def file_preview(body: FilePreview, owner: Owner, response: Response):
+    """A card control (Gmail attachment chip) asks for a preview of one of the user's own files."""
+    response.headers["Cache-Control"]="no-store"
+    return {"status":"ok","preview":await files.prepare(owner.uid,body)}
+@router.get("/files/preview/{identifier}")
+async def file_preview_content(identifier: str, owner: Owner):
+    """The preview's content for its card only: bytes for images and PDFs, a rich-text document for text kinds."""
+    value, media = await files.content(owner.uid, identifier)
+    headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; sandbox","Content-Disposition":"inline"}
+    if media is None: return JSONResponse(value, headers=headers)
+    return Response(content=value, media_type=media, headers=headers)
 @router.get("/workspace/actions")
 def actions(owner: Owner,response: Response):
     response.headers["Cache-Control"]="no-store"
