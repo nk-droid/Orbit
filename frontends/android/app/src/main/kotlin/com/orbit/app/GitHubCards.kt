@@ -26,12 +26,12 @@ private fun text(value: JsonElement?, key: String) = GitHubModel.text(value, key
 private fun OpenInGitHub(url: String?, stopVoice: () -> Unit, label: String = L("openInGithub")) {
     val context = LocalContext.current
     val safe = GitHubModel.safeGitHubURL(url) ?: return
-    OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(label) }
+    OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, voiceLabel = label) { Text(label) }
 }
 @Composable
 private fun Details(title: String, body: String, open: Boolean = false, language: String? = null) {
     var shown by remember(title, open) { mutableStateOf(open) }
-    OrbitButton(onClick = { shown = !shown }) { Text((if (shown) "▾ " else "▸ ") + title) }
+    OrbitButton(onClick = { shown = !shown }, voiceLabel = (if (shown) "▾ " else "▸ ") + title) { Text((if (shown) "▾ " else "▸ ") + title) }
     if (shown) { if (language != null) CodeBlock(body, language) else SelectionContainer { Text(body, style = MaterialTheme.typography.bodySmall) } }
 }
 @Composable
@@ -47,7 +47,7 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
         Text(text(store.status, "message") ?: "Loading GitHub connection status…", style = MaterialTheme.typography.bodySmall)
         if (disclosure != null && !GitHubModel.flag(disclosure, "accepted") && store.configured) Column(Modifier.orbitInset(orbitGlassPalette().accent), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text(disclosure, "title") ?: "", style = MaterialTheme.typography.titleSmall); Text(text(disclosure, "text") ?: "", style = MaterialTheme.typography.bodySmall)
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(text(disclosure, "accept") ?: "") }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }, voiceLabel = text(disclosure, "accept") ?: "") { Text(text(disclosure, "accept") ?: "") }
         }
         Text(L("intro"), style = MaterialTheme.typography.labelSmall)
         store.connections.forEach { row ->
@@ -67,13 +67,13 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall)
                 OrbitDisclosure("Manage") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OrbitCheckbox(GitHubModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
+                        OrbitCheckbox(GitHubModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy, voiceLabel = L("readOnly")); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
                     }
                     OrbitTextField(value = current, onValueChange = { labels = labels + (id to TextRules.take(it, 80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row {
-                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
-                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
-                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }, voiceLabel = L("saveLabel")) { Text(L("saveLabel")) }
+                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }, voiceLabel = L("reconnect")) { Text(L("reconnect")) }
+                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }, voiceLabel = L("disconnect")) { Text(L("disconnect")) }
                     }
                     OpenInGitHub(text(store.status, "installUrl"), stopVoice, L("installMore"))
                 }
@@ -81,13 +81,13 @@ fun GitHubAccountsCard(store: GitHubStore, stopVoice: () -> Unit) {
             }
         }
         Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
+        Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }, voiceLabel = L("readOnly")); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
         Row {
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || GitHubModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }) { Text(L("connect")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || GitHubModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }, voiceLabel = L("connect")) { Text(L("connect")) }
         }
         }
         GitHubModel.safeAuthorizationURL(store.authorizationUrl.ifEmpty { null })?.let { url ->
-            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("continue")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, voiceLabel = L("continue")) { Text(L("continue")) }
             Text(L("continueHint"), style = MaterialTheme.typography.labelSmall)
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -131,14 +131,14 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
             Text(L("pendingNote") + (expires?.let { " Review expires $it." } ?: ""), style = MaterialTheme.typography.bodySmall)
             if (GitHubModel.flag(row, "requiresTypedConfirmation")) OrbitTextField(value = typed, onValueChange = { typed = it }, label = { Text(prompt) }, modifier = Modifier.fillMaxWidth().semantics { contentDescription = prompt }, singleLine = true)
             Row {
-                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy && ready, onClick = { store.approve(row, typed) }) { Text(L("approve")) }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy && ready, onClick = { store.approve(row, typed) }, voiceLabel = L("approve")) { Text(L("approve")) }
                 Spacer(Modifier.width(8.dp))
-                OrbitButton(enabled = !store.busy, onClick = { store.cancel(row) }) { Text(L("reject")) }
+                OrbitButton(enabled = !store.busy, onClick = { store.cancel(row) }, voiceLabel = L("reject")) { Text(L("reject")) }
             }
         }
         if (status == "unknown") {
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkGithub")) }
+            OrbitButton(enabled = !store.busy, onClick = { store.check(row) }, voiceLabel = L("checkGithub")) { Text(L("checkGithub")) }
         }
         OpenInGitHub(text(GitHubModel.obj(row, "result"), "url"), stopVoice)
         val raw = row["arguments"]; val outcome = row["result"]?.takeIf { it !is JsonNull }

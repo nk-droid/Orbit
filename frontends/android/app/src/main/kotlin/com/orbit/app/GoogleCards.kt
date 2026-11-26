@@ -158,13 +158,13 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
         } }
         if (state.canSend) {
             Text("Nothing is ${if (draftOnly) "created" else "sent"} until you press ${if (draftOnly) "Create draft" else "Send"}. After Send you have 10 seconds to undo. ${Confirmations.CARD_HINT}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text(if (draftOnly) "Create draft" else "Send") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }, voiceLabel = if (draftOnly) "Create draft" else "Send") { Text(if (draftOnly) "Create draft" else "Send") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }, voiceLabel = "Cancel") { Text("Cancel") } }
             HybridRewrite(row, store)
         }
-        if (row.optString("status") == "sending_scheduled") Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Sending in ${state.undoLeft} s…"); OrbitButton(enabled = !store.busy && state.canUndo, onClick = { store.action(row, "cancel") }) { Text("Undo") } }
+        if (row.optString("status") == "sending_scheduled") Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Sending in ${state.undoLeft} s…"); OrbitButton(enabled = !store.busy && state.canUndo, onClick = { store.action(row, "cancel") }, voiceLabel = "Undo") { Text("Undo") } }
         if (state.message.isNotBlank()) Text(state.message, color = if (row.optString("status") in listOf("failed", "unknown")) MaterialTheme.colorScheme.error else glass.ink, style = MaterialTheme.typography.bodyMedium)
-        state.openUrl?.let { url -> OrbitButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open in Gmail ↗") } }
-        if (state.canCheck) OrbitButton(enabled = !store.busy, onClick = { store.checkSend(row) }) { Text("Check Gmail") }
+        state.openUrl?.let { url -> OrbitButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, voiceLabel = "Open in Gmail ↗") { Text("Open in Gmail ↗") } }
+        if (state.canCheck) OrbitButton(enabled = !store.busy, onClick = { store.checkSend(row) }, voiceLabel = "Check Gmail") { Text("Check Gmail") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text("Dismissing this card does not cancel the email.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
     }
@@ -177,7 +177,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
         Text("Google Chat · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text("Post to ${str(chat, "conversation").ifBlank { "a conversation" }}" + if (str(chat, "threadId").isNotBlank()) " in a thread" else "", style = MaterialTheme.typography.titleSmall)
         SelectionContainer { Text(str(chat, "text")) }
-        if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Post") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }; HybridRewrite(row, store) }
+        if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }, voiceLabel = "Post") { Text("Post") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }, voiceLabel = "Cancel") { Text("Cancel") } }; HybridRewrite(row, store) }
         when (status) { "executing" -> Text("Posting…"); "succeeded" -> Text("Posted."); "failed" -> Text(str(result, "message").ifBlank { "This message wasn’t posted." }, color = MaterialTheme.colorScheme.error)
             "unknown" -> Text("Orbit isn’t sure this was posted. Check the conversation before trying again.", color = MaterialTheme.colorScheme.error); "confirmation_required" -> Text("Google needs an extra confirmation. Open the Google accounts card to answer it.") }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -190,8 +190,8 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
             OrbitHint(if (memory?.on == true) "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." else "This session only, kept in memory. It is cleared when the conversation ends or you sign out.")
             if (memory?.notice?.isNotEmpty() == true) OrbitHint(memory.notice)
             if (memory?.on == true) OrbitButtonRow {
-                OrbitButton(onClick = { scope.launch { runCatching { memory.forgetConversation() } } }, enabled = memory.recording) { Text("Don’t remember this") }
-                OrbitButton(onClick = { scope.launch { runCatching { memory.startFresh() } } }) { Text("Start fresh") }
+                OrbitButton(onClick = { scope.launch { runCatching { memory.forgetConversation() } } }, enabled = memory.recording, voiceLabel = "Don’t remember this") { Text("Don’t remember this") }
+                OrbitButton(onClick = { scope.launch { runCatching { memory.startFresh() } } }, voiceLabel = "Start fresh") { Text("Start fresh") }
             }
             if (record.entries.isEmpty()) Text("Nothing said yet.")
             record.entries.forEach {

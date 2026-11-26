@@ -18,7 +18,7 @@ class ConfirmationsTest {
     @Test fun theBakedConfigMatchesSharedConfirmationsJson() {
         val shared = Json.parseToJsonElement(File(System.getProperty("orbit.voiceApproval")).parentFile.parentFile.resolve("config/confirmations.json").readText()).jsonObject
         assertEquals(shared.getValue("message").jsonPrimitive.content, Confirmations.message)
-        assertEquals(shared.getValue("sources").jsonObject.keys, setOf("notion", "github", "google", "browser", "tasks", "workflow", "memory", "screen"))
+        assertEquals(shared.getValue("sources").jsonObject.keys, setOf("notion", "github", "google", "browser", "tasks", "workflow", "memory", "screen", "settings"))
         for ((key, label) in shared.getValue("sources").jsonObject) assertEquals(label.jsonPrimitive.content, Confirmations.sourceLabel(key))
         assertEquals("Type nk/x in the message box to confirm.", Confirmations.reply("typed_needed", "nk/x"))
         assertEquals("Which one? Tap it on its card, or ask me to bring it up again.", Confirmations.reply("clarify"))

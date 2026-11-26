@@ -51,8 +51,8 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
                     Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     Text("On ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")} · expires in ${remaining((action["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(action) }) { Text(if (isDialog) "Accept" else "Approve") }
-                        OrbitButton(enabled = !store.busy, onClick = { store.reject(action) }) { Text(if (isDialog) "Dismiss" else "Reject") }
+                        OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(action) }, voiceLabel = if (isDialog) "Accept" else "Approve") { Text(if (isDialog) "Accept" else "Approve") }
+                        OrbitButton(enabled = !store.busy, onClick = { store.reject(action) }, voiceLabel = if (isDialog) "Dismiss" else "Reject") { Text(if (isDialog) "Dismiss" else "Reject") }
                     }
                 }
             }
@@ -63,7 +63,7 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
             Text("Orbit wants to see this page", style = MaterialTheme.typography.titleSmall)
             Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
             Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }) { Text("Let Orbit see this browser") }; OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }) { Text("Not now") } }
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }, voiceLabel = "Let Orbit see this browser") { Text("Let Orbit see this browser") }; OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }, voiceLabel = "Not now") { Text("Not now") } }
         }
         BrowserSessionModel.actions(store.state).filter { BrowserSessionModel.text(it, "status") != "pending_approval" }.take(4).forEach { action ->
             Text(BrowserSessionModel.describe(action) + " · " + BrowserSessionModel.label(BrowserSessionModel.text(action, "status")) + (BrowserSessionModel.text(action, "message")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
@@ -75,16 +75,16 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
         val grant = (session["grants"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { BrowserSessionModel.text(it, "origin") == origin }
         if (origin != null) {
             if (grant != null) Text("Clicks allowed on $origin for ${remaining((grant["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-            else OrbitButton(enabled = !store.busy, onClick = { store.grant(origin) }, modifier = Modifier.fillMaxWidth()) { Text("Allow clicks on this site for 10 min", maxLines = 2) }
+            else OrbitButton(enabled = !store.busy, onClick = { store.grant(origin) }, modifier = Modifier.fillMaxWidth(), voiceLabel = null) /* card-only: the 10-minute grant is never named by voice */ { Text("Allow clicks on this site for 10 min", maxLines = 2) }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // "Let Orbit see this browser" appears once: in the request above when Orbit asked, else here.
-            if (sharing) OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }) { Text("Stop sharing screenshots") }
-            else if ((session["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }) { Text("Let Orbit see this browser") }
+            if (sharing) OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }, voiceLabel = "Stop sharing screenshots") { Text("Stop sharing screenshots") }
+            else if ((session["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }, voiceLabel = "Let Orbit see this browser") { Text("Let Orbit see this browser") }
             BrowserSessionModel.safeWebUrl(text("url"))?.let { url ->
-                OrbitButton(onClick = { runCatching { ChromeActions(context).openImmediately(JSONObject().put("action", "open").put("url", url)) } }) { Text("Open this page in Chrome ↗") }
+                OrbitButton(onClick = { runCatching { ChromeActions(context).openImmediately(JSONObject().put("action", "open").put("url", url)) } }, voiceLabel = "Open this page in Chrome ↗") { Text("Open this page in Chrome ↗") }
             }
-            OrbitButton(enabled = !store.busy, onClick = { store.stop() }) { Text("Stop browsing") }
+            OrbitButton(enabled = !store.busy, onClick = { store.stop() }, voiceLabel = "Stop browsing") { Text("Stop browsing") }
         }
     }
 }

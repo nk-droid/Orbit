@@ -37,7 +37,7 @@ fun CodeBlock(text: String, language: String? = null, lines: Boolean = false, mo
             Text((language ?: "").uppercase(), Modifier.weight(1f), fontFamily = orbitMono, fontSize = 9.sp, letterSpacing = 1.sp, color = glass.muted, maxLines = 1)
             OrbitButton(onClick = {
                 runCatching { context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Orbit code", text)); copied = true }
-            }, kind = OrbitButtonKind.Quiet, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp)) { Text(if (copied) RichText.label("copied") else RichText.label("copy"), fontSize = 11.sp) }
+            }, kind = OrbitButtonKind.Quiet, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 3.dp), voiceLabel = if (copied) RichText.label("copied") else RichText.label("copy")) { Text(if (copied) RichText.label("copied") else RichText.label("copy"), fontSize = 11.sp) }
         }
         val body: @Composable () -> Unit = {
             Text(styled, Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 10.dp), fontFamily = orbitMono, fontSize = 12.sp, lineHeight = 18.6.sp, color = glass.ink, softWrap = false)

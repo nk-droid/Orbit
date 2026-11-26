@@ -49,21 +49,21 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
                 val result = (step["result"] as? JsonObject)?.let { TaskModel.text(it, "error") }
                 Text((stepWords[stepStatus] ?: stepStatus) + (result?.let { " — $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = if (stepStatus == "failed") MaterialTheme.colorScheme.error else glass.muted)
                 val reminderId = TaskModel.text(step["result"] as? JsonObject, "reminderId")
-                if (stepStatus == "succeeded" && reminderId != null) OrbitButton(onClick = { showReminder(reminderId) }) { Text("Show reminder") }
+                if (stepStatus == "succeeded" && reminderId != null) OrbitButton(onClick = { showReminder(reminderId) }, voiceLabel = "Show reminder") { Text("Show reminder") }
             }
         }
         if (waiting && toCreate > 0) Text("Approving creates $toCreate reminder${if (toCreate == 1) "" else "s"} on your account.", style = MaterialTheme.typography.bodySmall, color = glass.ink)
         if (queued.isNotEmpty() && failed == null) Text(if (store.online) "${verb(queued.first())} is sending from this device…" else "${verb(queued.first())} is saved on this device and will send when Orbit is online.", style = MaterialTheme.typography.labelSmall, color = glass.muted, modifier = Modifier.semantics { contentDescription = "Pending change" })
-        failed?.let { Text(it.errorMessage ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); OrbitButton(onClick = { store.discard(taskId) }) { Text("Discard my change") } }
+        failed?.let { Text(it.errorMessage ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); OrbitButton(onClick = { store.discard(taskId) }, voiceLabel = "Discard my change") { Text("Discard my change") } }
         if (!store.online) Text("Last confirmed " + (store.lastConfirmed?.let(::whenText)?.ifBlank { null } ?: "never") + ".", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (waiting) Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (waiting) OrbitButton(kind = OrbitButtonKind.Primary, enabled = queued.isEmpty(), onClick = { act { store.approve(taskId) } }) { Text("Approve") }
-            if (waiting) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.reject(taskId) } }) { Text("Reject") }
+            if (waiting) OrbitButton(kind = OrbitButtonKind.Primary, enabled = queued.isEmpty(), onClick = { act { store.approve(taskId) } }, voiceLabel = "Approve") { Text("Approve") }
+            if (waiting) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.reject(taskId) } }, voiceLabel = "Reject") { Text("Reject") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (open && (focus?.get("current") as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.continueHere(taskId) } }) { Text("Continue here") }
+            if (open && (focus?.get("current") as? JsonPrimitive)?.booleanOrNull != true) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.continueHere(taskId) } }, voiceLabel = "Continue here") { Text("Continue here") }
         }
     }
 }

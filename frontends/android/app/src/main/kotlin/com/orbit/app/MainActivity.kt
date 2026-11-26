@@ -156,6 +156,30 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) alerts.launch(Manifest.permission.POST_NOTIFICATIONS)
         else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
     }
+    fun signOutNow() { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }
+    /** Signs out, or asks on screen first when unsynced changes would be lost. Returns whether it signed out. */
+    fun requestSignOut(): Boolean { if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) { confirmSignOut = true; return false }; signOutNow(); return true }
+    // Voice and typed control: the parts of settings that need this screen (permission dialogs, panels, the sign-out confirmation).
+    DisposableEffect(runtime) {
+        val ui = object : SettingsUi {
+            override fun requestBackground(action: String) = requestBackground(action)
+            override fun enableNotifications() = enableNotifications()
+            override fun open(name: String): Boolean = when (name) {
+                "settings", "memory", "connections" -> { memoryFilter = ""; panel = "settings"; true }
+                "conversation" -> { panel = "conversation"; true }
+                "google" -> { panel = null; workspace.showAccounts(); true }
+                "notion" -> { panel = null; runtime.notion?.showAccounts() != null }
+                "github" -> { panel = null; runtime.github?.showAccounts() != null }
+                "workflows" -> { panel = null; runtime.workflows?.show() != null }
+                "orbit_browser" -> { panel = null; runtime.browse?.show() != null }
+                else -> false
+            }
+            override fun closePanels() { panel = null }
+            override fun signOut(): Boolean = requestSignOut()
+        }
+        runtime.settingsUi = ui
+        onDispose { if (runtime.settingsUi === ui) runtime.settingsUi = null }
+    }
     val setupCard: @Composable () -> Unit = {
         SetupCard(setup, workspace, ::talkThroughSetup, ::enableNotifications,
             { screen.request(org.json.JSONObject().put("action", "snapshot")) }, runtime::stopAll,
@@ -182,15 +206,15 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     if (panel == "settings") OrbitPanelDialog("Settings", onClose = { panel = null }) {
         OrbitSection("Account") {
             OrbitValueRow("Signed in as", account.email)
-            OrbitButtonRow { OrbitButton(onClick = { panel = null; setup.restart() }) { Text("Set up Orbit again") } }
+            OrbitButtonRow { OrbitButton(onClick = { panel = null; setup.restart() }, voiceLabel = "Set up Orbit again") { Text("Set up Orbit again") } }
         }
         OrbitSection("Connections") {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                OrbitButton(onClick = { panel = null; workspace.showAccounts() }) { Text("Google accounts") }
-                OrbitButton(onClick = { panel = null; runtime.notion?.showAccounts() }) { Text("Notion workspaces") }
-                OrbitButton(onClick = { panel = null; runtime.github?.showAccounts() }) { Text("GitHub accounts") }
-                OrbitButton(onClick = { panel = null; runtime.workflows?.show() }) { Text("Saved workflows") }
-                OrbitButton(onClick = { panel = null; runtime.browse?.show() }) { Text("Orbit browser") }
+                OrbitButton(onClick = { panel = null; workspace.showAccounts() }, voiceLabel = "Google accounts") { Text("Google accounts") }
+                OrbitButton(onClick = { panel = null; runtime.notion?.showAccounts() }, voiceLabel = "Notion workspaces") { Text("Notion workspaces") }
+                OrbitButton(onClick = { panel = null; runtime.github?.showAccounts() }, voiceLabel = "GitHub accounts") { Text("GitHub accounts") }
+                OrbitButton(onClick = { panel = null; runtime.workflows?.show() }, voiceLabel = "Saved workflows") { Text("Saved workflows") }
+                OrbitButton(onClick = { panel = null; runtime.browse?.show() }, voiceLabel = "Orbit browser") { Text("Orbit browser") }
             }
         }
         runtime.memory?.let { store -> OrbitSection("Memory") { MemorySettingsSection(store, memoryFilter) } }
@@ -201,14 +225,14 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         }
         OrbitSection("Notifications and sync") {
             OrbitButtonRow {
-                OrbitButton(onClick = { enableNotifications() }) { Text("Enable notifications") }
-                OrbitButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Notification settings") }
-                if (!ReminderNotifications.precise(context)) OrbitButton(onClick = { ReminderNotifications.requestPrecise(context) }) { Text("Allow precise alert timing") }
+                OrbitButton(onClick = { enableNotifications() }, voiceLabel = "Enable notifications") { Text("Enable notifications") }
+                OrbitButton(onClick = { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }, voiceLabel = "Notification settings") { Text("Notification settings") }
+                if (!ReminderNotifications.precise(context)) OrbitButton(onClick = { ReminderNotifications.requestPrecise(context) }, voiceLabel = "Allow precise alert timing") { Text("Allow precise alert timing") }
             }
         }
         OrbitSection("Privacy") {
             val hybridContext = androidx.compose.ui.platform.LocalContext.current
-            var hybridFallback by remember { mutableStateOf(HybridTask.cloudFallbackAllowed(hybridContext)) }
+            val hybridFallback = runtime.hybridCloudFallback
             LaunchedEffect(Unit) { GeminiNano.refresh() }
             val nanoReady = GeminiNano.ready
             OrbitValueRow("On-device model", when (GeminiNano.state) {
@@ -218,14 +242,14 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 "unknown" -> "Checking…"
                 else -> "Not supported on this phone"
             })
-            if (GeminiNano.state == "downloadable") OrbitButtonRow { OrbitButton(onClick = { scope.launch { GeminiNano.download() } }) { Text("Download Gemini Nano") } }
+            if (GeminiNano.state == "downloadable") OrbitButtonRow { OrbitButton(onClick = { scope.launch { GeminiNano.download() } }, voiceLabel = "Download Gemini Nano") { Text("Download Gemini Nano") } }
             if (GeminiNano.error.isNotEmpty()) OrbitHint(GeminiNano.error)
             SettingsSwitch(HybridTaskModel.settingLabel, HybridTaskModel.settingHelp + when {
                 nanoReady && hybridFallback -> " Gemini Nano runs these on this phone; the cloud is used only when it can't, and each result says which."
                 nanoReady -> " Gemini Nano runs these on this phone. Off: when it can't, they don't run."
                 hybridFallback -> " This phone can't run Gemini Nano, so these run in the cloud and say so. Screen awareness uses the local FastVLM model instead."
                 else -> " Off: this phone can't run Gemini Nano, so these features don't run here."
-            }, hybridFallback) { HybridTask.setCloudFallback(hybridContext, it); hybridFallback = it }
+            }, hybridFallback) { runtime.changeHybridCloudFallback(it) }
         }
         OrbitSection("Screen") {
             OrbitValueRow("Screen access", if (screen.sessionApproved) "on for this session" else "off")
@@ -234,12 +258,12 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     if (confirmSignOut) AlertDialog(onDismissRequest = { confirmSignOut = false }, title = { Text("Sign out with pending changes?") },
         text = { Text("Local unsynced reminder changes will be discarded. Synced reminders stay in your account.") },
-        confirmButton = { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirmSignOut = false; screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } }) { Text("Discard and sign out") } },
-        dismissButton = { OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirmSignOut = false }) { Text("Keep working") } })
+        confirmButton = { OrbitButton(kind = OrbitButtonKind.Destructive, onClick = { confirmSignOut = false; signOutNow() }, voiceLabel = "Discard and sign out") { Text("Discard and sign out") } },
+        dismissButton = { OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { confirmSignOut = false }, voiceLabel = "Keep working") { Text("Keep working") } })
     if (setup.progress.active) {
         OnboardingScreen(account.name, setup, voice, input, { input = it }, ::send, ::talkThroughSetup,
             onLater = { screen.stop(); runtime.endConversation(); setup.choose("dismiss") },
-            onSignOut = { if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } },
+            onSignOut = { requestSignOut() },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
             else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion, github = runtime.github, group = runtime.group) }
@@ -262,6 +286,11 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                         OrbitIconButton(onClick = { menu = true }, description = "Account and controls", size = 36.dp, modifier = Modifier.semantics { contentDescription = "Account and controls" }) {
                             Text(account.email.take(1).uppercase(), fontFamily = orbitMono, fontSize = 10.sp, modifier = Modifier.size(28.dp).border(1.dp, glass.accent.copy(alpha = 0.5f), CircleShape).wrapContentSize())
                         }
+                        // The menu's items are named by voice while it is closed too (Stop screen access and Sign out are settings, named there).
+                        VoiceControlEntry("Settings") { menu = false; memoryFilter = ""; panel = "settings" }
+                        VoiceControlEntry("Conversation") { menu = false; panel = "conversation" }
+                        VoiceControlEntry("End conversation", voice.active) { menu = false; runtime.endConversation() }
+                        VoiceControlEntry("Stop all listening", runtime.wakeArmed || voice.active) { menu = false; runtime.stopAll(); notice = "All listening is off." }
                         DropdownMenu(menu, { menu = false }) {
                             Text(account.email, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.labelSmall)
                             DropdownMenuItem(text = { Text("Settings") }, onClick = { menu = false; memoryFilter = ""; panel = "settings" })
@@ -269,7 +298,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                             if (voice.active) DropdownMenuItem(text = { Text("End conversation") }, onClick = { menu = false; runtime.endConversation() })
                             if (runtime.wakeArmed || voice.active) DropdownMenuItem(text = { Text("Stop all listening") }, onClick = { menu = false; runtime.stopAll(); notice = "All listening is off." })
                             if (screen.sessionApproved) DropdownMenuItem(text = { Text("Stop screen access") }, onClick = { menu = false; screen.stop() })
-                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; if (reminders.queue.isNotEmpty() || runtime.tasks?.outbox?.isNotEmpty() == true) confirmSignOut = true else { screen.stop(); runtime.stopAll(); voice.reset(); runtime.signOutBrowser { account.signOut() } } })
+                            DropdownMenuItem(text = { Text("Sign out") }, onClick = { menu = false; requestSignOut() })
                         }
                     }
                 }

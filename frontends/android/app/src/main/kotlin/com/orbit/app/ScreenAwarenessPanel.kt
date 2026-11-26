@@ -47,16 +47,16 @@ import androidx.compose.ui.unit.dp
             if (!screen.modelSelected) {
                 // One primary action: Gemini Nano when this phone can download it, otherwise the FastVLM model.
                 val nano = GeminiNano.state == "downloadable"
-                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !screen.importing && GeminiNano.state != "downloading", onClick = if (nano) screen::downloadNano else screen::downloadModel) { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Set up local model") }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !screen.importing && GeminiNano.state != "downloading", onClick = if (nano) screen::downloadNano else screen::downloadModel, voiceLabel = if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Set up local model") { Text(if (screen.importing) "Installing local model · ${screen.modelProgress}%" else "Set up local model") }
                 Text("Import a model file", Modifier.heightIn(min = 48.dp).wrapContentHeight(androidx.compose.ui.Alignment.CenterVertically).clickable(enabled = !screen.importing, role = androidx.compose.ui.semantics.Role.Button) { model.launch(arrayOf("*/*")) },
                     style = MaterialTheme.typography.bodySmall.copy(textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline), color = MaterialTheme.colorScheme.primary)
                 Text(if (nano) "Gemini Nano is downloaded through Android and runs only on this phone." else "FastVLM-0.5B.litertlm (about 1.1 GB) installs in Orbit’s private storage. An in-app download stores one copy.", style = MaterialTheme.typography.bodySmall)
             }
             if (pending != null) {
                 Text("Say yes or no, or use the buttons. Android’s screen picker still needs a tap.", style = MaterialTheme.typography.bodySmall)
-                OrbitButton(kind = OrbitButtonKind.Quiet, onClick = screen::finish) { Text("Cancel") }
-                if (!pending.valid(pending.id, screen.owner, android.os.SystemClock.elapsedRealtime())) OrbitButton(onClick = { val question = screen.question; screen.request(org.json.JSONObject().put("action", pending.mode).put("question", question)) }) { Text("Request fresh confirmation") }
-                OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }) { Text("Allow screen access for this session") }
+                OrbitButton(kind = OrbitButtonKind.Quiet, onClick = screen::finish, voiceLabel = "Cancel") { Text("Cancel") }
+                if (!pending.valid(pending.id, screen.owner, android.os.SystemClock.elapsedRealtime())) OrbitButton(onClick = { val question = screen.question; screen.request(org.json.JSONObject().put("action", pending.mode).put("question", question)) }, voiceLabel = "Request fresh confirmation") { Text("Request fresh confirmation") }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }, voiceLabel = "Allow screen access for this session") { Text("Allow screen access for this session") }
             } else {
                 if (screen.answer.isNotEmpty()) Text(screen.answer)
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -66,13 +66,13 @@ import androidx.compose.ui.unit.dp
                 if (screen.speechNote.isNotEmpty()) Text(screen.speechNote, style = MaterialTheme.typography.bodySmall)
                 if (screen.sourceReady) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        OrbitButton(kind = OrbitButtonKind.Primary, enabled = !busy, onClick = { screen.startAnalysis("snapshot") }) { Text("Analyze screen") }
-                        OrbitButton(enabled = !busy, onClick = { screen.startAnalysis("stream") }) { Text("Watch screen") }
+                        OrbitButton(kind = OrbitButtonKind.Primary, enabled = !busy, onClick = { screen.startAnalysis("snapshot") }, voiceLabel = "Analyze screen") { Text("Analyze screen") }
+                        OrbitButton(enabled = !busy, onClick = { screen.startAnalysis("stream") }, voiceLabel = "Watch screen") { Text("Watch screen") }
                     }
-                } else if (screen.sessionApproved && !busy) OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", screen.sourceRequestId)) }) { Text("Choose screen source") }
+                } else if (screen.sessionApproved && !busy) OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", screen.sourceRequestId)) }, voiceLabel = "Choose screen source") { Text("Choose screen source") }
                 Text("Local models can miss small text. Analysis cannot execute actions. The visible sharing notification stays on until you stop access.", style = MaterialTheme.typography.bodySmall)
-                OrbitButton(kind = OrbitButtonKind.Primary, onClick = screen::finish) { Text("Done · keep screen access") }
-                OrbitButton(kind = OrbitButtonKind.Destructive, onClick = screen::stop) { Text("Stop screen access") }
+                OrbitButton(kind = OrbitButtonKind.Primary, onClick = screen::finish, voiceLabel = "Done · keep screen access") { Text("Done · keep screen access") }
+                OrbitButton(kind = OrbitButtonKind.Destructive, onClick = screen::stop, voiceLabel = "Stop screen access") { Text("Stop screen access") }
             }
             if (screen.error.isNotEmpty()) Text(screen.error, color = MaterialTheme.colorScheme.error)
         }

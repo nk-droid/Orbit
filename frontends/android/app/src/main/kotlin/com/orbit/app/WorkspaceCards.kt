@@ -29,7 +29,7 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
         val notice = store.status.optJSONObject("disclosure")
         if (notice != null && !notice.optBoolean("accepted")) Column(Modifier.orbitInset(orbitGlassPalette().accent), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(notice.optString("title"), style = MaterialTheme.typography.titleSmall); Text(notice.optString("text"), style = MaterialTheme.typography.bodySmall)
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(notice.optString("accept")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }, voiceLabel = notice.optString("accept")) { Text(notice.optString("accept")) }
         }
         Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.", style = MaterialTheme.typography.labelSmall)
         Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -48,16 +48,16 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
             Text((row.optJSONArray("services")?.let { list -> (0 until list.length()).map { googleServiceLabels[list.getString(it)] ?: list.getString(it) } } ?: emptyList()).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
             OrbitDisclosure("Manage") {
                 OrbitTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }) { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }) { Text("Reconnect") }
-                OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text("Disconnect") } }
+                Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }, voiceLabel = "Save label") { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }, voiceLabel = "Reconnect") { Text("Reconnect") }
+                OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }, voiceLabel = "Disconnect") { Text("Disconnect") } }
             }
             }
         } }
         Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }) { Text("Add Google account") }
+        OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && services.isNotEmpty() && store.status.optJSONObject("disclosure")?.optBoolean("accepted") != false, onClick = { store.connect(services.toList()) }, voiceLabel = "Add Google account") { Text("Add Google account") }
         }
         safeGoogleURL(store.authorizationUrl, true)?.let { url ->
-            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Continue with Google ↗") }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }, voiceLabel = "Continue with Google ↗") { Text("Continue with Google ↗") }
             Text("Return here after consent. This link expires in ten minutes.", style = MaterialTheme.typography.labelSmall)
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -96,15 +96,15 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
             else row.optJSONObject("result")?.let { Text("Google response", style = MaterialTheme.typography.labelMedium); WorkspaceData(it) }
         }
         if (status == "pending") Row {
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text("Approve change") }
-            OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }, voiceLabel = "Approve change") { Text("Approve change") }
+            OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }, voiceLabel = "Cancel") { Text("Cancel") }
         }
         if (status == "confirmation_required" && confirmation != null) {
             Text("Google needs confirmation", style = MaterialTheme.typography.titleSmall)
             SelectionContainer { Text(confirmation.optString("message"), style = MaterialTheme.typography.bodySmall) }
             val fields = confirmation.optJSONObject("requestedSchema")?.optJSONObject("properties") ?: JSONObject()
             if (confirmation.optString("mode") == "url") {
-                safeGoogleURL(confirmation.optString("url"))?.let { url -> OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }) { Text("Open Google confirmation ↗") } }
+                safeGoogleURL(confirmation.optString("url"))?.let { url -> OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }, voiceLabel = "Open Google confirmation ↗") { Text("Open Google confirmation ↗") } }
                 Text("Finish on Google, then continue here.", style = MaterialTheme.typography.labelSmall)
             } else fields.keys().asSequence().toList().forEach { key ->
                 val field = fields.getJSONObject(key)
@@ -127,8 +127,8 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
                     }
                 }
                 store.confirm(row, "accept", content)
-            }) { Text(if (confirmation.optString("mode") == "url") "I finished on Google" else "Confirm with Google") }
-            OrbitButton(enabled = !store.busy, onClick = { store.confirm(row, "decline") }) { Text("Decline") }
+            }, voiceLabel = if (confirmation.optString("mode") == "url") "I finished on Google" else "Confirm with Google") { Text(if (confirmation.optString("mode") == "url") "I finished on Google" else "Confirm with Google") }
+            OrbitButton(enabled = !store.busy, onClick = { store.confirm(row, "decline") }, voiceLabel = "Decline") { Text("Decline") }
         }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         Text("Content from Google is shown as data. Dismissing this card does not cancel the task.", style = MaterialTheme.typography.labelSmall)

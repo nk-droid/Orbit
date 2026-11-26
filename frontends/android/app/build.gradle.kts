@@ -38,6 +38,7 @@ val githubPolicy = JsonSlurper().parse(rootProject.file("../../shared/config/git
 val parallelTools = JsonSlurper().parse(rootProject.file("../../shared/config/parallel.json"))
 val confirmationsConfig = JsonSlurper().parse(rootProject.file("../../shared/config/confirmations.json"))
 val richTextConfig = JsonSlurper().parse(rootProject.file("../../shared/config/rich-text.json"))
+val settingsTool = JsonSlurper().parse(rootProject.file("../../shared/config/settings.json"))
 val debugProperties = Properties().apply {
     val file = rootProject.file("firebase-debug.properties")
     if (file.exists()) file.inputStream().use { load(it) }
@@ -92,6 +93,7 @@ android {
         buildConfigField("String", "GITHUB_TOOLS", JsonOutput.toJson(JsonOutput.toJson(githubPolicy)))
         buildConfigField("String", "PARALLEL", JsonOutput.toJson(JsonOutput.toJson(parallelTools)))
         buildConfigField("String", "CONFIRMATIONS", JsonOutput.toJson(JsonOutput.toJson(confirmationsConfig)))
+        buildConfigField("String", "SETTINGS_TOOL", JsonOutput.toJson(JsonOutput.toJson(settingsTool)))
         buildConfigField("String", "RICH_TEXT", JsonOutput.toJson(JsonOutput.toJson(richTextConfig)))
     }
 
@@ -205,6 +207,9 @@ tasks.withType<Test>().configureEach {
     val voiceApproval = rootProject.file("../../shared/fixtures/voice-approval.json")
     inputs.file(voiceApproval)
     systemProperty("orbit.voiceApproval", voiceApproval.absolutePath)
+    val voiceControls = rootProject.file("../../shared/fixtures/voice-controls.json")
+    inputs.file(voiceControls)
+    systemProperty("orbit.voiceControls", voiceControls.absolutePath)
     val githubContract = rootProject.file("../../shared/fixtures/github-contract.json")
     inputs.file(githubContract)
     systemProperty("orbit.githubContract", githubContract.absolutePath)

@@ -15,6 +15,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,7 +94,9 @@ fun Modifier.orbitScrollFade(top: Dp = 10.dp, bottom: Dp = 18.dp): Modifier = gr
     }
 }
 /** A settings switch: the label on the left, an accent capsule switch (36×21) on the right. */
-@Composable fun OrbitSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+@Composable fun OrbitSwitchRow(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, voiceLabel: String? = null, voiceAliases: List<String> = emptyList()) {
+    val latestChange by rememberUpdatedState(onCheckedChange)
+    VoiceControlEntry(voiceLabel, enabled, "toggle", checked, voiceAliases) { value -> if (value != null) latestChange(value) }
     val glass = orbitGlassPalette()
     val knob by animateDpAsState(if (checked) 18.dp else 3.dp, tween(200), label = "switch knob")
     Row(Modifier.fillMaxWidth().minimumInteractiveComponentSize().graphicsLayer { alpha = if (enabled) 1f else 0.42f }

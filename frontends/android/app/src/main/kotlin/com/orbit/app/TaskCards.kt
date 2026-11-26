@@ -103,7 +103,7 @@ fun TaskCards(store: TaskCardStore, reminders: RemindersViewModel, workspace: Wo
                     if (card.kind == "checklist") {
                         card.items.forEachIndexed { index, text ->
                             Row(verticalAlignment = Alignment.Top) {
-                                OrbitCheckbox(index in card.checked, { store.toggle(card.id, index) }, modifier = Modifier.semantics { contentDescription = text })
+                                OrbitCheckbox(index in card.checked, { store.toggle(card.id, index) }, modifier = Modifier.semantics { contentDescription = text }, voiceLabel = text)
                                 Text(text, Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.bodyMedium, color = if (index in card.checked) glass.muted else glass.ink, textDecoration = if (index in card.checked) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
                             }
                         }
@@ -189,10 +189,10 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         Text(if (conflict != null) "Needs review" else if (pending.isNotEmpty()) "Sync pending" else if (item.status == "pending") if (item.instant <= Instant.now()) "Overdue" else "Upcoming" else item.status.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text(item.localLabel(reminders.deviceTimezone), style = MaterialTheme.typography.bodySmall, color = glass.muted)
         Text(conflict?.optString("error") ?: if (pending.isNotEmpty()) "Saved on this device · awaiting sync" else if (reminders.online) "Saved to your account" else "Device copy · offline", style = MaterialTheme.typography.labelSmall, color = glass.muted)
-        if (conflict != null) OrbitButton(onClick = { reminders.perform { reminders.discard(item.id) } }) { Text("Use latest saved version") }
+        if (conflict != null) OrbitButton(onClick = { reminders.perform { reminders.discard(item.id) } }, voiceLabel = "Use latest saved version") { Text("Use latest saved version") }
         else if (item.status == "pending") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OrbitButton(kind = OrbitButtonKind.Primary, onClick = { change("complete") }, modifier = Modifier.semantics { contentDescription = "Complete ${item.title}" }) { Text("Done") }
+                OrbitButton(kind = OrbitButtonKind.Primary, onClick = { change("complete") }, modifier = Modifier.semantics { contentDescription = "Complete ${item.title}" }, voiceLabel = "Done") { Text("Done") }
                 OrbitMenuButton("More actions for ${item.title}", "⋯", listOf("Snooze 10 min" to { change("snooze") }, "Cancel reminder" to { change("cancel") }))
             }
         } else Row(verticalAlignment = Alignment.CenterVertically) { OrbitMenuButton("More actions for ${item.title}", "⋯", listOf("Reopen" to { change("reopen") })) }
@@ -206,9 +206,9 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         Text("IN BACKGROUND · ${background.size}" + if (waiting > 0) " · $waiting NEED${if (waiting == 1) "S" else ""} YOU" else "", fontFamily = orbitMono, fontSize = 9.sp, letterSpacing = 1.2.sp, color = if (waiting > 0) glass.warm else glass.muted)
         background.forEach { card ->
             val attention = store.needsAttention(card)
-            OrbitButton(onClick = { store.restore(card.id) }, modifier = Modifier.semantics { contentDescription = "Restore ${card.title} card" + if (attention) ", needs you" else "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text((if (attention) "● " else "") + card.title + "  ↗", fontSize = 11.sp, maxLines = 1, color = if (attention) glass.warm else LocalContentColor.current) }
+            OrbitButton(onClick = { store.restore(card.id) }, modifier = Modifier.semantics { contentDescription = "Restore ${card.title} card" + if (attention) ", needs you" else "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), voiceLabel = (if (attention) "● " else "") + card.title + "  ↗") { Text((if (attention) "● " else "") + card.title + "  ↗", fontSize = 11.sp, maxLines = 1, color = if (attention) glass.warm else LocalContentColor.current) }
         }
-        if (background.size > 1) OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.restoreAll() }) { Text("Restore all", fontSize = 11.sp) }
+        if (background.size > 1) OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.restoreAll() }, voiceLabel = "Restore all") { Text("Restore all", fontSize = 11.sp) }
     }
 }
 
@@ -217,7 +217,7 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
     val glass = orbitGlassPalette(); val notice = store.notice
     if (notice.undoCount > 0 || notice.text.isNotBlank()) Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp).orbitCardShell(glass.accent).padding(start = 16.dp, end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
         Text(if (notice.undoCount > 1) "Closed ${notice.undoCount} cards" else if (notice.undoCount == 1) "Closed ‘${notice.undoTitle ?: "card"}’" else notice.text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = glass.muted)
-        if (notice.undoCount > 0) OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.undo() }) { Text("Undo") } else OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.clearNotice() }, modifier = Modifier.semantics { contentDescription = "Dismiss notice" }) { Text("×") }
+        if (notice.undoCount > 0) OrbitButton(kind = OrbitButtonKind.Primary, onClick = { store.undo() }, voiceLabel = "Undo") { Text("Undo") } else OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { store.clearNotice() }, modifier = Modifier.semantics { contentDescription = "Dismiss notice" }, voiceLabel = "×") { Text("×") }
     }
 }
 

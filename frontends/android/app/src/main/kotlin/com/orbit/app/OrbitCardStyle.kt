@@ -106,7 +106,9 @@ val LocalOrbitSolidSurfaces = compositionLocalOf { false }
 }
 
 /** Round window-style control in a card header (maximize, minimize, close). The 48dp touch target comes from the padding. */
-@Composable fun OrbitHeaderButton(glyph: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+@Composable fun OrbitHeaderButton(glyph: String, description: String, onClick: () -> Unit, modifier: Modifier = Modifier, voiceLabel: String? = description) {
+    val latestClick by rememberUpdatedState(onClick)
+    VoiceControlEntry(voiceLabel) { latestClick() }
     val glass = orbitGlassPalette()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -137,7 +139,10 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
 
 /** Capsule button for card content. Replaces Material's Button, OutlinedButton and TextButton inside cards. */
 @Composable fun OrbitButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, kind: OrbitButtonKind = OrbitButtonKind.Secondary,
-                            contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp), content: @Composable RowScope.() -> Unit) {
+                            contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp), voiceLabel: String? = null, content: @Composable RowScope.() -> Unit) {
+    // Named by voice or typing (settings.json controls) while shown and enabled; null = not voice-controllable.
+    val latestClick by rememberUpdatedState(onClick)
+    VoiceControlEntry(voiceLabel, enabled) { latestClick() }
     val glass = orbitGlassPalette()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -167,7 +172,10 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
 
 /** Round icon-only button with arbitrary [content] (glyph, avatar, mic). The touch target stays at least 48dp; [size] is the visible circle. */
 @Composable fun OrbitIconButton(onClick: () -> Unit, description: String, modifier: Modifier = Modifier, enabled: Boolean = true, kind: OrbitButtonKind = OrbitButtonKind.Quiet,
-                                size: Dp = 40.dp, content: @Composable BoxScope.() -> Unit) {
+                                size: Dp = 40.dp, voiceLabel: String? = description, content: @Composable BoxScope.() -> Unit) {
+    // Named by its description; pass voiceLabel = null to keep a control (Send message) off the voice list.
+    val latestClick by rememberUpdatedState(onClick)
+    VoiceControlEntry(voiceLabel, enabled) { latestClick() }
     val glass = orbitGlassPalette()
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
@@ -184,7 +192,9 @@ enum class OrbitButtonKind { Secondary, Primary, Destructive, Quiet }
 // MARK: - Checkboxes and fields
 
 /** Rounded 18dp box: accent fill with a dark check when on, white 5% fill and 22% border when off. The label is the caller's sibling text. */
-@Composable fun OrbitCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true) {
+@Composable fun OrbitCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifier: Modifier = Modifier, enabled: Boolean = true, voiceLabel: String? = null) {
+    val latestChange by rememberUpdatedState(onCheckedChange)
+    VoiceControlEntry(if (onCheckedChange == null) null else voiceLabel, enabled, "toggle", checked) { value -> if (value != null) latestChange?.invoke(value) }
     val glass = orbitGlassPalette()
     val shape = RoundedCornerShape(5.dp)
     Box(modifier.minimumInteractiveComponentSize().graphicsLayer { alpha = if (enabled) 1f else 0.42f }

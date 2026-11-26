@@ -54,7 +54,9 @@ import org.json.JSONObject
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var open by remember { mutableStateOf(false) }
         Box {
-            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { open = true }) { Text(if (busy.isNotEmpty()) "Rewriting…" else "Rewrite ▾") }
+            OrbitButton(enabled = busy.isEmpty() && !store.busy, onClick = { open = true }, voiceLabel = if (busy.isNotEmpty()) "Rewriting…" else "Rewrite ▾") { Text(if (busy.isNotEmpty()) "Rewriting…" else "Rewrite ▾") }
+            VoiceControlEntry("Shorter", busy.isEmpty() && !store.busy) { open = false; rewrite("shorter") }
+            VoiceControlEntry("Friendlier", busy.isEmpty() && !store.busy) { open = false; rewrite("friendlier") }
             DropdownMenu(open, { open = false }) {
                 DropdownMenuItem(text = { Text("Shorter") }, onClick = { open = false; rewrite("shorter") })
                 DropdownMenuItem(text = { Text("Friendlier") }, onClick = { open = false; rewrite("friendlier") })
@@ -90,7 +92,7 @@ import org.json.JSONObject
                 val result = HybridTask.run("workflow_title", HybridTaskModel.framed(steps.mapIndexed { index, step -> "${index + 1}. $step" }.joinToString("\n")), schema = schema,
                     validate = { (it.jsonObject["name"] as? JsonPrimitive)?.content?.isNotBlank() == true })
                 name = result.value.jsonObject["name"]!!.jsonPrimitive.content.let { TextRules.take(it, 40) }; description = (result.value.jsonObject["description"] as? JsonPrimitive)?.content.orEmpty().let { TextRules.take(it, 140) }; source = result.source
-            } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { working = false } } }) { Text(if (working) "Suggesting…" else "Suggest a name") }
+            } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { working = false } } }, voiceLabel = if (working) "Suggesting…" else "Suggest a name") { Text(if (working) "Suggesting…" else "Suggest a name") }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         return
     }
@@ -98,6 +100,6 @@ import org.json.JSONObject
         OrbitTextField(name!!, { name = TextRules.take(it, 40) }, label = { Text("Name") }, singleLine = true)
         OrbitTextField(description, { description = TextRules.take(it, 140) }, label = { Text("Description") })
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Suggested · edit before using it  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) }
-        Row { OrbitButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }) { Text("Use this name") }; OrbitButton(onClick = { name = null }) { Text("Dismiss") } }
+        Row { OrbitButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }, voiceLabel = "Use this name") { Text("Use this name") }; OrbitButton(onClick = { name = null }, voiceLabel = "Dismiss") { Text("Dismiss") } }
     }
 }

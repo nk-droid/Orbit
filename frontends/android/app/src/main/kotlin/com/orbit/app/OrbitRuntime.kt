@@ -44,12 +44,29 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         noticeJob?.cancel(); confirmationNotice = text.orEmpty()
         if (!text.isNullOrEmpty()) noticeJob = scope.launch { delay(8_000); confirmationNotice = "" }
     }
-    /** The user's own words (speech transcript or typed message, never model output): decide the group's reviews, then run a card command. The message still reaches the assistant. */
+    /** The settings screen's hooks (permission dialogs, panels, sign-out), set by MainActivity while it is shown. */
+    @Volatile var settingsUi: SettingsUi? = null
+    /** "Use the cloud when this device can't run it" lives here so the settings screen and a voice change show the same value. */
+    var hybridCloudFallback by mutableStateOf(HybridTask.cloudFallbackAllowed(application)); private set
+    fun changeHybridCloudFallback(allowed: Boolean) { HybridTask.setCloudFallback(application, allowed); hybridCloudFallback = allowed }
+    private val settingsHost = RuntimeSettingsHost(this, application)
+    /** `orbit_settings` and the settings the user can name by voice (settings.json). A prepared change joins the approval group. */
+    val settings = SettingsTool({ settingsHost }, { group }, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), notify = { showConfirmationNotice(it) })
+    /** Card buttons and settings named in the user's own words. Runs controls on the main thread. */
+    private val controlRouter = VoiceControlRouter(execute = { control, value -> control.run(value) })
+    /** The user's own words (speech transcript or typed message, never model output): answer a pending control confirmation, decide the group's reviews, run a card command, then a named button or setting. The message still reaches the assistant. */
     private suspend fun heard(text: String, via: String) {
+        val answered = withContext(Dispatchers.Main.immediate) { controlRouter.answer(text) }
+        if (answered?.consumed == true) { showConfirmationNotice(answered.notice); return }
         val shared = group ?: notion?.group
         val decision = runCatching { shared?.hear(text, via) }.getOrNull()
-        showConfirmationNotice(Confirmations.reply(decision, shared?.typedName()))
-        cardCommand(text)?.let { runCardCommand(it, via) }
+        val reply = Confirmations.reply(decision, shared?.typedName())
+        showConfirmationNotice(reply ?: answered?.notice)
+        val command = cardCommand(text)
+        if (command != null) { runCardCommand(command, via); return }
+        // A yes or no that decided a review is spent; everything else may name a button or a setting.
+        if (decision == "yes" || decision == "no") return
+        withContext(Dispatchers.Main.immediate) { controlRouter.match(text) }?.notice?.let { showConfirmationNotice(it) }
     }
     /** Undo restores the cards just closed (within their 8 s window); every other command runs only when exactly one visible card offers it. */
     private fun runCardCommand(command: String, via: String) {
@@ -117,7 +134,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             groupSubscription?.invoke(); groupSubscription = null
             group = if (notion != null && github != null && workspace != null && browse != null && workflows != null && tasks != null && memory != null) ApprovalGroup(mapOf(
                 "notion" to notion!!.groupActions, "github" to github!!.groupActions, "google" to workspace!!.groupActions, "browser" to browse!!.groupActions,
-                "tasks" to tasks!!.groupActions, "workflow" to workflows!!.groupActions, "memory" to memory!!.groupActions, "screen" to screen.groupActions)).also { shared ->
+                "tasks" to tasks!!.groupActions, "workflow" to workflows!!.groupActions, "memory" to memory!!.groupActions, "screen" to screen.groupActions, "settings" to settings.groupActions)).also { shared ->
                 notion!!.group = shared; github!!.group = shared; workspace!!.group = shared; browse!!.group = shared; tasks!!.group = shared; workflows!!.group = shared; memory!!.group = shared
                 groupSubscription = shared.subscribe { cards.recordGroup(shared.view) }
             } else null
@@ -143,6 +160,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.screenTool = { screen.request(it) }
         voice.chromeTool = { chrome.request(it, uiVisible) }
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
+        voice.settingsTool = { args -> settings.tool(args) }
+        VoiceControlRegistry.settings = { settings.controls() }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
         voice.notionAvailable = { notion != null }
         voice.notionHear = { text, via -> heard(text, via) }

@@ -73,7 +73,7 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
                     val conflict = reminders.queue.firstOrNull { it.has("error") }
                     if (!docked && conflict != null) {
                         Text(conflict.optString("error"), style = MaterialTheme.typography.bodySmall, color = glass.alert, textAlign = TextAlign.Center)
-                        OrbitButton(onClick = { reminders.perform { reminders.discard(conflict.getString("id")) } }) { Text("Use latest saved version") }
+                        OrbitButton(onClick = { reminders.perform { reminders.discard(conflict.getString("id")) } }, voiceLabel = "Use latest saved version") { Text("Use latest saved version") }
                     }
                 }
                 TaskCards(cards, reminders, workspace, stopVoice, browse, workflows, tasks, onSources, stage = true, notion = notion, github = github, group = group)

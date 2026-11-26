@@ -1,8 +1,10 @@
 # Orbit Android client
 
-Orbit for Android phones: Kotlin, Jetpack Compose and the Firebase Android SDK (BoM 35.2.0, `firebase-ai`, `firebase-auth`, App Check). Voice and typed chat connect straight to Gemini Live through Firebase AI Logic; account data goes through the [backend](../../backend/README.md).
+Orbit for Android phones: Kotlin, Jetpack Compose and the Firebase Android SDK (BoM 35.2.0, `firebase-ai`, `firebase-auth`, App Check). The separate `firebase-ai-ondevice` 16.0.0-beta08 dependency supplies Nano support. Voice and typed chat connect straight to Gemini Live through Firebase AI Logic; account data goes through the [backend](../../backend/README.md).
 
-Android-only features: background conversation (a microphone foreground service), offline "Hey Orbit" wake word (Vosk), native Chrome launch, and on-device screen awareness with FastVLM-0.5B through LiteRT-LM.
+Android-only features: background conversation (a microphone foreground service), offline "Hey Orbit" wake word (Vosk), native Chrome launch, and on-device screen awareness with Gemini Nano through Firebase AI Logic on supported AICore devices, or FastVLM-0.5B through LiteRT-LM.
+
+A fresh checkout needs [Firebase registration/debug tokens](../../docs/getting-started/firebase.md), [SDK/phone setup](../../docs/platforms/android/android-vscode.md) and a [reachable backend](../../docs/getting-started/running.md#network-and-device-connections). The [usage guide](../../docs/getting-started/using-orbit.md) covers first-use checks.
 
 ## Requirements
 
@@ -43,6 +45,10 @@ app/src/main/kotlin/com/orbit/app/
   VoiceViewModel.kt        Live session, tool declarations and tool-call dispatch
   *ViewModel.kt, *Store.kt Feature state: accounts, reminders, setup, workspace, cards, memory, tasks
   *Model.kt                Pure feature rules shared with the JVM tests
+  GeminiNano.kt, NanoVision.kt    Firebase AI Logic Nano availability/download and local-only screen
+  HybridTask.kt, HybridTaskModel.kt   Prefer-local short tasks and routing
+  HybridUi.kt                     Card actions and inference-source badges
+  VoiceControls.kt, SettingsControls.kt, RuntimeSettings.kt   User controls and reviewed settings
   Screen*.kt, LocalScreenModel.kt   MediaProjection capture and LiteRT-LM inference
   BackgroundVoiceService.kt, WakeWordEngine.kt, ListeningPolicy.kt   Background voice and Hey Orbit
 app/src/debug/, app/src/release/   App Check provider and diagnostics per build type
@@ -58,6 +64,6 @@ cd frontends/android
 ./gradlew testDebugUnitTest assembleDebug compileReleaseKotlin
 ```
 
-The JVM unit tests replay the shared contract fixtures and test pure rules (about 66 tests). There are no instrumented tests, so nothing here runs on a device: FastVLM inference, MediaProjection, Hey Orbit and background voice are tested by hand on a phone.
+The JVM unit tests replay shared contract fixtures and test pure rules, including Nano routing, grouped confirmations, voice controls and settings. There are no instrumented tests. FastVLM, MediaProjection, Hey Orbit and background voice require manual phone checks; real Nano acceptance on a supported phone remains pending.
 
 See [Android from VS Code](../../docs/getting-started/running.md#android-from-vs-code), [background voice](../../docs/platforms/android/android-background-voice.md) and [app actions](../../docs/platforms/android/android-app-actions.md).

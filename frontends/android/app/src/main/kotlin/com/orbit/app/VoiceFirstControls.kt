@@ -36,8 +36,10 @@ import androidx.lifecycle.LifecycleOwner
 /** An icon button that opens a small menu. [label] is the accessible name of the button. */
 @Composable fun OrbitMenuButton(label: String, glyph: String, items: List<Pair<String, () -> Unit>>, enabled: Boolean = true, size: androidx.compose.ui.unit.Dp = 36.dp) {
     var open by remember { mutableStateOf(false) }
+    // The menu's items are named by voice even while it is closed ("Snooze 10 min"), as long as the button is shown and enabled.
+    items.forEach { (text, action) -> key(text) { val latest by rememberUpdatedState(action); VoiceControlEntry(text, enabled) { latest() } } }
     Box {
-        OrbitIconButton(onClick = { open = true }, description = label, enabled = enabled, size = size, modifier = Modifier.semantics { contentDescription = label }) { Text(glyph, fontSize = 16.sp) }
+        OrbitIconButton(onClick = { open = true }, description = label, enabled = enabled, size = size, modifier = Modifier.semantics { contentDescription = label }, voiceLabel = null) { Text(glyph, fontSize = 16.sp) }
         DropdownMenu(open, { open = false }) { items.forEach { (text, action) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; action() }) } }
     }
 }

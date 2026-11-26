@@ -25,7 +25,7 @@ private fun text(value: JsonElement?, key: String) = NotionModel.text(value, key
 private fun OpenInNotion(url: String?, stopVoice: () -> Unit) {
     val context = LocalContext.current
     val safe = NotionModel.safeNotionURL(url) ?: return
-    OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("openInNotion")) }
+    OrbitButton(onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, voiceLabel = L("openInNotion")) { Text(L("openInNotion")) }
 }
 @Composable
 fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
@@ -40,7 +40,7 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
         Text(text(store.status, "message") ?: "Loading Notion connection status…", style = MaterialTheme.typography.bodySmall)
         if (disclosure != null && !NotionModel.flag(disclosure, "accepted") && store.configured) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(text(disclosure, "title") ?: "", style = MaterialTheme.typography.titleSmall); Text(text(disclosure, "text") ?: "", style = MaterialTheme.typography.bodySmall)
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }) { Text(text(disclosure, "accept") ?: "") }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.acceptDisclosure() }, voiceLabel = text(disclosure, "accept") ?: "") { Text(text(disclosure, "accept") ?: "") }
         }
         Text(L("intro"), style = MaterialTheme.typography.labelSmall)
         store.connections.forEach { row ->
@@ -56,29 +56,29 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
                 if (text(row, "status") == "reconnect_required") Text(L("reconnectNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 OrbitDisclosure("Manage") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OrbitCheckbox(NotionModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
+                        OrbitCheckbox(NotionModel.flag(row, "readOnly"), { store.setReadOnly(id, it) }, enabled = !store.busy, voiceLabel = L("readOnly")); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall)
                     }
                     OrbitTextField(value = current, onValueChange = { labels = labels + (id to TextRules.take(it, 80)) }, label = { Text(L("labelPlaceholder")) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row {
-                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }) { Text(L("saveLabel")) }
-                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }) { Text(L("reconnect")) }
+                        OrbitButton(enabled = !store.busy && current.isNotBlank(), onClick = { store.rename(id, current) }, voiceLabel = L("saveLabel")) { Text(L("saveLabel")) }
+                        OrbitButton(enabled = !store.busy, onClick = { store.connect(connectionId = id) }, voiceLabel = L("reconnect")) { Text(L("reconnect")) }
                     }
                     Row {
-                        OrbitButton(enabled = !store.busy && connected, onClick = { store.checkConnection(id) }) { Text(L("check")) }
-                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }) { Text(L("disconnect")) }
+                        OrbitButton(enabled = !store.busy && connected, onClick = { store.checkConnection(id) }, voiceLabel = L("check")) { Text(L("check")) }
+                        OrbitButton(kind = OrbitButtonKind.Destructive, enabled = !store.busy, onClick = { store.disconnect(id) }, voiceLabel = L("disconnect")) { Text(L("disconnect")) }
                     }
                 }
                 }
             }
         }
         Column(Modifier.orbitInset(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
+        Row(verticalAlignment = Alignment.CenterVertically) { OrbitCheckbox(readOnly, { readOnly = it }, voiceLabel = L("readOnly")); Text(L("readOnly"), style = MaterialTheme.typography.bodySmall) }
         Row {
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || NotionModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }) { Text(L("connect")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = store.configured && !store.busy && (disclosure == null || NotionModel.flag(disclosure, "accepted")), onClick = { store.connect(readOnly = readOnly) }, voiceLabel = L("connect")) { Text(L("connect")) }
         }
         }
         NotionModel.safeAuthorizationURL(store.authorizationUrl.ifEmpty { null })?.let { url ->
-            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text(L("continue")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, onClick = { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }, voiceLabel = L("continue")) { Text(L("continue")) }
             Text(L("continueHint"), style = MaterialTheme.typography.labelSmall)
         }
         Text(L("removeHint"), style = MaterialTheme.typography.labelSmall)
@@ -114,15 +114,15 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
             text(row, "approvalPrompt")?.takeIf { it.isNotEmpty() }?.let { Text("“$it”", style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic) }
             Text(L("voiceHint"), style = MaterialTheme.typography.labelSmall)
             Row {
-                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(row, "card") }) { Text(L("approve")) }
+                OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(row, "card") }, voiceLabel = L("approve")) { Text(L("approve")) }
                 Spacer(Modifier.width(8.dp))
-                OrbitButton(enabled = !store.busy, onClick = { store.cancel(row) }) { Text(L("reject")) }
+                OrbitButton(enabled = !store.busy, onClick = { store.cancel(row) }, voiceLabel = L("reject")) { Text(L("reject")) }
             }
         }
         if (status != "pending") text(row, "approvedVia")?.let { via -> NotionModel.label("approvedVia", via)?.let { Text(it, style = MaterialTheme.typography.labelSmall) } }
         if (status == "unknown") {
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            OrbitButton(enabled = !store.busy, onClick = { store.check(row) }) { Text(L("checkNotion")) }
+            OrbitButton(enabled = !store.busy, onClick = { store.check(row) }, voiceLabel = L("checkNotion")) { Text(L("checkNotion")) }
         }
         val raw = row["arguments"]; val outcome = row["result"]?.takeIf { it !is JsonNull }
         if (raw != null || outcome != null) OrbitDisclosure("Details") {

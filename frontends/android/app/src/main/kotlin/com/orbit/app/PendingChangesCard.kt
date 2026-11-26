@@ -38,8 +38,8 @@ fun PendingChangesCard(group: ApprovalGroup) {
             }
         }
         if (pending.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !busy && pending.any { it.member.tap }, onClick = { run { group.approveAll() } }) { Text(Parallel.groupText("approveAll")) }
-            OrbitButton(enabled = !busy, onClick = { run { group.rejectAll() } }) { Text(Parallel.groupText("rejectAll")) }
+            OrbitButton(kind = OrbitButtonKind.Primary, enabled = !busy && pending.any { it.member.tap }, onClick = { run { group.approveAll() } }, voiceLabel = Parallel.groupText("approveAll")) { Text(Parallel.groupText("approveAll")) }
+            OrbitButton(enabled = !busy, onClick = { run { group.rejectAll() } }, voiceLabel = Parallel.groupText("rejectAll")) { Text(Parallel.groupText("rejectAll")) }
         }
     }
 }

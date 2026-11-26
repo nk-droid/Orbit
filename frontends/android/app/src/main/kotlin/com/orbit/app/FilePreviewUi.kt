@@ -54,6 +54,7 @@ private fun fileIcon(kind: String) = when (kind) { "image" -> "🖼"; "pdf" -> "
                 Text(file.name.ifBlank { "File" }, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(GoogleModel.fileDetail(file), style = MaterialTheme.typography.labelSmall, color = glass.muted)
             }
+            if (onClose != null) VoiceControlEntry("Close") { onClose() }
             if (onClose != null) TextButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = "Close preview of ${file.name}" }) { Text("Close") }
         }
         when (val current = state) {
@@ -154,14 +155,16 @@ private class PdfHolder(private val file: File) {
                     GoogleModel.sizeText(file.size)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
                 }
                 val body = GoogleModel.gmailPreviewBody(connectionId, file)
-                TextButton(enabled = store != null && body != null && open.value?.first != "loading:$key", modifier = Modifier.semantics { contentDescription = label }, onClick = {
-                    if (open.value?.first == key) { open.value = null; return@TextButton }
+                val togglePreview: () -> Unit = fun() {
+                    if (open.value?.first == key) { open.value = null; return }
                     error = ""; open.value = "loading:$key" to null
                     scope.launch {
                         try { open.value = key to store!!.previewFile(body!!) } catch (cancelled: CancellationException) { throw cancelled }
                         catch (cause: Exception) { open.value = null; error = Plain.of(cause, "This file can't be previewed.") }
                     }
-                }) { Text(if (open.value?.first == key) "Hide" else "Preview") }
+                }
+                VoiceControlEntry(if (open.value?.first == key) "Hide" else "Preview", store != null && body != null && open.value?.first != "loading:$key") { togglePreview() }
+                TextButton(enabled = store != null && body != null && open.value?.first != "loading:$key", modifier = Modifier.semantics { contentDescription = label }, onClick = togglePreview) { Text(if (open.value?.first == key) "Hide" else "Preview") }
             }
             val shown = open.value
             if (shown?.first == key && shown.second != null) FilePreviewView(shown.second!!) { open.value = null }
