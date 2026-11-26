@@ -8,7 +8,7 @@ inclusion: always
 
 | Part | Technology | Key versions |
 | --- | --- | --- |
-| Backend `backend/` | Python, FastAPI, Uvicorn, SQLite, `mcp` client, `google-auth`, `cryptography` (Fernet) | Python >=3.11 (local venv is 3.14), managed with `uv` |
+| Backend `backend/` | Python, FastAPI, Uvicorn, SQLite, `mcp` client, `google-auth`, `cryptography` (Fernet), `playwright` (Chrome for Orbit web on the same computer, `channel="chrome"`, no browser download) | Python >=3.11 (local venv is 3.14), managed with `uv` |
 | Web `frontends/web/` | React 19, TypeScript 5.9 (strict), Vite 7, `firebase` JS SDK ^13.3, Recharts 3.10, Temporal polyfill | Node ^20.19 or >=22.12 |
 | Android `frontends/android/` | Kotlin, Jetpack Compose (BOM 2025.08.01), Firebase BoM 35.2.0 (`firebase-ai`, `firebase-auth`, App Check), `firebase-ai-ondevice` (Gemini Nano), Vosk, LiteRT-LM, Vico charts | compileSdk/targetSdk 36, minSdk 26, JVM 17, arm64-v8a only by default |
 | iOS `frontends/ios/` | The macOS Swift sources (shared), XcodeGen project, UIKit via SwiftUI, AVAudioSession | iOS 17 minimum; Foundation Models need iOS 26; needs Xcode (not installed here); `scripts/check-ios-compile.sh` compiles the iOS code for Mac Catalyst with the Command Line Tools |

@@ -49,6 +49,7 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 | `file-preview-contract.json` | `ORBIT_UPDATE_FIXTURES=1 pytest tests/test_file_previews.py` | `test:file-preview`, `FilePreviewContractTest.kt`, `check-google.swift` |
 | `rich-text.json` | `tests/test_richtext.py` | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
 | `rich-text-light.json` | the web parser (`ORBIT_UPDATE_FIXTURES=1 npm run test:rich-text`), reviewed by hand | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
+| `local-chrome-contract.json` | `ORBIT_UPDATE_FIXTURES=1 pytest tests/test_local_chrome.py` | `test:browser` (web only: native clients open Chrome themselves) |
 | `tool-scheduler.json`, `voice-approval.json` (`group`) | hand-maintained vectors | `test:tool-scheduler`, `ToolSchedulerTest.kt`, `check-tool-scheduler.swift` |
 | `card-deck.json`, `card-layout.json` | `scripts/generate-card-*-fixture.py` | card checks on all clients |
 | `setup.json`, `screen-consent.json`, `charts.json`, `timezones.json`, `browser-requests.json` | hand-maintained vectors | the matching check on each client |

@@ -48,7 +48,7 @@ BROWSER_FILES = ("backend/src/orbit/browser/", "shared/config/browser-automation
 WEB_CHECKS = {
     "SettingsPanel": ["voice-first"], "CardMenu": ["voice-first", "google"], "end-phrase": ["voice-first", "assistant"], "HybridActions": ["voice-first", "google"], "useAutoRefresh": ["voice-first", "workspace"],
     "browser-session": ["browser-session", "workflows"], "BrowserSession": ["browser-session"], "browser-automation": ["browser-session"],
-    "browser-actions": ["browser", "workflows"], "reminders": ["reminders", "cards"], "task-cards": ["cards", "card-controls", "assistant", "browser-session", "workflows"], "TaskCards": ["cards", "card-controls", "card-layout", "charts", "browser-session", "workflows"],
+    "browser-actions": ["browser", "workflows"], "local-chrome": ["browser"], "reminders": ["reminders", "cards"], "task-cards": ["cards", "card-controls", "assistant", "browser-session", "workflows"], "TaskCards": ["cards", "card-controls", "card-layout", "charts", "browser-session", "workflows"],
     "notion": ["notion", "cards"], "Notion": ["notion"],
     "github": ["github", "cards"], "GitHub": ["github"],
     "tool-scheduler": ["tool-scheduler", "assistant"], "approval-group": ["tool-scheduler", "notion", "github"], "PendingChanges": ["tool-scheduler", "cards"], "parallel": ["tool-scheduler", "notion", "github", "google"], "voice-approval": ["tool-scheduler", "notion"],

@@ -47,18 +47,29 @@ Android rejects desktop profiles, Guest, and explicit desktop-window selection. 
 
 | Request | Earlier behavior | Native macOS | Native Android / S23 FE | Web on this Mac or phone |
 | --- | --- | --- | --- | --- |
-| Open Chrome/site/search | Android only | Local Chrome launch, after the acknowledgement drains | Existing foreground launch / background notification | Contextual card; tap to hand off to the installed native Orbit app |
+| Open Chrome/site/search | Android only | Local Chrome launch, after the acknowledgement drains | Existing foreground launch / background notification | Same computer as the backend: opens at once through the backend (below). Elsewhere: contextual card; tap to hand off to the installed native Orbit app |
 | Choose a Chrome profile | Unavailable | Resolves an exact local ID or unique display name | Unsupported: Chrome has one profile in the current Android user | Mac: handoff carries the requested name/ID; phone: explains the limitation |
 | Guest mode | Unavailable | Launches Chrome with its Guest flag | Unsupported by mobile Chrome; no normal-tab fallback | Mac: native handoff; phone: explains the limitation |
 | New tab / website / search | Generic external launch on Android | Adds a tab to the most recently active Chrome window for the selected target; Chrome creates a window when none exists | Explicit `Browser.EXTRA_CREATE_NEW_TAB`; Chrome chooses its current phone window | Native handoff; optional “Open in this browser” only for requests that permit normal browsing |
 | New tab without a website | Unavailable | Chrome New Tab page | Google start page | Same native behavior; generic browser fallback opens Google |
-| New window | Unavailable | Explicit `--new-window` | Not exposed: a phone window cannot be selected through this integration | Mac handoff; unsupported on phone |
+| Load a page in the current tab (`navigate`: "open Amazon", then "search iPhone 18 there" uses Amazon's own search address) | Unavailable | Apple Events set the URL of Chrome's active tab (normal profile; asks once for Automation permission). Profile or Guest targets, a denied permission or no Chrome window: a new tab instead, and the result says so | Reuses the tab Chrome opened for Orbit (`EXTRA_APPLICATION_ID`, no new tab); opens one if it's gone | Same computer: the tab Orbit opened or loaded last, through the backend. iPhone/iPad and the card fallback: a new tab |
+| New window | Unavailable | Explicit `--new-window` | Not exposed: a phone window cannot be selected through this integration | Same computer: a new Chrome window through the backend. Elsewhere: Mac handoff; unsupported on phone |
 | Follow-up “another tab” | No stored target | Retains the target last launched by Orbit in this Mac process, including Guest | Normal Chrome profile only | Uses the native app’s target when handed off on Mac |
 | Return to normal profile | No target control | `mode=default` asks Chrome to choose its current normal profile, without reading browser files or creating a Default profile | Normal profile | Explicit default can also use the visible current-browser link |
 | Choose a particular existing window by ID | Unavailable | Unavailable; Chrome chooses the target’s most recent window | Unavailable | Unavailable |
 | Read pages/history, close/reorder tabs, click forms | Unavailable | Unavailable | Unavailable | Unavailable |
 
 Chrome’s own startup behavior, managed policies, and installed version control the final window and page. A successful launch means the command was submitted; it does not verify page loading or sign-in. Existing tabs are not overwritten or closed by Orbit. Target selection is in memory, cleared on Mac account change/app restart, and is not synced between devices.
+
+## Orbit web on the same computer
+When the web app runs on the same computer as the backend (the usual `127.0.0.1:5173` setup), `open_chrome` opens Chrome right away instead of showing a card. The backend drives the installed Google Chrome with Playwright (`backend/src/orbit/local_chrome.py`, `channel="chrome"`, no extra browser download).
+- **Tab or window:** "open", "search" and "new tab" add a tab to Chrome's most recently used window. "New window" opens a separate window. The first request starts Chrome with a window of its own.
+- **Same tab:** `navigate` loads its address in the tab Orbit opened or loaded last for that profile, so "search iPhone 18 price there" after "open Amazon" goes to `amazon.in/s?k=…` in the same tab. If that tab was closed, it opens a tab and says so. `search` stays a Google search.
+- **Profiles:** Chrome doesn't allow automating your everyday profiles, so these are Orbit's own Chrome profiles in `backend/.data/chrome-profiles` (`ORBIT_CHROME_DATA_DIR`). The default is **Orbit**. "Use my Work profile" opens or creates **Work**, and Orbit says when it created one. Sign in to a site once in a profile and it stays signed in there. **Guest** opens a window that keeps nothing.
+- **Who can use it:** only requests from this computer: a loopback client address and, when the browser sends one, a loopback `Origin`. Another computer or a page on another site gets `403 not_local`, and Orbit web falls back to the card. `ORBIT_LOCAL_CHROME=off` turns it off.
+- **What it does:** it opens pages only. It doesn't read them, and it isn't the Orbit browser (`browse_web`), which stays separate and signed out.
+- **Retries:** the request carries an `operationId`; a retry returns the original result for 10 minutes, and the same ID with a different request gets `409 operation_reused`.
+- **API:** `GET /api/chrome/status` (available, profiles) and `POST /api/chrome/open` (`action` open/search/new_tab/new_window, `mode` current/default/profile/guest, `profile`, `url`, `query`). The contract fixture is `shared/fixtures/local-chrome-contract.json`, written by `backend/tests/test_local_chrome.py` and replayed by `npm run test:browser`. Android and macOS open Chrome natively and don't use it. `ORBIT_TEST_PLAYWRIGHT=1` also runs a real-Chrome check (a tab in the same window, then a new window).
 
 ## Setup
 
