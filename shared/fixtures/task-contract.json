@@ -1467,6 +1467,7 @@
       "expiresAt": "2026-11-21T09:00:00.000Z",
       "decision": "rejected",
       "decidedAt": "2026-11-20T09:00:00.000Z",
+      "decidedVia": "card",
       "reason": "Wrong time",
       "requestedByDevice": {
        "id": "00000000-0000-0000-0000-000000000002",
@@ -1789,6 +1790,7 @@
       "expiresAt": "2026-11-21T09:00:00.000Z",
       "decision": "granted",
       "decidedAt": "2026-11-20T09:00:00.000Z",
+      "decidedVia": "card",
       "requestedByDevice": {
        "id": "00000000-0000-0000-0000-000000000002",
        "platform": "web",
@@ -2008,6 +2010,7 @@
        "expiresAt": "2026-11-21T09:00:00.000Z",
        "decision": "granted",
        "decidedAt": "2026-11-20T09:00:00.000Z",
+       "decidedVia": "card",
        "requestedByDevice": {
         "id": "00000000-0000-0000-0000-000000000002",
         "platform": "web",
@@ -2136,6 +2139,7 @@
        "expiresAt": "2026-11-21T09:00:00.000Z",
        "decision": "granted",
        "decidedAt": "2026-11-20T09:00:00.000Z",
+       "decidedVia": "card",
        "requestedByDevice": {
         "id": "00000000-0000-0000-0000-000000000002",
         "platform": "web",
@@ -2484,6 +2488,7 @@
        "expiresAt": "2026-11-21T09:00:00.000Z",
        "decision": "granted",
        "decidedAt": "2026-11-20T09:00:00.000Z",
+       "decidedVia": "card",
        "requestedByDevice": {
         "id": "00000000-0000-0000-0000-000000000002",
         "platform": "web",
@@ -2585,6 +2590,7 @@
       "expiresAt": "2026-11-21T09:00:00.000Z",
       "decision": "granted",
       "decidedAt": "2026-11-20T09:00:00.000Z",
+      "decidedVia": "card",
       "requestedByDevice": {
        "id": "00000000-0000-0000-0000-000000000002",
        "platform": "web",
@@ -2977,6 +2983,7 @@
       "expiresAt": "2026-11-21T09:00:00.000Z",
       "decision": "granted",
       "decidedAt": "2026-11-20T09:00:00.000Z",
+      "decidedVia": "card",
       "requestedByDevice": {
        "id": "00000000-0000-0000-0000-000000000002",
        "platform": "web",
@@ -3197,6 +3204,7 @@
        "expiresAt": "2026-11-21T09:00:00.000Z",
        "decision": "granted",
        "decidedAt": "2026-11-20T09:00:00.000Z",
+       "decidedVia": "card",
        "requestedByDevice": {
         "id": "00000000-0000-0000-0000-000000000002",
         "platform": "web",
@@ -3836,6 +3844,7 @@
       "expiresAt": "2026-11-21T09:00:00.000Z",
       "decision": "granted",
       "decidedAt": "2026-11-20T09:00:00.000Z",
+      "decidedVia": "card",
       "requestedByDevice": {
        "id": "00000000-0000-0000-0000-000000000002",
        "platform": "web",

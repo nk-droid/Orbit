@@ -13,7 +13,7 @@ from urllib.parse import quote, urlsplit
 from uuid import uuid4
 from orbit.workspace.gateway import canonical, digest, validate_schema as _validate
 from orbit.workspace.config import WorkspaceError
-from orbit import limiter, richtext
+from orbit import confirmations, limiter, richtext
 from . import policy, transport
 from .config import POLICY, GitHubError, seal, unseal, web_base
 from .screening import screen
@@ -176,6 +176,8 @@ async def invoke(uid, connection_id, tool_name, arguments, operation_id, intent=
         info, binding_extra, details = await resolve(uid, row["id"], tool, arguments)
         tier, warnings = policy.resolve(uid, tool, arguments, info)
         preview = build_preview(tool, arguments, info, binding_extra, details, tier, warnings, row["login"], summary_of(tool, arguments, repo, summary))
+        # What the assistant asks aloud: a plain yes or no, or (when the repository name must be typed) the name to type.
+        preview["approvalPrompt"] = confirmations.prompt("typed", text=preview["confirmationText"]) if tier == "high" and preview.get("confirmationText") else confirmations.prompt("single", summary=confirmations.sentence(preview["summary"]))
         screen(preview)
     else:
         preview = {"summary": summary or "Read from GitHub.", "tier": "read", "repo": repo}
@@ -207,7 +209,8 @@ def reconcile(row):
         with database() as db: db.execute("UPDATE github_actions SET status=?,updated_at=? WHERE uid=? AND id=? AND status=?", (status, now, row["uid"], row["id"], row["status"]))
         row = action(row["uid"], row["id"])
     return public_action(row)
-async def approve(uid, identifier, binding, typed=None):
+async def approve(uid, identifier, binding, typed=None, via="card"):
+    confirmations.check_via(via)
     row = action(uid, identifier)
     if row["digest"] != binding: raise GitHubError("review_changed", "This review doesn’t match the saved action.", 409)
     if row["status"] != "pending" or row["expires_at"] < time.time(): return {"status": "task", "action": reconcile(row)}
@@ -231,14 +234,15 @@ async def approve(uid, identifier, binding, typed=None):
     if policy.ORDER[tier] > policy.ORDER[row["tier"]]:
         raise GitHubError("review_changed", "Orbit read private content after this review was prepared, so this change now needs a typed confirmation. Nothing ran. Prepare a new review.", 409)
     with database() as db:
-        changed = db.execute("UPDATE github_actions SET status='executing',process_id=?,started_at=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
-                             (PROCESS_ID, time.time(), time.time(), uid, identifier, time.time())).rowcount
+        changed = db.execute("UPDATE github_actions SET status='executing',process_id=?,started_at=?,updated_at=?,payload=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",
+                             (PROCESS_ID, time.time(), time.time(), seal({**payload, "approvedVia": via}), uid, identifier, time.time())).rowcount
     if changed: launch(uid, identifier)  # only the approval that wins this update runs the action, even when several devices approve together
     return {"status": "task", "action": reconcile(action(uid, identifier))}
-def cancel(uid, identifier):
+def cancel(uid, identifier, via="card"):
+    confirmations.check_via(via)
     row = action(uid, identifier)
     if row["status"] != "pending": raise GitHubError("already_started", "This task has already started. Check its result before trying again.", 409)
-    with database() as db: db.execute("UPDATE github_actions SET status='cancelled',updated_at=? WHERE uid=? AND id=? AND status='pending'", (time.time(), uid, identifier))
+    with database() as db: db.execute("UPDATE github_actions SET status='cancelled',updated_at=?,payload=? WHERE uid=? AND id=? AND status='pending'", (time.time(), seal({**unseal(row["payload"]), "decidedVia": via}), uid, identifier))
     return {"status": "task", "action": public_action(action(uid, identifier))}
 async def _note_privacy(uid, cid, row, value):
     """Records that a read returned private content (repo, visibility, time; never the content) for the guard (spec §8.2)."""

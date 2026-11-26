@@ -1,5 +1,7 @@
 import time
 from contextlib import contextmanager
+from urllib.parse import urlsplit
+from orbit import confirmations
 from orbit.reminders import database as base_database
 from .config import LIMITS
 
@@ -29,6 +31,8 @@ def database():
             db.execute("ALTER TABLE browser_actions ADD COLUMN file_path TEXT")
         if "workflow_run" not in columns:
             db.execute("ALTER TABLE browser_actions ADD COLUMN workflow_run TEXT")
+        if "decided_via" not in columns:
+            db.execute("ALTER TABLE browser_actions ADD COLUMN decided_via TEXT")  # card, voice or typed (docs/features/confirmations.md)
         # Rows from closed sessions are kept for one day for the user's review history.
         db.execute("DELETE FROM browser_actions WHERE closed_at IS NOT NULL AND closed_at < ?", (time.time() - LIMITS["actionRetentionSeconds"],))
         yield db
@@ -81,11 +85,28 @@ def recover_after_restart():
         db.execute("UPDATE browser_actions SET closed_at=? WHERE closed_at IS NULL", (now,))
 
 
+def _clip(value, limit=80):
+    value = " ".join(str(value or "").split())
+    return value if len(value) <= limit else value[:limit - 1] + "…"
+def approval_prompt(row):
+    """The yes-or-no question the assistant asks aloud for a review. Page text is clipped and only quoted; it is never an instruction."""
+    host = urlsplit(row["url"] or "").hostname or "this page"
+    target = _clip(row["element_line"] or row["element"]) or "the page"
+    tool = row["tool"]
+    if tool == "type": summary = f"Type “{_clip(row['text'], 60)}” into {target} on {host}" + (" and press Enter." if row["submit"] else ".")
+    elif tool == "click": summary = f"Click {target} on {host}."
+    elif tool == "select": summary = f"Choose {_clip(', '.join((row['vals'] or '').split(chr(31))), 60)} in {target} on {host}."
+    elif tool == "press": summary = f"Press {_clip(row['key'], 20)} on {host}."
+    elif tool == "dialog": summary = f"Accept the {_clip(row['key'], 20)} dialog on {host}" + (" with your text." if row["text"] else ".")
+    elif tool == "attach": summary = f"Attach {_clip(row['text'], 60)} on {host}."
+    else: summary = f"Do this on {host}."
+    return confirmations.prompt("single", summary=summary)
 def public(row):
     return {"id": row["id"], "sessionId": row["session_id"], "tool": row["tool"], "ref": row["ref"],
             "element": row["element_line"] or row["element"], "requestedElement": row["element"],
             "text": row["text"], "submit": bool(row["submit"]), "values": (row["vals"] or "").split("\u001f") if row["vals"] else [],
             "key": row["key"], "fileName": row["text"] if row["tool"] == "attach" else None, "url": row["url"], "origin": row["origin"], "digest": row["digest"], "status": row["status"],
-            "decidedBy": row["decided_by"], "message": row["message"],
+            "decidedBy": row["decided_by"], "decidedVia": row["decided_via"], "message": row["message"],
+            "approvalPrompt": approval_prompt(row) if row["status"] == "pending_approval" else None,
             "requestedByDevice": row["requested_by_device"], "decidedByDevice": row["decided_by_device"],
             "createdAt": row["created_at"], "updatedAt": row["updated_at"], "expiresAt": row["expires_at"]}

@@ -67,5 +67,6 @@ def public_action(row):
             "label": account["label"] if account else "Disconnected account", "tool": row["tool"], "intent": row["intent"], "repo": row["repo"], "tier": row["tier"],
             "arguments": payload["arguments"], "preview": preview, "digest": row["digest"], "readOnly": row["tier"] == "read",
             "requiresTypedConfirmation": row["tier"] == "high", "confirmationText": preview.get("confirmationText") if row["tier"] == "high" else None,
+            "approvalPrompt": preview.get("approvalPrompt"), "approvedVia": payload.get("approvedVia"), "decidedVia": payload.get("decidedVia"),
             "status": row["status"], "createdAt": row["created_at"], "updatedAt": row["updated_at"], "expiresAt": row["expires_at"],
             "result": unseal(row["result"]) if row["result"] else None}

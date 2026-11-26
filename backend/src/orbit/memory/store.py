@@ -59,6 +59,9 @@ def _prepare():
         # Hybrid inference: which model produced a learned fact (on_device or in_cloud). Added after the first release.
         if "source_inference" not in {row[1] for row in db.execute("PRAGMA table_info(memories)")}:
             db.execute("ALTER TABLE memories ADD COLUMN source_inference TEXT")
+        # Spoken and typed confirmations: how the user saved a suggestion (card, voice or typed).
+        if "confirmed_via" not in {row[1] for row in db.execute("PRAGMA table_info(memories)")}:
+            db.execute("ALTER TABLE memories ADD COLUMN confirmed_via TEXT")
 
 @contextmanager
 def database():
@@ -86,7 +89,7 @@ def require_on(db, uid: str):
 def memory_view(row, text: str | None = None) -> dict:
     return {"id": row["id"], "text": text if text is not None else unseal(row["text_enc"]), "kind": row["kind"], "category": row["category"],
             "pinned": bool(row["pinned"]), "status": row["status"], "source": {"by": row["source_by"], "device": row["source_device"], "conversationId": row["source_conversation"], "inference": row["source_inference"] if "source_inference" in row.keys() else None},
-            "label": CONFIG["statusLabels"].get(row["source_by"], ""), "createdAt": row["created_at"], "updatedAt": row["updated_at"], "lastUsedAt": row["last_used_at"]}
+            "label": CONFIG["statusLabels"].get(row["source_by"], ""), "confirmedVia": row["confirmed_via"] if "confirmed_via" in row.keys() else None, "createdAt": row["created_at"], "updatedAt": row["updated_at"], "lastUsedAt": row["last_used_at"]}
 
 def active_memories(db, uid: str) -> list[dict]:
     rows = db.execute("SELECT * FROM memories WHERE uid=? AND status='active' ORDER BY rowid", (uid,)).fetchall()

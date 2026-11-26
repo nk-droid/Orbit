@@ -173,10 +173,11 @@ async def approve(uid, identifier, binding, via="card"):
                              (PROCESS_ID, time.time(), time.time(), seal({**payload, "approvedVia": via}), uid, identifier, time.time())).rowcount
     if changed: launch(uid, identifier)  # only the approval that won the update runs the action, even when several devices approve together
     return {"status": "task", "action": reconcile(action(uid, identifier))}
-def cancel(uid, identifier):
+def cancel(uid, identifier, via="card"):
+    if via not in APPROVAL_SOURCES: raise NotionError("invalid_approval", "Reject on the card, or answer yes or no to Orbit's question.", 422)
     row = action(uid, identifier)
     if row["status"] != "pending": raise NotionError("already_started", "This task has already started. Check its result before trying again.", 409)
-    with database() as db: db.execute("UPDATE notion_actions SET status='cancelled',updated_at=? WHERE uid=? AND id=? AND status='pending'", (time.time(), uid, identifier))
+    with database() as db: db.execute("UPDATE notion_actions SET status='cancelled',updated_at=?,payload=? WHERE uid=? AND id=? AND status='pending'", (time.time(), seal({**unseal(row["payload"]), "decidedVia": via}), uid, identifier))
     return {"status": "task", "action": public_action(action(uid, identifier))}
 def _note_privacy(uid, tool, value):
     if tool == "notion-list-private-pages": policy.note_private_read(uid); return

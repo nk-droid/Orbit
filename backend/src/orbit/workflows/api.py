@@ -8,7 +8,9 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Response
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from orbit import confirmations
 from orbit.accounts import Account, current_account
+from orbit.confirmations import Via
 from . import draft as drafts, engine, trace
 from .adapters import ADAPTERS
 from .config import LIMITS, SETTINGS, WorkflowError, canonical, documents_root, seal, unseal
@@ -34,8 +36,10 @@ class Changes(Model):
 
 class Save(Model):
     digest: str = Field(min_length=64, max_length=64)
+    via: Via = "card"  # how the user said yes: the card button, or their own spoken or typed answer
 
 
+class Decision(Model): via: Via = "card"
 class Name(Model):
     name: str = Field(min_length=1, max_length=80)
 
@@ -129,7 +133,7 @@ def draft_view(uid, identifier):
     return {"id": row["id"], "workflowId": row["workflow_id"], "revision": row["revision"], "definition": definition,
             "private": [{"name": p["name"], "label": p["label"], "set": p["name"] in private} for p in definition["parameters"] if p["kind"] == "private"],
             "suggestions": json.loads(row["suggestions"]), "errors": errors, "effects": effects, "userSites": scope_.get("userSites", []),
-            "digest": drafts.save_digest(definition, private.keys()), "privateStorage": seal({}) is not None}
+            "digest": drafts.save_digest(definition, private.keys()), "approvalPrompt": confirmations.prompt("workflowSave", name=definition["name"]), "privateStorage": seal({}) is not None}
 
 
 def _change(uid, identifier, body, source):
@@ -213,24 +217,24 @@ def save_draft(identifier: UUID, body: Save, owner: Owner, response: Response):
         if row["workflow_id"]:
             workflow_id = row["workflow_id"]
             version = db.execute("SELECT version FROM workflows WHERE uid=? AND id=?", (uid, workflow_id)).fetchone()["version"] + 1
-            db.execute("UPDATE workflows SET version=?, name=?, slug=?, private=?, updated_at=? WHERE uid=? AND id=?", (version, definition["name"], definition["slug"], seal(private), now, uid, workflow_id))
+            db.execute("UPDATE workflows SET version=?, name=?, slug=?, private=?, updated_at=?, saved_via=? WHERE uid=? AND id=?", (version, definition["name"], definition["slug"], seal(private), now, body.via, uid, workflow_id))
         else:
             workflow_id, version = str(uuid4()), 1
-            db.execute("INSERT INTO workflows (uid,id,slug,name,version,private,deleted,created_at,updated_at) VALUES (?,?,?,?,?,?,0,?,?)",
-                       (uid, workflow_id, definition["slug"], definition["name"], version, seal(private), now, now))
+            db.execute("INSERT INTO workflows (uid,id,slug,name,version,private,deleted,created_at,updated_at,saved_via) VALUES (?,?,?,?,?,?,0,?,?,?)",
+                       (uid, workflow_id, definition["slug"], definition["name"], version, seal(private), now, now, body.via))
         db.execute("INSERT INTO workflow_versions (uid,workflow_id,version,definition,created_at) VALUES (?,?,?,?,?)", (uid, workflow_id, version, json.dumps(definition), now))
         db.execute("DELETE FROM workflow_drafts WHERE uid=? AND id=?", (uid, str(identifier)))
         db.execute("COMMIT")
     drafts.DRAFT_PRIVATE.pop((uid, str(identifier)), None)
-    return {"status": "saved", "workflow": describe_workflow(uid, workflow_id), "privateStored": bool(private) and seal(private) is not None}
+    return {"status": "saved", "savedVia": body.via, "workflow": describe_workflow(uid, workflow_id), "privateStored": bool(private) and seal(private) is not None}
 
 
 @router.post("/drafts/{identifier}/discard")
-def discard_draft(identifier: UUID, owner: Owner, response: Response):
+def discard_draft(identifier: UUID, owner: Owner, response: Response, body: Decision | None = None):
     _no_store(response)
     with database() as db:
         db.execute("DELETE FROM workflow_drafts WHERE uid=? AND id=?", (owner.uid, str(identifier)))
-    return {"status": "discarded"}
+    return {"status": "discarded", "decidedVia": body.via if body else "card"}
 
 
 # ---------- workflows ----------

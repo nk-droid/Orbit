@@ -11,6 +11,7 @@
     "path": "/api/workflows/drafts"
    },
    "response": {
+    "approvalPrompt": "Save this as the workflow \u201cApply to form\u201d? Say yes or no.",
     "definition": {
      "aliases": [],
      "description": "",
@@ -186,6 +187,7 @@
     "path": "/api/workflows/drafts/00000000-0000-4000-8000-000000000001"
    },
    "response": {
+    "approvalPrompt": "Save this as the workflow \u201cApply to form\u201d? Say yes or no.",
     "definition": {
      "aliases": [],
      "description": "",
@@ -343,6 +345,7 @@
    },
    "response": {
     "privateStored": true,
+    "savedVia": "card",
     "status": "saved",
     "workflow": {
      "aliases": [],
@@ -657,9 +660,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": "Type \u201cAlice Example\u201d into textbox \"Full name\" on forms.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": null,
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Full name\"",
       "expiresAt": 1795000000.0,
@@ -681,9 +686,11 @@
       "values": []
      },
      {
+      "approvalPrompt": "Type \u201calice@example.org\u201d into textbox \"Email\" on forms.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": null,
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Email\"",
       "expiresAt": 1795000000.0,
@@ -705,9 +712,11 @@
       "values": []
      },
      {
+      "approvalPrompt": "Type \u201cI enjoy Python\u201d into textbox \"Cover note\" on forms.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": null,
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Cover note\"",
       "expiresAt": 1795000000.0,
@@ -747,9 +756,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Full name\"",
       "expiresAt": 1795000000.0,
@@ -771,9 +782,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Email\"",
       "expiresAt": 1795000000.0,
@@ -795,9 +808,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "textbox \"Cover note\"",
       "expiresAt": 1795000000.0,
@@ -911,9 +926,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": "Click button \"Submit application\" on forms.example. Should I go ahead? Say yes or no.",
      "createdAt": 1795000000.0,
      "decidedBy": null,
      "decidedByDevice": null,
+     "decidedVia": null,
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "button \"Submit application\"",
      "expiresAt": 1795000000.0,

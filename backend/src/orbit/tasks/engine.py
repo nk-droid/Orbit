@@ -97,8 +97,10 @@ class Plan(BaseModel):
 class Approve(BaseModel):
     model_config = ConfigDict(extra="forbid")
     digest: str = Field(pattern="^[0-9a-f]{64}$")
+    via: Literal["card", "voice", "typed"] = "card"  # how the user said yes: the card button, or their own spoken or typed answer
 class Reject(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    via: Literal["card", "voice", "typed"] = "card"
     reason: str | None = Field(default=None, max_length=LIMITS["reason"])
 class SetStep(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -274,7 +276,7 @@ def on_submit(db, uid, task, payload, command, device_id):
 def on_approve(db, uid, task, payload, command, device_id):
     move(task, "approve", "executing")
     bump(task, device_id)
-    task["approval"].update({"decision": "granted", "decidedAt": store.stamp(), "decidedByDevice": device_id})
+    task["approval"].update({"decision": "granted", "decidedAt": store.stamp(), "decidedByDevice": device_id, "decidedVia": payload.via})
     emit(db, uid, task, "approval.granted", "user", device_id)
     for step in task["steps"]:
         if step["status"] == "awaiting_approval":
@@ -283,7 +285,7 @@ def on_approve(db, uid, task, payload, command, device_id):
 def on_reject(db, uid, task, payload, command, device_id):
     move(task, "reject", "draft")
     bump(task, device_id)
-    task["approval"].update({"decision": "rejected", "decidedAt": store.stamp(), "decidedByDevice": device_id})
+    task["approval"].update({"decision": "rejected", "decidedAt": store.stamp(), "decidedByDevice": device_id, "decidedVia": payload.via})
     if payload.reason:
         task["approval"]["reason"] = payload.reason.strip()[:LIMITS["reason"]]
     for step in task["steps"]:

@@ -359,7 +359,7 @@
     "disclosure": {
      "version": "google_disclosure_v1",
      "title": "Before you connect Google",
-     "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for you to press the button on the card. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
+     "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for your approval: the button on the card, or your own spoken or typed yes. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
      "accept": "I understand",
      "accepted": true
     },
@@ -712,8 +712,11 @@
        "new.person@example.test"
       ],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test, new.person@example.test? Say yes or no."
      },
+     "approvedVia": null,
+     "decidedVia": null,
      "digest": "digest-1",
      "readOnly": false,
      "status": "pending",
@@ -768,8 +771,11 @@
        "new.person@example.test"
       ],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test, new.person@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-1",
      "readOnly": false,
      "status": "sending_scheduled",
@@ -824,8 +830,11 @@
        "new.person@example.test"
       ],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test, new.person@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-1",
      "readOnly": false,
      "status": "succeeded",
@@ -893,8 +902,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": null,
+     "decidedVia": null,
      "digest": "digest-2",
      "readOnly": false,
      "status": "pending",
@@ -946,8 +958,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-2",
      "readOnly": false,
      "status": "sending_scheduled",
@@ -999,8 +1014,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-2",
      "readOnly": false,
      "status": "succeeded",
@@ -1069,8 +1087,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": null,
+     "decidedVia": null,
      "digest": "digest-3",
      "readOnly": false,
      "status": "pending",
@@ -1122,8 +1143,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-3",
      "readOnly": false,
      "status": "sending_scheduled",
@@ -1175,8 +1199,11 @@
       },
       "firstTime": [],
       "reply": null,
-      "sendMode": "send"
+      "sendMode": "send",
+      "approvalPrompt": "Send this email to alex.kim@example.test? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": "card",
      "digest": "digest-3",
      "readOnly": false,
      "status": "cancelled",
@@ -1341,8 +1368,11 @@
        "conversation": "Design",
        "threadId": null,
        "text": "Running ten minutes late."
-      }
+      },
+      "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
+     "approvedVia": null,
+     "decidedVia": null,
      "digest": "digest-4",
      "readOnly": false,
      "status": "pending",
@@ -1384,8 +1414,11 @@
        "conversation": "Design",
        "threadId": null,
        "text": "Running ten minutes late."
-      }
+      },
+      "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-4",
      "readOnly": false,
      "status": "executing",
@@ -1423,8 +1456,11 @@
        "conversation": "Design",
        "threadId": null,
        "text": "Running ten minutes late."
-      }
+      },
+      "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
+     "approvedVia": "card",
+     "decidedVia": null,
      "digest": "digest-4",
      "readOnly": false,
      "status": "succeeded",

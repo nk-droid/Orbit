@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from orbit.accounts import Account, current_account
+from orbit.confirmations import Via
 from . import gateway, intents, oauth, transport
 from .config import INTENTS, GitHubError, install_url, ready
 from .policy import listed_tier
@@ -26,6 +27,8 @@ class Disclosure(Model): version: str = Field(max_length=64)
 class Approval(Model):
     digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]+$")
     typedConfirmation: str | None = Field(default=None, max_length=300)
+    via: Via = "card"  # "typed" when the repository name came from the message box
+class Decision(Model): via: Via = "card"
 class ToolRequest(Model):
     operation: Literal["status", "connections", "intent", "tools", "call", "task"]
     connectionId: UUID | None = None
@@ -125,8 +128,8 @@ def actions(owner: Owner, response: Response):
 def get_action(identifier: UUID, owner: Owner, response: Response):
     _no_store(response); return {"status": "task", "action": gateway.reconcile(action(owner.uid, str(identifier)))}
 @router.post("/actions/{identifier}/approve")
-async def approve(identifier: UUID, body: Approval, owner: Owner): return await gateway.approve(owner.uid, str(identifier), body.digest, body.typedConfirmation)
+async def approve(identifier: UUID, body: Approval, owner: Owner): return await gateway.approve(owner.uid, str(identifier), body.digest, body.typedConfirmation, body.via)
 @router.post("/actions/{identifier}/cancel")
-def cancel(identifier: UUID, owner: Owner): return gateway.cancel(owner.uid, str(identifier))
+def cancel(identifier: UUID, owner: Owner, body: Decision | None = None): return gateway.cancel(owner.uid, str(identifier), body.via if body else "card")
 @router.post("/actions/{identifier}/check")
 async def check(identifier: UUID, owner: Owner): return await gateway.check(owner.uid, str(identifier))

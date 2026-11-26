@@ -13,6 +13,7 @@ from email.message import EmailMessage
 from email.policy import SMTP
 from uuid import uuid4
 import httpx
+from orbit import confirmations
 from . import auth, gateway
 from .config import WorkspaceError, seal, unseal
 from .intents import ADDRESS, LIMITS, mcp_read
@@ -108,7 +109,8 @@ async def prepare(uid, row, params, operation_id) -> dict:
         return {"status": "task", "action": gateway.reconcile(old)}
     flags = await first_time(uid, row, to + cc)
     payload = {"arguments": arguments, "emailPreview": {"from": sender, "to": ", ".join(to), "cc": ", ".join(cc), "bcc": "", "subject": subject, "body": body, "attachments": []},
-               "firstTime": flags, "reply": reply and {"threadId": reply["threadId"]}, "sendMode": send_mode()}
+               "firstTime": flags, "reply": reply and {"threadId": reply["threadId"]}, "sendMode": send_mode(),
+               "approvalPrompt": confirmations.prompt("gmailSend", recipients=", ".join(to + cc))}
     screen(payload)
     identifier = str(uuid4()); now = time.time()
     binding = gateway.digest({"connectionId": row["id"], "connectionRevision": row["revision"], "from": sender, "to": to, "cc": cc, "subject": subject, "body": body, "replyTo": params.get("replyToMessageId")})
@@ -117,17 +119,18 @@ async def prepare(uid, row, params, operation_id) -> dict:
     return {"status": "task", "action": gateway.reconcile(action(uid, identifier))}
 def _track(task):
     gateway._jobs.add(task); task.add_done_callback(gateway._jobs.discard)
-async def approve(uid, row) -> dict:
+async def approve(uid, row, via="card") -> dict:
     """Tapping Send: the first request with the matching digest schedules the send; every other request is a no-op."""
     now = time.time(); wait = undo_seconds()
     with database() as db:
         changed = db.execute("UPDATE workspace_actions SET status='sending_scheduled',process_id=?,result=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?", (gateway.PROCESS_ID, seal({"undoUntil": now + wait, "undoSeconds": wait}), now, uid, row["id"], now)).rowcount
-    if changed: _track(asyncio.create_task(_run(uid, row["id"], wait)))
+    if changed: gateway.record_via(uid, row["id"], "approvedVia", via); _track(asyncio.create_task(_run(uid, row["id"], wait)))
     return {"status": "task", "action": gateway.reconcile(action(uid, row["id"]))}
-def undo(uid, identifier) -> dict:
+def undo(uid, identifier, via="card") -> dict:
     with database() as db:
         changed = db.execute("UPDATE workspace_actions SET status='cancelled',result=NULL,updated_at=? WHERE uid=? AND id=? AND status='sending_scheduled'", (time.time(), uid, identifier)).rowcount
     if not changed: raise WorkspaceError("already_started", "This email is already being sent. Check Gmail for the result.", 409)
+    gateway.record_via(uid, identifier, "decidedVia", via)
     return {"status": "task", "action": gateway.reconcile(action(uid, identifier))}
 def finish(uid, identifier, status, value, expected=("sending",)):
     marks = ",".join("?" * len(expected))

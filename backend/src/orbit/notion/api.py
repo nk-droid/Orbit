@@ -24,6 +24,7 @@ class Disclosure(Model): version: str = Field(max_length=64)
 class Approval(Model):
     digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]+$")
     via: Literal["card", "voice", "typed"] = "card"  # how the user said yes: the card button, or their own spoken or typed answer
+class Decision(Model): via: Literal["card", "voice", "typed"] = "card"
 class ToolRequest(Model):
     operation: Literal["status", "connections", "intent", "tools", "call", "task"]
     connectionId: UUID | None = None
@@ -126,6 +127,6 @@ def get_action(identifier: UUID, owner: Owner, response: Response):
 @router.post("/actions/{identifier}/approve")
 async def approve(identifier: UUID, body: Approval, owner: Owner): return await gateway.approve(owner.uid, str(identifier), body.digest, body.via)
 @router.post("/actions/{identifier}/cancel")
-def cancel(identifier: UUID, owner: Owner): return gateway.cancel(owner.uid, str(identifier))
+def cancel(identifier: UUID, owner: Owner, body: Decision | None = None): return gateway.cancel(owner.uid, str(identifier), body.via if body else "card")
 @router.post("/actions/{identifier}/check")
 async def check(identifier: UUID, owner: Owner): return await gateway.check(owner.uid, str(identifier))

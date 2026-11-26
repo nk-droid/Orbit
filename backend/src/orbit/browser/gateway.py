@@ -9,7 +9,7 @@ import base64
 import re
 import time
 from uuid import uuid4
-from orbit import activity
+from orbit import activity, confirmations
 from orbit.workspace.config import WorkspaceError
 from orbit.workspace.screening import screen
 from . import scope as workflow_scope, store
@@ -201,7 +201,9 @@ def session_state(session, uid=None, include_screenshot=True):
              "startedAt": session.created_at, "expiresAt": session.expires_at, "idleExpiresAt": session.idle_expires_at,
              "grants": grants, "log": session.log, "error": session.error,
              "dialog": dict(session.dialog) if session.dialog else None,
-             "modelScreenshots": session.model_screenshots, "screenshotRequested": session.screenshot_requested}
+             "modelScreenshots": session.model_screenshots, "screenshotRequested": session.screenshot_requested,
+             "screenshotPrompt": confirmations.prompt("browserScreenshots") if session.screenshot_requested and not session.model_screenshots else None,
+             "screenshotsDecidedVia": session.screenshots_decided_via}
     if include_screenshot and session.screenshot:
         mime, data = session.screenshot
         value["screenshot"] = f"data:{mime};base64,{data}"
@@ -345,7 +347,7 @@ async def _read(session, operation, request):
             if not session.screenshot_requested:
                 session.record("screenshot", "Asked to see the page", "pending")
             session.screenshot_requested = True
-            return {"status": "permission_required", "message": "The user hasn't allowed screenshots for this browser. Ask them to tap Let Orbit see this browser on the Orbit browser card, then try again."}
+            return {"status": "permission_required", "approvalPrompt": confirmations.prompt("browserScreenshots"), "message": "The user hasn't allowed screenshots for this browser. Ask them to tap Let Orbit see this browser on the Orbit browser card, then try again."}
         dialog = await refresh(session)
         if session.dialog:
             return dialog_result(session)
@@ -651,7 +653,8 @@ def _owned(uid, identifier):
     return row
 
 
-async def approve(uid, identifier, value, device=None):
+async def approve(uid, identifier, value, device=None, via="card"):
+    confirmations.check_via(via)
     store.expire(uid)
     row = _owned(uid, identifier)
     if row["digest"] != value:
@@ -663,8 +666,8 @@ async def approve(uid, identifier, value, device=None):
         store.update(uid, identifier, "expired", "The browser session closed before approval.", "pending_approval")
         return {"status": "task", "action": store.public(store.get(uid, identifier))}
     with store.database() as db:
-        reserved = db.execute("UPDATE browser_actions SET status='executing', decided_by='user', decided_by_device=?, updated_at=? WHERE uid=? AND id=? AND status='pending_approval' AND digest=? AND expires_at>?",
-                              (device, time.time(), uid, identifier, value, time.time())).rowcount
+        reserved = db.execute("UPDATE browser_actions SET status='executing', decided_by='user', decided_by_device=?, decided_via=?, updated_at=? WHERE uid=? AND id=? AND status='pending_approval' AND digest=? AND expires_at>?",
+                              (device, via, time.time(), uid, identifier, value, time.time())).rowcount
     if not reserved:
         return {"status": "task", "action": store.public(store.get(uid, identifier))}
     try:
@@ -680,7 +683,8 @@ async def approve(uid, identifier, value, device=None):
     return {"status": "task", "action": store.public(store.get(uid, identifier))}
 
 
-async def reject_action(uid, identifier, device=None):
+async def reject_action(uid, identifier, device=None, via="card"):
+    confirmations.check_via(via)
     """The card's Reject. For a dialog review this is Dismiss, which also closes the dialog."""
     row = _owned(uid, identifier)
     session = MANAGER.get(uid)
@@ -688,23 +692,24 @@ async def reject_action(uid, identifier, device=None):
         try:
             await asyncio.wait_for(session.lock.acquire(), 20)
         except asyncio.TimeoutError:
-            return reject(uid, identifier, device)
+            return reject(uid, identifier, device, via)
         try:
             if session.dialog and _dialog_line(session.dialog) == row["element_line"]:
                 await dismiss_dialog(uid, session, "you")  # marks this review rejected as "Dismissed by you"
+                with store.database() as db: db.execute("UPDATE browser_actions SET decided_via=? WHERE uid=? AND id=? AND status='rejected'", (via, uid, identifier))
             else:
-                reject(uid, identifier, device)
+                reject(uid, identifier, device, via)
         finally:
             session.lock.release()
         return {"status": "task", "action": store.public(store.get(uid, identifier))}
-    return reject(uid, identifier, device)
+    return reject(uid, identifier, device, via)
 
 
-def reject(uid, identifier, device=None):
+def reject(uid, identifier, device=None, via="card"):
     _owned(uid, identifier)
     with store.database() as db:
-        db.execute("UPDATE browser_actions SET status='rejected', decided_by='user', decided_by_device=?, updated_at=? WHERE uid=? AND id=? AND status='pending_approval'",
-                   (device, time.time(), uid, identifier))
+        db.execute("UPDATE browser_actions SET status='rejected', decided_by='user', decided_by_device=?, decided_via=?, updated_at=? WHERE uid=? AND id=? AND status='pending_approval'",
+                   (device, via, time.time(), uid, identifier))
     return {"status": "task", "action": store.public(store.get(uid, identifier))}
 
 
@@ -720,7 +725,8 @@ def grant(uid, session_id, value):
     return current_state(uid)
 
 
-def allow_screenshots(uid, session_id, allow):
+def allow_screenshots(uid, session_id, allow, via="card"):
+    confirmations.check_via(via)
     """The card's "Let Orbit see this browser" switch. Only for this browser session; the assistant has no path to it."""
     session = MANAGER.get(uid)
     if not session or session.id != session_id:
@@ -728,6 +734,7 @@ def allow_screenshots(uid, session_id, allow):
     if session.model_screenshots != allow:
         session.record("screenshot", "You let Orbit see this browser's screenshots" if allow else "You stopped sharing screenshots with Orbit")
     session.model_screenshots, session.screenshot_requested = allow, False
+    session.screenshots_decided_via = via
     return current_state(uid)
 
 
@@ -819,7 +826,8 @@ def public_batch(uid, identifier):
     return {"id": row["id"], "digest": row["digest"], "status": row["status"], "actions": actions}
 
 
-async def approve_batch(uid, identifier, value, device=None):
+async def approve_batch(uid, identifier, value, device=None, via="card"):
+    confirmations.check_via(via)
     batch = public_batch(uid, identifier)
     if batch["digest"] != value:
         raise BrowserError("review_changed", "This review doesn't match the actions shown.", 409)
@@ -827,19 +835,20 @@ async def approve_batch(uid, identifier, value, device=None):
         reserved = db.execute("UPDATE browser_batches SET status='approved' WHERE uid=? AND id=? AND status='pending'", (uid, identifier)).rowcount
     if reserved:
         for action in batch["actions"]:
-            result = await approve(uid, action["id"], action["digest"], device)
+            result = await approve(uid, action["id"], action["digest"], device, via)
             if result["action"]["status"] != "succeeded":
                 break  # stop at the first stale, failed or unknown field
     return public_batch(uid, identifier)
 
 
-def reject_batch(uid, identifier):
+def reject_batch(uid, identifier, via="card"):
+    confirmations.check_via(via)
     batch = public_batch(uid, identifier)
     with store.database() as db:
         db.execute("UPDATE browser_batches SET status='rejected' WHERE uid=? AND id=? AND status='pending'", (uid, identifier))
     for action in batch["actions"]:
         if action["status"] == "pending_approval":
-            reject(uid, action["id"])
+            reject(uid, action["id"], None, via)
     return public_batch(uid, identifier)
 
 

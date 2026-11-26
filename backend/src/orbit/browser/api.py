@@ -4,6 +4,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, ConfigDict, Field
 from orbit.accounts import Account, current_account
+from orbit.confirmations import Via
 from . import gateway
 from .config import SETTINGS, BrowserError
 from .sessions import MANAGER
@@ -36,10 +37,16 @@ class ToolRequest(Model):
 
 class Approval(Model):
     digest: str = Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]+$")
+    via: Via = "card"  # how the user said yes: the card button, or their own spoken or typed answer
+
+
+class Decision(Model):
+    via: Via = "card"
 
 
 class ScreenshotPermission(Model):
     allow: bool
+    via: Via = "card"
 
 
 class Grant(Model):
@@ -87,7 +94,7 @@ def grant(identifier: UUID, body: Grant, owner: Owner, response: Response):
 def screenshots(identifier: UUID, body: ScreenshotPermission, owner: Owner, response: Response):
     """Card only: let the assistant see screenshots of this browser session."""
     _no_store(response)
-    return gateway.allow_screenshots(owner.uid, str(identifier), body.allow)
+    return gateway.allow_screenshots(owner.uid, str(identifier), body.allow, body.via)
 
 
 @router.post("/sessions/{identifier}/close")
@@ -108,7 +115,7 @@ def action(identifier: UUID, owner: Owner, response: Response):
 @router.post("/actions/{identifier}/approve")
 async def approve(identifier: UUID, body: Approval, owner: Owner, response: Response):
     _no_store(response)
-    return await gateway.approve(owner.uid, str(identifier), body.digest)
+    return await gateway.approve(owner.uid, str(identifier), body.digest, None, body.via)
 
 
 @router.get("/batches/{identifier}")
@@ -120,16 +127,16 @@ def batch(identifier: UUID, owner: Owner, response: Response):
 @router.post("/batches/{identifier}/approve")
 async def approve_batch(identifier: UUID, body: Approval, owner: Owner, response: Response):
     _no_store(response)
-    return await gateway.approve_batch(owner.uid, str(identifier), body.digest)
+    return await gateway.approve_batch(owner.uid, str(identifier), body.digest, None, body.via)
 
 
 @router.post("/batches/{identifier}/reject")
-def reject_batch(identifier: UUID, owner: Owner, response: Response):
+def reject_batch(identifier: UUID, owner: Owner, response: Response, body: Decision | None = None):
     _no_store(response)
-    return gateway.reject_batch(owner.uid, str(identifier))
+    return gateway.reject_batch(owner.uid, str(identifier), body.via if body else "card")
 
 
 @router.post("/actions/{identifier}/reject")
-async def reject(identifier: UUID, owner: Owner, response: Response):
+async def reject(identifier: UUID, owner: Owner, response: Response, body: Decision | None = None):
     _no_store(response)
-    return await gateway.reject_action(owner.uid, str(identifier))
+    return await gateway.reject_action(owner.uid, str(identifier), None, body.via if body else "card")

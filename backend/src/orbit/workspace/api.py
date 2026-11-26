@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from orbit.accounts import Account, current_account
+from orbit.confirmations import Via
 from . import auth, files, gateway, gmail_send, intents, transport
 from .config import SERVICES, WorkspaceError, ready, unseal
 from .store import action, database, connections, connection, disclosure_accepted
@@ -41,11 +42,15 @@ class ToolRequest(Model):
         except (RecursionError,TypeError): raise ValueError("Invalid tool arguments.")
         return self
 class Disclosure(Model): version: str=Field(max_length=64)
-class Approval(Model): digest: str=Field(min_length=64,max_length=64,pattern=r"^[0-9a-f]+$")
+class Approval(Model):
+    digest: str=Field(min_length=64,max_length=64,pattern=r"^[0-9a-f]+$")
+    via: Via="card"  # how the user said yes: the card button, or their own spoken or typed answer
+class Decision(Model): via: Via="card"
 class Confirmation(Model):
     challengeId: UUID
     choice: Literal["accept","decline","cancel"]
     content: dict[str,Any]|None=None
+    via: Via="card"
     @model_validator(mode="after")
     def bounded(self):
         if len(gateway.canonical(self.content))>20000: raise ValueError("Confirmation is too large.")
@@ -129,10 +134,10 @@ async def get_action(identifier: UUID,owner: Owner,response: Response):
         except WorkspaceError: pass
     return {"status":"task","action":gateway.reconcile(gateway.action(owner.uid,str(identifier)))}
 @router.post("/workspace/actions/{identifier}/approve")
-async def approve(identifier: UUID,body: Approval,owner: Owner): return await gateway.approve(owner.uid,str(identifier),body.digest)
+async def approve(identifier: UUID,body: Approval,owner: Owner): return await gateway.approve(owner.uid,str(identifier),body.digest,body.via)
 @router.post("/workspace/actions/{identifier}/check")
 async def check_send(identifier: UUID,owner: Owner): return await gmail_send.check_gmail(owner.uid,str(identifier))
 @router.post("/workspace/actions/{identifier}/cancel")
-async def cancel(identifier: UUID,owner: Owner): return gateway.cancel(owner.uid,str(identifier))
+async def cancel(identifier: UUID,owner: Owner,body: Decision|None=None): return gateway.cancel(owner.uid,str(identifier),body.via if body else "card")
 @router.post("/workspace/actions/{identifier}/confirm")
-async def confirm(identifier: UUID,body: Confirmation,owner: Owner): return gateway.confirm(owner.uid,str(identifier),body.choice,body.content,str(body.challengeId))
+async def confirm(identifier: UUID,body: Confirmation,owner: Owner): return gateway.confirm(owner.uid,str(identifier),body.choice,body.content,str(body.challengeId),body.via)

@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 from orbit.accounts import Account, current_account
+from orbit.confirmations import Via
 from orbit.devices import CurrentDevice
 from orbit.memory import guard
 from orbit.memory.store import (CONFIG, LIMITS, WINDOWS, active_memories, available, clock, conversation_view, database, housekeeping, later,
@@ -457,6 +458,9 @@ def learned_notice(owner: Owner, device: CurrentDevice, response: Response):
         rows = db.execute("SELECT * FROM memories WHERE uid=? AND status='active' AND noticed=0 ORDER BY updated_at", (owner.uid,)).fetchall()
         return {"items": [memory_view(row) for row in rows]}
 
+class DecisionBody(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    via: Via = "card"  # how the user decided: the card button, or their own spoken or typed answer
 class AckBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ids: list[str] = Field(max_length=100)
@@ -495,18 +499,18 @@ def delete(memory_id: str, owner: Owner, device: CurrentDevice, response: Respon
         return {"deleted": True}
 
 @memory.post("/{memory_id}/confirm")
-def confirm(memory_id: str, owner: Owner, device: CurrentDevice, response: Response):
+def confirm(memory_id: str, owner: Owner, device: CurrentDevice, response: Response, body: DecisionBody | None = None):
     """The Save button on a suggestion card. UI only: the memory tool has no confirm operation."""
     private(response)
     with transaction() as db:
         require_on(db, owner.uid)
         row = load_memory(db, owner.uid, memory_id)
         if row["status"] != "suggested": raise problem(409, "not_suggestion", "That memory is already saved.")
-        db.execute("UPDATE memories SET status='active', source_by='confirmed', user_touched=1, updated_at=? WHERE uid=? AND id=?", (stamp(), owner.uid, memory_id))
+        db.execute("UPDATE memories SET status='active', source_by='confirmed', user_touched=1, confirmed_via=?, updated_at=? WHERE uid=? AND id=?", (body.via if body else "card", stamp(), owner.uid, memory_id))
         return {"memory": memory_view(load_memory(db, owner.uid, memory_id))}
 
 @memory.post("/{memory_id}/dismiss")
-def dismiss(memory_id: str, owner: Owner, device: CurrentDevice, response: Response):
+def dismiss(memory_id: str, owner: Owner, device: CurrentDevice, response: Response, body: DecisionBody | None = None):
     private(response)
     with transaction() as db:
         row = load_memory(db, owner.uid, memory_id)

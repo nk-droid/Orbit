@@ -82,7 +82,7 @@ def public_action(row):
     with database() as db: account = db.execute("SELECT email,label FROM google_connections WHERE uid=? AND id=?", (row["uid"],row["connection_id"])).fetchone()
     return {"id": row["id"], "connectionId": row["connection_id"], "account": account["email"] if account else "Disconnected account",
             "label": account["label"] if account else "Disconnected account", "service": row["service"], "tool": row["tool"],
-            "arguments": payload["arguments"], "preview": {key:value for key,value in payload.items() if key != "arguments" and not key.startswith("_")}, "digest": row["digest"], "readOnly": bool(row["read_only"]), "status": row["status"],
+            "arguments": payload["arguments"], "preview": {key:value for key,value in payload.items() if key != "arguments" and not key.startswith("_") and key not in ("approvedVia","decidedVia")}, "approvedVia": payload.get("approvedVia"), "decidedVia": payload.get("decidedVia"), "digest": row["digest"], "readOnly": bool(row["read_only"]), "status": row["status"],
             "createdAt": row["created_at"], "updatedAt": row["updated_at"], "expiresAt": row["expires_at"],
             "result": unseal(row["result"]) if row["result"] else None,
             "confirmation": unseal(row["confirmation"]) if row["confirmation"] else None}

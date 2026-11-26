@@ -29,7 +29,9 @@
      ],
      "modelScreenshots": false,
      "origin": null,
+     "screenshotPrompt": null,
      "screenshotRequested": false,
+     "screenshotsDecidedVia": null,
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "",
@@ -121,9 +123,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": "Click button \"Add to basket\" on shop.example. Should I go ahead? Say yes or no.",
      "createdAt": 1795000000.0,
      "decidedBy": null,
      "decidedByDevice": null,
+     "decidedVia": null,
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "button \"Add to basket\"",
      "expiresAt": 1795000000.0,
@@ -157,9 +161,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": "Click button \"Add to basket\" on shop.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": null,
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Add to basket\"",
       "expiresAt": 1795000000.0,
@@ -218,7 +224,9 @@
      "modelScreenshots": false,
      "origin": "https://shop.example",
      "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "screenshotPrompt": null,
      "screenshotRequested": false,
+     "screenshotsDecidedVia": null,
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "Shop",
@@ -238,9 +246,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": null,
      "createdAt": 1795000000.0,
      "decidedBy": "user",
      "decidedByDevice": null,
+     "decidedVia": "card",
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "button \"Add to basket\"",
      "expiresAt": 1795000000.0,
@@ -273,9 +283,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Add to basket\"",
       "expiresAt": 1795000000.0,
@@ -340,7 +352,9 @@
      "modelScreenshots": false,
      "origin": "https://shop.example",
      "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "screenshotPrompt": null,
      "screenshotRequested": false,
+     "screenshotsDecidedVia": null,
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "Shop",
@@ -382,9 +396,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": "Click button \"Delete list\" on dialogs.example. Should I go ahead? Say yes or no.",
      "createdAt": 1795000000.0,
      "decidedBy": null,
      "decidedByDevice": null,
+     "decidedVia": null,
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "button \"Delete list\"",
      "expiresAt": 1795000000.0,
@@ -420,9 +436,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": "Accept the confirm dialog on dialogs.example. Should I go ahead? Say yes or no.",
      "createdAt": 1795000000.0,
      "decidedBy": null,
      "decidedByDevice": null,
+     "decidedVia": null,
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "confirm dialog: \"Delete this list? This can't be undone.\"",
      "expiresAt": 1795000000.0,
@@ -462,9 +480,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": "Accept the confirm dialog on dialogs.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": null,
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "confirm dialog: \"Delete this list? This can't be undone.\"",
       "expiresAt": 1795000000.0,
@@ -486,9 +506,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Delete list\"",
       "expiresAt": 1795000000.0,
@@ -510,9 +532,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Add to basket\"",
       "expiresAt": 1795000000.0,
@@ -604,7 +628,9 @@
      "modelScreenshots": false,
      "origin": "https://dialogs.example",
      "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "screenshotPrompt": null,
      "screenshotRequested": false,
+     "screenshotsDecidedVia": null,
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "Dialogs",
@@ -621,9 +647,11 @@
    },
    "response": {
     "action": {
+     "approvalPrompt": null,
      "createdAt": 1795000000.0,
      "decidedBy": null,
      "decidedByDevice": null,
+     "decidedVia": "card",
      "digest": "0000000000000000000000000000000000000000000000000000000000000000",
      "element": "confirm dialog: \"Delete this list? This can't be undone.\"",
      "expiresAt": 1795000000.0,
@@ -745,6 +773,7 @@
     "path": "/api/browser/tool"
    },
    "response": {
+    "approvalPrompt": "Can Orbit see the Orbit browser for this session? Say yes or no.",
     "message": "The user hasn't allowed screenshots for this browser. Ask them to tap Let Orbit see this browser on the Orbit browser card, then try again.",
     "status": "permission_required"
    }
@@ -758,9 +787,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "confirm dialog: \"Delete this list? This can't be undone.\"",
       "expiresAt": 1795000000.0,
@@ -782,9 +813,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Delete list\"",
       "expiresAt": 1795000000.0,
@@ -806,9 +839,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Add to basket\"",
       "expiresAt": 1795000000.0,
@@ -903,7 +938,9 @@
      "modelScreenshots": false,
      "origin": "https://menu.example",
      "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "screenshotPrompt": "Can Orbit see the Orbit browser for this session? Say yes or no.",
      "screenshotRequested": true,
+     "screenshotsDecidedVia": null,
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "Menu",
@@ -924,9 +961,11 @@
    "response": {
     "actions": [
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "confirm dialog: \"Delete this list? This can't be undone.\"",
       "expiresAt": 1795000000.0,
@@ -948,9 +987,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Delete list\"",
       "expiresAt": 1795000000.0,
@@ -972,9 +1013,11 @@
       "values": []
      },
      {
+      "approvalPrompt": null,
       "createdAt": 1795000000.0,
       "decidedBy": "user",
       "decidedByDevice": null,
+      "decidedVia": "card",
       "digest": "0000000000000000000000000000000000000000000000000000000000000000",
       "element": "button \"Add to basket\"",
       "expiresAt": 1795000000.0,
@@ -1069,7 +1112,9 @@
      "modelScreenshots": true,
      "origin": "https://menu.example",
      "screenshot": "data:image/jpeg;base64,/9j/4GZha2UtanBlZ//Z",
+     "screenshotPrompt": null,
      "screenshotRequested": false,
+     "screenshotsDecidedVia": "card",
      "startedAt": 1795000000.0,
      "status": "ready",
      "title": "Menu",

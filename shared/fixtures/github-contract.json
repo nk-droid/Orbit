@@ -156,6 +156,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -279,6 +282,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -422,6 +428,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -588,12 +597,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-4",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -686,12 +699,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-4",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -763,12 +780,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-4",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -836,6 +857,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -970,6 +994,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1103,12 +1130,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-8",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1186,12 +1217,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-9",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1261,12 +1296,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-8",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1335,12 +1374,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-9",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1406,12 +1449,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-8",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #3 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1493,12 +1540,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no."
      },
      "digest": "digest-9",
      "readOnly": false,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": "Comment on #5 in ada/site. Should I go ahead? Say yes or no.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1588,12 +1639,16 @@
         "failing": 1,
         "pending": 0
        }
-      }
+      },
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1686,12 +1741,16 @@
         "failing": 1,
         "pending": 0
        }
-      }
+      },
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-11",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1759,12 +1818,16 @@
         "failing": 1,
         "pending": 0
        }
-      }
+      },
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "executing",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1827,12 +1890,16 @@
         "failing": 1,
         "pending": 0
        }
-      }
+      },
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-10",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": "card",
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1935,12 +2002,16 @@
        "This repository is public: anyone can see this change."
       ],
       "confirmationText": "ada/site",
-      "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
+      "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-12",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -1992,6 +2063,9 @@
      "readOnly": true,
      "requiresTypedConfirmation": false,
      "confirmationText": null,
+     "approvalPrompt": null,
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -2126,12 +2200,16 @@
          ]
         }
        ]
-      }
+      },
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-14",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -2187,12 +2265,16 @@
        "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
       ],
       "confirmationText": "ada/site",
-      "method": "create"
+      "method": "create",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "pending",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -2238,12 +2320,16 @@
        "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
       ],
       "confirmationText": "ada/site",
-      "method": "create"
+      "method": "create",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "unknown",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -2288,12 +2374,16 @@
        "Orbit read private repository content in the last 30 minutes. Check that nothing private is in this public write."
       ],
       "confirmationText": "ada/site",
-      "method": "create"
+      "method": "create",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
      },
      "digest": "digest-15",
      "readOnly": false,
      "requiresTypedConfirmation": true,
      "confirmationText": "ada/site",
+     "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+     "approvedVia": null,
+     "decidedVia": null,
      "status": "succeeded",
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
@@ -2388,12 +2478,16 @@
           ]
          }
         ]
-       }
+       },
+       "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
       },
       "digest": "digest-14",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+      "approvedVia": null,
+      "decidedVia": null,
       "status": "pending",
       "createdAt": 1700000000.0,
       "updatedAt": 1700000000.0,
@@ -2433,12 +2527,16 @@
         "This repository is public: anyone can see this change."
        ],
        "confirmationText": "ada/site",
-       "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line"
+       "diff": "--- a/README.md\n+++ b/README.md\n@@ -1,2 +1,2 @@\n # Site\n-Old line\n+New line",
+       "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
       },
       "digest": "digest-12",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+      "approvedVia": null,
+      "decidedVia": null,
       "status": "pending",
       "createdAt": 1700000000.0,
       "updatedAt": 1700000000.0,
@@ -2490,12 +2588,16 @@
          "failing": 1,
          "pending": 0
         }
-       }
+       },
+       "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel."
       },
       "digest": "digest-11",
       "readOnly": false,
       "requiresTypedConfirmation": true,
       "confirmationText": "ada/site",
+      "approvalPrompt": "Type ada/site in the message box to confirm, or say no to cancel.",
+      "approvedVia": null,
+      "decidedVia": null,
       "status": "pending",
       "createdAt": 1700000000.0,
       "updatedAt": 1700000000.0,

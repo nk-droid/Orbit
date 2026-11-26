@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS workflow_documents (
 def database():
     with base_database() as db:
         db.executescript(SCHEMA)
+        if "saved_via" not in {row[1] for row in db.execute("PRAGMA table_info(workflows)")}:
+            db.execute("ALTER TABLE workflows ADD COLUMN saved_via TEXT")  # card, voice or typed (docs/features/confirmations.md)
         db.execute("DELETE FROM workflow_trace WHERE at < ?", (time.time() - LIMITS["traceWindowSeconds"],))
         db.execute("DELETE FROM workflow_drafts WHERE updated_at < ?", (time.time() - LIMITS["draftSeconds"],))
         yield db

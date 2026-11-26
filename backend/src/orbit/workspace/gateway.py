@@ -11,7 +11,7 @@ from orbit import activity
 from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator, ValidationError, SchemaError
 from mcp.types import ElicitResult
-from orbit import limiter
+from orbit import confirmations, limiter
 from . import transport
 from .screening import screen
 from .config import SERVICES, WorkspaceError, ready, seal, unseal
@@ -96,6 +96,13 @@ def preview(service, arguments, account=None):
     visit(arguments)
     return result
 
+def approval_prompt(service, tool, payload):
+    """What the assistant asks aloud for a Google write; the user's own yes or no is matched on their device."""
+    chat, mail = payload.get("chatPreview"), payload.get("emailPreview")
+    if chat: summary = f"Post this message in {chat.get('conversation') or 'Google Chat'}."
+    elif mail and "draft" in tool.name: summary = f"Create a Gmail draft to {mail['to']} with the subject “{mail['subject'][:80]}”."
+    else: summary = f"Run {SERVICES[service]['label']}’s {tool.name.split('.')[-1].replace('_', ' ')}."
+    return confirmations.prompt("single", summary=summary)
 async def invoke(uid, request, extra_preview=None):
     row = resolve_connection(uid,request.service,request.connectionId)
     arguments = request.arguments
@@ -114,6 +121,7 @@ async def invoke(uid, request, extra_preview=None):
         try: payload["driveTargets"]=await transport.rest.describe_drive_target(uid,row["id"],arguments)
         except Exception: payload["driveTargets"]={}
     if extra_preview: payload.update(extra_preview)
+    if not read: payload["approvalPrompt"]=approval_prompt(request.service,tool,payload)
     screen(payload)
     identifier=str(uuid4()); now=time.time(); schema_hash=digest(tool.inputSchema)
     binding=digest({"connection":row["id"],"revision":row["revision"],"service":request.service,"tool":tool.name,"arguments":arguments,"schema":schema_hash})
@@ -147,7 +155,13 @@ def reconcile(row):
         row=action(row["uid"],row["id"])
     return public_action(row)
 
-async def approve(uid, identifier, binding):
+def record_via(uid, identifier, key, via):
+    """Notes how the user decided (card, voice or typed) next to the sealed action. It never feeds the digest."""
+    with database() as db:
+        row=db.execute("SELECT payload FROM workspace_actions WHERE uid=? AND id=?",(uid,identifier)).fetchone()
+        if row: db.execute("UPDATE workspace_actions SET payload=? WHERE uid=? AND id=?",(seal({**unseal(row["payload"]),key:via}),uid,identifier))
+async def approve(uid, identifier, binding, via="card"):
+    confirmations.check_via(via)
     row=action(uid,identifier)
     if row["digest"]!=binding: raise WorkspaceError("review_changed","This review doesn’t match the saved action.",409)
     if row["status"]!="pending": return {"status":"task","action":reconcile(row)}
@@ -156,25 +170,27 @@ async def approve(uid, identifier, binding):
     if account["revision"]!=row["connection_revision"]: raise WorkspaceError("connection_changed","The Google account connection changed. Prepare a new review.",409)
     if row["tool"]==SEND_TOOL:
         from . import gmail_send
-        return await gmail_send.approve(uid,row)
+        return await gmail_send.approve(uid,row,via)
     # The approval-time schema check never trusts the cache.
     tool=await get_tool(uid,account,row["service"],row["tool"],fresh=True)
     if digest(tool.inputSchema)!=row["schema_hash"]: invalidate(uid,account["id"]); raise WorkspaceError("tool_changed","Google changed this tool’s fields. Prepare a new review.",409)
     with database() as db:
         changed=db.execute("UPDATE workspace_actions SET status='executing',process_id=?,updated_at=? WHERE uid=? AND id=? AND status='pending' AND expires_at>?",(PROCESS_ID,time.time(),uid,identifier,time.time())).rowcount
-    if changed: launch(uid,identifier)
+    if changed: record_via(uid,identifier,"approvedVia",via); launch(uid,identifier)
     return {"status":"task","action":reconcile(action(uid,identifier))}
 
-def cancel(uid, identifier):
+def cancel(uid, identifier, via="card"):
+    confirmations.check_via(via)
     row=action(uid,identifier)
     if row["status"]=="confirmation_required":
         future=_answers.get((uid,identifier))
-        if future and not future.done(): future.set_result(("decline",None)); return {"status":"task","action":public_action(row)}
+        if future and not future.done(): future.set_result(("decline",None)); record_via(uid,identifier,"decidedVia",via); return {"status":"task","action":public_action(row)}
     if row["status"]=="sending_scheduled" and row["tool"]==SEND_TOOL:
         from . import gmail_send
-        return gmail_send.undo(uid,identifier)
+        return gmail_send.undo(uid,identifier,via)
     if row["status"]!="pending": raise WorkspaceError("already_started","This task has already started. Its result must be checked before trying again.",409)
     with database() as db: db.execute("UPDATE workspace_actions SET status='cancelled',updated_at=? WHERE uid=? AND id=? AND status='pending'",(time.time(),uid,identifier))
+    record_via(uid,identifier,"decidedVia",via)
     return {"status":"task","action":public_action(action(uid,identifier))}
 
 async def elicit(uid, identifier, params):
@@ -201,7 +217,8 @@ async def elicit(uid, identifier, params):
         return ElicitResult(action=choice,content=content)
     finally: _answers.pop((uid,identifier),None)
 
-def confirm(uid, identifier, choice, content, challenge_id):
+def confirm(uid, identifier, choice, content, challenge_id, via="card"):
+    confirmations.check_via(via)
     row=action(uid,identifier)
     if row["status"]!="confirmation_required" or row["process_id"]!=PROCESS_ID: raise WorkspaceError("confirmation_expired","This Google confirmation is no longer waiting.",409)
     value=unseal(row["confirmation"])
@@ -210,6 +227,7 @@ def confirm(uid, identifier, choice, content, challenge_id):
     future=_answers.get((uid,identifier))
     if future is None or future.done(): raise WorkspaceError("confirmation_expired","This Google confirmation expired. Check the task result.",409)
     future.set_result((choice,content if value.get("mode","form")=="form" else None))
+    record_via(uid,identifier,"decidedVia",via)
     return {"status":"task","action":public_action(row)}
 
 async def run(uid, identifier):
