@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 export function OrbitPanel({ title, label, eyebrow = 'Orbit', closeLabel = 'Done', onClose, className = '', children }: {
   title: string; label?: string; eyebrow?: string; closeLabel?: string; onClose: () => void; className?: string; children: ReactNode
 }) {
-  return <aside className={`orbit-panel ${className}`.trim()} role="dialog" aria-label={label ?? title}>
+  return <aside className={`orbit-panel ${className}`.trim()} role="dialog" aria-label={label ?? title} data-voice-scope="panel">
     <header><div><p className="orbit-panel-eyebrow">{eyebrow}</p><h2>{title}</h2></div><button type="button" onClick={onClose}>{closeLabel}</button></header>
     <div className="orbit-panel-body">{children}</div>
   </aside>
@@ -17,6 +17,6 @@ export function PanelRow({ label, value }: { label: string; value: string }) {
   return <div className="orbit-panel-row"><span>{label}</span><span>{value}</span></div>
 }
 /** A settings switch: label on the left, accent capsule switch on the right. */
-export function PanelSwitch({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: ReactNode }) {
-  return <label className="orbit-switch-row"><span>{children}</span><input type="checkbox" role="switch" className="orbit-switch" checked={checked} onChange={event => onChange(event.target.checked)} /></label>
+export function PanelSwitch({ checked, onChange, voice, children }: { checked: boolean; onChange: (checked: boolean) => void; /** The settings.json id this switch stands for, so a spoken alias finds it. */ voice?: string; children: ReactNode }) {
+  return <label className="orbit-switch-row"><span>{children}</span><input type="checkbox" role="switch" data-voice-setting={voice} className="orbit-switch" checked={checked} onChange={event => onChange(event.target.checked)} /></label>
 }

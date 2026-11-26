@@ -39,7 +39,7 @@ export default function BrowserSessionCard({ store }: { store: BrowserSessionSto
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
     <div className="task-card-actions">
       {session.origin && (grant ? <span className="task-card-meta">Clicks allowed on {session.origin} for {remaining(grant.expiresAt, now)}</span>
-        : <button disabled={state.busy} onClick={() => { void store.grant(session.origin!) }}>Allow clicks on this site for 10 min</button>)}
+        : <button data-voice="off" disabled={state.busy} onClick={() => { void store.grant(session.origin!) }}>Allow clicks on this site for 10 min</button>)}
       {session.modelScreenshots ? <button disabled={state.busy} onClick={() => { void store.allowScreenshots(false) }}>Stop sharing screenshots</button>
         : !session.screenshotRequested && <button disabled={state.busy} onClick={() => { void store.allowScreenshots(true) }}>Let Orbit see this browser</button>}
       {link && <a className="browser-handoff" href={link} target="_blank" rel="noopener noreferrer">Open this page in my browser</a>}

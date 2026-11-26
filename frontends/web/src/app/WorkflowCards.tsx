@@ -22,7 +22,7 @@ export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; dr
     {definition.parameters.length > 0 && <section aria-label="Workflow inputs"><p className="task-card-meta">Inputs</p>{definition.parameters.map(param => <p key={param.name} className="task-card-meta">
       {param.label} · {param.kind === 'private' ? (draft.private.find(row => row.name === param.name)?.set ? 'private, saved encrypted' : 'private, asked each run') : param.type === 'document' ? (param.default ? 'stored file chosen' : 'choose a file') : `default “${param.default ?? ''}”`}
       {param.kind === 'private' && <>{' '}<input type="password" autoComplete="off" aria-label={`Private value for ${param.label}`} value={values[param.name] || ''} onChange={event => setValues({ ...values, [param.name]: event.target.value })} />
-        <button disabled={state.busy || !values[param.name]} onClick={() => { void store.editDraft(draftId, [{ op: 'set_private_value', param: param.name, value: values[param.name] }]); setValues({ ...values, [param.name]: '' }) }}>Keep</button></>}
+        <button data-voice="off" disabled={state.busy || !values[param.name]} onClick={() => { void store.editDraft(draftId, [{ op: 'set_private_value', param: param.name, value: values[param.name] }]); setValues({ ...values, [param.name]: '' }) }}>Keep</button></>}
       {param.type === 'document' && <select aria-label={`File for ${param.label}`} value={param.default || ''} onChange={event => { void store.editDraft(draftId, [{ op: 'set_document', param: param.name, documentId: event.target.value }]) }}>
         <option value="">Choose a stored file</option>{state.documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select>}
     </p>)}</section>}
@@ -64,7 +64,7 @@ function RunWaiting({ store, run }: { store: WorkflowStore; run: WorkflowRun }) 
       {fields.map(field => <label key={field.name}>{field.label}{field.kind === 'private' ? ' (private)' : ''}
         {field.type === 'document' ? <select value={values[field.name] || ''} onChange={event => setValues({ ...values, [field.name]: event.target.value })}><option value="">Choose a stored file</option>{state.documents.map(doc => <option key={doc.id} value={doc.id}>{doc.name}</option>)}</select>
           : <input type={field.kind === 'private' ? 'password' : 'text'} autoComplete="off" value={values[field.name] || ''} onChange={event => setValues({ ...values, [field.name]: event.target.value })} />}</label>)}
-      <button className="primary" type="submit" disabled={state.busy || fields.some(field => !values[field.name])}>Continue</button>
+      <button data-voice="off" className="primary" type="submit" disabled={state.busy || fields.some(field => !values[field.name])}>Continue</button>
     </form>
   }
   if (waiting.reason === 'choose') {

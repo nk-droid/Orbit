@@ -27,6 +27,9 @@ import type { ConversationLog } from './conversation'
 import type { DeviceCommandStore } from './device-commands'
 import type { ConnectPlan, MemoryStore } from './memory'
 import { plainMessage } from './text'
+import type { OrbitSettings } from './orbit-settings'
+import { ControlRouter, discoverControls, mergeControls } from './control-router'
+import settingsConfig from '../../../../shared/config/settings.json'
 
 export type VoicePhase = 'idle' | 'standby' | 'connecting' | 'listening' | 'working' | 'speaking' | 'error'
 export const CONVERSATION_ENDED = 'Conversation ended. Type or tap the mic to start again.'
@@ -43,7 +46,12 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore, private notion?: NotionStore, private github?: GitHubStore, private group?: ApprovalGroup) { this.browser = cards ? new BrowserActions(cards, undefined, browse?.localChrome) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore, private notion?: NotionStore, private github?: GitHubStore, private group?: ApprovalGroup, private settings?: OrbitSettings) {
+    this.browser = cards ? new BrowserActions(cards, undefined, browse?.localChrome) : null
+    if (settings) settings.onStatus = text => this.publish({ status: text })
+  }
+  /** Card buttons and settings named in the user's own words (docs/features/confirmations.md). */
+  private controls = new ControlRouter(() => mergeControls(discoverControls(undefined, settingsConfig.settings), this.settings?.controls() ?? []), text => this.publish({ status: text }))
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     // Anything that starts or continues a conversation clears the "ended" status.
@@ -83,7 +91,7 @@ export class LiveVoice {
         if (generation !== this.generation) return
         const model = () => createVoiceModel(config, { ...voice,
           debugToken: import.meta.env.DEV ? import.meta.env.VITE_FIREBASE_APPCHECK_DEBUG_TOKEN : undefined,
-          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, notion: !!this.notion, github: !!this.github, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, devices: !!this.devices, memory: !!this.memory?.on, memoryDigest: plan?.digest, screen: !!this.screen, setupContext: this.setup?.context() })
+          siteKey: import.meta.env.VITE_FIREBASE_RECAPTCHA_ENTERPRISE_SITE_KEY, reminders: true, cards: !!this.cards, workspace: !!this.workspace, notion: !!this.notion, github: !!this.github, browser: !!this.browser, browse: !!this.browse, workflows: !!this.workflows, tasks: !!this.tasks, maps: !!this.maps, devices: !!this.devices, memory: !!this.memory?.on, settings: !!this.settings, memoryDigest: plan?.digest, screen: !!this.screen, setupContext: this.setup?.context() })
         let live: LiveSession
         const resumption = this.memory?.on ? (plan?.handle ? { handle: plan.handle } : {}) : undefined
         try { live = await model().connect(resumption) }
@@ -187,6 +195,7 @@ export class LiveVoice {
       : name === 'browse_web' && this.browse ? await this.browse.tool(args)
       : name === 'workflows' && this.workflows ? await this.workflows.tool(args)
       : name === 'memory' && this.memory ? await this.memory.tool(args)
+      : name === 'orbit_settings' && this.settings ? await this.settings.tool(args)
       : name === 'use_device' && this.devices ? await this.devices.tool(args)
       : name === 'google_maps' && this.maps ? await this.maps.tool(args)
       : name === 'manage_tasks' && this.tasks ? await this.tasks.tool(args)
@@ -246,10 +255,14 @@ export class LiveVoice {
    * message is one. A reply that needs the user (which one, type the name, expired) shows as status text near the orb; no model call.
    */
   private async hear(text: string, via: 'voice' | 'typed'): Promise<HearResult> {
+    // An open "This can't be undone" question is answered first, so its yes can't also approve a pending review.
+    if (this.controls.hasPending()) { await this.controls.hear(text).catch(() => false); return null }
     const group = this.group ?? this.notion?.group
     const outcome = group ? await group.hear(text, via) : null
     if (outcome === 'clarify' || outcome === 'typed_needed' || outcome === 'expired') this.publish({ status: replyText(outcome, group?.typedNeeded()) })
-    runCardCommand(cardCommand(text), via)
+    const ranCard = runCardCommand(cardCommand(text), via)
+    // Card commands win; otherwise one visible control or setting named in the whole message (or the answer to its confirmation).
+    if (!ranCard) await this.controls.hear(text).catch(() => false)
     return outcome
   }
   /** A typed message sent while the session is not used (for example the screen question) still counts as the user's answer. */
@@ -284,7 +297,7 @@ export class LiveVoice {
     await this.stop(true)
     try { await this.connect(); if (mic) await this.start() } catch { /* connect() already reported the failure */ }
   }
-  async stop(reconnecting = false) { this.answer.reset(); this.endWhenQuiet = false; 
+  async stop(reconnecting = false) { this.answer.reset(); this.controls.reset(); this.endWhenQuiet = false; 
     this.cards?.cancelBrowser()
     if (!reconnecting) {
       // Memory: upload what's left and pause, so another device can continue and learning can run.

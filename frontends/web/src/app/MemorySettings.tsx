@@ -30,8 +30,8 @@ export function MemorySettings({ store, initialFilter = '' }: { store: MemorySto
     </div>
   </li>
   return <div className="memory-settings">
-    <PanelSwitch checked={state.enabled} onChange={enabled => run(() => store.configure({ enabled, offered: true }))}>Remember conversations and facts across my devices</PanelSwitch>
-    {state.enabled && <PanelSwitch checked={state.learn} onChange={learn => run(() => store.configure({ learn }))}>Learn from conversations</PanelSwitch>}
+    <PanelSwitch voice="memory_enabled" checked={state.enabled} onChange={enabled => run(() => store.configure({ enabled, offered: true }))}>Remember conversations and facts across my devices</PanelSwitch>
+    {state.enabled && <PanelSwitch voice="memory_learn" checked={state.learn} onChange={learn => run(() => store.configure({ learn }))}>Learn from conversations</PanelSwitch>}
     <p className="task-card-meta">Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Everything is stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is read once more afterwards to find lasting facts: on this device when it can, otherwise by Gemini in the cloud. Health, money, beliefs, credentials and exact addresses are never learned automatically.</p>
     {!state.enabled && <p className="task-card-meta">Memory is off. Anything already saved stays until you delete it.</p>}
     {state.enabled && <>

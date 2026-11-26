@@ -166,7 +166,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
       </div>
     </div>
   }
-  return <section className={stage ? 'task-card-stage' : 'task-card-deck'} aria-label="Task cards">
+  return <section className={stage ? 'task-card-stage' : 'task-card-deck'} aria-label="Task cards" data-voice-scope="cards">
     {children}
     {stage && <p className="sr-only" role="status" aria-live="polite">{announcement}</p>}
     {error && <p className="orbit-error" role="alert">{error}</p>}

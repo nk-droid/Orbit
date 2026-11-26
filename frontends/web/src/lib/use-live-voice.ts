@@ -3,6 +3,7 @@ import type { NotionStore } from './notion'
 import type { ApprovalGroup } from './approval-group'
 import type { DeviceCommandStore } from './device-commands'
 import type { MemoryStore } from './memory'
+import type { OrbitSettings } from './orbit-settings'
 import voiceConfig from '../../../../shared/config/voice.json'
 import { useEffect, useRef, useState } from 'react'
 import { LiveVoice, type VoiceState } from './live-voice'
@@ -17,10 +18,10 @@ import type { TaskStore } from './tasks'
 import type { MapsStore } from './maps'
 import type { ConversationLog } from './conversation'
 
-export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog, devices?: DeviceCommandStore, memory?: MemoryStore, notion?: NotionStore, github?: GitHubStore, group?: ApprovalGroup) {
+export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, workspace?: WorkspaceStore, screen?: ScreenAwareness, setup?: SetupStore, browse?: BrowserSessionStore, workflows?: WorkflowStore, tasks?: TaskStore, maps?: MapsStore, conversation?: ConversationLog, devices?: DeviceCommandStore, memory?: MemoryStore, notion?: NotionStore, github?: GitHubStore, group?: ApprovalGroup, settings?: OrbitSettings) {
   const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
-  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group)
+  controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group, settings)
   useEffect(() => {
     const stop = () => { void controller.current?.stop() }
     const visibility = () => { if (document.hidden) stop() }
