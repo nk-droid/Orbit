@@ -17,7 +17,12 @@ backend/src/orbit/
                      gateway.py (reviews, typed confirmation, run once), intents.py, transport.py, api.py
   github/            GitHub remote MCP: oauth.py (GitHub App, rotating refresh, installations), policy.py (tiers per
                      tool and method, private-to-public guard), gateway.py (reviews, head/blob binding, typed owner/name), intents.py, api.py
-backend/tests/       pytest suites for accounts, api, reminders, workspace
+  maps/, browser/    Maps tools, isolated Playwright MCP sessions and egress proxy
+  tasks/, memory/    Cross-device tasks, encrypted conversation/fact storage
+  workflows/         Drafts, saved workflows, adapters and run state
+  devices.py, device_commands.py    Device credentials and targeted commands
+  local_chrome.py    Loopback Chrome actions for web on the backend computer
+backend/tests/       pytest suites and contract writers for account-owned features/integrations
 
 frontends/web/src/
   app/               React components: App (single assistant screen), AccountGate, Onboarding, cards
@@ -28,7 +33,7 @@ frontends/web/public/orbit-capture.js   AudioWorklet that produces 16 kHz PCM
 frontends/web/scripts/check-*.mjs       Node + jsdom checks, one per feature (check-screen-canary.mjs: screen data never leaves the device)
 scripts/regression.py                   Affected suites, --privacy, evidence reports in .cache/regression-evidence/
 scripts/check-tool-parity.py            Web/Kotlin/Swift tool declaration parity
-scripts/check-screen-boundary.py        Static screen privacy boundary on all three clients
+scripts/check-screen-boundary.py        Static screen privacy boundary across client source
 scripts/orbit_diagnostics_mcp.py        Read-only dev MCP server: demo readiness, client capabilities, verification report
 .kiro/skills/                           Firebase agent skills (AI Logic, Auth, basics), copied from firebase/agent-skills
 
@@ -43,8 +48,8 @@ frontends/android/app/src/test/              JVM unit tests using shared fixture
 
 frontends/macos/Orbit/
   App/OrbitApp.swift          App entry, window, URL handoff, debug --check-* handlers
-  Design/                     Glass theme and presence views
-  Features/{Account,Browser,Cards,Reminders,Screen,Voice,Workspace}/   One folder per feature
+  Design/                     Platform adapters, glass theme and presence views
+  Features/{Account,Browser,Cards,Devices,Google,Hybrid,Memory,Notion,GitHub,Reminders,Screen,Voice,Workflows,Workspace}/   One folder per feature
 frontends/macos/Support/Info.plist
   (frontends/macos/Orbit is the shared Apple codebase: iOS-only code in Orbit/iOS/ behind #if os(iOS),
    macOS-only code behind #if os(macOS), platform differences in Design/Platform.swift)
@@ -52,7 +57,7 @@ frontends/ios/project.yml        XcodeGen spec for the iPhone/iPad app (project 
 
 shared/config/       Tool definitions, voice model, service URLs, setup steps, Google services
 shared/fixtures/     Cross-platform test vectors
-shared/schemas/      task-card JSON schema
+shared/schemas/      Task, device, workflow, task-card and rich-text schemas
 shared/design/       glass.json theme, fonts, macOS icon
 scripts/             run-*.sh launchers, Swift check scripts, Firebase/model setup helpers
 docs/                Feature docs and Mermaid flows (docs/architecture/flows.md)
@@ -60,7 +65,7 @@ docs/                Feature docs and Mermaid flows (docs/architecture/flows.md)
 
 ## Conventions
 
-- Each feature exists once per client with matching names: for example `reminders.ts`, `RemindersViewModel.kt`, `ReminderStore.swift`. Keep behaviour aligned across all three and update the shared fixture when rules change.
+- Each feature exists once per client with matching names: for example `reminders.ts`, `RemindersViewModel.kt`, `ReminderStore.swift`. Keep behaviour aligned across all client targets and update the shared fixture when rules change.
 - New model tools need: a definition in `shared/config/`, a schema in each client's Live model setup, a dispatch branch in each client's tool-call loop, and docs in `docs/`.
-- Feature documentation lives in `docs/<feature>.md`; update it in the same change as the behaviour.
+- Feature documentation lives in `docs/features/`, `docs/integrations/`, `docs/platforms/` and `docs/architecture/`; update it in the same change as the behaviour.
 - `.cache/` at the repo root holds local build logs, downloaded models and scratch scripts. It is gitignored and not part of the product.

@@ -63,7 +63,7 @@ import Foundation
                         expiresAt: (raw["expiresAt"] as? NSNumber)?.doubleValue, confirmText: raw["confirmText"] as? String, ownQuestion: raw["ownQuestion"] as? Bool ?? false)
         }
         // every source in confirmations.json is a group source, and the labels come from the file
-        precondition(Set(confirmations.sources.keys) == Set(["notion", "github", "google", "browser", "tasks", "workflow", "memory", "screen"]) && confirmations.sources.keys.allSatisfy { GroupSource(rawValue: $0) != nil }, "group sources")
+        precondition(Set(confirmations.sources.keys) == Set(["notion", "github", "google", "browser", "tasks", "workflow", "memory", "screen", "settings"]) && confirmations.sources.keys.allSatisfy { GroupSource(rawValue: $0) != nil }, "group sources")
         let groupCases = group["cases"] as! [[String: Any]]
         for vector in groupCases {
             let name = vector["name"] as! String, expect = vector["expect"] as! [String: Any], fails = Set(vector["fails"] as? [String] ?? [])

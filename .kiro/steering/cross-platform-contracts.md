@@ -3,11 +3,11 @@ inclusion: always
 ---
 # Cross-platform contracts
 
-Web, Android and macOS are three implementations of one product. A feature isn't done until all three behave the same against the same backend, or the gap is written down in the feature doc.
+Web, Android, macOS and iOS are four client targets with three implementation languages. Apple targets share Swift sources. A feature requires matching backend contracts and documented platform gaps.
 
 ## Tool schemas
 
-- The tool's name, description, instruction, operations, enums and limits live once in `shared/config/<feature>.json`. Clients read them: web imports them, Android bakes them into `BuildConfig`, macOS copies them into the bundle in `scripts/run-macos.sh`. Rebuild native apps after changing them.
+- The tool's name, description, instruction, operations, enums and limits live once in `shared/config/<feature>.json`. Clients read them: web imports them, Android bakes them into `BuildConfig`, Apple launchers copy them through `scripts/apple-resources.sh`. Rebuild native apps after changing them.
 - Parameter schemas are hand-written in three places and must match field for field: `frontends/web/src/lib/firebase.ts`, `VoiceViewModel.kt`, and the Swift tool declaration (for example `BrowseTool` in `BrowserSessionStore.swift`). Same names, types, enums, and required versus optional fields. Change all three in one change.
 - Each client keeps an explicit allowlist of model fields (`MODEL_FIELDS` / `modelFields`). Unknown fields and unknown operations are refused **before** any network call. The backend also refuses them (`extra="forbid"`, `Literal` operations).
 - Each new tool needs: the shared config, the three declarations, a dispatch branch in each client's tool-call loop, and docs.
@@ -28,7 +28,7 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 
 ## Idempotency and retries
 
-- Every mutating client request carries a fresh `operationId` (UUID). Retries reuse it. The backend returns the original response for the same ID and body, and `operation_reused` (409) for the same ID with a different body.
+- Retryable operations carry an `operationId` (UUID), while task commands use `commandId`; administrative routes follow their documented contract. Retries reuse it. The backend returns the original response for the same ID and body, and `operation_reused` (409) for the same ID with a different body.
 - Offline outboxes (reminders, tasks) persist the operation ID and revision with the command and replay in order once the server is reachable.
 - Uncertain outcomes become `unknown` and are never retried automatically, on any client.
 - Clients drop late responses after sign-out or an account switch (generation or owner checks), so one account's result never shows under another.
@@ -50,11 +50,12 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 | `rich-text.json` | `tests/test_richtext.py` | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
 | `rich-text-light.json` | the web parser (`ORBIT_UPDATE_FIXTURES=1 npm run test:rich-text`), reviewed by hand | `test:rich-text`, `RichTextTest.kt`, `check-rich-text.swift` |
 | `local-chrome-contract.json` | `ORBIT_UPDATE_FIXTURES=1 pytest tests/test_local_chrome.py` | `test:browser` (web only: native clients open Chrome themselves) |
+| `voice-controls.json` (buttons and settings named by voice or typing) | hand-maintained vectors | `test:voice-controls`, `VoiceControlsTest.kt`, `check-voice-controls.swift` |
 | `tool-scheduler.json`, `voice-approval.json` (`group`) | hand-maintained vectors | `test:tool-scheduler`, `ToolSchedulerTest.kt`, `check-tool-scheduler.swift` |
 | `card-deck.json`, `card-layout.json` | `scripts/generate-card-*-fixture.py` | card checks on all clients |
 | `setup.json`, `screen-consent.json`, `charts.json`, `timezones.json`, `browser-requests.json` | hand-maintained vectors | the matching check on each client |
 
-- Contract fixtures are recorded from the real backend routes, never written by hand. After an intended API change, regenerate the fixture and update all three replays in the same change.
+- Contract fixtures are recorded from the real backend routes, never written by hand. After an intended API change, regenerate the fixture and update web, Kotlin and shared Swift replays in the same change.
 - A fixture change that only one client's test reads is incomplete. Each new step gets an assertion on web, Android and macOS.
 - A new feature with a backend API gets a contract fixture, a backend test that writes it, and one replay per client.
 
@@ -62,5 +63,5 @@ Web, Android and macOS are three implementations of one product. A feature isn't
 
 - Run `python3 scripts/regression.py` (affected suites) and make sure it passes. Use `--all` when shared config or fixtures changed.
 - `python3 scripts/check-tool-parity.py` (also the `tool-contract-parity` hook and the `contracts` suite) compares the three declarations and the model-field allowlists. If it can't resolve a new name or enum expression, add the mapping in the script; don't bypass it.
-- Build both native clients: `./gradlew testDebugUnitTest assembleDebug` and `swift build` (plus the Swift check for the feature). The iOS client shares the macOS Swift code, so `./scripts/check-ios-compile.sh` must also pass after any change under `frontends/macos/Orbit/` (the `ios` suite runs it); a feature iOS can't support refuses on iOS with a clear message and is listed in `docs/platforms/ios/README.md`.
+- Build the affected native targets: `./gradlew testDebugUnitTest assembleDebug` and `swift build` (plus the Swift check for the feature). The iOS client shares the macOS Swift code, so `./scripts/check-ios-compile.sh` must also pass after any change under `frontends/macos/Orbit/` (the `ios` suite runs it); a feature iOS can't support refuses on iOS with a clear message and is listed in `docs/platforms/ios/README.md`.
 - If a client can't support something (for example Chrome actions on web), document the difference and make that client refuse cleanly with a clear message. Don't silently drop the behaviour.

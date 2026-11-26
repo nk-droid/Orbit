@@ -2,6 +2,8 @@
 
 Orbit in the browser: React 19 and TypeScript 5.9 (strict), built with Vite 7. Voice and typed chat connect straight to Gemini Live through the Firebase AI Logic JS SDK; everything account-owned goes through the [backend](../../backend/README.md).
 
+For a fresh checkout, complete [Firebase project configuration](../../docs/getting-started/firebase.md) and [the web/backend setup](../../docs/getting-started/running.md#web) before the first launch. [Using Orbit](../../docs/getting-started/using-orbit.md) lists requests and expected results after setup.
+
 ## Requirements
 
 - Node.js ^20.19 or >=22.12
@@ -42,6 +44,8 @@ Other build-time variables:
 src/app/        React components: App (the single assistant screen), AccountGate, Onboarding, cards, Settings
 src/lib/        Logic, one module per feature:
                   live-voice.ts      Live session and tool-call dispatch
+                  hybrid-task.ts     Prefer-local short tasks and source labels
+                  voice-controls.ts, control-router.ts, orbit-settings.ts   User controls and reviewed settings
                   firebase.ts        Firebase app, Live model and the tool declarations
                   reminders, tasks, memory, workspace, maps, browser-session, workflows, device-commands, ...
                   screen-awareness.ts, nano-vision.ts, screen-policy.ts, local-speaker.ts   On-device screen awareness
@@ -60,12 +64,14 @@ npm run test:assistant        # one feature check; package.json lists them all
 
 - Each `test:*` script runs product modules with fakes at the edges: a fake Live session, fake backend responses and shared fixtures from `../../shared/fixtures/`. They don't call Gemini, Firebase or Google.
 - `test:screen-canary` plants tokens in a synthetic screen and checks they never reach the cloud conversation, logs, storage or synced memory.
+- `test:hybrid` exercises Firebase AI Logic with fake local/cloud boundaries; real Nano requires desktop Chrome acceptance.
+- `test:voice-controls` checks named controls, destructive confirmation and reviewed settings.
 - `test:auth` needs the Firebase Auth emulator.
 - The real-browser and real-backend checks (`scripts/check-card-layout-browser.mjs` and `scripts/check-*-live.mjs`) run with `python3 scripts/regression.py --real` from the repository root.
 
 ## Platform limits
 
-- Chrome actions can't launch Chrome from a web page. Orbit shows a tap-to-open card or hands off to the native app via `orbit-browser://`.
+- When the web client reaches the backend over loopback on the same computer, `/api/chrome` opens installed Chrome through Playwright. Remote web clients use a tap-to-open card or native `orbit-browser://` handoff. These Chrome profiles belong to Orbit's backend browser data directory.
 - Screen awareness works only in desktop Chrome with Gemini Nano available. There is no cloud fallback.
 - Reminder notifications need the tab open, and hiding the tab ends voice.
 - Name and email dictation on the account screen uses the browser's speech recognition, which in Chrome is a server-side service. It never reaches Gemini, but it isn't on-device.

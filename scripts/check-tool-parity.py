@@ -57,6 +57,7 @@ NAMES = {
     ("web", "memoryTool.name"): field("memory-tool.json", "name"),
     ("web", "notionTool.name"): field("notion-tool.json", "name"),
     ("web", "githubTool.name"): field("github-tool.json", "name"),
+    ("web", "settingsTool.name"): field("settings.json", "name"),
     ("android", 'tool.getString("name")'): field("reminder-tool.json", "name"), ("android", '"configure_orbit"'): lambda: "configure_orbit",
     ("android", 'screen.getString("name")'): field("screen-awareness.json", "name"), ("android", "ChromeActions.NAME"): field("browser-tool.json", "name"),
     ("android", 'presentation.getString("name")'): field("card-tool.json", "name"), ("android", "CardTool.name"): field("card-tool.json", "manageCards", "name"),
@@ -64,6 +65,7 @@ NAMES = {
     ("android", "GoogleModel.mapsName"): field("maps.json", "name"), ("android", "DeviceCommandModel.name"): field("device-tool.json", "name"),
     ("android", "MemoryModel.name"): field("memory-tool.json", "name"), ("android", "TaskModel.name"): field("task-tool.json", "name"),
     ("android", 'google.getString("name")'): field("workspace-tool.json", "name"), ("android", "NotionModel.name"): field("notion-tool.json", "name"), ("android", "GitHubModel.name"): field("github-tool.json", "name"),
+    ("android", "SettingsModel.name"): field("settings.json", "name"),
     # Swift declarations use `name`/`model.name` inside a type; the file identifies the tool.
     ("macos", "Tasks/TaskStore.swift"): field("task-tool.json", "name"), ("macos", "Memory/MemoryStore.swift"): field("memory-tool.json", "name"),
     ("macos", "Google/MapsStore.swift"): field("maps.json", "name"), ("macos", "Cards/TaskCardStore.swift#0"): field("card-tool.json", "name"),
@@ -74,9 +76,16 @@ NAMES = {
     ("macos", "Devices/DeviceCommandStore.swift"): field("device-tool.json", "name"),
     ("macos", "Notion/NotionStore.swift"): field("notion-tool.json", "name"),
     ("macos", "GitHub/GitHubStore.swift"): field("github-tool.json", "name"),
+    ("macos", "Voice/OrbitSettingsDeclaration.swift"): field("settings.json", "name"),
 }
 ENUMS = {
     # (client, expression) → enum values read from shared/config
+    ("macos", "operations@Voice/OrbitSettingsDeclaration.swift"): values("settings.json", "operations"),
+    ("macos", "panels@Voice/OrbitSettingsDeclaration.swift"): values("settings.json", "panels"),
+    ("android", "SettingsModel.panels"): values("settings.json", "panels"),
+    ("android", "SettingsModel.operations"): values("settings.json", "operations"),
+    ("web", "settingsTool.panels"): values("settings.json", "panels"),
+    ("web", "settingsTool.operations"): values("settings.json", "operations"),
     ("web", "Object.keys(browseTool.operations)"): keys("browser-automation.json", "operations"), ("web", "browseTool.scrollDirections"): values("browser-automation.json", "scrollDirections"),
     ("web", "taskTool.operations"): values("task-tool.json", "operations"), ("web", "taskTool.stepKinds"): values("task-tool.json", "stepKinds"),
     ("web", "mapsTool.operations"): values("maps.json", "operations"), ("web", "mapsTool.modes"): values("maps.json", "modes"), ("web", "mapsTool.weatherKinds"): values("maps.json", "weatherKinds"),
