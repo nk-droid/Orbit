@@ -1,0 +1,56 @@
+{
+  "name": "orbit_settings",
+  "description": "Orbit's own settings and panels on this device. operation: list (every setting with its current value and whether this device has it), open (show a panel: settings, memory, conversation, connections, google, notion, github, workflows, orbit_browser), prepare (ask to change one setting: setting is its id, value is on/off for a toggle or omitted for an action). prepare never changes anything: it returns review_required with an approvalPrompt, and only the user's own yes or no applies it.",
+  "instruction": "Use orbit_settings when the user asks to change, turn on or off, enable, disable, delete, disconnect, connect or open one of Orbit's own settings or panels (memory, learning from conversations, cloud fallback for on-device tasks, voice interruptions, background conversation, Hey Orbit, notifications, Chrome profile access, accounts, delete all memories, delete conversation history, sign out, set up Orbit again). Call list first when you aren't sure of the id or whether this device has it. For a change call prepare and then ask the user its approvalPrompt in one short sentence and stop; Orbit applies it only after the user's own spoken or typed yes, and your own words never count. When a result says requires_tap, the device needs a tap (an OS permission dialog or a sign-in page); say so. When a result says unavailable, explain that this device doesn't have that setting. Use open only when the user asks to see a panel; it changes nothing. Don't open a panel after a change applies unless they ask. Never claim a setting changed until a result says applied.",
+  "operations": ["list", "open", "prepare"],
+  "panels": ["settings", "memory", "conversation", "connections", "google", "notion", "github", "workflows", "orbit_browser"],
+  "modelFields": ["operation", "setting", "value", "panel"],
+  "limits": { "settingId": 64 },
+  "prompts": {
+    "on": "Turn on {label}? Say yes or no.",
+    "off": "Turn off {label}? Say yes or no.",
+    "action": "{label}? Say yes or no.",
+    "destructive": "{label}? This can't be undone. Say yes or no."
+  },
+  "replies": {
+    "applied": "Done: {label} is {state}.",
+    "ran": "Done: {label}.",
+    "requiresTap": "{label} needs a tap on this device: {reason}",
+    "unavailable": "{label} isn't available on this device."
+  },
+  "settings": [
+    { "id": "memory_enabled", "label": "Remember conversations and facts", "aliases": ["memory", "orbit memory", "remember conversations"], "type": "toggle", "clients": ["web", "android", "macos", "ios"], "needs": "none" },
+    { "id": "memory_learn", "label": "Learn from conversations", "aliases": ["learning", "memory learning"], "type": "toggle", "clients": ["web", "android", "macos", "ios"], "needs": "none", "requires": "memory_enabled" },
+    { "id": "hybrid_cloud_fallback", "label": "Use the cloud when this device can't run it", "aliases": ["cloud fallback", "cloud for on-device tasks"], "type": "toggle", "clients": ["web", "android", "macos", "ios"], "needs": "none" },
+    { "id": "voice_interruptions", "label": "Allow voice interruptions", "aliases": ["voice interruptions", "interruptions"], "type": "toggle", "clients": ["web", "android", "macos", "ios"], "needs": "none" },
+    { "id": "background_conversation", "label": "Background conversation", "aliases": ["background voice", "background listening"], "type": "toggle", "clients": ["android"], "needs": "os_on" },
+    { "id": "hey_orbit", "label": "Hey Orbit", "aliases": ["wake word", "hey orbit wake word"], "type": "toggle", "clients": ["android"], "needs": "os_on" },
+    { "id": "notifications", "label": "Enable notifications", "aliases": ["notifications", "reminder alerts", "alerts"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "os" },
+    { "id": "precise_alerts", "label": "Allow precise alert timing", "aliases": ["precise alerts", "exact alarms"], "type": "action", "clients": ["android"], "needs": "os" },
+    { "id": "chrome_profile_access", "label": "Allow Chrome profile access", "aliases": ["chrome profiles access", "chrome profile access"], "type": "action", "clients": ["macos"], "needs": "os" },
+    { "id": "connect_google", "label": "Add Google account", "aliases": ["connect google", "connect my google account"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "oauth" },
+    { "id": "connect_notion", "label": "Add Notion workspace", "aliases": ["connect notion"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "oauth" },
+    { "id": "connect_github", "label": "Add GitHub account", "aliases": ["connect github"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "oauth" },
+    { "id": "delete_all_memories", "label": "Delete all memories", "aliases": ["forget everything", "delete my memories"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "none", "destructive": true },
+    { "id": "delete_conversation_history", "label": "Delete conversation history", "aliases": ["delete my conversations"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "none", "destructive": true },
+    { "id": "forget_this_conversation", "label": "Don't remember this conversation", "aliases": ["forget this conversation", "don't remember this"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "none", "destructive": true },
+    { "id": "setup_again", "label": "Set up Orbit again", "aliases": ["setup", "onboarding"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "none" },
+    { "id": "stop_screen_access", "label": "Stop screen access", "aliases": [], "type": "action", "clients": ["web", "android", "macos"], "needs": "none" },
+    { "id": "sign_out", "label": "Sign out", "aliases": ["log out"], "type": "action", "clients": ["web", "android", "macos", "ios"], "needs": "none", "destructive": true }
+  ],
+  "controls": {
+    "description": "Card buttons, settings rows and toggles named in the user's own words (speech transcript or typed message, never model output), matched on the device. Normalise like notion-intents.json voiceApproval, also dropping … ↗ ✦ × − and similar symbols. Drop one leading 'please' and one trailing 'please'. Then a toggle command is 'turn on|switch on|enable X' or 'turn X on' (value on) and 'turn off|switch off|disable X' or 'turn X off' (value off); otherwise drop one leading verb (tap, press, click, hit, select, choose, open, use, go to) with an optional 'on' or 'the' after it and one trailing 'button'. The rest must equal a control's normalised label or one of its aliases. Exactly one visible control (or a registered setting from settings.json) must match: zero matches decide nothing (the message just goes to the assistant), two or more give the ambiguous reply. Labels in excluded are never matched here (they are answered with yes or no, or stay card-only). Controls marked destructive (settings.json destructive, or a label in confirm) ask the confirm question first and run only on the user's next own yes; any other answer cancels it. At most maxWords words after normalisation.",
+    "maxWords": 10,
+    "verbs": ["tap", "press", "click", "hit", "select", "choose", "open", "use", "go to"],
+    "on": ["turn on", "switch on", "enable"],
+    "off": ["turn off", "switch off", "disable"],
+    "excluded": ["approve", "reject", "send", "post", "create draft", "approve all", "reject all", "save workflow", "allow screen access for this session", "let orbit see this browser", "allow clicks on this site for 10 min", "approve change", "decline", "confirm with google", "accept", "continue with google", "continue with notion", "continue with github", "yes", "no"],
+    "confirm": ["delete", "disconnect", "sign out", "discard and sign out", "cancel reminder", "cancel run", "discard", "delete all memories", "delete conversation history", "don't remember this conversation", "don't remember this"],
+    "replies": {
+      "ambiguous": "More than one control is called “{label}”. Say which card, or tap it.",
+      "confirm": "{label}? This can't be undone. Say yes or no.",
+      "done": "{label}.",
+      "cancelled": "Cancelled: {label}."
+    }
+  }
+}

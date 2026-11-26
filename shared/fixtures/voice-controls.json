@@ -1,0 +1,217 @@
+{
+ "description": "Shared vectors for card and settings controls named in the user's own words (shared/config/settings.json controls). Each case matches the text against this list of visible controls. expect null: nothing is decided and the text just goes to the assistant. A toggle command only matches toggles; a press only matches buttons. Labels in controls.excluded never match. A destructive label (controls.confirm) gives action confirm: ask, then run on the user's next own yes. Replayed by every client.",
+ "controls": [
+  {
+   "id": "r1-done",
+   "label": "Done",
+   "kind": "button"
+  },
+  {
+   "id": "r1-snooze",
+   "label": "Snooze 10 min",
+   "kind": "button"
+  },
+  {
+   "id": "r2-done",
+   "label": "Done",
+   "kind": "button"
+  },
+  {
+   "id": "mail-preview",
+   "label": "Preview",
+   "kind": "button"
+  },
+  {
+   "id": "mail-summarize",
+   "label": "Summarize",
+   "kind": "button"
+  },
+  {
+   "id": "browser-stop",
+   "label": "Stop browsing",
+   "kind": "button"
+  },
+  {
+   "id": "browser-open-chrome",
+   "label": "Open this page in Chrome ↗",
+   "kind": "button"
+  },
+  {
+   "id": "review-send",
+   "label": "Send",
+   "kind": "button"
+  },
+  {
+   "id": "review-approve",
+   "label": "Approve",
+   "kind": "button"
+  },
+  {
+   "id": "grant",
+   "label": "Allow clicks on this site for 10 min",
+   "kind": "button"
+  },
+  {
+   "id": "memory-delete-all",
+   "label": "Delete all memories",
+   "kind": "button"
+  },
+  {
+   "id": "set-up",
+   "label": "Set up Orbit again…",
+   "kind": "button"
+  },
+  {
+   "id": "learn",
+   "label": "Learn from conversations",
+   "kind": "toggle",
+   "aliases": [
+    "learning"
+   ]
+  },
+  {
+   "id": "interrupt",
+   "label": "Allow voice interruptions",
+   "kind": "toggle"
+  }
+ ],
+ "vectors": [
+  {
+   "text": "tap snooze 10 min",
+   "expect": {
+    "control": "r1-snooze",
+    "action": "press"
+   }
+  },
+  {
+   "text": "Snooze 10 min.",
+   "expect": {
+    "control": "r1-snooze",
+    "action": "press"
+   }
+  },
+  {
+   "text": "press the stop browsing button",
+   "expect": {
+    "control": "browser-stop",
+    "action": "press"
+   }
+  },
+  {
+   "text": "open this page in chrome",
+   "expect": {
+    "control": "browser-open-chrome",
+    "action": "press"
+   }
+  },
+  {
+   "text": "Please click Preview",
+   "expect": {
+    "control": "mail-preview",
+    "action": "press"
+   }
+  },
+  {
+   "text": "done",
+   "expect": {
+    "outcome": "ambiguous",
+    "label": "Done"
+   }
+  },
+  {
+   "text": "turn off learn from conversations",
+   "expect": {
+    "control": "learn",
+    "action": "toggle",
+    "value": "off"
+   }
+  },
+  {
+   "text": "turn learning on",
+   "expect": {
+    "control": "learn",
+    "action": "toggle",
+    "value": "on"
+   }
+  },
+  {
+   "text": "Enable allow voice interruptions please",
+   "expect": {
+    "control": "interrupt",
+    "action": "toggle",
+    "value": "on"
+   }
+  },
+  {
+   "text": "disable voice interruptions",
+   "expect": null
+  },
+  {
+   "text": "send",
+   "expect": null
+  },
+  {
+   "text": "approve",
+   "expect": null
+  },
+  {
+   "text": "allow clicks on this site for 10 min",
+   "expect": null
+  },
+  {
+   "text": "delete all memories",
+   "expect": {
+    "control": "memory-delete-all",
+    "action": "confirm"
+   }
+  },
+  {
+   "text": "set up orbit again",
+   "expect": {
+    "control": "set-up",
+    "action": "press"
+   }
+  },
+  {
+   "text": "what's the weather in tokyo",
+   "expect": null
+  },
+  {
+   "text": "click the button that says preview and then send the email to my boss",
+   "expect": null
+  },
+  {
+   "text": "turn on snooze 10 min",
+   "expect": null
+  },
+  {
+   "text": "",
+   "expect": null
+  }
+ ],
+ "confirmFlow": [
+  {
+   "steps": [
+    "delete all memories",
+    "yes"
+   ],
+   "ran": [
+    "memory-delete-all"
+   ]
+  },
+  {
+   "steps": [
+    "delete all memories",
+    "no"
+   ],
+   "ran": []
+  },
+  {
+   "steps": [
+    "delete all memories",
+    "what's the weather"
+   ],
+   "ran": []
+  }
+ ]
+}

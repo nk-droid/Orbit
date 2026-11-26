@@ -8,7 +8,8 @@
     "tasks": "Task plan",
     "workflow": "Workflow",
     "memory": "Memory",
-    "screen": "Screen access"
+    "screen": "Screen access",
+    "settings": "Settings"
   },
   "prompts": {
     "single": "{summary} Should I go ahead? Say yes or no.",

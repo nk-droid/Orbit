@@ -12,6 +12,7 @@
     "manage_tasks": "ordered",
     "show_task_card": "ordered",
     "manage_cards": "ordered",
+    "orbit_settings": "ordered",
     "configure_orbit": "ordered",
     "memory": "ordered",
     "workflows": "ordered",
