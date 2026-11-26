@@ -6,7 +6,9 @@
     {"action": "open", "url": "github.com", "mode": "default"},
     {"action": "new_tab", "url": "https://example.com/path?a=1&b=2"},
     {"action": "new_tab"},
-    {"action": "search", "query": "cafés & tea"}
+    {"action": "search", "query": "cafés & tea"},
+    {"action": "navigate", "url": "https://www.amazon.in/s?k=iphone+18+price"},
+    {"action": "navigate", "url": "youtube.com/results?search_query=lofi", "mode": "default"}
   ],
   "desktopOnly": [
     {"action": "new_tab", "mode": "guest", "url": "https://example.com"},
@@ -35,6 +37,9 @@
     {"action": "open", "url": "https://example.com/\nprivate"},
     {"action": "open", "query": "do not guess"},
     {"action": "search", "query": ""},
-    {"action": "search", "url": "example.com", "query": "conflict"}
+    {"action": "search", "url": "example.com", "query": "conflict"},
+    {"action": "navigate"},
+    {"action": "navigate", "query": "iphone 18"},
+    {"action": "navigate", "url": "javascript:alert(1)"}
   ]
 }
