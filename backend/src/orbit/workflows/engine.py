@@ -520,7 +520,7 @@ def guide(uid, run_id, path, ref, field=None):
 
 def device_result(uid, run_id, path, status, detail=""):
     cp = _waiting(uid, run_id, path, "waiting_device")
-    put_cp(uid, run_id, path, "step", "done" if status in ("done", "opening", "ok", "requires_tap") else "failed", {**cp["data"], "deviceStatus": status}, None if status != "failed" else str(detail)[:300])
+    put_cp(uid, run_id, path, "step", "done" if status in ("done", "opening", "opened", "ok", "requires_tap") else "failed", {**cp["data"], "deviceStatus": status}, None if status != "failed" else str(detail)[:300])
     run = load_run(uid, run_id); run["status"] = "running"; save_run(uid, run)
 
 

@@ -20,6 +20,7 @@ from orbit.notion.api import router as notion_router
 from orbit.notion.gateway import shutdown as notion_shutdown
 from orbit.github.api import router as github_router
 from orbit.github.gateway import shutdown as github_shutdown
+from orbit import local_chrome
 from orbit.browser.api import router as browser_router
 from orbit.browser import sessions as browser_sessions, store as browser_store
 from orbit.workflows.api import router as workflows_router
@@ -53,6 +54,7 @@ async def lifespan(app):
     await workspace_shutdown()
     await notion_shutdown()
     await github_shutdown()
+    await local_chrome.shutdown()
 
 app = FastAPI(title="Orbit API", version="0.2.0", lifespan=lifespan)
 app.add_exception_handler(RequestValidationError, guards.validation_error)
@@ -70,6 +72,7 @@ app.include_router(tasks_router)
 app.include_router(device_commands_router)
 app.include_router(conversations_router)
 app.include_router(memory_router)
+app.include_router(local_chrome.router)
 # Local development can use web clients on localhost or the LAN.
 app.add_middleware(
     CORSMiddleware,

@@ -1,0 +1,159 @@
+{
+ "description": "Recorded from backend/tests/test_local_chrome.py (ORBIT_UPDATE_FIXTURES=1). Replayed by frontends/web/scripts/check-browser.mjs. Android and macOS open Chrome natively and don't call this API.",
+ "cases": [
+  {
+   "name": "first open launches Chrome",
+   "request": {
+    "action": "open",
+    "url": "music.amazon.com"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "open",
+    "profile": "Orbit",
+    "window": "new",
+    "createdProfile": false,
+    "url": "https://music.amazon.com",
+    "message": "Opened in a new Chrome window (Orbit profile)."
+   }
+  },
+  {
+   "name": "next open is a tab in the current window",
+   "request": {
+    "action": "open",
+    "url": "https://example.com"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "open",
+    "profile": "Orbit",
+    "window": "current",
+    "createdProfile": false,
+    "url": "https://example.com",
+    "message": "Opened in a new tab in the current Chrome window (Orbit profile)."
+   }
+  },
+  {
+   "name": "new window when asked",
+   "request": {
+    "action": "new_window",
+    "url": "https://example.org"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "new_window",
+    "profile": "Orbit",
+    "window": "new",
+    "createdProfile": false,
+    "url": "https://example.org",
+    "message": "Opened in a new Chrome window (Orbit profile)."
+   }
+  },
+  {
+   "name": "navigate loads in the current tab",
+   "request": {
+    "action": "navigate",
+    "url": "https://www.amazon.in/s?k=iphone+18+price"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "navigate",
+    "profile": "Orbit",
+    "window": "same_tab",
+    "createdProfile": false,
+    "url": "https://www.amazon.in/s?k=iphone+18+price",
+    "message": "Loaded in the current tab (Orbit profile)."
+   }
+  },
+  {
+   "name": "named profile",
+   "request": {
+    "action": "open",
+    "url": "https://example.com",
+    "mode": "profile",
+    "profile": "Work"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "open",
+    "profile": "Work",
+    "window": "new",
+    "createdProfile": true,
+    "url": "https://example.com",
+    "message": "Opened in a new Chrome window (Work profile)."
+   }
+  },
+  {
+   "name": "status lists profiles",
+   "request": {},
+   "status": 200,
+   "response": {
+    "available": true,
+    "local": true,
+    "profiles": [
+     {
+      "id": "orbit",
+      "name": "Orbit"
+     },
+     {
+      "id": "work",
+      "name": "Work"
+     }
+    ],
+    "guest": true,
+    "newWindow": true,
+    "defaultProfile": "Orbit"
+   }
+  },
+  {
+   "name": "search",
+   "request": {
+    "action": "search",
+    "query": "prime music jazz"
+   },
+   "status": 200,
+   "response": {
+    "status": "opened",
+    "action": "search",
+    "profile": "Guest",
+    "window": "current",
+    "createdProfile": false,
+    "url": "https://www.google.com/search?q=prime+music+jazz",
+    "message": "Opened in a new tab in the current Chrome window (Guest)."
+   }
+  },
+  {
+   "name": "another computer is refused",
+   "request": {
+    "action": "open",
+    "url": "https://example.com"
+   },
+   "status": 403,
+   "response": {
+    "detail": {
+     "code": "not_local",
+     "message": "Orbit web opens Chrome only when it runs on the same computer as Orbit's server. Use the card to open the page in this browser."
+    }
+   }
+  },
+  {
+   "name": "Chrome failure",
+   "request": {
+    "action": "open",
+    "url": "https://example.com"
+   },
+   "status": 502,
+   "response": {
+    "detail": {
+     "code": "chrome_failed",
+     "message": "Chrome couldn't be opened on this computer. Check that Google Chrome is installed, then try again."
+    }
+   }
+  }
+ ]
+}
