@@ -28,6 +28,7 @@ All shell commands in these guides run from the repository root unless a guide s
 | [Assistant](features/assistant.md) | Voice and typed input, runtime states, audio behavior, and tool dispatch |
 | [Reminders](features/reminders.md) | Scheduling, notifications, offline changes, synchronization, and conflicts |
 | [Task cards](features/task-cards.md) | Card types, controls, layout, and trusted action results |
+| [Spoken and typed confirmations](features/confirmations.md) | Approving any review with a spoken or typed yes or no, card commands, and what stays card-only |
 | [Graph cards](features/graphs.md) | Generated data, frontend renderers, chart payloads, and data origin |
 | [Local screen awareness](features/screen-awareness.md) | Capture consent, local models, platform setup, and privacy |
 | [Prefer-on-device features](features/hybrid-inference.md) | Memory learning, summaries, rewrites, titles and offline reminders on the device's model, with labelled cloud fallback |
