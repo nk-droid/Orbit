@@ -4,6 +4,7 @@ import service from '../../../../shared/config/service.json'
 import settings from '../../../../shared/config/browser-automation.json'
 import type { TaskCardStore } from './task-cards'
 import { webUrl } from './url'
+import { LocalChrome } from './local-chrome'
 import { plainMessage } from './text'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
 import { reviewFields, reviewPrompt, type Via } from './confirmations'
@@ -71,7 +72,9 @@ export class BrowserSessionStore {
   private ticks = 0
   private generation = 0
   private refreshing = false
-  constructor(private user: User, private cards: TaskCardStore) {}
+  /** Chrome on this computer through Orbit's server (open_chrome on web); signed in as this store's user. */
+  readonly localChrome: LocalChrome
+  constructor(private user: User, private cards: TaskCardStore) { this.localChrome = new LocalChrome(user) }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   private emit(patch: Partial<BrowserState>) { this.state = { ...this.state, ...patch }; this.listeners.forEach(listener => listener()) }

@@ -59,7 +59,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   useEffect(() => { github.start(); return () => github.stop() }, [github])
   const browse = useMemo(() => new BrowserSessionStore(user, cards), [user.uid])
   useEffect(() => { browse.start(); void browse.refresh(); return () => browse.stop() }, [browse])
-  const workflowDevice = useMemo(() => new BrowserActions(cards), [cards])
+  const workflowDevice = useMemo(() => new BrowserActions(cards, undefined, browse.localChrome), [cards, browse])
   const workflows = useMemo(() => new WorkflowStore(user, cards, args => workflowDevice.tool(args)), [user.uid])
   useEffect(() => { workflows.start(); return () => workflows.stop() }, [workflows])
   const tasks = useMemo(() => new TaskStore(user, cards, reminders), [user.uid])
@@ -102,7 +102,7 @@ function OrbitWorkspace({ user }: { user: User }) {
   const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group)
   voiceEnabled.current = voice.micOn
   cloudStop.current = voice.stop
-  const browser = useMemo(() => new BrowserActions(cards), [cards])
+  const browser = useMemo(() => new BrowserActions(cards, undefined, browse.localChrome), [cards, browse])
   // The stage is the area between the top bar and the input dock; its size drives where cards sit.
   useEffect(() => {
     const element = stageRef.current

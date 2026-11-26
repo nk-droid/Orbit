@@ -43,7 +43,7 @@ export class LiveVoice {
   private newReply = true
   private state: VoiceState = { phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voice.protectSpeakerReplies }
   private browser: BrowserActions | null
-  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore, private notion?: NotionStore, private github?: GitHubStore, private group?: ApprovalGroup) { this.browser = cards ? new BrowserActions(cards) : null }
+  constructor(private update: (state: VoiceState) => void, private reminders: ReminderStore, private cards?: TaskCardStore, private workspace?: WorkspaceStore, private screen?: ScreenAwareness, private setup?: SetupStore, private browse?: BrowserSessionStore, private workflows?: WorkflowStore, private tasks?: TaskStore, private maps?: MapsStore, private conversation?: ConversationLog, private devices?: DeviceCommandStore, private memory?: MemoryStore, private notion?: NotionStore, private github?: GitHubStore, private group?: ApprovalGroup) { this.browser = cards ? new BrowserActions(cards, undefined, browse?.localChrome) : null }
   private publish(patch: Partial<VoiceState>) {
     if (Object.entries(patch).every(([key, value]) => this.state[key as keyof VoiceState] === value)) return
     // Anything that starts or continues a conversation clears the "ended" status.
@@ -183,7 +183,7 @@ export class LiveVoice {
   private async dispatch(name: string | undefined, args: Record<string, unknown>): Promise<object> {
     return name === 'configure_orbit' && this.setup ? await handleSetup(args, this.setup, this.workspace)
       : name === 'request_screen_awareness' && this.screen ? this.screen.request(args)
-      : name === 'open_chrome' && this.browser ? this.browser.tool(args)
+      : name === 'open_chrome' && this.browser ? await this.browser.tool(args)
       : name === 'browse_web' && this.browse ? await this.browse.tool(args)
       : name === 'workflows' && this.workflows ? await this.workflows.tool(args)
       : name === 'memory' && this.memory ? await this.memory.tool(args)

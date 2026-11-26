@@ -33,7 +33,7 @@ const MODEL_FIELDS = ['operation', 'workflow', 'name', 'draftId', 'changesJson',
 export const statusLabels = settings.statusLabels as Record<string, string>
 export const effectLabels = settings.effectLabels as Record<string, string>
 const ACTIVE = new Set(['running', 'waiting_assistant', 'waiting_device', 'waiting_user', 'waiting_approval'])
-type DeviceRunner = (args: Record<string, unknown>) => object
+type DeviceRunner = (args: Record<string, unknown>) => object | Promise<object>
 
 function json(text: unknown, fallback: unknown) {
   if (text === undefined || text === null || text === '') return fallback
@@ -184,8 +184,8 @@ export class WorkflowStore {
       const key = `${step.runId}:${step.path}`
       if (this.devicePaths.has(key) || step.request?.tool !== 'open_chrome') continue
       this.devicePaths.add(key)
-      const result = this.device(step.request.args) as { status?: string; error?: string }
-      const status = ['requires_tap', 'opening', 'ok'].includes(String(result.status)) ? String(result.status) : 'failed'
+      const result = await this.device(step.request.args) as { status?: string; error?: string }
+      const status = ['requires_tap', 'opening', 'opened', 'ok'].includes(String(result.status)) ? String(result.status) : 'failed'
       await this.keepRun(await this.request(`/runs/${step.runId}/device-result`, { path: step.path, status, detail: truncate(String(result.error || ''), 300) }))
     }
   }
@@ -195,7 +195,7 @@ export class WorkflowStore {
     const status = (response as { status?: string } | null)?.status
     let event: object | null = null
     if (name === 'show_task_card' && status === 'displayed' && ['note', 'checklist'].includes(String(args.kind))) event = { capability: 'cards', op: String(args.kind), args: { kind: args.kind, title: args.title, body: args.body, ...(Array.isArray(args.items) ? { items: args.items } : {}) } }
-    if (name === 'open_chrome' && ['requires_tap', 'opening', 'ok'].includes(String(status)) && ['open', 'search', 'new_tab', 'new_window'].includes(String(args.action))) event = { capability: 'device', op: 'open_chrome', args }
+    if (name === 'open_chrome' && ['requires_tap', 'opening', 'opened', 'ok'].includes(String(status)) && ['open', 'search', 'new_tab', 'new_window', 'navigate'].includes(String(args.action))) event = { capability: 'device', op: 'open_chrome', args }
     if (event) void this.request('/trace', event).catch(() => {})
   }
 
