@@ -15,6 +15,8 @@ struct MemoryModel: @unchecked Sendable {
         guard let url = Bundle.main.url(forResource: "MemoryTool", withExtension: "json") else { throw failure("The memory settings are missing. Rebuild Orbit.") }
         return try MemoryModel(url: url)
     }
+    /// Save and Not now on a suggestion: how the user decided (`card`, `voice` or `typed`).
+    static func decisionBody(via: String) -> [String: Any] { ["via": via] }
     static func failure(_ message: String) -> NSError { NSError(domain: "OrbitMemory", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
     var name: String { config["name"] as? String ?? "memory" }
     var description: String { config["description"] as? String ?? "" }

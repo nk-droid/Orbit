@@ -42,6 +42,13 @@ class TaskStore(private val application: Application, private val owner: String,
         }
         publish()
     }
+    /** The shared approval group, set by the runtime: a plan awaiting approval joins it, and the user's own yes or no decides it. */
+    var group: ApprovalGroup? = null
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) { outcome(approve(member.id, via)) }
+        override suspend fun reject(member: GroupMember, via: String) { outcome(reject(member.id, null, via)) }
+        private suspend fun outcome(command: TaskCommand) { val left = settle(command); if (left?.errorCode != null) error(left.errorMessage ?: "This plan could not be decided.") }
+    }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Sign in again to use tasks." } }
     fun task(id: String): JsonObject? = cache[id]
     fun pending(id: String) = outbox.filter { it.taskId == id }
@@ -103,6 +110,7 @@ class TaskStore(private val application: Application, private val owner: String,
     /** A card opens once per task and status in this session, and a closed card stays closed until the status changes. */
     private fun show(task: JsonObject, fromPoll: Boolean) {
         val id = TaskModel.text(task, "id") ?: return; val status = TaskModel.text(task, "status") ?: return
+        if (status != "awaiting_approval") group?.settle("tasks", id, "done")
         val needsMe = status == "awaiting_approval" || status == "needs_attention"
         val entering = needsMe && surfaced.add("$id:$status")
         cards.recordTask(task, !fromPoll || entering)
@@ -190,15 +198,15 @@ class TaskStore(private val application: Application, private val owner: String,
     /** Drops this task's unsent or rejected changes and shows the latest server version. */
     fun discard(taskId: String) { queue.discard(taskId); publish(); scope.launch { refresh() } }
     // ----- the buttons on the task card (source: user) -----
-    fun approve(taskId: String): TaskCommand {
+    fun approve(taskId: String, via: String = "card"): TaskCommand {
         val task = task(taskId); val approval = task?.get("approval") as? JsonObject
         check(task != null && TaskModel.text(task, "status") == "awaiting_approval" && approval != null) { "This plan is not waiting for approval." }
         // The digest and revision come from the card on screen, never from the assistant.
-        return enqueue("approve", taskId, buildJsonObject { put("digest", TaskModel.text(approval, "digest") ?: "") }, "user", TaskModel.revision(task))
+        return enqueue("approve", taskId, buildJsonObject { put("digest", TaskModel.text(approval, "digest") ?: ""); put("via", via) }, "user", TaskModel.revision(task))
     }
-    fun reject(taskId: String, reason: String? = null): TaskCommand {
+    fun reject(taskId: String, reason: String? = null, via: String = "card"): TaskCommand {
         val task = task(taskId); check(task != null && TaskModel.text(task, "status") == "awaiting_approval") { "This plan is not waiting for approval." }
-        return enqueue("reject", taskId, if (reason == null) JsonObject(emptyMap()) else buildJsonObject { put("reason", reason) }, "user", TaskModel.revision(task))
+        return enqueue("reject", taskId, buildJsonObject { reason?.let { put("reason", it) }; put("via", via) }, "user", TaskModel.revision(task))
     }
     fun cancel(taskId: String) = enqueue("cancel", taskId)
     fun continueHere(taskId: String) = enqueue("focus", taskId)
@@ -242,7 +250,7 @@ class TaskStore(private val application: Application, private val owner: String,
                     val left = settle(command); val now = task(taskId)
                     if (left?.errorCode != null) buildJsonObject { put("status", "error"); put("error", left.errorMessage ?: ""); put("untrustedData", true) }
                     else { now?.let { cards.recordTask(it, true) }; buildJsonObject { put("status", if (left != null) "queued" else "ok"); put("untrustedData", true); now?.let { put("task", TaskModel.modelView(it)) }
-                        if (TaskModel.text(now, "status") == "awaiting_approval") put("next", "Tell the user to review the plan and approve it on the task card, on any of their devices. Nothing is created until they approve.")
+                        now?.let { ConfirmationReviews.taskPlan(it) }?.let { review -> group?.add(review.member); review.fields.forEach { (key, field) -> put(key, field) } }
                         if (left != null) put("note", "Saved on this device and will be sent when Orbit is online.") } }
                 }
             }

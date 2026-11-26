@@ -103,10 +103,7 @@ struct NotionModel: @unchecked Sendable {
         let status = action["status"] as? String ?? ""
         var out: [String: Any] = ["status": status == "pending" ? "review_required" : status, "taskId": action["id"] as Any, "tier": action["tier"] as Any]
         if let summary = (action["preview"] as? [String: Any])?["summary"] { out["summary"] = summary }
-        if status == "pending" {
-            if let prompt = action["approvalPrompt"] { out["approvalPrompt"] = prompt }
-            out["message"] = "Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that."
-        }
+        if status == "pending" { Confirm.decorate(&out, prompt: action["approvalPrompt"] as? String, fallback: groupMember(action)) }
         return out
     }
     static func errorResult(_ error: Error) -> [String: Any] {
@@ -152,6 +149,8 @@ struct NotionModel: @unchecked Sendable {
     // ----- approval -----
     /// The approval body: the digest the card displayed and how the user said yes (`card`, `voice` or `typed`). The backend checks the digest.
     static func approvalBody(_ row: [String: Any], via: String) -> [String: Any] { ["digest": row["digest"] as? String ?? "", "via": via] }
+    /// The reject body: how the user said no.
+    static func cancelBody(via: String) -> [String: Any] { ["via": via] }
 }
 /// The user's own short yes or no (spec: notion-integration §7.5). Same rule as frontends/web/src/lib/voice-approval.ts and shared/fixtures/voice-approval.json.
 struct VoiceApproval {
@@ -173,6 +172,22 @@ struct VoiceApproval {
         let padded = " \(text) "
         if no.contains(where: { padded.contains(" \($0) ") }) { return "no" }
         if yes.contains(where: { padded.contains(" \($0) ") }) { return "yes" }
+        return nil
+    }
+}
+extension VoiceApproval {
+    /// A card command (docs/features/confirmations.md, confirmations.json `phrases`): the whole message, after the voiceApproval normalisation and
+    /// ignoring one leading or trailing "please", must equal one of a command's phrases. Returns the command name (approveAll, rejectAll, undo,
+    /// summarize, shorter, friendlier, continue, startFresh) or nil. Pure: whether exactly one visible card offers it is the caller's check.
+    static func cardCommand(_ text: String, phrases: [String: [String]] = ConfirmationRules.shared.phrases) -> String? {
+        let words = normalize(text).split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return nil }
+        var candidates = [words.joined(separator: " ")]
+        if words.first == "please" { candidates.append(words.dropFirst().joined(separator: " ")) }
+        if words.last == "please" { candidates.append(words.dropLast().joined(separator: " ")) }
+        for candidate in candidates where !candidate.isEmpty {
+            for command in phrases.keys.sorted() where phrases[command]!.contains(where: { normalize($0) == candidate }) { return command }
+        }
         return nil
     }
 }

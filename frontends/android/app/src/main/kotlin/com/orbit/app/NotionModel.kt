@@ -84,8 +84,9 @@ object NotionModel {
             put("status", if (pending) "review_required" else text(action, "status") ?: "unknown")
             put("taskId", text(action, "id")); put("tier", text(action, "tier")); put("summary", text(obj(action, "preview"), "summary"))
             if (pending) {
-                put("approvalPrompt", text(action, "approvalPrompt"))
-                put("message", "Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.")
+                put("reviewId", text(action, "id"))
+                put("approvalPrompt", Confirmations.backendPrompt(action) ?: Confirmations.single(text(obj(action, "preview"), "summary")))
+                put("message", Confirmations.message)
             }
         }
     }

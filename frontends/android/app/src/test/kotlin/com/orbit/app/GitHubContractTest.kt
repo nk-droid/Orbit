@@ -33,10 +33,16 @@ class GitHubContractTest {
             { method, path, token, body ->
                 assertEquals("firebase-only", token)
                 sent.add(Sent(method, path, body?.let { Json.parseToJsonElement(it).jsonObject }))
-                val row = contract.step(queue.removeFirst()); GitHubHttpResponse(row.getValue("status").jsonPrimitive.int, row.getValue("response").toString())
+                val row = contract.step(queue.removeFirst()); GitHubHttpResponse(row.getValue("status").jsonPrimitive.int, contract.future(row.getValue("response")).toString())
             },
             object : GitHubSession { override fun valid(owner: String) = valid && owner == "alice"; override suspend fun token(forceRefresh: Boolean) = "firebase-only" },
             CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), { "op-${++ids}" })
+    }
+    /** The recording normalises expiresAt to the past; pending reviews get a live expiry so a spoken answer can decide them. */
+    private fun future(value: JsonElement): JsonElement {
+        if (value !is JsonObject) return value
+        fun fix(action: JsonElement): JsonElement = if (action is JsonObject && (action["status"] as? JsonPrimitive)?.content == "pending") JsonObject(action + ("expiresAt" to JsonPrimitive(System.currentTimeMillis() / 1000.0 + 600))) else action
+        return JsonObject(value.mapValues { (key, item) -> when { key == "action" -> fix(item); key == "actions" && item is JsonArray -> JsonArray(item.map { fix(it) }); else -> item } })
     }
     private fun rig() = Rig(this)
 
@@ -50,7 +56,7 @@ class GitHubContractTest {
         assertEquals(intents, GitHubModel.intentNames); assertEquals(15, GitHubModel.intentNames.size)
         assertTrue(GitHubModel.name == "github" && GitHubModel.instruction.isNotBlank())
     }
-    @Test fun twoChangesFromOneTurnAreNeverApprovedByVoiceAndApproveAllApprovesBoth() = runBlocking {
+    @Test fun twoChangesFromOneTurnAreApprovedByOneSpokenYesWithVia() = runBlocking {
         val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
         val group = ApprovalGroup(mapOf("github" to r.store.groupActions)); r.store.group = group
         for (name in listOf("parallel issue read 3", "parallel issue read 5")) {
@@ -62,28 +68,34 @@ class GitHubContractTest {
         val reviews = mutableListOf<JsonObject>()
         for (name in listOf("group review 1", "group review 2")) { r.queue.add(name); reviews.add(r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"repo\":\"ada/site\",\"number\":3,\"body\":\"Shipped\"}"}"""))) }
         assertTrue(reviews.all { text(it, "status") == "review_required" })
-        assertEquals(2, group.size()); assertTrue(group.prompt()!!.endsWith("2 need a tap on their cards."))
-        assertFalse("no spoken question for changes that need a tap", group.prompt()!!.contains("Say yes or no"))
+        assertEquals(2, group.size()); assertTrue(group.prompt()!!.endsWith("Should I go ahead with both? Say yes or no."))
+        assertTrue("each review carries its approvalPrompt and the shared message", reviews.all { text(it, "approvalPrompt")!!.endsWith("Say yes or no.") && text(it, "message") == Confirmations.message && text(it, "reviewId") == text(it, "taskId") })
         var before = r.sent.size
-        assertNull("a spoken yes never approves GitHub changes", group.hear("yes", "voice")); assertEquals(before, r.sent.size)
+        assertNull("a question decides nothing", group.hear("what does it change?", "voice")); assertEquals(before, r.sent.size)
         r.queue.addAll(listOf("group approve 1", "group approve 2")); before = r.sent.size
-        group.approveAll()  // the answer sealed the group; its card's Approve all still works
+        assertEquals("yes", group.hear("yes", "voice"))
         val approvals = r.sent.drop(before)
         assertEquals(reviews.map { "/actions/${text(it, "taskId")}/approve" }.sorted(), approvals.map { it.path }.sorted())
-        assertTrue("digest only, no typed confirmation", approvals.all { it.body!!.keys == setOf("digest") })
+        assertTrue("digest and via only, no typed confirmation", approvals.all { it.body!!.keys == setOf("digest", "via") && text(it.body, "via") == "voice" })
         assertEquals(listOf("approved", "approved"), group.view.entries.map { it.state })
     }
-    @Test fun aHighTierChangeInTheGroupKeepsItsOwnConfirmation() = runBlocking {
+    @Test fun aHighTierChangeNeedsTheRepositoryNameTypedInTheMessageBox() = runBlocking {
         val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
         val group = ApprovalGroup(mapOf("github" to r.store.groupActions)); r.store.group = group
         r.queue.add("merge review")
-        r.store.tool(obj("""{"operation":"intent","intent":"merge_pr","paramsJson":"{\"repo\":\"ada/site\",\"number\":4,\"method\":\"squash\"}"}"""))
+        val prepared = r.store.tool(obj("""{"operation":"intent","intent":"merge_pr","paramsJson":"{\"repo\":\"ada/site\",\"number\":4,\"method\":\"squash\"}"}"""))
+        assertEquals("Type ada/site in the message box to confirm, or say no to cancel.", text(prepared, "approvalPrompt"))
         val member = group.members().single()
-        assertFalse("merges need the typed owner/name, not Approve all", member.tap); assertFalse(member.voice)
-        val before = r.sent.size; group.approveAll(); assertEquals("Approve all skips it", before, r.sent.size)
+        assertFalse("merges need the typed owner/name, not Approve all", member.tap); assertTrue(member.voice); assertEquals("ada/site", member.confirmText)
+        var before = r.sent.size; group.approveAll(); assertEquals("Approve all skips it", before, r.sent.size)
         assertEquals("pending", group.view.entries.single().state)
-        assertThrows(IllegalStateException::class.java) { runBlocking { r.store.groupActions.approve(member, "card") } }
-        Unit
+        assertThrows(IllegalStateException::class.java) { runBlocking { r.store.groupActions.approve(member, "voice") } }
+        assertEquals("a spoken yes asks for the name", "typed_needed", group.hear("yes", "voice")); assertEquals(before, r.sent.size)
+        assertEquals("the spoken name doesn't count", "typed_needed", group.hear("ada/site", "voice")); assertEquals(before, r.sent.size)
+        r.queue.add("approve merge")
+        assertEquals("yes", group.hear(" ADA/site ", "typed"))
+        assertEquals("typed", text(r.sent.last().body, "via")); assertEquals("ada/site", text(r.sent.last().body, "typedConfirmation"))
+        assertEquals("approved", group.view.entries.single().state)
     }
     @Test fun unknownFieldsOperationsAndIntentsAreRefusedBeforeAnyRequest() = runBlocking {
         val r = rig()
@@ -144,7 +156,7 @@ class GitHubContractTest {
         val r = rig(); r.queue.addAll(listOf("status connected", "pending actions")); r.store.refresh()
         r.queue.add("comment review")
         val prepared = r.store.tool(obj("""{"operation":"intent","intent":"comment","paramsJson":"{\"repo\":\"ada/site\",\"number\":3,\"body\":\"Fixed in #4\"}"}"""))
-        assertEquals("review_required", text(prepared, "status")); assertTrue(text(prepared, "message")!!.contains("approves it there"))
+        assertEquals("review_required", text(prepared, "status")); assertEquals(Confirmations.message, text(prepared, "message")); assertTrue(text(prepared, "approvalPrompt")!!.endsWith("Say yes or no."))
         assertFalse("the model never sees the digest or the review", prepared.containsKey("action") || prepared.toString().contains("digest"))
         val id = "github:" + text(prepared, "taskId")
         val review = r.deck.plans.first { it.id == id }
@@ -158,7 +170,7 @@ class GitHubContractTest {
         r.queue.add("approve comment"); r.store.approve(review.github!!).join()
         val approval = r.sent.last()
         assertEquals("/actions/${text(review.github, "id")}/approve", approval.path)
-        assertEquals(text(review.github, "digest"), text(approval.body, "digest")); assertFalse("typedConfirmation is high tier only", approval.body!!.containsKey("typedConfirmation"))
+        assertEquals(text(review.github, "digest"), text(approval.body, "digest")); assertFalse("typedConfirmation is high tier only", approval.body!!.containsKey("typedConfirmation")); assertEquals("card", text(approval.body, "via"))
         // G6: merging with a failing check is high tier and needs the exact owner/name
         r.queue.add("merge review")
         val merge = r.store.tool(obj("""{"operation":"intent","intent":"merge_pr","paramsJson":"{\"repo\":\"ada/site\",\"number\":4,\"method\":\"squash\"}"}"""))

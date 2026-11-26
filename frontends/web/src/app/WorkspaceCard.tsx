@@ -58,7 +58,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
   return <div className="workspace-content">
     <p className="workspace-source">{googleServices[row.service as keyof typeof googleServices] || row.service} · {row.label} · {row.account}</p>
     {view ? <p><strong>{viewTitle(view)}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p> : <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>}
-    {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
+    {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here, or say or type yes. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'unknown' && <p className="orbit-error">The outcome is unknown. Check Google before requesting another change.</p>}
     {!row.readOnly && summary.length > 0 && <ul className="google-summary">{summary.map(([key, value]) => <li key={key}><span className="task-card-meta">{key}</span> {value}</li>)}</ul>}
     {view && <GoogleView view={view} store={store} />}

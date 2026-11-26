@@ -23,6 +23,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     @Published private(set) var reply = ""
     /// Shown where the status shows after an end phrase closes the conversation; cleared by the next message or start.
     @Published private(set) var ended: String?
+    /// A short status line for an answer that decided nothing ("Which one?", "Type … to confirm", "That review expired"). Cleared when the next turn starts.
+    @Published private(set) var note: String?
+    func setNote(_ text: String?) { note = text }
     var active: Bool { session != nil || phase == "connecting" }
     var busy: Bool { phase == "connecting" || phase == "working" }
     private var generation = 0
@@ -124,7 +127,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                     case .content(let content):
                         if content.wasInterrupted { ChromeActions.shared.cancelQueued(); print("ORBIT_AUDIO_EVENT interrupted microphone=\(self.micOn)"); self.audio?.interruptPlayback(); self.waiting = false; self.newReply = true }
                         if let text = content.inputAudioTranscription?.text {
-                            if !self.waiting { self.newReply = true }
+                            if !self.waiting { self.newReply = true; self.note = nil }
                             self.onInputText?(text); self.heard = String((self.heard + text).suffix(6000)); self.waiting = true
                             self.answer.speech(text) // only the user's own transcription feeds the yes/no matcher
                             self.endHeard += text; self.endPending = false
@@ -237,10 +240,20 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         }
         if current == generation, !Task.isCancelled { await live.sendFunctionResponses(responses) }
     }
+    /// Screen access waiting for the user: the assistant asks "Can Orbit look at your screen…?" and the user's yes or no, or the panel's buttons, answers it.
+    /// The OS picker still needs a tap. Only the request's status and ID are read here; nothing from the screen reaches this code.
+    private func askAboutScreen(_ result: [String: Any]) -> [String: Any] {
+        guard result["status"] as? String == "confirmation_required", let id = result["requestId"] as? String else { return result }
+        var out = result
+        let member = Confirm.screen(requestId: id, expiresAt: Date().addingTimeInterval(60))
+        group?.add(member); out["reviewId"] = id
+        Confirm.decorate(&out, prompt: ConfirmationRules.shared.prompt("screen"), fallback: member)
+        return out
+    }
     /// One model tool call to its client feature. Unknown tools return an error, never a network call.
     private func dispatch(_ name: String, _ args: [String: Any], reminders: ReminderStore?, cards: TaskCardStore?, workspace: WorkspaceStore?) async -> [String: Any] {
         if name == "configure_orbit" { return await setupTool?(args) ?? ["status": "error", "error": "Setup workspace unavailable."] }
-        if name == "request_screen_awareness" { return ScreenAwareness.shared.tool(args) }
+        if name == "request_screen_awareness" { return askAboutScreen(ScreenAwareness.shared.tool(args)) }
         if name == "open_chrome" { return ChromeActions.shared.tool(args) }
         if name == "manage_reminders" { return await reminders?.tool(args) ?? ["status": "error", "error": "Reminder tools unavailable."] }
         if name == "google_workspace", let workspace { return await workspace.tool(args) }
@@ -259,7 +272,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     func start(reminders: ReminderStore? = nil, cards: TaskCardStore? = nil, workspace: WorkspaceStore? = nil, greeting: String? = nil, authorize: (@MainActor () async throws -> Void)? = nil) {
         guard !ScreenAwareness.shared.privateMode, !micOn, !busy else { return }
         let current = generation
-        phase = "connecting"; error = nil; ended = nil
+        phase = "connecting"; error = nil; ended = nil; note = nil
         startTask = Task {
             do {
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
@@ -305,6 +318,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
             do {
                 try await connect(reminders: reminders, cards: cards, workspace: workspace, authorize: authorize, current: current)
                 guard current == generation, !Task.isCancelled, let live = session else { return }
+                note = nil
                 ChromeActions.shared.cancelQueued(); audio?.interruptPlayback(); waiting = true; newReply = true; reply = ""; phase = "working"
                 onTypedText?(text)
                 await answer.typed(text)
@@ -353,7 +367,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         phase = reply.isEmpty ? "idle" : "standby"
         if let previous { Task { await previous.close() } }
     }
-    func reset() { stop(); heard = ""; reply = ""; error = nil; ended = nil; phase = "idle" }
+    func reset() { stop(); heard = ""; reply = ""; error = nil; ended = nil; note = nil; phase = "idle" }
     private func fail(_ message: String, expected: Int) {
         guard generation == expected else { return }
         stop(); error = message; phase = "error"

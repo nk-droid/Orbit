@@ -62,6 +62,12 @@ import Foundation
         // R7: the shared web-address rules.
         for url in ["https:evil.com", "https:/evil.com", "https://.", "https://a..b", "https://%00.com", "https://exa mple.com", "https://example.com:0", "https://example.com:99999", "https://example.com:", "https://example.com/\u{202E}gpj", "https://exa\u{200B}mple.com", "https://example.com/a\nb", "ftp://example.com", "//example.com", "https://" + String(repeating: "a", count: 2100)] { precondition(BrowserSessionModel.safeWebURL(url) == nil, "shared URL rule accepted \(url)") }
         for url in ["HTTPS://EXAMPLE.COM", "https://exa_mple.com/x", "http://example.com:8080/a?b#c", "https://example.com:65535"] { precondition(BrowserSessionModel.safeWebURL(url) != nil, "shared URL rule refused \(url)") }
+        // every decision says how the user made it; the 10-minute grant has no via (docs/features/confirmations.md)
+        for via in ["card", "voice", "typed"] {
+            let approve = BrowserSessionModel.approvalBody(["digest": "d"], via: via), shots = BrowserSessionModel.screenshotBody(allow: true, via: via)
+            precondition(approve["digest"] as? String == "d" && approve["via"] as? String == via && approve.count == 2 && BrowserSessionModel.rejectBody(via: via) as NSDictionary == ["via": via] as NSDictionary, "browser approve and reject send via \(via)")
+            precondition(shots["allow"] as? Bool == true && shots["via"] as? String == via && shots.count == 2, "screenshot permission sends via \(via)")
+        }
         print("ORBIT_BROWSER_SESSION_CHECK success: Swift contract replay, model cannot reach approval fields, safe page hand-off, and 500 seeded request shapes passed.")
     }
 }

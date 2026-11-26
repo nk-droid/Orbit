@@ -21,6 +21,15 @@ object VoiceApproval {
         return null
     }
 }
+/** Card commands (confirmations.json `phrases`): the whole message, normalised like the voiceApproval rule, with one leading or trailing "please" ignored. */
+fun cardCommand(raw: String?): String? {
+    if (raw == null) return null
+    var words = raw.lowercase().replace('’', '\'').replace(Regex("[^a-z0-9' ]"), " ").split(' ').filter { it.isNotEmpty() }
+    if (words.size > 1 && words.first() == "please") words = words.drop(1) else if (words.size > 1 && words.last() == "please") words = words.dropLast(1)
+    if (words.isEmpty()) return null
+    val text = words.joinToString(" ")
+    return Confirmations.phrases.entries.firstOrNull { entry -> text in entry.value }?.key
+}
 /**
  * Collects the user's own speech transcript for one turn and hands it over once the turn's words are complete (the model
  * starts answering, calls a tool, or the turn ends). Only input transcription and typed messages go in; model output never does.

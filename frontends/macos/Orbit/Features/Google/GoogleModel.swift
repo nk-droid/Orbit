@@ -134,6 +134,8 @@ struct GoogleModel {
               url.port == nil || url.port == 443, let host = url.host?.lowercased(), viewHosts.contains(host) else { return nil }
         return url
     }
+    /// The approval body: the digest the card displayed and how the user said yes (`card`, `voice` or `typed`). The backend checks the digest.
+    static func approvalBody(_ row: [String: Any], via: String) -> [String: Any] { ["digest": row["digest"] as? String ?? "", "via": via] }
     /// The model already gets the raw result; the view is only for the card.
     static func withoutView(_ response: [String: Any]) -> [String: Any] {
         guard var action = response["action"] as? [String: Any], var result = action["result"] as? [String: Any], result["view"] != nil else { return response }

@@ -13,7 +13,9 @@ import { ReminderStore } from '../lib/reminders'
 import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
 import { NotionStore } from '../lib/notion'
-import { ApprovalGroup } from '../lib/approval-group'
+import { ApprovalGroup, type GroupMember } from '../lib/approval-group'
+import type { Via } from '../lib/confirmations'
+import { decideApproval } from '../lib/voice-approval'
 import { GitHubStore } from '../lib/github'
 import { BrowserSessionStore } from '../lib/browser-session'
 import { WorkflowStore } from '../lib/workflows'
@@ -24,7 +26,7 @@ import { coarseLocation, forgetLocation } from '../lib/location'
 import { AboutGoogle, ConversationPanel } from './GoogleCards'
 import { SettingsPanel } from './SettingsPanel'
 import TaskCards, { CardUndo, TaskCardShelf } from './TaskCards'
-import { ScreenAwareness } from '../lib/screen-awareness'
+import { ScreenAwareness, attachScreenGroup, screenGroupActions } from '../lib/screen-awareness'
 import { screenIntent } from '../lib/screen-policy'
 import { checkMessage, composerCounter, MESSAGE_LIMIT, restoreComposer } from '../lib/composer'
 import { isBlank, plainMessage } from '../lib/text'
@@ -55,13 +57,6 @@ function OrbitWorkspace({ user }: { user: User }) {
   useEffect(() => { notion.start(); return () => notion.stop() }, [notion])
   const github = useMemo(() => new GitHubStore(user, cards), [user.uid])
   useEffect(() => { github.start(); return () => github.stop() }, [github])
-  // One approval group across integrations (spec: parallel-tools §4.5): reviews prepared in one turn, decided together.
-  const group = useMemo(() => {
-    const value = new ApprovalGroup({ notion: notion.groupActions, github: github.groupActions, google: workspace.groupActions })
-    notion.group = value; github.group = value; workspace.group = value
-    return value
-  }, [notion, github, workspace])
-  useEffect(() => group.subscribe(() => cards.recordGroup(group.view())), [group, cards])
   const browse = useMemo(() => new BrowserSessionStore(user, cards), [user.uid])
   useEffect(() => { browse.start(); void browse.refresh(); return () => browse.stop() }, [browse])
   const workflowDevice = useMemo(() => new BrowserActions(cards), [cards])
@@ -93,6 +88,16 @@ function OrbitWorkspace({ user }: { user: User }) {
     screenReady: screen.snapshot().ready && screen.snapshot().approved })), [user.uid, workspace, screen])
   const setupState = useSyncExternalStore(setup.subscribe, setup.snapshot)
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
+  // One approval group across every kind of review (spec: parallel-tools §4.5, docs/features/confirmations.md): reviews prepared in
+  // one turn, decided together or by the user's own spoken or typed yes or no.
+  const group = useMemo(() => {
+    const browserActions = { approve: (member: GroupMember, via: Via) => (member.id.startsWith('run:') ? workflows : browse).groupActions.approve(member, via), reject: (member: GroupMember, via?: Via) => (member.id.startsWith('run:') ? workflows : browse).groupActions.reject(member, via) }
+    const value = new ApprovalGroup({ notion: notion.groupActions, github: github.groupActions, google: workspace.groupActions, browser: browserActions,
+      tasks: tasks.groupActions, workflow: workflows.groupActions, memory: memory.groupActions, screen: screenGroupActions(screen) })
+    notion.group = value; github.group = value; workspace.group = value; browse.group = value; tasks.group = value; workflows.group = value; memory.group = value; attachScreenGroup(screen, value)
+    return value
+  }, [notion, github, workspace, browse, tasks, workflows, memory, screen])
+  useEffect(() => group.subscribe(() => cards.recordGroup(group.view())), [group, cards])
   const memoryActions = { onContinue: (yes: boolean) => { void memory.choose(yes).then(plan => voice.applyReplay(plan)).catch(error => setNotice(error.message)) }, onReview: () => { setMemoryFilter('learned'); setPanel('settings') } }
   const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group)
   voiceEnabled.current = voice.micOn
@@ -134,6 +139,8 @@ function OrbitWorkspace({ user }: { user: User }) {
     // The composer clears at once. A failed send puts the text back only if nothing new was typed meanwhile.
     setInput(''); setNotice('')
     const restore = (message: string) => { setInput(current => restoreComposer(current, value)); setNotice(message) }
+    // Screen access is waiting for a yes: the user's typed answer decides it without going to the cloud conversation.
+    if (screenState.phase === 'confirmation' && decideApproval(value)) { await voice.hearTyped(value); return }
     const intent = screenIntent(value)
     if (intent) { screen.request({ action: intent, question: value }); return }
     if (localMode) { restore('Local screen mode is on. Finish or stop it to send messages.'); return }

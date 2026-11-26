@@ -7,6 +7,8 @@ import { deviceTimezone, reminderSchedule } from './device-time'
 import type { TaskCardStore } from './task-cards'
 import type { ReminderStore } from './reminders'
 import { plainMessage } from './text'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { confirmPrompt, reviewFields, type Via } from './confirmations'
 /** Cross-device tasks: checkpoint cache, durable command outbox and poller (spec: cross-device-task-continuation §7). */
 export interface DeviceRef { id: string; platform: 'web' | 'android' | 'macos' | 'ios'; displayName: string; online: boolean; current: boolean; removed: boolean }
 export interface TaskStep { id: string; position: number; kind: 'checklist' | 'reminder.create'; title: string; consequential: boolean; status: string
@@ -61,7 +63,18 @@ const withLock = async (name: string, fn: () => Promise<void>) => {
   else await fn()
 }
 export interface TaskOptions { transport?: Transport; fetcher?: Fetcher; storage?: Storage; notify?: (title: string, body: string) => void; poll?: boolean; random?: () => string; backoff?: (attempt: number) => number; deviceName?: string }
+/** A plan waiting for approval as an approval-group member: a spoken or typed yes or no works on any device's plan. */
+export function taskMember(task: Task): GroupMember {
+  const expires = task.approval?.expiresAt ? Date.parse(task.approval.expiresAt) : NaN
+  return { source: 'tasks', id: task.id, summary: 'Approve the reminder plan.', targets: [task.title], voice: true, tap: true, ...(Number.isFinite(expires) ? { expiresAt: Math.floor(expires / 1000) } : {}) }
+}
 export class TaskStore {
+  /** The shared approval group, set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async (member, via) => { this.approve(member.id, via) },
+    reject: async (member, via = 'card') => { this.reject(member.id, undefined, via) },
+  }
   readonly uid: string
   private user: Pick<User, 'uid' | 'getIdToken'>
   private identity: DeviceIdentity
@@ -182,6 +195,7 @@ export class TaskStore {
       known.set(task.id, task); changed.push(task)
     }
     if (!changed.length) return
+    for (const task of changed) if (task.status !== 'awaiting_approval') this.group?.settle('tasks', task.id, task.approval?.decision === 'rejected' || task.status === 'cancelled' ? 'rejected' : 'done')
     const previous = new Map(this.state.tasks.map(task => [task.id, task]))
     this.mutate(draft => { draft.tasks = [...known.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)) })
     this.show(changed, fromPoll)
@@ -308,16 +322,16 @@ export class TaskStore {
     void this.refresh()
   }
   // ----- the buttons on the task card (source: user) -----
-  approve(taskId: string) {
+  approve(taskId: string, via: Via = 'card') {
     const task = this.task(taskId)
     if (!task || task.status !== 'awaiting_approval' || !task.approval) throw new Error('This plan is not waiting for approval.')
     // The digest and revision come from the card that is on screen, never from the model.
-    return this.enqueue('approve', taskId, { digest: task.approval.digest }, 'user', task.revision)
+    return this.enqueue('approve', taskId, { digest: task.approval.digest, via }, 'user', task.revision)
   }
-  reject(taskId: string, reason?: string) {
+  reject(taskId: string, reason?: string, via: Via = 'card') {
     const task = this.task(taskId)
     if (!task || task.status !== 'awaiting_approval') throw new Error('This plan is not waiting for approval.')
-    return this.enqueue('reject', taskId, reason ? { reason } : {}, 'user', task.revision)
+    return this.enqueue('reject', taskId, { ...(reason ? { reason } : {}), via }, 'user', task.revision)
   }
   cancel(taskId: string) { return this.enqueue('cancel', taskId, {}, 'user') }
   continueHere(taskId: string) { return this.enqueue('focus', taskId, {}, 'user') }
@@ -364,7 +378,7 @@ export class TaskStore {
         const left = await this.settle(command)
         const task = this.task(taskId)
         if (left?.error) return { status: 'error', error: left.error.message, untrustedData: true }
-        if (task) { this.cards?.recordTask(task, true); return { status: 'created', untrustedData: true, task: this.view(task), next: 'Call submit when the plan is ready, then ask the user to approve it on the task card.' } }
+        if (task) { this.cards?.recordTask(task, true); return { status: 'created', untrustedData: true, task: this.view(task), next: 'Call submit when the plan is ready, then ask the user to approve it.' } }
         return { status: 'queued', taskId, note: 'Saved on this device and will be created when Orbit is online.' }
       }
       const taskId = typeof args.taskId === 'string' ? args.taskId : ''
@@ -377,8 +391,11 @@ export class TaskStore {
       if (left?.error) return { status: 'error', error: left.error.message, untrustedData: true, task: this.task(taskId) ? this.view(this.task(taskId)!) : undefined }
       const current = this.task(taskId)
       if (current) this.cards?.recordTask(current, true)
+      const waiting = current?.status === 'awaiting_approval' && current.approval?.decision === 'pending'
+      if (current && waiting) this.group?.add(taskMember(current))
       return { status: left ? 'queued' : 'ok', untrustedData: true, task: current ? this.view(current) : undefined,
-        ...(current?.status === 'awaiting_approval' ? { next: 'Tell the user to review the plan and approve it on the task card, on any of their devices. Nothing is created until they approve.' } : {}), ...(left ? { note: 'Saved on this device and will be sent when Orbit is online.' } : {}) }
+        ...(current && waiting ? reviewFields(confirmPrompt('single', { summary: `Approve the reminder plan “${current.title}”.` })) : {}),
+        ...(current?.status === 'awaiting_approval' ? { next: 'Nothing is created until the user says or types yes, or they approve it on the task card on any of their devices.' } : {}), ...(left ? { note: 'Saved on this device and will be sent when Orbit is online.' } : {}) }
     } catch (error) { return { status: 'error', error: plainMessage(error, 'The task action failed.') } }
   }
 }

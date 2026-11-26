@@ -109,18 +109,18 @@ class ToolSchedulerTest {
     private class Recorder(val fails: Set<String>) : MemberActions {
         val decided = mutableListOf<List<String>>()
         override suspend fun approve(member: GroupMember, via: String) { if (member.id in fails) error("review_changed"); decided.add(listOf("approve", groupKey(member), via)) }
-        override suspend fun reject(member: GroupMember) { decided.add(listOf("reject", groupKey(member))) }
+        override suspend fun reject(member: GroupMember, via: String) { decided.add(listOf("reject", groupKey(member), via)) }
     }
     private fun member(row: JsonElement) = GroupMember(row.str("source"), row.str("id"), row.str("summary"), row.strings("targets"), row.jsonObject.getValue("voice").jsonPrimitive.boolean, row.jsonObject.getValue("tap").jsonPrimitive.boolean,
-        row.jsonObject["expiresAt"]?.jsonPrimitive?.doubleOrNull)
+        row.jsonObject["expiresAt"]?.jsonPrimitive?.doubleOrNull, row.jsonObject["confirmText"]?.jsonPrimitive?.contentOrNull, row.jsonObject["ownQuestion"]?.jsonPrimitive?.booleanOrNull ?: false)
 
     @Test fun everyApprovalGroupVectorGivesTheSameStatesDecisionPromptMembersAndRefusals() = runBlocking {
         val cases = approval.getValue("cases").jsonArray
-        assertTrue(cases.size >= 7)
+        assertTrue(cases.size >= 18)
         for (vector in cases) {
             val name = vector.str("name")
             val recorder = Recorder(vector.jsonObject["fails"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet())
-            val group = ApprovalGroup(mapOf("notion" to recorder, "github" to recorder, "google" to recorder))
+            val group = ApprovalGroup(listOf("notion", "github", "google", "browser", "tasks", "workflow", "memory", "screen").associateWith { recorder })
             var prompt: String? = null; var decision: String? = null; val refused = mutableListOf<String>()
             for (step in vector.jsonObject.getValue("steps").jsonArray.map { it.jsonObject }) {
                 when {
@@ -136,12 +136,23 @@ class ToolSchedulerTest {
             if ("decision" in expect) assertEquals("$name: decision", (expect.getValue("decision") as? JsonPrimitive)?.contentOrNull, decision)
             if ("prompt" in expect) assertEquals("$name: prompt", (expect.getValue("prompt") as? JsonPrimitive)?.contentOrNull, prompt)
             if ("members" in expect) assertEquals("$name: members", expect.strings("members"), entries.map { it.key })
+            if ("older" in expect) assertEquals("$name: older", expect.strings("older"), group.view.older.map { it.key })
             if ("refused" in expect) assertEquals("$name: refused", expect.strings("refused"), refused)
             for (row in recorder.decided) if (row[0] == "approve" && entries.first { it.key == row[1] }.member.voice == false) assertEquals("members without spoken approval are only approved by a tap", "card", row[2])
             for (entry in entries.filter { it.state == "failed" }) assertEquals("review_changed", entry.error)
         }
     }
 
+    @Test fun everyCardCommandVectorGivesTheSameCommand() {
+        val phrases = Json.parseToJsonElement(File(System.getProperty("orbit.voiceApproval")).readText()).jsonObject.getValue("phrases").jsonObject
+        val rows = phrases.getValue("vectors").jsonArray
+        assertTrue(rows.size >= 12)
+        for (row in rows) assertEquals(row.toString(), (row.jsonObject.getValue("expect") as? JsonPrimitive)?.contentOrNull, cardCommand(row.str("text")))
+        assertNull(cardCommand(null))
+        // Every phrase in the shared config maps to its own command, and a lone "please" is not a command.
+        for ((command, list) in Confirmations.phrases) for (phrase in list) assertEquals("$command: $phrase", command, cardCommand(phrase))
+        assertNull(cardCommand("please"))
+    }
     @Test fun twoOrMoreReviewsInOneTurnGetOneQuestionOnTheLastAndNoApprovalPrompts() = runBlocking {
         val group = ApprovalGroup(mapOf("notion" to Recorder(emptySet())))
         fun review(id: String, title: String) = GroupMember("notion", id, "Add a comment to a Notion page.", listOf(title), voice = true, tap = true)

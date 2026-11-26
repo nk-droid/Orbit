@@ -48,6 +48,7 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
                 Column(Modifier.fillMaxWidth().semantics { contentDescription = if (isDialog) "The page is asking you to confirm" else "Browser action awaiting approval" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     HorizontalDivider(color = glass.warm.copy(alpha = 0.4f))
                     Text(BrowserSessionModel.describe(action), style = MaterialTheme.typography.titleSmall)
+                    Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     Text("On ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")} · expires in ${remaining((action["expiresAt"] as? JsonPrimitive)?.doubleOrNull ?: 0.0, now)}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
                     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(action) }) { Text(if (isDialog) "Accept" else "Approve") }
@@ -60,6 +61,7 @@ fun BrowserSessionCard(store: BrowserSessionStore) {
         if ((session["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull == true && !sharing) Column(Modifier.fillMaxWidth().semantics { contentDescription = "Orbit wants to see this page" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             HorizontalDivider(color = glass.warm.copy(alpha = 0.4f))
             Text("Orbit wants to see this page", style = MaterialTheme.typography.titleSmall)
+            Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
             Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(true) }) { Text("Let Orbit see this browser") }; OrbitButton(enabled = !store.busy, onClick = { store.allowScreenshots(false) }) { Text("Not now") } }
         }

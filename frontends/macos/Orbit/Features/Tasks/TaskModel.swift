@@ -13,6 +13,11 @@ struct TaskCommand: Codable, Equatable {
     }
     func body(revision: Int) -> [String: Any] { ["commandId": commandId, "taskId": taskId, "type": type, "expectedRevision": revision, "payload": payload, "source": source] }
 }
+extension TaskModel {
+    /// The approve command's payload: the digest on the card and how the user said yes (`card`, `voice` or `typed`).
+    static func approvePayload(digest: String, via: String) -> [String: Any] { ["digest": digest, "via": via] }
+    static func rejectPayload(reason: String?, via: String) -> [String: Any] { var body: [String: Any] = ["via": via]; if let reason { body["reason"] = reason }; return body }
+}
 /// The durable outbox rules, free of UI and network so scripts/check-tasks.swift can drive them. Commands go out in order per task; tasks are independent.
 struct TaskOutbox {
     private(set) var commands: [TaskCommand] = []

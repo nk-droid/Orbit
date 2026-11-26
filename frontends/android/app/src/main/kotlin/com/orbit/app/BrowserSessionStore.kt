@@ -21,6 +21,24 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
     private var watcher: Job? = null
     private var refreshing = false
 
+    /** The shared approval group, set by the runtime. */
+    var group: ApprovalGroup? = null
+    /** Group member IDs this store added: an action ID, or "screenshots:<session>" for the screenshot permission. */
+    private val members = mutableSetOf<String>()
+    private val reviews = mutableMapOf<String, JsonObject>()
+    /** Card-free decisions for the group. Errors are thrown so one member fails alone. */
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) {
+            if (member.id.startsWith(SCREENSHOTS)) request("/sessions/${member.id.removePrefix(SCREENSHOTS)}/screenshots", buildJsonObject { put("allow", true); put("via", via) })
+            else { val row = reviews[member.id] ?: error("This action is no longer on this device."); request("/actions/${member.id}/approve", buildJsonObject { put("digest", BrowserSessionModel.text(row, "digest")); put("via", via) }) }
+            refresh(true)
+        }
+        override suspend fun reject(member: GroupMember, via: String) {
+            if (member.id.startsWith(SCREENSHOTS)) request("/sessions/${member.id.removePrefix(SCREENSHOTS)}/screenshots", buildJsonObject { put("allow", false); put("via", via) })
+            else request("/actions/${member.id}/reject", buildJsonObject { put("via", via) })
+            refresh(true)
+        }
+    }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Start the browser again after signing in." } }
     private suspend fun request(path: String, body: JsonObject? = null, retry: Boolean = true): JsonObject {
         val stamp = generation; current(stamp)
@@ -61,13 +79,13 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
         }
     }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); state = buildJsonObject { put("status", "none") } }
+    fun close() { generation++; pause(); scope.cancel(); members.clear(); reviews.clear(); state = buildJsonObject { put("status", "none") } }
 
     suspend fun refresh(show: Boolean = false) {
         if (refreshing) return
         refreshing = true; val stamp = generation
         try {
-            val value = request("/sessions/current"); current(stamp); state = value; error = ""
+            val value = request("/sessions/current"); current(stamp); state = value; error = ""; settleMembers(value)
             cards.recordBrowserSession(session?.let { BrowserSessionModel.text(it, "title") } ?: "", if (BrowserSessionModel.pending(value).isNotEmpty()) "pending" else session?.let { BrowserSessionModel.text(it, "status") } ?: "closed", show)
         } catch (cancelled: CancellationException) { throw cancelled }
         catch (cause: Exception) { if (show && stamp == generation) error = Plain.of(cause, "Could not load the Orbit browser.") }
@@ -79,10 +97,27 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
         val body = BrowserSessionModel.requestBody(Json.parseToJsonElement(args.toString()).jsonObject, UUID.randomUUID().toString())
         val value = request("/tool", body)
         refresh(true)
-        JSONObject(value.toString())
+        JSONObject(prepareReview(value).toString())
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "The browser request failed.")) }
 
+    /** A pending browser action, a page dialog or the screenshot permission joins the approval group; the model hears the question to ask. */
+    private fun prepareReview(value: JsonObject): JsonObject {
+        val review = ConfirmationReviews.browserAction(value) ?: ConfirmationReviews.browserScreenshots(value, session?.let { BrowserSessionModel.text(it, "id") }) ?: return value
+        members.add(review.member.id); (value["action"] as? JsonObject)?.let { if (review.member.source == "browser" && !review.member.id.startsWith(SCREENSHOTS)) reviews[review.member.id] = it }
+        group?.add(review.member)
+        return review.applyTo(value)
+    }
+    /** Members decided on the card, another device or by expiry leave the group. */
+    private fun settleMembers(value: JsonObject) {
+        val pendingIds = BrowserSessionModel.pending(value).mapNotNull { BrowserSessionModel.text(it, "id") }.toSet()
+        val sess = BrowserSessionModel.session(value)
+        val asking = sess != null && (sess["screenshotRequested"] as? JsonPrimitive)?.booleanOrNull == true && (sess["modelScreenshots"] as? JsonPrimitive)?.booleanOrNull != true
+        for (id in members.toList()) {
+            val open = if (id.startsWith(SCREENSHOTS)) asking && sess != null && BrowserSessionModel.text(sess, "id") == id.removePrefix(SCREENSHOTS) else id in pendingIds
+            if (!open) { members.remove(id); reviews.remove(id); group?.settle("browser", id, "done") }
+        }
+    }
     private fun perform(operation: suspend () -> Unit) {
         if (busy) return
         busy = true; error = ""; val stamp = generation
@@ -93,12 +128,13 @@ class BrowserSessionStore(private val owner: String, private val cards: TaskCard
             finally { if (stamp == generation) busy = false }
         }
     }
-    fun approve(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/approve", buildJsonObject { put("digest", BrowserSessionModel.text(action, "digest")) }) }
+    fun approve(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/approve", buildJsonObject { put("digest", BrowserSessionModel.text(action, "digest")); put("via", "card") }) }
     /** Card only: let the assistant see screenshots of this browser session, or stop. */
-    fun allowScreenshots(allow: Boolean) = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/screenshots", buildJsonObject { put("allow", allow) }) } }
-    fun reject(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/reject", JsonObject(emptyMap())) }
+    fun allowScreenshots(allow: Boolean) = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/screenshots", buildJsonObject { put("allow", allow); put("via", "card") }) } }
+    fun reject(action: JsonObject) = perform { request("/actions/${BrowserSessionModel.text(action, "id")}/reject", buildJsonObject { put("via", "card") }) }
     fun grant(origin: String) = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/grants", buildJsonObject { put("origin", origin) }) } }
     fun stop() = session?.let { s -> perform { request("/sessions/${BrowserSessionModel.text(s, "id")}/close", JsonObject(emptyMap())) } }
+    companion object { const val SCREENSHOTS = "screenshots:" }
     /** Best effort on sign-out; the server's idle timeout covers failures. */
     suspend fun closeForSignOut() { runCatching { session?.let { s -> request("/sessions/${BrowserSessionModel.text(s, "id")}/close", JsonObject(emptyMap())) } } }
 }

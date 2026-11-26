@@ -20,6 +20,8 @@ struct WorkflowModel {
         guard let url = Bundle.main.url(forResource: "Workflows", withExtension: "json") else { throw failure("The workflow settings are missing. Rebuild Orbit.") }
         return try WorkflowModel(contentsOf: url)
     }
+    /// The save body: the digest of the version the card shows and how the user said yes (`card`, `voice` or `typed`).
+    static func saveBody(digest: String, via: String) -> [String: Any] { ["digest": digest, "via": via] }
     static func failure(_ message: String) -> NSError { NSError(domain: "OrbitWorkflows", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 
     var name: String { settings["name"] as? String ?? "workflows" }

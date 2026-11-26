@@ -117,6 +117,11 @@ struct SplitMix: RandomNumberGenerator {
         }
         // 9. Seeded random interleavings: no loss, no duplication, per-task order, nothing sent after acknowledgement, and the latest checkpoint is shown.
         for seed in 1...400 { try interleave(UInt64(seed)) }
+        // approving or rejecting a plan says how the user decided (docs/features/confirmations.md)
+        for via in ["card", "voice", "typed"] {
+            precondition(TaskModel.approvePayload(digest: "d", via: via) as NSDictionary == ["digest": "d", "via": via] as NSDictionary, "task approve sends via \(via)")
+            precondition(TaskModel.rejectPayload(reason: nil, via: via) as NSDictionary == ["via": via] as NSDictionary && TaskModel.rejectPayload(reason: "no", via: via).count == 2, "task reject sends via \(via)")
+        }
         print("ORBIT_TASKS_CHECK success: Swift contract replay of the shared labels, indicators and outcomes, outbox rules, newest-checkpoint merge, transition table, the assistant tool without an approval path, step times, and 400 seeded outbox interleavings passed.")
     }
     static func interleave(_ seed: UInt64) throws {

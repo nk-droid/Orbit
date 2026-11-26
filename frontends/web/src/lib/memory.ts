@@ -2,6 +2,8 @@ import settings from '../../../../shared/config/memory-tool.json'
 import type { ConversationEntry } from './conversation'
 import type { TaskCardStore } from './task-cards'
 import { isBlank, plainMessage, truncate } from './text'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { confirmPrompt, reviewFields, type Via } from './confirmations'
 
 /** The task store's authenticated transport: Firebase token plus this device's credential. */
 export type MemoryRequest = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<{ status: number; json: any }>
@@ -40,6 +42,10 @@ export function continuedLine(conversation: Conversation) {
   return conversation.minutesAgo < 1 ? `Continued from ${where}, just now` : `Continued from ${where}, ${conversation.minutesAgo} min ago`
 }
 
+/** A memory suggestion as an approval-group member: yes saves it, no dismisses it. */
+export function memoryMember(memory: Pick<MemoryItem, 'id' | 'text'>): GroupMember {
+  return { source: 'memory', id: memory.id, summary: 'Remember a fact.', targets: [truncate(memory.text, 80)], voice: true, tap: true }
+}
 /**
  * Session memory (record, continue on another device) and long-term memory (the `memory` tool, cards, Settings, automatic learning).
  * Everything goes through the backend; the session resumption handle stays in this tab's memory only.
@@ -57,6 +63,12 @@ export class MemoryStore {
   private handle: { value: string; conversationId: string; at: number } | null = null
   private sending: Promise<void> | null = null
   private extracting = false
+  /** The shared approval group, set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async (member, via) => { await this.confirm(member.id, via) },
+    reject: async (member, via = 'card') => { await this.dismiss(member.id, via) },
+  }
   constructor(private request: MemoryRequest, private cards: TaskCardStore, private options: MemoryOptions = {}) {}
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -208,8 +220,8 @@ export class MemoryStore {
   async edit(id: string, patch: { text?: string; pinned?: boolean; kind?: string }) { return this.write('POST', `/memory/${encodeURIComponent(id)}`, patch) }
   async remove(id: string) { return this.write('POST', `/memory/${encodeURIComponent(id)}/delete`) }
   async removeAll() { return this.write('POST', '/memory/delete-all') }
-  async confirm(id: string) { const result = await this.write('POST', `/memory/${encodeURIComponent(id)}/confirm`); this.cards.dropMemory(`suggestion:${id}`, 'Saved to memory.'); return result }
-  async dismiss(id: string) { const result = await this.write('POST', `/memory/${encodeURIComponent(id)}/dismiss`); this.cards.dropMemory(`suggestion:${id}`, 'Not saved.'); return result }
+  async confirm(id: string, via: Via = 'card') { const result = await this.write('POST', `/memory/${encodeURIComponent(id)}/confirm`, { via }); this.group?.settle('memory', id, 'done'); this.cards.dropMemory(`suggestion:${id}`, 'Saved to memory.'); return result }
+  async dismiss(id: string, via: Via = 'card') { const result = await this.write('POST', `/memory/${encodeURIComponent(id)}/dismiss`, { via }); this.group?.settle('memory', id, 'rejected'); this.cards.dropMemory(`suggestion:${id}`, 'Not saved.'); return result }
   async undo(id: string, cardKey?: string) { const result = await this.write('POST', `/memory/${encodeURIComponent(id)}/undo`); if (cardKey) this.cards.dropMemory(cardKey, 'Undone.'); return result }
   private async write(method: 'POST', path: string, body?: unknown) {
     const reply = await this.request(method, path, body)
@@ -241,7 +253,8 @@ export class MemoryStore {
         const memory = reply.json.memory as MemoryItem
         if (reply.json.saved) { this.cards.recordMemory(`saved:${memory.id}`, 'Remembered', { memory, undo: true }); return { status: 'saved', text: memory.text, note: 'Saved to memory on all your devices. The user can undo it on the card.' } }
         this.cards.recordMemory(`suggestion:${memory.id}`, 'Remember this?', { memory })
-        return { status: 'suggested', text: memory.text, note: 'Nothing is saved until the user taps Save on the card.' }
+        this.group?.add(memoryMember(memory))
+        return { status: 'suggested', text: memory.text, ...reviewFields(confirmPrompt('memory', { fact: memory.text })), note: 'Nothing is saved until the user says yes, types yes, or taps Save on the card.' }
       }
       if (operation === 'search' || operation === 'list') {
         const reply = operation === 'search' ? await this.request('GET', `/memory/search?q=${encodeURIComponent(String(args.query ?? ''))}`) : await this.request('GET', '/memory')

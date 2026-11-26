@@ -87,6 +87,27 @@ try {
   assert.ok(screen.snapshot().pending.expiresAt>Date.now())
   assert.equal(screen.snapshot().approved,false);assert.equal(downloadCaptures,0)
  } finally {Date.now=clock}
+ // Spoken and typed confirmations: a yes grants the same session approval as the button, but never opens the OS picker.
+ {
+  const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+  screen.dispose()
+  let picked=0
+  const open=()=>{ const next=new ScreenAwareness('user-a',async()=>{},vision,async()=>{picked++;return current},async()=>({pixels:new ArrayBuffer(16),width:2,height:2})); const group=new ApprovalGroup({screen:next.groupActions}); next.group=group; return {next,group} }
+  let {next,group}=open()
+  const asked=next.request({action:'snapshot',question:'What is open?'})
+  assert.equal(asked.approvalPrompt,'Can Orbit look at your screen on this device for this session? Say yes or no.'); assert.match(asked.message,/Ask the user the approvalPrompt/)
+  assert.deepEqual(group.members().map(member=>[member.source,member.id,member.voice]),[['screen',asked.requestId,true]])
+  assert.equal(await group.hear('yes','voice'),'yes');assert.equal(group.view().entries[0].state,'failed','without the local model there is nothing to approve yet')
+  assert.equal(next.snapshot().approved,false)
+  next.dispose();({next,group}=open())
+  const again=next.request({action:'snapshot',question:'What is open?'});await next.loadModel()
+  assert.equal(await group.hear('yes please','typed'),'yes')
+  assert.equal(next.snapshot().approved,true);assert.equal(next.snapshot().pending,null);assert.equal(next.snapshot().phase,'reconnect');assert.equal(picked,0,'the OS picker still needs a tap');assert.equal(group.view().entries[0].state,'approved');assert.ok(again.requestId)
+  next.dispose();({next,group}=open())
+  next.request({action:'snapshot',question:'What is open?'});await next.loadModel()
+  assert.equal(await group.hear('no','voice'),'no');assert.equal(next.snapshot().approved,false);assert.equal(next.snapshot().phase,'idle');assert.equal(picked,0)
+  next.dispose()
+ }
  // Answers are read aloud only with voices the browser marks as local; remote voices would send the text to a server.
  {
   const { LocalSpeaker } = await server.ssrLoadModule('/src/lib/local-speaker.ts')

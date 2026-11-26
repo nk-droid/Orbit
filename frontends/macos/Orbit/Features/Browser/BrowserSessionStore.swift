@@ -32,6 +32,38 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
     private var watcher: Task<Void, Never>?
     private var refreshing = false
     private let network = URLSession(configuration: .ephemeral, delegate: BrowserNetworkDelegate(), delegateQueue: nil)
+    /// The shared approval group, set by the app. Actions, workflow batches and screenshot access the assistant asked about take a spoken or typed yes or no.
+    var group: ApprovalGroup?
+    /// Reviews the assistant was told about, by member ID (action rows, workflow batches), so a spoken answer sends the digest the card shows.
+    private var reviews: [String: [String: Any]] = [:]
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, via in try await self?.decide(member, allow: true, via: via) },
+        reject: { [weak self] member, via in try await self?.decide(member, allow: false, via: via) })
+    private func decide(_ member: GroupMember, allow: Bool, via: String) async throws {
+        if member.id.hasPrefix("screenshots:") { _ = try await request("/sessions/\(member.id.dropFirst("screenshots:".count))/screenshots", BrowserSessionModel.screenshotBody(allow: allow, via: via)) }
+        else if member.id.hasPrefix("batch:") {
+            let id = String(member.id.dropFirst("batch:".count))
+            guard let batch = reviews[member.id] else { throw BrowserSessionModel.failure("This review is no longer on this device.") }
+            _ = try await request("/batches/\(id)/\(allow ? "approve" : "reject")", allow ? BrowserSessionModel.approvalBody(batch, via: via) : BrowserSessionModel.rejectBody(via: via))
+        } else {
+            let row = BrowserSessionModel.pending(state).first { $0["id"] as? String == member.id } ?? reviews[member.id]
+            guard let row else { throw BrowserSessionModel.failure("This review is no longer on this device.") }
+            _ = try await request("/actions/\(member.id)/\(allow ? "approve" : "reject")", allow ? BrowserSessionModel.approvalBody(row, via: via) : BrowserSessionModel.rejectBody(via: via))
+        }
+        await refresh(show: true)
+    }
+    /// A workflow run's batch of actions the user is asked to approve as one.
+    func ask(batch: [String: Any], actions: [[String: Any]]) -> GroupMember {
+        let member = Confirm.browserBatch(batch, actions: actions)
+        reviews[member.id] = batch; group?.add(member); return member
+    }
+    /// A workflow run's single action waiting for approval.
+    func ask(action: [String: Any]) -> GroupMember {
+        let member = Confirm.browserAction(action, summary: BrowserSessionModel.describe(action))
+        reviews[member.id] = action; group?.add(member); return member
+    }
+    /// The run no longer waits for this batch.
+    func settleBatch(_ id: String) { group?.settle(.browser, "batch:" + id, status: "done") }
     var session: [String: Any]? { BrowserSessionModel.session(state) }
 
     init() { model = try? .bundled() }
@@ -75,15 +107,35 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
         defer { refreshing = false }
         do {
             let value = try await request("/sessions/current"); try current(stamp); state = value; error = ""
+            settleGroup()
             let status = !BrowserSessionModel.pending(value).isEmpty ? "pending" : session?["status"] as? String ?? "closed"
             cards?.recordBrowserSession(title: session?["title"] as? String ?? "", status: status, explicit: show)
         } catch { if show, stamp == generation { self.error = error.orbitMessage } }
     }
+    /// Members the user decided on the card, in another way or on another device, are settled when the state is read.
+    private func settleGroup() {
+        guard let group else { return }
+        let waiting = Set(BrowserSessionModel.pending(state).compactMap { $0["id"] as? String })
+        let asking = session?["screenshotRequested"] as? Bool == true && session?["modelScreenshots"] as? Bool != true
+        for member in group.pendingMembers(.browser) {
+            if member.id.hasPrefix("screenshots:") { if !asking { group.settle(.browser, member.id, status: "done") } }
+            else if member.id.hasPrefix("batch:") { continue } // settled by the workflow run
+            else if !waiting.contains(member.id) { group.settle(.browser, member.id, status: "done") }
+        }
+    }
     func tool(_ args: [String: Any]) async -> [String: Any] {
         do {
             guard let model else { throw BrowserSessionModel.failure("The Orbit browser settings are missing. Rebuild Orbit.") }
-            let result = try await request("/tool", model.requestBody(args, operationID: UUID().uuidString.lowercased()))
+            var result = try await request("/tool", model.requestBody(args, operationID: UUID().uuidString.lowercased()))
             await refresh(show: true)
+            // An action (or page dialog) waiting for approval, or screenshot access the user hasn't allowed: the assistant asks one question.
+            if let action = result["action"] as? [String: Any], action["status"] as? String == "pending_approval", let id = action["id"] as? String {
+                let member = Confirm.browserAction(action, summary: BrowserSessionModel.describe(action))
+                reviews[id] = action; group?.add(member); Confirm.decorate(&result, prompt: result["approvalPrompt"] as? String, fallback: member)
+            } else if result["status"] as? String == "permission_required", let sessionId = session?["id"] as? String {
+                let member = Confirm.browserScreenshots(["id": sessionId])
+                group?.add(member); Confirm.decorate(&result, prompt: result["approvalPrompt"] as? String ?? ConfirmationRules.shared.prompt("browserScreenshots"), fallback: member); result["reviewId"] = member.id
+            }
             return result
         } catch { return ["status": "error", "error": error.orbitMessage] }
     }
@@ -95,13 +147,13 @@ private final class BrowserNetworkDelegate: NSObject, URLSessionTaskDelegate, @u
         }
     }
     func approve(_ action: [String: Any]) {
-        guard let id = action["id"] as? String, let digest = action["digest"] as? String else { return }
-        perform { _ = try await self.request("/actions/\(id)/approve", ["digest": digest]) }
+        guard let id = action["id"] as? String, action["digest"] is String else { return }
+        perform { _ = try await self.request("/actions/\(id)/approve", BrowserSessionModel.approvalBody(action, via: "card")) }
     }
-    func reject(_ action: [String: Any]) { guard let id = action["id"] as? String else { return }; perform { _ = try await self.request("/actions/\(id)/reject", [:]) } }
+    func reject(_ action: [String: Any]) { guard let id = action["id"] as? String else { return }; perform { _ = try await self.request("/actions/\(id)/reject", BrowserSessionModel.rejectBody(via: "card")) } }
     func grant(_ origin: String) { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/grants", ["origin": origin]) } }
     /// Card-only consent for showing this session's screenshots to the model.
-    func allowScreenshots(_ allow: Bool) { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/screenshots", ["allow": allow]) } }
+    func allowScreenshots(_ allow: Bool) { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/screenshots", BrowserSessionModel.screenshotBody(allow: allow, via: "card")) } }
     func close() { guard let id = session?["id"] as? String else { return }; perform { _ = try await self.request("/sessions/\(id)/close", [:]) } }
     /// Best effort before sign-out; the server's idle timeout covers failures.
     func closeForSignOut() async { if let id = session?["id"] as? String { _ = try? await request("/sessions/\(id)/close", [:]) } }

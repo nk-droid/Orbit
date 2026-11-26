@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
                 Text(if (nano) "Gemini Nano is downloaded through Android and runs only on this phone." else "FastVLM-0.5B.litertlm (about 1.1 GB) installs in Orbit’s private storage. An in-app download stores one copy.", style = MaterialTheme.typography.bodySmall)
             }
             if (pending != null) {
+                Text("Say yes or no, or use the buttons. Android’s screen picker still needs a tap.", style = MaterialTheme.typography.bodySmall)
                 OrbitButton(kind = OrbitButtonKind.Quiet, onClick = screen::finish) { Text("Cancel") }
                 if (!pending.valid(pending.id, screen.owner, android.os.SystemClock.elapsedRealtime())) OrbitButton(onClick = { val question = screen.question; screen.request(org.json.JSONObject().put("action", pending.mode).put("question", question)) }) { Text("Request fresh confirmation") }
                 OrbitButton(kind = OrbitButtonKind.Primary, enabled = screen.modelSelected && !screen.importing, onClick = { context.startActivity(Intent(context, ScreenCaptureConsentActivity::class.java).putExtra("request_id", pending.id)) }) { Text("Allow screen access for this session") }

@@ -8,7 +8,7 @@ copy_apple_resources() {
                 browser-automation:BrowserAutomation workflows:Workflows card-layout:CardLayout task-tool:TaskTool device-tool:DeviceTool memory-tool:MemoryTool \
                 hybrid-tasks:HybridTasks screen-awareness:ScreenAwareness setup-tool:SetupTool maps:Maps workspace-intents:WorkspaceIntents \
                 notion-tool:NotionTool notion-intents:NotionIntents notion-tools:NotionTools github-tool:GitHubTool github-intents:GitHubIntents \
-                github-tools:GitHubTools account-journey:AccountJourney parallel:Parallel rich-text:RichText; do
+                github-tools:GitHubTools account-journey:AccountJourney parallel:Parallel confirmations:Confirmations rich-text:RichText; do
         cp "$root/shared/config/${pair%%:*}.json" "$dest/${pair##*:}.json"
     done
     cp "$root/shared/design/glass.json" "$dest/Glass.json"

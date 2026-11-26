@@ -65,11 +65,18 @@ import SwiftUI
             notion.activate(account, cards: cards)
             github.activate(account, cards: cards)
             voice.notionTool = { [weak notion = notion] args in await notion?.tool(args) ?? ["status": "error", "error": "Notion is unavailable."] }
-            group.actions = [.notion: notion.groupActions, .github: github.groupActions, .google: workspace.groupActions]
+            // Screen access: a spoken or typed yes does what the panel's Allow button does; the OS picker still needs a tap. iOS has no screen awareness and refuses.
+            let screenActions = MemberActions(approve: { [weak screen = screen, weak voice = voice] _, _ in try screen?.answerConsent(true, stopCloud: { voice?.stop() }) },
+                                              reject: { [weak screen = screen] _, _ in try screen?.answerConsent(false, stopCloud: {}) })
+            group.actions = [.notion: notion.groupActions, .github: github.groupActions, .google: workspace.groupActions, .browser: browse.groupActions, .tasks: tasks.groupActions,
+                             .workflow: workflows.groupActions, .memory: memory.groupActions, .screen: screenActions]
             notion.group = group; github.group = group; workspace.group = group; voice.group = group
+            browse.group = group; workflows.group = group; workflows.browser = browse; tasks.group = group; memory.group = group
             group.onChange = { [weak cards = cards] view in cards?.recordGroup(view) }
-            // The user's own words decide the group's members that accept a spoken answer (Notion); everything else needs a tap.
-            voice.userAnswer = { [weak group = group] text, via in await group?.hear(text, via: via) }
+            // The user's own words (speech transcript or typed message, never the model's) answer the assistant's question for every kind of review,
+            // and run card commands ("approve all", "undo", "shorter", "continue"). A status line says when an answer decided nothing.
+            let router = ConfirmationRouter(group: group, cards: cards, voice: voice)
+            voice.userAnswer = { text, via in await router.heard(text, via: via) }
             voice.githubTool = { [weak github = github] args in await github?.tool(args) ?? ["status": "error", "error": "GitHub is unavailable."] }
             browse.activate(account, cards: cards)
             voice.browseTool = { [weak browse = browse] args in await browse?.tool(args) ?? ["status": "error", "error": "The Orbit browser is unavailable."] }
@@ -145,6 +152,7 @@ import SwiftUI
             default: break
             }
         }
+        .onChange(of: screen.phase) { if screen.phase != "confirmation" { for member in group.pendingMembers(.screen) { group.settle(.screen, member.id, status: "done") } } }
         .onChange(of: account.user?.id) { voice.reset(); cards.clear(); model.input = ""; model.notice = "" ; google.record.clear(); maps.endSession() }
         .onChange(of: account.user?.emailVerified) { voice.reset() }
         .onChange(of: scenePhase) { tasks.setVisible(scenePhase == .active); devices.setVisible(scenePhase == .active); if scenePhase == .background { voice.stop() }; if scenePhase == .active { refreshOnForeground() } }
@@ -215,7 +223,7 @@ import SwiftUI
             let left = CGFloat(orb.x) + CGFloat(orb.size) / 2 + 14, room = max(40, min(360, stageWidth - left - 12))
             HStack(spacing: 10) {
                 if stageWidth >= 700 { label.fixedSize() }
-                let line = voice.error ?? account.error ?? voice.ended ?? voice.reply
+                let line = voice.error ?? account.error ?? voice.note ?? voice.ended ?? voice.reply
                 // Up to three lines beside the docked orb; a longer reply opens in full on tap.
                 Text(line).font(OrbitTypography.body(12)).foregroundStyle(.secondary).lineLimit(3).truncationMode(.tail)
                     .contentShape(Rectangle())
@@ -245,6 +253,7 @@ import SwiftUI
     /// The error, reply, hint and notices under the orb. Shared by the stage (orb centered) and the phone header.
     @ViewBuilder func statusLines() -> some View {
                     if let error = voice.error ?? account.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")).font(OrbitTypography.body()).textSelection(.enabled) }
+                    else if let note = voice.note { Text(note).font(OrbitTypography.body(13)).foregroundStyle(OrbitGlassDesign.color("warm")).multilineTextAlignment(.center).accessibilityLabel(note) }
                     else if let ended = voice.ended, voice.reply.isEmpty { Text(ended).font(OrbitTypography.body(13)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     else if !voice.reply.isEmpty { LightTextView(text: voice.reply).frame(maxWidth: 560) }
                     else if cards.cards.isEmpty { Text("Type a thought. Or tap Orbit to talk.").font(OrbitTypography.body(13)).foregroundStyle(.secondary) }

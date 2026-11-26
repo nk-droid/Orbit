@@ -24,11 +24,13 @@ import org.json.JSONObject
     val glass = orbitGlassPalette(); val scope = rememberCoroutineScope()
     var busy by remember(text) { mutableStateOf(false) }; var summary by remember(text) { mutableStateOf<String?>(null) }
     var source by remember(text) { mutableStateOf("") }; var error by remember(text) { mutableStateOf("") }
+    fun summarize() { busy = true; error = ""; scope.launch {
+        try { val result = HybridTask.run("card_summary", HybridTaskModel.framed(text)); summary = result.value.jsonPrimitive.content; source = result.source }
+        catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = false } } }
+    OfferCardCommand("summarize", enabled = summary == null && !busy) { summarize() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary · may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
-            ?: OrbitIconButton(enabled = !busy, onClick = { busy = true; error = ""; scope.launch {
-                try { val result = HybridTask.run("card_summary", HybridTaskModel.framed(text)); summary = result.value.jsonPrimitive.content; source = result.source }
-                catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = false } } }, description = "Summarize", size = 36.dp,
+            ?: OrbitIconButton(enabled = !busy, onClick = { summarize() }, description = "Summarize", size = 36.dp,
                 modifier = Modifier.semantics { contentDescription = "Summarize" }) { Text(if (busy) "…" else "✦", fontSize = 16.sp) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
@@ -47,6 +49,8 @@ import org.json.JSONObject
             val result = HybridTask.run("draft_rewrite", HybridTaskModel.framed(target.text), instruction = instruction)
             store.rewrite(row, result.value.jsonPrimitive.content)
         } catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = "" } } }
+    OfferCardCommand("shorter", enabled = busy.isEmpty() && !store.busy) { rewrite("shorter") }
+    OfferCardCommand("friendlier", enabled = busy.isEmpty() && !store.busy) { rewrite("friendlier") }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         var open by remember { mutableStateOf(false) }
         Box {

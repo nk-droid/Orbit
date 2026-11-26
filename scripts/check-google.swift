@@ -115,6 +115,8 @@ import Foundation
         let chipMessage: [String: Any] = ["attachments": ["a.pdf", "b.png"], "files": [["name": "a.pdf", "mimeType": "application/pdf", "size": 100, "messageId": "m1", "attachmentId": "t1"], ["name": "b.png", "mimeType": "image/png", "size": 5, "messageId": "m1", "attachmentId": ""]]]
         precondition(GoogleModel.mailFiles(chipMessage) == [GoogleModel.MailFile(name: "a.pdf", mimeType: "application/pdf", size: 100, messageId: "m1", attachmentId: "t1")] && GoogleModel.mailFiles(["attachments": ["a.pdf"]]).isEmpty)
         precondition(GoogleModel.emptyText(["rows": [], "empty": "No matching files."], "Nothing to show.") == "No matching files." && GoogleModel.emptyText(["rows": []], "Nothing to show.") == "Nothing to show." && GoogleModel.emptyText(["empty": "  "], "No messages.") == "No messages." && GoogleModel.emptyText(["empty": 5], "No messages.") == "No messages.")
+        // every decision says how the user made it (docs/features/confirmations.md)
+        for via in ["card", "voice", "typed"] { let body = GoogleModel.approvalBody(["digest": "d"], via: via); precondition(body["digest"] as? String == "d" && body["via"] as? String == via && body.count == 2, "Google approval sends via \(via)") }
         print("ORBIT_GOOGLE_CHECK success: Swift replay of the Maps cards, sources and links, the disclosure once per session, only Google Maps links opening, location rounding, tool arguments without approve or send, the email review buttons and Undo countdown, unknown outcomes, mail and chat shapes, and the session record passed.")
     }
 }

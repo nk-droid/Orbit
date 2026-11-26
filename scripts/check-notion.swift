@@ -21,6 +21,7 @@ import Foundation
         }
     }
     @MainActor static func main() async throws {
+        ConfirmationRules.shared = ConfirmationRules(load("shared/config/confirmations.json")) // the app reads this from its bundle
         let model = try NotionModel(toolURL: URL(fileURLWithPath: "shared/config/notion-tool.json"), intentsURL: URL(fileURLWithPath: "shared/config/notion-intents.json"), policyURL: URL(fileURLWithPath: "shared/config/notion-tools.json"))
         var steps = load("shared/fixtures/notion-contract.json")["steps"] as! [[String: Any]]
         // The fixture normalises timestamps to a fixed past time; live reviews expire 10 minutes after they're prepared.
@@ -77,7 +78,7 @@ import Foundation
         // ---- writes are reviews: the model gets review_required, never a success ----
         replay.queue = ["comment review"]
         let prepared = replay.tool(["operation": "intent", "intent": "comment", "paramsJson": "{\"pageId\":\"x\",\"text\":\"Copy is final\"}"])
-        precondition(prepared["status"] as? String == "review_required" && (prepared["message"] as? String ?? "").contains("Ask the user the approvalPrompt") && prepared["taskId"] as? String == action("comment review")["id"] as? String)
+        precondition(prepared["status"] as? String == "review_required" && prepared["message"] as? String == ConfirmationRules.shared.message && (prepared["approvalPrompt"] as? String ?? "").hasSuffix("Say yes or no.") && prepared["taskId"] as? String == action("comment review")["id"] as? String)
         precondition((prepared["approvalPrompt"] as? String ?? "").hasSuffix("Should I go ahead? Say yes or no."), "the model gets the question to ask")
         precondition(prepared["digest"] == nil && prepared["arguments"] == nil, "the model does not get the digest")
         let review = NotionModel.reviewRow(response("comment review"))!
@@ -125,7 +126,7 @@ import Foundation
         let notionActions = MemberActions(approve: { member, via in
             guard let row = reviews[member.id] else { throw NotionModel.failure("This review is no longer on this device.") }
             let body = NotionModel.approvalBody(row, via: via); sent.append("approve \(member.id) \(body["via"] as! String) \(body["digest"] as! String)")
-        }, reject: { member in sent.append("cancel \(member.id)") })
+        }, reject: { member, via in sent.append("cancel \(member.id) \(via)") })
         let gate = ApprovalGroup(actions: [.notion: notionActions], parallel: parallel, rules: { voiceRules })
         func ask(_ row: [String: Any]) { reviews[row["id"] as! String] = row; gate.add(NotionModel.groupMember(row)) }
         let heard1 = await gate.hear("yes", via: "voice"); precondition(heard1 == nil && sent.isEmpty, "nothing asked, nothing decided")
@@ -143,12 +144,12 @@ import Foundation
         let heard6 = await gate.hear("yeah", via: "voice"); precondition(heard6 == "yes" && sent.last?.contains(" voice ") == true && !sent.last!.contains("typedConfirmation"), "a spoken yeah approves by voice")
         let stale = NotionModel.pendingReview(response("comment review"))!
         gate.clear(); ask(stale)
-        let heard7 = await gate.hear("no, don't", via: "voice"); precondition(heard7 == "no" && sent.last == "cancel \(stale["id"] as! String)", "no, don't cancels")
+        let heard7 = await gate.hear("no, don't", via: "voice"); precondition(heard7 == "no" && sent.last == "cancel \(stale["id"] as! String) voice", "no, don't cancels with via voice")
         gate.clear(); ask(stale); gate.settle(.notion, stale["id"] as! String, status: "cancelled")
         let before = sent.count
         let heardX = await gate.hear("yes", via: "voice"); precondition(heardX == nil && sent.count == before, "a review decided elsewhere is no longer asked about")
         var expired = stale; expired["expiresAt"] = 1700000000; gate.clear(); ask(expired)
-        let heard8 = await gate.hear("yes", via: "voice"); precondition(heard8 == nil && sent.count == before, "an expired review is not approved")
+        let heard8 = await gate.hear("yes", via: "voice"); precondition(heard8 == "expired" && sent.count == before && gate.reply(for: heard8) == ConfirmationRules.shared.replies["expired"], "an expired review is not approved, and the user is told")
         // ---- several pages in one call (spec: parallel-tools §4.4) ----
         replay.queue = ["all pages"]
         let everything = replay.tool(["operation": "intent", "intent": "all_pages"])

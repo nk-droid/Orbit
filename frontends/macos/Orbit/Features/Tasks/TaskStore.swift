@@ -42,6 +42,11 @@ struct TaskReply { let status: Int; let json: [String: Any] }
     private var sending = false
     private var visible = true
     private let network = URLSession(configuration: .ephemeral, delegate: TaskNetworkDelegate(), delegateQueue: nil)
+    /// The shared approval group, set by the app: a plan waiting for approval takes a spoken or typed yes (approve) or no (reject).
+    var group: ApprovalGroup?
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, via in try self?.approve(member.id, via: via) },
+        reject: { [weak self] member, via in try self?.reject(member.id, via: via) })
     init() { model = try? .bundled() }
     // ----- lifecycle -----
     func activate(_ account: AccountStore, cards: TaskCardStore, reminders: ReminderStore) {
@@ -145,7 +150,11 @@ struct TaskReply { let status: Int; let json: [String: Any] }
         }
         guard !changed.isEmpty else { return }
         publish()
-        for task in changed { show(task, fromPoll: fromPoll) }
+        for task in changed {
+            show(task, fromPoll: fromPoll)
+            // A plan decided on another device, cancelled or expired is no longer waiting for this device's answer.
+            if let id = task["id"] as? String, let status = task["status"] as? String, status != "awaiting_approval" { group?.settle(.tasks, id, status: status) }
+        }
         func succeeded(_ task: [String: Any]?) -> Int { (task?["steps"] as? [[String: Any]] ?? []).filter { $0["status"] as? String == "succeeded" }.count }
         if changed.contains(where: { succeeded($0) > succeeded(before[$0["id"] as? String ?? ""]) }) { Task { await reminders?.sync() } }
     }
@@ -246,14 +255,15 @@ struct TaskReply { let status: Int; let json: [String: Any] }
     /// Drops this task's unsent or rejected changes and shows the latest server version.
     func discard(_ taskId: String) { queue.discard(taskId); publish(); Task { await refresh() } }
     // ----- the buttons on the task card (source: user) -----
-    @discardableResult func approve(_ taskId: String) throws -> TaskCommand {
+    /// `via` says how the user said yes: `card` (the button), or `voice` or `typed` (their own answer to the assistant's question).
+    @discardableResult func approve(_ taskId: String, via: String = "card") throws -> TaskCommand {
         guard let task = task(taskId), task["status"] as? String == "awaiting_approval", let approval = task["approval"] as? [String: Any] else { throw TaskModel.failure("This plan is not waiting for approval.") }
         // The digest and revision come from the card on screen, never from the assistant.
-        return try enqueue("approve", taskId, ["digest": approval["digest"] as? String ?? ""], expectedRevision: TaskModel.revision(task))
+        return try enqueue("approve", taskId, TaskModel.approvePayload(digest: approval["digest"] as? String ?? "", via: via), expectedRevision: TaskModel.revision(task))
     }
-    @discardableResult func reject(_ taskId: String, reason: String? = nil) throws -> TaskCommand {
+    @discardableResult func reject(_ taskId: String, reason: String? = nil, via: String = "card") throws -> TaskCommand {
         guard let task = task(taskId), task["status"] as? String == "awaiting_approval" else { throw TaskModel.failure("This plan is not waiting for approval.") }
-        return try enqueue("reject", taskId, reason.map { ["reason": $0] } ?? [:], expectedRevision: TaskModel.revision(task))
+        return try enqueue("reject", taskId, TaskModel.rejectPayload(reason: reason, via: via), expectedRevision: TaskModel.revision(task))
     }
     func cancel(_ taskId: String) throws { try enqueue("cancel", taskId) }
     func continueHere(_ taskId: String) throws { try enqueue("focus", taskId) }
@@ -313,7 +323,12 @@ struct TaskReply { let status: Int; let json: [String: Any] }
             if let now { cards?.recordTask(now, explicit: true) }
             var result: [String: Any] = ["status": left != nil ? "queued" : "ok", "untrustedData": true]
             if let now { result["task"] = model.modelView(now) }
-            if now?["status"] as? String == "awaiting_approval" { result["next"] = "Tell the user to review the plan and approve it on the task card, on any of their devices. Nothing is created until they approve." }
+            if let now, now["status"] as? String == "awaiting_approval" {
+                // The assistant asks one question; the user's yes or no, or the card on any of their devices, decides. Nothing is created before that.
+                let member = Confirm.task(now)
+                group?.add(member); result["reviewId"] = taskId
+                Confirm.decorate(&result, prompt: ConfirmationRules.shared.prompt("single", ["summary": "Approve the plan “\(now["title"] as? String ?? "")”."]), fallback: member)
+            }
             if left != nil { result["note"] = "Saved on this device and will be sent when Orbit is online." }
             return result
         } catch { return ["status": "error", "error": error.orbitMessage] }

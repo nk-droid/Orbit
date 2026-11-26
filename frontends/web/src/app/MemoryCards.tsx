@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { continuedLine, type MemoryItem, type MemoryStore } from '../lib/memory'
 import { SourceBadge, useContinueTitle } from './HybridActions'
 import { plainMessage } from '../lib/text'
+import { useCardCommand } from '../lib/card-commands'
 
 export interface MemoryActions { onContinue: (yes: boolean) => void; onReview: () => void }
 /** The body of a memory card: offer, continue, saved, suggestion, learned or forgotten. Buttons call the memory store; the model has no path to them. */
@@ -12,6 +13,9 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
   const act = (work: () => Promise<unknown>) => { setBusy(true); setError(''); void work().catch(failure => setError(plainMessage(failure, 'That didn’t work.'))).finally(() => setBusy(false)) }
   const key = String(data.key ?? '')
   const title = useContinueTitle(key === 'continue' ? data.conversation?.id : undefined, id => store.peek(id))
+  const offersContinue = key === 'continue' && !data.resolved && !busy
+  useCardCommand('continue', offersContinue ? () => actions.onContinue(true) : null)
+  useCardCommand('startFresh', offersContinue ? () => actions.onContinue(false) : null)
   if (data.resolved) return <p role="status">{data.resolved}</p>
   const memory = data.memory as MemoryItem | undefined
   const body = (() => {
@@ -26,8 +30,8 @@ export function MemoryCard({ data, store, actions }: { data: Record<string, any>
       <div className="task-card-actions"><button disabled={busy} onClick={() => actions.onContinue(true)}>Continue</button><button disabled={busy} onClick={() => actions.onContinue(false)}>Start fresh</button></div>
     </>
     if (key.startsWith('suggestion:') && memory) return <>
-      <p>“{memory.text}”</p><p className="task-card-meta">Nothing is saved unless you tap Save.</p>
-      <div className="task-card-actions"><button className="primary" disabled={busy} onClick={() => act(() => store.confirm(memory.id))}>Save</button><button disabled={busy} onClick={() => act(() => store.dismiss(memory.id))}>Not now</button></div>
+      <p>“{memory.text}”</p><p className="task-card-meta">Nothing is saved unless you tap Save, or say or type yes.</p>
+      <div className="task-card-actions"><button className="primary" disabled={busy} onClick={() => act(() => store.confirm(memory.id, 'card'))}>Save</button><button disabled={busy} onClick={() => act(() => store.dismiss(memory.id))}>Not now</button></div>
     </>
     if ((key.startsWith('saved:') || key.startsWith('forgot:')) && memory) return <>
       <p>“{memory.text}”</p><p className="task-card-meta">{key.startsWith('saved:') ? 'Saved to memory on all your devices.' : 'Removed from memory on all your devices.'}</p>

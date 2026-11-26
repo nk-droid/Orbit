@@ -50,6 +50,7 @@ struct TaskPlanView: View {
                 }
             }
             if waiting, toCreate > 0 { Text("Approving creates \(toCreate) reminder\(toCreate == 1 ? "" : "s") on your account.").font(OrbitTypography.body(12)) }
+            if waiting { VoiceHint() }
             if let first = queued.first, failed == nil {
                 Text(store.online ? "\(verb(first)) is sending from this device…" : "\(verb(first)) is saved on this device and will send when Orbit is online.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Pending change")
             }

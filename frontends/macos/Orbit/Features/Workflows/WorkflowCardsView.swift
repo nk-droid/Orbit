@@ -46,6 +46,7 @@ struct WorkflowDraftCardView: View {
         }
         if draft["privateStorage"] as? Bool == false, !privateSet.isEmpty { Text("This Orbit server has no data key, so private values are asked for on every run and never stored.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         ForEach(errors.indices, id: \.self) { Text(errors[$0]).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
+        if errors.isEmpty { VoiceHint() }
         OrbitFlow {
             Button("Save workflow") { store.saveDraft(draftId) }.orbitPrimary().disabled(store.busy || !errors.isEmpty)
             Button("Discard") { store.discardDraft(draftId) }.disabled(store.busy)

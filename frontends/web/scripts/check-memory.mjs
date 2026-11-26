@@ -103,6 +103,19 @@ try {
     assert.equal(log.find(([method, path]) => method === 'POST' && path === '/memory')[2].conversationId, contract.continue.conversation.id, 'remember carries the conversation for the provenance check')
     const suggested = await store.tool({ operation: 'suggest', text: 'I like beach hotels.', kind: 'preference' })
     assert.equal(suggested.status, 'suggested'); assert.ok(cards.snapshot().some(card => card.data?.key?.startsWith('suggestion:')))
+    // A suggestion joins the approval group: yes saves it, no dismisses it, each with how the answer arrived.
+    const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+    const group = new ApprovalGroup({ memory: store.groupActions }); store.group = group
+    const asked = await store.tool({ operation: 'suggest', text: 'I like beach hotels.', kind: 'preference' })
+    assert.match(asked.approvalPrompt, /^Should I remember that I like beach hotels\.\? Say yes or no\.$/); assert.match(asked.message, /Ask the user the approvalPrompt/)
+    assert.deepEqual(group.members().map(member => [member.source, member.id, member.voice]), [['memory', contract.suggestion.memory.id, true]])
+    assert.equal(await group.hear('yes', 'voice'), 'yes')
+    assert.deepEqual(log.findLast(([, path]) => path.endsWith('/confirm')).slice(1), [`/memory/${contract.suggestion.memory.id}/confirm`, { via: 'voice' }])
+    await store.tool({ operation: 'suggest', text: 'I like beach hotels.', kind: 'preference' })
+    assert.equal(await group.hear('no thanks', 'typed'), 'no')
+    assert.deepEqual(log.findLast(([, path]) => path.endsWith('/dismiss')).slice(1), [`/memory/${contract.suggestion.memory.id}/dismiss`, { via: 'typed' }])
+    await store.confirm(contract.suggestion.memory.id); assert.deepEqual(log.findLast(([, path]) => path.endsWith('/confirm'))[2], { via: 'card' })
+    store.group = undefined
     for (const bad of [{ operation: 'confirm', id: 'x' }, { operation: 'remember', text: 'x', by: 'user' }, { operation: 'settings', enabled: false }, { operation: 'list', query: 'x' }, { operation: 'constructor' }, { operation: 'toString' }, { operation: '__proto__' }, { operation: ['list'] }])
       assert.equal((await store.tool(bad)).status, 'error', JSON.stringify(bad))
   }

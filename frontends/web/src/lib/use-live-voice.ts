@@ -34,5 +34,5 @@ export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, wo
       stop()
     }
   }, [])
-  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), startOnboarding: () => controller.current!.startOnboarding(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text), phaseNow: () => controller.current!.phaseNow(), applyReplay: (plan: Parameters<LiveVoice['applyReplay']>[0]) => controller.current!.applyReplay(plan) }
+  return { ...state, setVoiceInterruptions: (allowed: boolean) => controller.current!.setVoiceInterruptions(allowed), start: () => controller.current!.start(), startOnboarding: () => controller.current!.startOnboarding(), stop: () => controller.current!.stop(), sendText: (text: string) => controller.current!.sendText(text), phaseNow: () => controller.current!.phaseNow(), hearTyped: (text: string) => controller.current!.hearTyped(text), applyReplay: (plan: Parameters<LiveVoice['applyReplay']>[0]) => controller.current!.applyReplay(plan) }
 }

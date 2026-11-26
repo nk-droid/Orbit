@@ -43,6 +43,8 @@ import Foundation
         precondition(MemoryModel.learnedTitle(count) == "Orbit learned \(count) thing\(count == 1 ? "" : "s") from your last conversation")
         let off = (contract["errors"]!["memoryOff"] as! [String: Any])["detail"] as! [String: Any]
         precondition(off["code"] as? String == "memory_off" && off["message"] as? String == model.error("memory_off"))
+        // Save and Not now on a suggestion say how the user decided (docs/features/confirmations.md)
+        for via in ["card", "voice", "typed"] { precondition(MemoryModel.decisionBody(via: via) as NSDictionary == ["via": via] as NSDictionary, "memory decision sends via \(via)") }
         print("ORBIT_MEMORY_CHECK success: Swift replay of the memory contract: shared settings, continue wording and replay framing, replayed turns above a divider with ids that keep growing, extraction that sees only the user's words, tolerant parsing, a memory tool with no confirm or settings path, and recorded errors.")
     }
 }

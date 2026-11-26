@@ -21,6 +21,7 @@ import Foundation
         }
     }
     @MainActor static func main() async throws {
+        ConfirmationRules.shared = ConfirmationRules(load("shared/config/confirmations.json")) // the app reads this from its bundle
         let model = try GitHubModel(toolURL: URL(fileURLWithPath: "shared/config/github-tool.json"), intentsURL: URL(fileURLWithPath: "shared/config/github-intents.json"), policyURL: URL(fileURLWithPath: "shared/config/github-tools.json"))
         let steps = load("shared/fixtures/github-contract.json")["steps"] as! [[String: Any]]
         let replay = Replay(steps: steps, model: model)
@@ -80,7 +81,7 @@ import Foundation
         // ---- writes are reviews: the model gets review_required, never a success ----
         replay.queue = ["comment review"]
         let prepared = replay.tool(["operation": "intent", "intent": "comment", "paramsJson": "{\"repo\":\"ada/site\",\"number\":3,\"body\":\"Fixed in #4\"}"])
-        precondition(prepared["status"] as? String == "review_required" && (prepared["message"] as? String ?? "").contains("approves it there") && prepared["taskId"] as? String == action("comment review")["id"] as? String)
+        precondition(prepared["status"] as? String == "review_required" && prepared["message"] as? String == ConfirmationRules.shared.message && (prepared["approvalPrompt"] as? String ?? "").hasSuffix("Say yes or no.") && prepared["taskId"] as? String == action("comment review")["id"] as? String)
         precondition(prepared["digest"] == nil && prepared["arguments"] == nil, "the model does not get the digest")
         let review = GitHubModel.reviewRow(response("comment review"))!
         precondition(GitHubModel.reviewTitle(review) == "GitHub change" && GitHubModel.reviewTitle(GitHubModel.reviewRow(response("merge review"))!) == "GitHub change · confirm")
@@ -97,19 +98,21 @@ import Foundation
         precondition(deck.close("github:\(review["id"] as! String)", by: .model).result == "needs_user", "the assistant cannot close a pending review")
         // ---- approval body: the displayed digest, typedConfirmation only for the high tier ----
         let plain = GitHubModel.approvalBody(review, typed: "ignored")
-        precondition(plain["digest"] as? String == review["digest"] as? String && plain["typedConfirmation"] == nil && plain.count == 1, "write tier sends only the digest")
-        precondition(Set(((replay.step("approve comment")["request"] as! [String: Any])["body"] as! [String: Any]).keys) == Set(plain.keys))
+        precondition(plain["digest"] as? String == review["digest"] as? String && plain["typedConfirmation"] == nil && Set(plain.keys) == ["digest", "via"] && plain["via"] as? String == "card", "write tier sends the digest and how it was said")
+        precondition(Set(((replay.step("approve comment")["request"] as! [String: Any])["body"] as! [String: Any]).keys).subtracting(["via"]) == Set(plain.keys).subtracting(["via"]))
+        for via in ["card", "voice", "typed"] { precondition(GitHubModel.approvalBody(review, typed: nil, via: via)["via"] as? String == via && GitHubModel.cancelBody(via: via)["via"] as? String == via, "GitHub sends via \(via)") }
         // ---- parallel-tools: reads run together; two comment reviews from one turn are approved with Approve all, never by voice ----
         for name in ["parallel issue read 3", "parallel issue read 5"] {
             replay.queue = [name]
             let read = replay.tool(["operation": "intent", "intent": "issue", "paramsJson": "{}"])
             precondition((read["action"] as? [String: Any])?["status"] as? String == "succeeded" && GitHubModel.reviewRow(response(name)) == nil, "\(name): a read is not a review")
         }
-        var groupSent: [String] = [], groupRows: [String: [String: Any]] = [:]
-        let githubActions = MemberActions(approve: { member, _ in
+        var groupSent: [String] = [], groupVia: [String] = [], typedSent: [String] = [], groupRows: [String: [String: Any]] = [:]
+        let githubActions = MemberActions(approve: { member, via in
             guard let row = groupRows[member.id] else { throw GitHubModel.failure("This review is no longer on this device.") }
-            let body = try GitHubModel.groupApprovalBody(row); groupSent.append("/actions/\(member.id)/approve \(body["digest"] as! String) \(body.count)")
-        }, reject: { member in groupSent.append("/actions/\(member.id)/cancel") })
+            let body = try GitHubModel.groupApprovalBody(row, via: via)
+            if let typed = body["typedConfirmation"] as? String { typedSent.append("\(typed) \(body["via"] as! String)") } else { groupSent.append("/actions/\(member.id)/approve \(body["digest"] as! String) \(body.keys.filter { $0 != "via" }.count)"); groupVia.append(body["via"] as! String) }
+        }, reject: { member, via in groupSent.append("/actions/\(member.id)/cancel"); groupVia.append(via) })
         let voiceRules = VoiceApproval(load("shared/config/notion-intents.json")["voiceApproval"] as! [String: Any])
         let group = ApprovalGroup(actions: [.github: githubActions], parallel: ParallelRules(load("shared/config/parallel.json")), rules: { voiceRules })
         var groupReviews: [[String: Any]] = []
@@ -117,19 +120,31 @@ import Foundation
             replay.queue = [name]
             let prepared = replay.tool(["operation": "intent", "intent": "comment", "paramsJson": "{}"])
             precondition(prepared["status"] as? String == "review_required", name)
-            let row = GitHubModel.reviewRow(response(name))!, member = GitHubModel.groupMember(row)
-            precondition(!member.voice && member.tap && member.targets.first?.hasPrefix("ada/site#") == true, "\(name): GitHub never takes a spoken answer; a write-tier change takes a tap")
+            let row = GitHubModel.reviewRow(response(name))!
+            var member = GitHubModel.groupMember(row); member.expiresAt = nil // the recorded review expired long ago; expiry is checked in the shared group vectors
+            precondition(member.voice && member.tap && member.confirmText == nil && member.targets.first?.hasPrefix("ada/site#") == true, "\(name): a write-tier change takes a spoken or typed yes, or a tap")
             groupRows[row["id"] as! String] = row; group.add(member); groupReviews.append(prepared)
         }
-        precondition(group.size == 2 && (group.prompt() ?? "").hasSuffix("2 need a tap on their cards."), group.prompt() ?? "nil")
-        precondition(!GitHubModel.groupMember(GitHubModel.reviewRow(response("merge review"))!).tap, "a high-tier change needs its own typed confirmation")
-        do { _ = try GitHubModel.groupApprovalBody(GitHubModel.reviewRow(response("merge review"))!); preconditionFailure("group-approved a typed review") } catch {}
+        precondition(group.size == 2 && (group.prompt() ?? "").hasSuffix("Should I go ahead with both? Say yes or no."), group.prompt() ?? "nil")
+        let mergeMember = GitHubModel.groupMember(GitHubModel.reviewRow(response("merge review"))!)
+        precondition(!mergeMember.tap && mergeMember.voice && mergeMember.confirmText == "ada/site", "a high-tier change needs its repository name typed")
+        let mergeRowForGroup = GitHubModel.reviewRow(response("merge review"))!
+        for via in ["card", "voice"] { do { _ = try GitHubModel.groupApprovalBody(mergeRowForGroup, via: via); preconditionFailure("approved a typed review without the typed name (\(via))") } catch {} }
+        let typedBody = try GitHubModel.groupApprovalBody(mergeRowForGroup, via: "typed"); precondition(typedBody["typedConfirmation"] as? String == "ada/site" && typedBody["via"] as? String == "typed")
         let spoken = await group.hear("yes", via: "voice")
-        precondition(spoken == nil && groupSent.isEmpty, "a spoken yes never approves GitHub changes")
-        await group.approveAll() // the answer sealed the group; its card's Approve all still works
+        precondition(spoken == "yes" && groupSent.count == 2 && groupVia == ["voice", "voice"], "a spoken yes approves ordinary GitHub changes with via voice: \(groupSent) \(groupVia)")
+        // a change that needs its name: a spoken yes and the spoken name decide nothing; the typed name approves it with via typed
+        groupRows[mergeRowForGroup["id"] as! String] = mergeRowForGroup
+        let typedGroup = ApprovalGroup(actions: [.github: githubActions], parallel: ParallelRules(load("shared/config/parallel.json")), confirm: ConfirmationRules(load("shared/config/confirmations.json")), rules: { voiceRules })
+        var liveMerge = mergeMember; liveMerge.expiresAt = nil
+        typedGroup.add(liveMerge)
+        let needsName = await typedGroup.hear("yes", via: "voice"), saidName = await typedGroup.hear("ada slash site", via: "voice")
+        precondition(needsName == "typed_needed" && saidName == nil && typedSent.isEmpty && typedGroup.reply(for: needsName) == "Type ada/site in the message box to confirm.", "a spoken yes needs the name typed")
+        let typedYes = await typedGroup.hear(" Ada/Site ", via: "typed")
+        precondition(typedYes == "yes" && typedSent == ["ada/site typed"] && typedGroup.view().entries.allSatisfy { $0.state == .approved }, "the typed name approves with via typed")
         let recordedGroup = ["group approve 1", "group approve 2"].map { replay.step($0)["request"] as! [String: Any] }
-        precondition(groupSent.sorted() == recordedGroup.map { "\(($0["path"] as! String).replacingOccurrences(of: "/api/github", with: "")) \(($0["body"] as! [String: Any])["digest"] as! String) \(($0["body"] as! [String: Any]).count)" }.sorted(), "Approve all approves both with their digests: \(groupSent)")
-        precondition(Set(groupReviews.map { $0["taskId"] as! String }) == Set(groupRows.keys) && group.view().entries.allSatisfy { $0.state == .approved })
+        precondition(groupSent.filter { $0.contains("/approve ") }.sorted() == recordedGroup.map { "\(($0["path"] as! String).replacingOccurrences(of: "/api/github", with: "")) \(($0["body"] as! [String: Any])["digest"] as! String) \(($0["body"] as! [String: Any]).keys.filter { $0 != "via" }.count)" }.sorted(), "A yes approves both with their digests: \(groupSent)")
+        precondition(Set(groupReviews.map { $0["taskId"] as! String }) == Set(groupRows.keys).subtracting([mergeRowForGroup["id"] as! String]) && group.view().entries.allSatisfy { $0.state == .approved })
         for name in ["group done 1", "group done 2"] { precondition(action(name)["status"] as? String == "succeeded", name) }
         // ---- merge with failing checks needs the typed owner/name ----
         replay.queue = ["merge review"]
@@ -140,10 +155,10 @@ import Foundation
         let mergePreview = mergeRow["preview"] as! [String: Any], pull = mergePreview["pull"] as! [String: Any]
         precondition(model.checksLine(pull["checks"] as? [String: Any]).contains("1 failing") && (mergePreview["warnings"] as! [String]).contains("Checks aren’t all passing: 1 failing, 0 pending."))
         precondition(GitHubModel.pullLine(pull) == "feature → main · sha-4 · clean", GitHubModel.pullLine(pull))
-        let typedMerge = GitHubModel.approvalBody(mergeRow, typed: "ada/site")
-        precondition(typedMerge["digest"] as? String == mergeRow["digest"] as? String && typedMerge["typedConfirmation"] as? String == "ada/site" && typedMerge.count == 2)
+        let typedMerge = GitHubModel.approvalBody(mergeRow, typed: "ada/site", via: "typed")
+        precondition(typedMerge["digest"] as? String == mergeRow["digest"] as? String && typedMerge["typedConfirmation"] as? String == "ada/site" && typedMerge["via"] as? String == "typed" && typedMerge.count == 3)
         let recorded = replay.step("approve merge")["request"] as! [String: Any]
-        precondition((recorded["body"] as! [String: Any])["typedConfirmation"] as? String == "ada/site" && Set((recorded["body"] as! [String: Any]).keys) == Set(typedMerge.keys), "the approval body has the recorded shape")
+        precondition((recorded["body"] as! [String: Any])["typedConfirmation"] as? String == "ada/site" && Set((recorded["body"] as! [String: Any]).keys).subtracting(["via"]) == Set(typedMerge.keys).subtracting(["via"]), "the approval body has the recorded shape (plus via)")
         for typed in ["", "site", "Ada/site", "ada/Site", "ada/site!", "ada /site", "ada/ site"] { precondition(!GitHubModel.typedConfirmationMatches(mergeRow, typed: typed), "'\(typed)'") }
         precondition(GitHubModel.typedConfirmationMatches(mergeRow, typed: "ada/site") && GitHubModel.typedConfirmationMatches(mergeRow, typed: "  ada/site\n"))
         precondition(GitHubModel.typedConfirmationMatches(review, typed: ""), "no typing is needed below the high tier")
@@ -224,6 +239,6 @@ import Foundation
             trees(withoutDocs(step["response"] as Any), &after)
             precondition(after.isEmpty, "the model's copy of “\(step["name"] ?? "")” still carries a render tree")
         }
-        print("ORBIT_GITHUB_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, inbox/PR/file cards, review_required for writes, pending reviews that need the user, digest-only write approval, a group of two approved with Approve all and never by voice, exact typed owner/name for merges, push diff, private-to-public guard, Check GitHub reconcile, refusal codes, github.com-only links, shared labels).")
+        print("ORBIT_GITHUB_CHECK success: Swift replay of \(steps.count) recorded backend steps (allowlist before any request, inbox/PR/file cards, review_required for writes, pending reviews that need the user, digest-only write approval, a group of two approved by a spoken yes (via voice), Approve all via card, the typed name for a merge (via typed), exact typed owner/name for merges, push diff, private-to-public guard, Check GitHub reconcile, refusal codes, github.com-only links, shared labels).")
     }
 }

@@ -5,7 +5,8 @@ import notionTool from '../../../../shared/config/notion-tool.json'
 import notionIntents from '../../../../shared/config/notion-intents.json'
 import notionPolicy from '../../../../shared/config/notion-tools.json'
 import type { TaskCardStore } from './task-cards'
-import { ApprovalGroup, type GroupMember, type MemberActions } from './approval-group'
+import { ApprovalGroup, type GroupMember, type HearResult, type MemberActions } from './approval-group'
+import { reviewFields, reviewPrompt } from './confirmations'
 import { plainMessage } from './text'
 
 /** Notion through Orbit's backend (spec: .kiro/specs/notion-integration). The model can only prepare; approval is a card control. */
@@ -72,10 +73,10 @@ export class NotionStore {
   /** Card-free decisions for an approval group (spec: parallel-tools §4.5). Errors are thrown so one member fails alone. */
   readonly groupActions: MemberActions = {
     approve: async (member, via) => { const row = this.reviews.get(member.id); if (!row) throw Error('This review is no longer on this device.'); this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via })) },
-    reject: async member => { this.receive(await this.request('/actions/' + member.id + '/cancel', {})) },
+    reject: async (member, via = 'card') => { this.receive(await this.request('/actions/' + member.id + '/cancel', { via })) },
   }
   /** The reviews the assistant prepared in one turn. App shares one group across integrations; alone, Notion keeps its own. */
-  group = new ApprovalGroup({ notion: this.groupActions, github: undefined, google: undefined })
+  group = new ApprovalGroup({ notion: this.groupActions })
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
   constructor(private user: User, private cards: TaskCardStore, private fetcher: typeof fetch = (...args) => fetch(...args)) {}
@@ -138,7 +139,7 @@ export class NotionStore {
       if (action && !action.readOnly) {
         if (action.status === 'pending') { this.reviews.set(action.id, action); this.group.add(notionMember(action)) }
         return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary,
-          ...(action.status === 'pending' ? { approvalPrompt: action.approvalPrompt, message: 'Ask the user the approvalPrompt now, then stop. Orbit hears their own yes or no (spoken or typed) and approves or rejects it; the card has buttons too. Nothing changes in Notion before that.' } : {}) }
+          ...(action.status === 'pending' ? reviewFields(reviewPrompt(action.approvalPrompt ?? action.preview?.approvalPrompt, 'single', { summary: notionMember(action).summary })) : {}) }
       }
       return value
     } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: plainMessage(error, 'Notion task failed. Check its status before retrying.') } }
@@ -167,6 +168,6 @@ export class NotionStore {
    * The user's own words after the assistant asked: their speech transcript or typed message, never model output. A short
    * yes approves and a short no rejects the pending Notion reviews of the current group; anything else decides nothing.
    */
-  hearUser(text: string, via: 'voice' | 'typed'): Promise<'yes' | 'no' | null> { return this.group.hear(text, via) }
+  hearUser(text: string, via: 'voice' | 'typed'): Promise<HearResult> { return this.group.hear(text, via) }
   check(row: NotionAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/check', {})) }) }
 }

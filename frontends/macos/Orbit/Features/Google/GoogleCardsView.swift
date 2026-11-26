@@ -222,6 +222,7 @@ struct EmailReviewView: View {
             if live.canSend {
                 let seconds = preview["undoSeconds"] as? Int ?? 10
                 note("Nothing is \(draftOnly ? "created" : "sent") until you press \(draftOnly ? "Create draft" : "Send"). After Send you have \(seconds) seconds to undo.")
+                VoiceHint()
                 OrbitFlow { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
                 HybridRewriteView(row: row, store: store)
             }
@@ -247,6 +248,7 @@ struct ChatReviewView: View {
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
+            if status == "pending" { VoiceHint() }
             if status == "pending" { OrbitFlow { Button("Post") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
             if status == "executing" { Text("Posting…").font(OrbitTypography.body(12)) }
             if status == "succeeded" { Text("Posted.").font(OrbitTypography.body(12)) }

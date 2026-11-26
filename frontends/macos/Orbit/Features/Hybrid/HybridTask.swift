@@ -92,6 +92,7 @@ struct HybridSummaryView: View {
     @StateObject private var state = HybridSummaryState()
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            offerSummarize
             if let summary = state.summary {
                 Text(summary).font(OrbitTypography.body(12)).textSelection(.enabled)
                 HStack(spacing: 6) { Text("Summary").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")); HybridSourceBadge(source: state.source); Text("may miss details").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
@@ -100,6 +101,12 @@ struct HybridSummaryView: View {
             }
             if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
+    }
+}
+extension HybridSummaryView {
+    /// Offers "summarize" to a spoken or typed command while the Summarize button shows; it runs the button's own code.
+    fileprivate var offerSummarize: some View {
+        Color.clear.frame(height: 0).offersCardCommands(["summarize"], enabled: state.summary == nil && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !state.busy) { _ in state.run(text) }
     }
 }
 @MainActor final class HybridSummaryState: ObservableObject {
@@ -128,6 +135,7 @@ struct HybridRewriteView: View {
     var body: some View {
         if let target = GoogleModel.rewriteTarget(row), row["status"] as? String == "pending" {
             VStack(alignment: .leading, spacing: 4) {
+                Color.clear.frame(height: 0).offersCardCommands(["shorter", "friendlier"], enabled: state.busy.isEmpty && !store.busy) { command in state.rewrite(command, text: target.text, row: row, store: store) }
                 Menu(state.busy.isEmpty ? "Rewrite" : "Rewriting…") {
                     Button("Shorter") { state.rewrite("shorter", text: target.text, row: row, store: store) }
                     Button("Friendlier") { state.rewrite("friendlier", text: target.text, row: row, store: store) }

@@ -148,7 +148,7 @@ export function EmailReviewCard({ row, store }: { row: WorkspaceAction; store: W
     <dl className="email-fields"><dt>From</dt><dd>{email.from || row.account}</dd><dt>To</dt><dd>{email.to}</dd>{email.cc && <><dt>Cc</dt><dd>{email.cc}</dd></>}<dt>Subject</dt><dd>{email.subject}</dd></dl>
     {recipients.filter(address => firstTime.includes(address)).map(address => <p key={address} className="orbit-warn" role="note">You haven’t emailed {address} before.</p>)}
     <pre className="mail-body">{email.body}</pre>
-    {row.status === 'pending' && <><p className="task-card-meta">Nothing is {draftOnly ? 'created' : 'sent'} until you press {draftOnly ? 'Create draft' : 'Send'}. After Send you have {Math.round(((row.preview as any)?.undoSeconds ?? 10))} seconds to undo. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>
+    {row.status === 'pending' && <><p className="task-card-meta">Nothing is {draftOnly ? 'created' : 'sent'} until you press {draftOnly ? 'Create draft' : 'Send'}, or say or type yes. After Send you have {Math.round(((row.preview as any)?.undoSeconds ?? 10))} seconds to undo. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>
       <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.action(row, 'approve') }}>{draftOnly ? 'Create draft' : 'Send'}</button><button disabled={state.busy} onClick={() => { void store.action(row, 'cancel') }}>Cancel</button></div>
       <DraftRewrite row={row} store={store} /></>}
     {scheduled && <div className="task-card-actions" role="status"><span>Sending in {left} s…</span><button disabled={state.busy || left <= 0} onClick={() => { void store.action(row, 'cancel') }}>Undo</button></div>}

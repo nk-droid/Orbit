@@ -53,6 +53,11 @@ struct BrowserSessionModel {
         }
     }
 
+    /// The approval body for an action or a workflow batch: the digest the card displayed and how the user said yes. The 10-minute site grant has no `via`.
+    static func approvalBody(_ row: [String: Any], via: String) -> [String: Any] { ["digest": row["digest"] as? String ?? "", "via": via] }
+    static func rejectBody(via: String) -> [String: Any] { ["via": via] }
+    /// Letting the model see the browser's screenshots for this session (or stopping): `allow` and how the user said it.
+    static func screenshotBody(allow: Bool, via: String) -> [String: Any] { ["allow": allow, "via": via] }
     static func safeWebURL(_ raw: String?) -> URL? {
         raw.flatMap(OrbitURL.validate)
     }

@@ -40,15 +40,15 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     private var reviews: [String: [String: Any]] = [:]
     /// The shared approval group (spec: parallel-tools §4.5), set by the app.
     var group: ApprovalGroup?
-    /// Card-free decisions for the group. GitHub never takes a spoken answer; a high-tier change stays on its card.
+    /// Card-free decisions for the group. A yes or no decides an ordinary change; a high-tier change takes only its typed repository name.
     private(set) lazy var groupActions = MemberActions(
-        approve: { [weak self] member, _ in
+        approve: { [weak self] member, via in
             guard let self, let row = self.reviews[member.id] else { throw GitHubModel.failure("This review is no longer on this device.") }
-            self.receive(try await self.request("/actions/\(member.id)/approve", try GitHubModel.groupApprovalBody(row)))
+            self.receive(try await self.request("/actions/\(member.id)/approve", try GitHubModel.groupApprovalBody(row, via: via)))
         },
-        reject: { [weak self] member in
+        reject: { [weak self] member, via in
             guard let self else { return }
-            self.receive(try await self.request("/actions/\(member.id)/cancel", [:]))
+            self.receive(try await self.request("/actions/\(member.id)/cancel", GitHubModel.cancelBody(via: via)))
         })
     private let network = URLSession(configuration: .ephemeral, delegate: GitHubNetworkDelegate(), delegateQueue: nil)
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
@@ -151,8 +151,8 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     /// Approve sends the digest the card displayed and, for high-tier actions, what the user typed.
     func approve(_ row: [String: Any], typed: String? = nil) {
         guard let id = row["id"] as? String else { return }
-        perform { self.receive(try await self.request("/actions/\(id)/approve", GitHubModel.approvalBody(row, typed: typed))) }
+        perform { self.receive(try await self.request("/actions/\(id)/approve", GitHubModel.approvalBody(row, typed: typed, via: "card"))) }
     }
-    func cancel(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/actions/\(id)/cancel", [:])) } }
+    func cancel(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/actions/\(id)/cancel", GitHubModel.cancelBody(via: "card"))) } }
     func check(_ row: [String: Any]) { guard let id = row["id"] as? String else { return }; perform { self.receive(try await self.request("/actions/\(id)/check", [:])) } }
 }

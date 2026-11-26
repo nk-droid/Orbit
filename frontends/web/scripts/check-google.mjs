@@ -195,7 +195,7 @@ try {
   assert.equal(text().includes('You haven’t emailed alex.kim@example.test'), false)
   nextRoute = ['mail send approved']
   await act(async () => { [...container.querySelectorAll('button')].find(b => b.textContent === 'Send').click(); await settle(30) })
-  assert.deepEqual(sent.findLast(entry => entry.url.includes('/approve')).body, { digest: review.digest })
+  assert.deepEqual(sent.findLast(entry => entry.url.includes('/approve')).body, { digest: review.digest, via: 'card' })
   const scheduled = { ...actionOf('mail send approved'), result: { undoUntil: Date.now() / 1000 + 4, undoSeconds: 10 } }
   await show(scheduled); assert.match(text(), /Sending in [1-5] s/)
   nextRoute = ['mail send undone']
@@ -212,6 +212,35 @@ try {
   assert.ok(sent.findLast(entry => entry.url.endsWith('/check')))
   await show(actionOf('mail send checked')); assert.ok(text().includes('Sent.'))
 
+  // Spoken and typed confirmations: a Gmail send asks its own question and is decided by a yes only when it is alone in its group.
+  {
+    const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+    const realNow = Date.now; Date.now = () => (step('mail send review two').response.action.expiresAt - 60) * 1000
+    const joined = new ApprovalGroup({ google: workspace.groupActions }); workspace.group = joined
+    nextRoute = ['mail send review two']
+    const alone = await workspace.tool({ operation: 'intent', intent: 'mail.send', connectionId: 'c1', paramsJson: '{}' })
+    assert.match(alone.approvalPrompt, /^Send this email to .+\? Say yes or no\.$/); assert.match(alone.message, /approvalPrompt/)
+    assert.equal(joined.members()[0].ownQuestion, true)
+    nextRoute = ['mail send two approved']
+    assert.equal(await joined.hear('yes please', 'voice'), 'yes')
+    assert.deepEqual(sent.findLast(entry => entry.url.includes('/approve')).body, { digest: step('mail send review two').response.action.digest, via: 'voice' }, 'a spoken yes sends the reviewed digest with via voice')
+    const together = new ApprovalGroup({ google: workspace.groupActions }); workspace.group = together
+    nextRoute = ['chat send review']; const post = await workspace.tool({ operation: 'intent', intent: 'chat.send', connectionId: 'c1', paramsJson: '{}' })
+    nextRoute = ['mail send review three']; await workspace.tool({ operation: 'intent', intent: 'mail.send', connectionId: 'c1', paramsJson: '{}' })
+    assert.match(post.approvalPrompt, /Should I go ahead\? Say yes or no\.$/)
+    assert.match(together.prompt(), /Should I go ahead with the Google change\? Say yes or no\. One needs a tap on its card\.$/)
+    nextRoute = ['chat send approved']
+    assert.equal(await together.hear('yes', 'typed'), 'yes')
+    assert.deepEqual(together.view().entries.map(entry => entry.state), ['approved', 'pending'], 'the email waits for its own card')
+    assert.equal(sent.findLast(entry => entry.url.includes('/approve')).body.via, 'typed')
+    workspace.group = undefined; Date.now = realNow
+    // An extra confirmation without required fields is a yes or no; one that asks for values stays on its card.
+    const { googleMember } = await server.ssrLoadModule('/src/lib/workspace.ts')
+    const base = { id: 'q', connectionId: 'c1', account: 'a', label: 'Work', service: 'calendar', tool: 'create_event', arguments: {}, preview: { summary: 'Create an event.' }, digest: 'd', readOnly: false, status: 'confirmation_required', expiresAt: 1e10, updatedAt: 0 }
+    assert.equal(googleMember({ ...base, confirmation: { challengeId: 'x', mode: 'form', message: 'Sure?', requestedSchema: { type: 'object', properties: {} } } }).voice, true)
+    assert.equal(googleMember({ ...base, confirmation: { challengeId: 'x', mode: 'form', message: 'Name?', requestedSchema: { type: 'object', required: ['name'], properties: { name: { type: 'string' } } } } }).voice, false)
+    assert.equal(googleMember({ ...base, status: 'pending' }).voice, true)
+  }
   // The chat review shows the real conversation name.
   const chat = actionOf('chat send review')
   await show(chat); assert.ok(text().includes('Post to Design') && text().includes('Running ten minutes late.') && [...container.querySelectorAll('button')].some(b => b.textContent === 'Post'))

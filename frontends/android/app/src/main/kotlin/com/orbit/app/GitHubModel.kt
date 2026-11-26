@@ -94,21 +94,26 @@ object GitHubModel {
         return buildJsonObject {
             put("status", if (pending) "review_required" else text(action, "status") ?: "unknown")
             put("taskId", text(action, "id")); put("tier", text(action, "tier")); put("summary", text(obj(action, "preview"), "summary"))
-            if (pending) put("message", "A review card is on screen. Nothing changes in GitHub until the user approves it there.")
+            if (pending) {
+                put("reviewId", text(action, "id"))
+                put("approvalPrompt", Confirmations.backendPrompt(action) ?: if (flag(action, "requiresTypedConfirmation")) Confirmations.prompt("typed", "text" to (text(action, "confirmationText") ?: "")) else Confirmations.single(text(obj(action, "preview"), "summary")))
+                put("message", Confirmations.message)
+            }
         }
     }
     /** Approve stays disabled until the exact text is typed (high tier only). */
     fun typedMatches(row: JsonObject, typed: String): Boolean = !flag(row, "requiresTypedConfirmation") || typed.trim() == (text(row, "confirmationText") ?: "").trim()
-    /** A GitHub review as an approval-group member: never a spoken answer; high tier needs its own typed confirmation. */
+    /** A GitHub review as an approval-group member: a spoken or typed yes works; a change that needs the repository name has `confirmText` and only a typed message approves it. */
     fun member(row: JsonObject): GroupMember {
         val preview = obj(row, "preview"); val target = obj(preview, "target"); val repo = text(row, "repo")
         val line = if (target != null) "${repo ?: ""}#${(target["number"] as? JsonPrimitive)?.contentOrNull ?: ""} ${text(target, "title") ?: ""}".trim() else repo
         return GroupMember("github", text(row, "id") ?: "", text(preview, "summary")?.takeIf { it.isNotEmpty() } ?: "Change on GitHub.", listOfNotNull(line?.takeIf { it.isNotEmpty() }),
-            voice = false, tap = !flag(row, "requiresTypedConfirmation"), expiresAt = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull)
+            voice = true, tap = !flag(row, "requiresTypedConfirmation"), expiresAt = (row["expiresAt"] as? JsonPrimitive)?.doubleOrNull,
+            confirmText = if (flag(row, "requiresTypedConfirmation")) text(row, "confirmationText")?.takeIf { it.isNotBlank() } else null)
     }
     /** The body of POST /actions/{id}/approve: the digest the card displayed and, for high tier, what the user typed. */
-    fun approveBody(row: JsonObject, typed: String?): JsonObject = buildJsonObject {
-        put("digest", text(row, "digest") ?: "")
+    fun approveBody(row: JsonObject, typed: String?, via: String = "card"): JsonObject = buildJsonObject {
+        put("digest", text(row, "digest") ?: ""); put("via", via)
         if (flag(row, "requiresTypedConfirmation")) put("typedConfirmation", typed ?: "")
     }
 }

@@ -30,7 +30,7 @@ export default function TaskPlanCard({ store, taskId, onShowReminder }: { store:
       {step.kind === 'reminder.create' && <p className="task-card-meta task-plan-result">{stepWords[step.status] ?? step.status}{step.result?.error ? ` — ${step.result.error}` : ''}
         {step.status === 'succeeded' && step.result?.reminderId && onShowReminder && <> <button className="task-plan-link" onClick={() => onShowReminder(step.result!.reminderId!)}>Show reminder</button></>}</p>}
     </li>)}</ol>
-    {waiting && reminders.length > 0 && <p className="task-plan-summary">Approving creates {reminders.length} reminder{reminders.length === 1 ? '' : 's'} on your account.</p>}
+    {waiting && reminders.length > 0 && <p className="task-plan-summary">Approving creates {reminders.length} reminder{reminders.length === 1 ? '' : 's'} on your account. You can also say or type yes or no.</p>}
     {queued.length > 0 && !failed && <p className="task-card-meta" role="status">{state.online ? `${verb(queued[0])} is sending from this device…` : `${verb(queued[0])} is saved on this device and will send when Orbit is online.`}</p>}
     {failed?.error && <div role="alert"><p className="orbit-error">{failed.error.message}</p><button onClick={() => store.discard(task.id)}>Discard my change</button></div>}
     {!state.online && <p className="task-card-meta">Last confirmed {state.lastConfirmed ? when(state.lastConfirmed) : 'never'}.</p>}

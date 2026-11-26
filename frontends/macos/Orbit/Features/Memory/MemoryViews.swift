@@ -48,9 +48,10 @@ struct MemoryCardView: View {
                 Text(conversation.map { MemoryModel.continuedLine($0).replacingOccurrences(of: "Continued from", with: "Carry on the conversation from") + "?" } ?? "Carry on your last conversation?").font(OrbitTypography.body(12))
                 if let title = form.title { HStack(spacing: 6) { caption("“\(title.text)”"); HybridSourceBadge(source: title.source) } }
                 HStack { Button("Continue") { onContinue(true) }; Button("Start fresh") { onContinue(false) } }.controlSize(.small)
+                    .offersCardCommands(["continue", "startFresh"], enabled: !form.busy) { command in onContinue(command == "continue") }
                     .task(id: conversation?["id"] as? String) { if let id = conversation?["id"] as? String { await form.loadTitle(id, store: store) } }
             } else if key.hasPrefix("suggestion:"), let memory, let id = memory["id"] as? String {
-                Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save.")
+                Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save or say yes."); VoiceHint()
                 OrbitFlow { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
             } else if key.hasPrefix("saved:") || key.hasPrefix("forgot:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption(key.hasPrefix("saved:") ? "Saved to memory on all your devices." : "Removed from memory on all your devices.")

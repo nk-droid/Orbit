@@ -65,6 +65,8 @@ import Foundation
             precondition((result != nil) == valid, "\(args)")
             if let body = result?.body { precondition(body["digest"] == nil && body["indices"] == nil && body["values"] == nil) }
         }
+        // saving a draft says how the user said yes (docs/features/confirmations.md)
+        for via in ["card", "voice", "typed"] { precondition(WorkflowModel.saveBody(digest: "d", via: via) as NSDictionary == ["digest": "d", "via": via] as NSDictionary, "workflow save sends via \(via)") }
         print("ORBIT_WORKFLOWS_CHECK success: Swift contract replay, model cannot save/approve/choose, private values absent from model-facing states, trace rules, and 500 seeded request shapes passed.")
     }
 }

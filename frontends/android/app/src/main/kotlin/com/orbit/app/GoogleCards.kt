@@ -157,7 +157,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
             Text(str(email, "body"), style = MaterialTheme.typography.bodyMedium)
         } }
         if (state.canSend) {
-            Text("Nothing is ${if (draftOnly) "created" else "sent"} until you press ${if (draftOnly) "Create draft" else "Send"}. After Send you have 10 seconds to undo.", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            Text("Nothing is ${if (draftOnly) "created" else "sent"} until you press ${if (draftOnly) "Create draft" else "Send"}. After Send you have 10 seconds to undo. ${Confirmations.CARD_HINT}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }) { Text(if (draftOnly) "Create draft" else "Send") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }) { Text("Cancel") } }
             HybridRewrite(row, store)
         }

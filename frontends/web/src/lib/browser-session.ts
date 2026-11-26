@@ -5,6 +5,8 @@ import settings from '../../../../shared/config/browser-automation.json'
 import type { TaskCardStore } from './task-cards'
 import { webUrl } from './url'
 import { plainMessage } from './text'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { reviewFields, reviewPrompt, type Via } from './confirmations'
 
 export interface BrowserAction {
   id: string; sessionId: string; tool: 'click' | 'type' | 'select' | 'press' | 'attach' | 'dialog'; ref: string | null; element: string | null; requestedElement: string; fileName?: string | null
@@ -39,7 +41,30 @@ export function describeAction(action: BrowserAction) {
   return `Click ${target}`
 }
 
+/** A browser action waiting for the user (click, type, select, press, accepting a dialog) as an approval-group member: a spoken or typed yes or no works. */
+export function browserMember(action: BrowserAction): GroupMember {
+  return { source: 'browser', id: action.id, summary: describeAction(action), targets: action.origin ? [action.origin] : [], voice: true, tap: true, expiresAt: action.expiresAt }
+}
+/** The permission to show the model screenshots of this session, as a group member. Not the 10-minute same-site grant, which is card-only. */
+export const screenshotMemberId = (sessionId: string) => `screenshots:${sessionId}`
+export function screenshotMember(session: Pick<BrowserSession, 'id'>): GroupMember {
+  return { source: 'browser', id: screenshotMemberId(session.id), summary: 'Let Orbit see the Orbit browser for this session.', targets: [], voice: true, tap: true }
+}
 export class BrowserSessionStore {
+  /** The shared approval group, set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async (member, via) => {
+      if (member.id.startsWith('screenshots:')) { await this.request(`/sessions/${member.id.slice('screenshots:'.length)}/screenshots`, { allow: true, via }); await this.refresh(true); return }
+      const action = this.state.actions.find(row => row.id === member.id)
+      if (!action) throw Error('This browser action is no longer on this device.')
+      await this.request(`/actions/${action.id}/approve`, { digest: action.digest, via }); await this.refresh(true)
+    },
+    reject: async (member, via = 'card') => {
+      if (member.id.startsWith('screenshots:')) { await this.request(`/sessions/${member.id.slice('screenshots:'.length)}/screenshots`, { allow: false, via }); await this.refresh(true); return }
+      await this.request(`/actions/${member.id}/reject`, { via }); await this.refresh(true)
+    },
+  }
   private state: BrowserState = { session: null, actions: [], notice: settings.cloudNotice, busy: false, error: '' }
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setInterval>
@@ -84,6 +109,9 @@ export class BrowserSessionStore {
       const value = await this.request('/sessions/current'); this.current(generation)
       this.emit({ session: value.session?.status === 'none' ? null : value.session, actions: value.actions ?? [], notice: value.notice || settings.cloudNotice, error: '' })
       this.cards.recordBrowserSession(this.state, show)
+      for (const action of this.state.actions) if (action.status !== 'pending_approval') this.group?.settle('browser', action.id, action.status)
+      const session = this.state.session
+      if (session && (session.modelScreenshots || !session.screenshotRequested)) this.group?.settle('browser', screenshotMemberId(session.id), session.modelScreenshots ? 'done' : 'rejected')
     } catch (error) { if (show && generation === this.generation) this.emit({ error: plainMessage(error, 'Could not load the Orbit browser.') }) }
     finally { this.refreshing = false }
   }
@@ -96,8 +124,21 @@ export class BrowserSessionStore {
       for (const key of MODEL_FIELDS) if (args[key] !== undefined && args[key] !== null && args[key] !== '') body[key] = args[key]
       const result = await this.request('/tool', body)
       await this.refresh(true)
-      return result
+      return this.withReview(result)
     } catch (error) { return { status: 'error', error: plainMessage(error, 'The browser request failed.') } }
+  }
+  /** A result that waits for the user joins the approval group and tells the model what to ask. */
+  private withReview(result: any) {
+    const action: BrowserAction | undefined = result?.action
+    if (result?.status === 'approval_required' && action && action.status === 'pending_approval') {
+      const member = browserMember(action); this.group?.add(member)
+      return { ...result, ...reviewFields(reviewPrompt(result.approvalPrompt ?? (action as any).approvalPrompt, 'single', { summary: member.summary })) }
+    }
+    if (result?.status === 'permission_required' && this.state.session) {
+      this.group?.add(screenshotMember(this.state.session))
+      return { ...result, ...reviewFields(reviewPrompt(result.approvalPrompt, 'browserScreenshots', {})) }
+    }
+    return result
   }
   private async perform(task: () => Promise<unknown>) {
     if (this.state.busy) return
@@ -106,10 +147,10 @@ export class BrowserSessionStore {
     catch (error) { if (generation === this.generation) this.emit({ error: plainMessage(error, 'The browser request failed. Check the card before retrying.') }) }
     finally { if (generation === this.generation) this.emit({ busy: false }) }
   }
-  approve(action: BrowserAction) { return this.perform(() => this.request(`/actions/${action.id}/approve`, { digest: action.digest })) }
-  reject(action: BrowserAction) { return this.perform(() => this.request(`/actions/${action.id}/reject`, {})) }
+  approve(action: BrowserAction, via: Via = 'card') { return this.perform(() => this.request(`/actions/${action.id}/approve`, { digest: action.digest, via })) }
+  reject(action: BrowserAction, via: Via = 'card') { return this.perform(() => this.request(`/actions/${action.id}/reject`, { via })) }
   grant(origin: string) { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/grants`, { origin })) : Promise.resolve() }
   /** Card only: let the assistant see screenshots of this browser session, or stop. */
-  allowScreenshots(allow: boolean) { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/screenshots`, { allow })) : Promise.resolve() }
+  allowScreenshots(allow: boolean, via: Via = 'card') { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/screenshots`, { allow, via })) : Promise.resolve() }
   close() { const id = this.state.session?.id; return id ? this.perform(() => this.request(`/sessions/${id}/close`, {})) : Promise.resolve() }
 }

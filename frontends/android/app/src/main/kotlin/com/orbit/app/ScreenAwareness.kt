@@ -28,6 +28,17 @@ class ScreenAwareness(private val application: Application, private val scope: C
     var sourceReady by mutableStateOf(false); private set
     var sourceRequestId by mutableStateOf(""); private set
     var pauseCloud: () -> Unit = {}
+    /** The shared approval group, set by the runtime. A yes opens the consent screen; Android's screen picker still needs a tap. */
+    var group: ApprovalGroup? = null
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) {
+            val consent = pending
+            check(consent != null && consent.id == member.id && consent.valid(consent.id, owner, SystemClock.elapsedRealtime())) { "This screen access request expired. Ask again." }
+            check(modelSelected && !importing) { "Install the local model first, then allow screen access." }
+            application.startActivity(Intent(application, ScreenCaptureConsentActivity::class.java).putExtra("request_id", consent.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+        override suspend fun reject(member: GroupMember, via: String) { if (pending?.id == member.id) finish() }
+    }
     private val prefs = application.getSharedPreferences("orbit-screen", Context.MODE_PRIVATE)
     /** Read answers aloud with a voice installed on this phone. Remembered on this device. */
     var readAloud by mutableStateOf(prefs.getBoolean("readAloud", true)); private set
@@ -70,8 +81,9 @@ class ScreenAwareness(private val application: Application, private val scope: C
                         pending = request; phase = "confirmation"
                         expiry = scope.launch { delay(60_000); if (pending?.id == request.id) error = "This first confirmation expired. Request a fresh confirmation; no screen was captured." }
                         showRequestNotification()
-                        JSONObject().put("status", "confirmation_required").put("requestId", request.id).put("localOnly", true)
-                            .put("message", "Approve Orbit screen access once for this app session, then choose an OS source. Later requests reuse this approval/source. Screen contents and local answers never return to this cloud conversation.")
+                        val review = ConfirmationReviews.screen(request.id, System.currentTimeMillis() / 1000.0 + 60)
+                        group?.add(review.member)
+                        JSONObject().put("status", "confirmation_required").put("requestId", request.id).put("localOnly", true).also { out -> review.fields.forEach { (key, field) -> out.put(key, (field as kotlinx.serialization.json.JsonPrimitive).content) } }
                     }
                 }
             }
@@ -101,6 +113,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
         if (!remembered && (consent == null || !consent.valid(id, uid, SystemClock.elapsedRealtime()))) { error = "This first confirmation expired or changed. Request screen access again."; return null }
         if (!modelSelected || TextRules.isBlank(question) || TextRules.length(question) > 1000) { error = "Install the local model and enter a screen question first."; return null }
         expiry?.cancel(); expiry = null
+        consent?.let { group?.settle("screen", it.id, "done") }
         approvedOwner = uid; sessionApproved = true
         val active = ScreenGrant(UUID.randomUUID().toString(), uid)
         grant = active; pending = null; phase = "preparing"; error = ""
@@ -167,7 +180,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
     fun fail(message: String) { finish(); phase = "error"; error = message }
     /** Done pauses pixel processing, clears local text, and retains the selected OS source. */
     fun finish() {
-        cancelAnalysis(); pending = null; if (readAloud) speaker.stop()
+        cancelAnalysis(); pending?.let { group?.settle("screen", it.id, "cancelled") }; pending = null; if (readAloud) speaker.stop()
         setup?.cancel(); setup = null; importing = false; expiry?.cancel(); expiry = null
         if (!sourceReady) { grant?.revoke(); grant = null }
         cancelRequestNotification()

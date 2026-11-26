@@ -1,8 +1,10 @@
-import { UserAnswer } from './voice-approval'
+import { UserAnswer, cardCommand } from './voice-approval'
+import { runCardCommand } from './card-commands'
+import { replyText } from './confirmations'
 import { isEndPhrase } from './end-phrase'
 import { budgetedTools, runBatch, trimForModel } from './tool-scheduler'
 import { withoutDocs } from './rich-text'
-import { GROUP, type ApprovalGroup, type GroupSource } from './approval-group'
+import { GROUP, type ApprovalGroup, type HearResult } from './approval-group'
 import { type LiveSession, type FunctionResponse } from 'firebase/ai'
 import config from './firebase-config.json'
 import voice from '../../../../shared/config/voice.json'
@@ -202,12 +204,8 @@ export class LiveVoice {
   private annotateGroup(responses: FunctionResponse[]) {
     const group = this.group, prompt = group?.prompt()
     if (!group || !prompt) return
-    const sources: Record<string, GroupSource> = { notion: 'notion', github: 'github', google_workspace: 'google' }
-    const members = responses.filter(item => {
-      const source = sources[item.name ?? ''], value = item.response as { taskId?: unknown; action?: { id?: unknown } }
-      const id = typeof value?.taskId === 'string' ? value.taskId : typeof value?.action?.id === 'string' ? value.action.id : undefined
-      return !!source && !!id && group.has(source, id)
-    })
+    // The reviews prepared in this turn are the responses that carry an approvalPrompt (every kind of review, not only Notion).
+    const members = responses.filter(item => typeof (item.response as { approvalPrompt?: unknown } | undefined)?.approvalPrompt === 'string')
     members.forEach((item, index) => {
       const value = item.response as Record<string, unknown>
       if (index === members.length - 1) Object.assign(value, { groupPrompt: prompt, groupSize: group.size(), message: GROUP.message })
@@ -241,8 +239,21 @@ export class LiveVoice {
   private answer = new UserAnswer((text, via) => {
     // The user's own words only: an end phrase ends the conversation after the current reply finishes.
     if (isEndPhrase(text)) { if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else void this.endByPhrase() }
-    return (this.group ?? this.notion?.group)?.hear(text, via) ?? Promise.resolve(null)
+    return this.hear(text, via)
   })
+  /**
+   * The user's own words (never model output): a yes or no for the pending reviews, then a card command when the whole
+   * message is one. A reply that needs the user (which one, type the name, expired) shows as status text near the orb; no model call.
+   */
+  private async hear(text: string, via: 'voice' | 'typed'): Promise<HearResult> {
+    const group = this.group ?? this.notion?.group
+    const outcome = group ? await group.hear(text, via) : null
+    if (outcome === 'clarify' || outcome === 'typed_needed' || outcome === 'expired') this.publish({ status: replyText(outcome, group?.typedNeeded()) })
+    runCardCommand(cardCommand(text), via)
+    return outcome
+  }
+  /** A typed message sent while the session is not used (for example the screen question) still counts as the user's answer. */
+  hearTyped(text: string) { return this.answer.typed(text.trim().slice(0, 2000)) }
   private endWhenQuiet = false
   async sendText(text: string) {
     text = text.trim().slice(0, 2000)

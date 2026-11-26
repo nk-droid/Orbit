@@ -20,12 +20,15 @@ fun PendingChangesCard(group: ApprovalGroup) {
     var busy by remember { mutableStateOf(false) }
     val pending = view.entries.filter { it.state == "pending" }
     fun run(work: suspend () -> Unit) { busy = true; scope.launch { try { work() } finally { busy = false } } }
+    OfferCardCommand("approveAll", enabled = !busy && pending.any { it.member.tap }) { via -> run { group.approveAll(via) } }
+    OfferCardCommand("rejectAll", enabled = !busy && pending.isNotEmpty()) { via -> run { group.rejectAll(via) } }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(Parallel.groupText("intro"), style = MaterialTheme.typography.labelSmall)
+        Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall)
         view.entries.forEach { entry ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(Parallel.sourceLabel(entry.member.source), style = MaterialTheme.typography.labelMedium)
+                    Text(Confirmations.sourceLabel(entry.member.source), style = MaterialTheme.typography.labelMedium)
                     Text(entry.member.summary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 }
                 val detail = listOfNotNull(entry.member.targets.take(3).joinToString(", ").takeIf { it.isNotEmpty() }, stateLabels[entry.state] ?: entry.state,

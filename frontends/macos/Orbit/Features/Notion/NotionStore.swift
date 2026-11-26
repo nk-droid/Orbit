@@ -44,9 +44,9 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             guard let self, let row = self.reviews[member.id] else { throw NotionModel.failure("This review is no longer on this device.") }
             self.receive(try await self.request("/actions/\(member.id)/approve", NotionModel.approvalBody(row, via: via)))
         },
-        reject: { [weak self] member in
+        reject: { [weak self] member, via in
             guard let self else { return }
-            self.receive(try await self.request("/actions/\(member.id)/cancel", [:]))
+            self.receive(try await self.request("/actions/\(member.id)/cancel", NotionModel.cancelBody(via: via)))
         })
     /// The reviews the assistant prepared in one turn. The app shares one group across integrations; alone, Notion keeps its own.
     lazy var group = ApprovalGroup(actions: [.notion: groupActions])
@@ -151,7 +151,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     func checkConnection(_ id: String) { perform { _ = try await self.request("/connections/\(id)/check", [:]); await self.refresh() } }
     /// Approve sends the displayed digest and how it was said (`card` from the button, `voice` or `typed` from the user's own answer).
     func approve(_ row: [String: Any], via: String = "card") { Task { await decide(row, "approve", NotionModel.approvalBody(row, via: via)) } }
-    func cancel(_ row: [String: Any]) { Task { await decide(row, "cancel", [:]) } }
+    func cancel(_ row: [String: Any]) { Task { await decide(row, "cancel", NotionModel.cancelBody(via: "card")) } }
     /// The user's own words after the assistant asked (their speech transcript or typed message, never model output). A short yes approves and a short no
     /// rejects the pending Notion reviews of the current group; anything else decides nothing and sends no request.
     @discardableResult func hearUser(_ text: String, via: String) async -> String? { await group.hear(text, via: via) }

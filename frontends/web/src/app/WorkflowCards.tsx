@@ -33,6 +33,7 @@ export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; dr
       <button className="primary" disabled={state.busy || draft.errors.length > 0} onClick={() => { void store.saveDraft(draftId) }}>Save workflow</button>
       <button disabled={state.busy} onClick={() => { void store.discardDraft(draftId) }}>Discard</button>
     </div>
+    {draft.errors.length === 0 && <p className="task-card-meta">You can also say or type yes to save, or no to discard. Private values are only ever typed here.</p>}
   </div>
 }
 
@@ -54,6 +55,7 @@ function RunWaiting({ store, run }: { store: WorkflowStore; run: WorkflowRun }) 
         <button className="primary" disabled={state.busy} onClick={() => { void store.approve(run.id) }}>{review.batch ? 'Approve all' : 'Approve'}</button>
         <button disabled={state.busy} onClick={() => { void store.reject(run.id) }}>Reject</button>
       </div>
+      <p className="task-card-meta">You can also say or type yes or no.</p>
     </section>
   }
   if (waiting.reason === 'values' || waiting.reason === 'ask') {

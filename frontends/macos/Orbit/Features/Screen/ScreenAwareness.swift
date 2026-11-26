@@ -93,6 +93,15 @@ import AppKit
         guard approval.approve(consent, id: id, owner: owner) else { return }
         approved = true; pending = nil; stopCloud(); chooseSource()
     }
+    /// The user's own spoken or typed yes or no to "Can Orbit look at your screen…?" (never the model's words). Yes does what the panel's Allow button does
+    /// (the OS picker still needs a tap); no does what Cancel does.
+    func answerConsent(_ yes: Bool, stopCloud: () -> Void) throws {
+        guard let consent = pending else { throw ScreenPolicy.failure("Screen access isn't waiting for an answer.") }
+        guard yes else { finish(); return }
+        guard ready else { throw ScreenPolicy.failure("Check the local model before allowing access.") }
+        approve(consent.id, stopCloud: stopCloud)
+        guard approved else { throw ScreenPolicy.failure(error.isEmpty ? "Screen access could not be allowed. Request it again." : error) }
+    }
     func chooseSource() {
         guard approval.valid(owner: owner), ready, !["choosing", "analyzing"].contains(phase) else { return }
         if filter != nil { run(mode); return }

@@ -23,7 +23,7 @@ export default function BrowserSessionCard({ store }: { store: BrowserSessionSto
     <p className="task-card-meta">{state.notice}</p>
     {pending.map(action => <section className="browser-session-review" key={action.id} aria-label={action.tool === 'dialog' ? 'The page is asking you to confirm' : 'Browser action awaiting approval'}>
       <strong>{describeAction(action)}</strong>
-      <p className="task-card-meta">{action.tool === 'dialog' ? `Nothing else happens on ${action.origin || 'this page'} until you answer.` : `On ${action.origin || action.url}`} · expires in {remaining(action.expiresAt, now)}</p>
+      <p className="task-card-meta">{action.tool === 'dialog' ? `Nothing else happens on ${action.origin || 'this page'} until you answer.` : `On ${action.origin || action.url}`} · expires in {remaining(action.expiresAt, now)} · or say or type yes or no</p>
       <div className="task-card-actions">
         <button className="primary" disabled={state.busy} onClick={() => { void store.approve(action) }}>{action.tool === 'dialog' ? 'Accept' : 'Approve'}</button>
         <button disabled={state.busy} onClick={() => { void store.reject(action) }}>{action.tool === 'dialog' ? 'Dismiss' : 'Reject'}</button>
@@ -31,7 +31,7 @@ export default function BrowserSessionCard({ store }: { store: BrowserSessionSto
     </section>)}
     {session.screenshotRequested && !session.modelScreenshots && <section className="browser-session-review" aria-label="Orbit wants to see this page">
       <strong>Orbit wants to see this page</strong>
-      <p className="task-card-meta">Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.</p>
+      <p className="task-card-meta">Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included. You can also say or type yes or no.</p>
       <div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.allowScreenshots(true) }}>Let Orbit see this browser</button><button disabled={state.busy} onClick={() => { void store.allowScreenshots(false) }}>Not now</button></div>
     </section>}
     {recent.map(action => <p className="task-card-meta" key={action.id}>{describeAction(action)} · <b>{browserLabels[action.status === 'failed' ? 'failed_action' : action.status === 'expired' ? 'expired_action' : action.status] || action.status}</b>{action.message ? ` · ${action.message}` : ''}</p>)}

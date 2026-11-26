@@ -57,6 +57,7 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
         failed?.let { Text(it.errorMessage ?: "", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall); OrbitButton(onClick = { store.discard(taskId) }) { Text("Discard my change") } }
         if (!store.online) Text("Last confirmed " + (store.lastConfirmed?.let(::whenText)?.ifBlank { null } ?: "never") + ".", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (waiting) Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (waiting) OrbitButton(kind = OrbitButtonKind.Primary, enabled = queued.isEmpty(), onClick = { act { store.approve(taskId) } }) { Text("Approve") }
             if (waiting) OrbitButton(enabled = queued.isEmpty(), onClick = { act { store.reject(taskId) } }) { Text("Reject") }

@@ -176,8 +176,14 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
     suspend fun edit(id: String, text: String? = null, pinned: Boolean? = null) = write("/memory/${enc(id)}", buildJsonObject { text?.let { put("text", it) }; pinned?.let { put("pinned", it) } })
     suspend fun remove(id: String) = write("/memory/${enc(id)}/delete")
     suspend fun removeAll() = write("/memory/delete-all")
-    suspend fun confirm(id: String) = write("/memory/${enc(id)}/confirm").also { cards.resolveMemory("suggestion:$id", "Saved to memory.") }
-    suspend fun dismiss(id: String) = write("/memory/${enc(id)}/dismiss").also { cards.resolveMemory("suggestion:$id", "Not saved.") }
+    suspend fun confirm(id: String, via: String = "card") = write("/memory/${enc(id)}/confirm", buildJsonObject { put("via", via) }).also { cards.resolveMemory("suggestion:$id", "Saved to memory."); group?.settle("memory", id, "done") }
+    suspend fun dismiss(id: String, via: String = "card") = write("/memory/${enc(id)}/dismiss", buildJsonObject { put("via", via) }).also { cards.resolveMemory("suggestion:$id", "Not saved."); group?.settle("memory", id, "rejected") }
+    /** The shared approval group, set by the runtime: a suggestion's yes saves it and a no dismisses it. */
+    var group: ApprovalGroup? = null
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) { confirm(member.id, via) }
+        override suspend fun reject(member: GroupMember, via: String) { dismiss(member.id, via) }
+    }
     suspend fun undo(id: String, cardKey: String? = null) = write("/memory/${enc(id)}/undo").also { cardKey?.let { cards.resolveMemory(it, "Undone.") } }
     suspend fun showLearned() {
         runCatching {
@@ -202,7 +208,12 @@ class MemoryStore(private val tasks: TaskStore, private val cards: TaskCardStore
                 else {
                     val memory = reply.json["memory"] as JsonObject; val id = str(memory, "id")!!
                     if (reply.json["saved"]?.jsonPrimitive?.boolean == true) { cards.recordMemory("saved:$id", "Remembered", buildJsonObject { put("memory", memory) }); org.json.JSONObject().put("status", "saved").put("text", str(memory, "text")).put("note", "Saved to memory on all your devices. The user can undo it on the card.") }
-                    else { cards.recordMemory("suggestion:$id", "Remember this?", buildJsonObject { put("memory", memory) }); org.json.JSONObject().put("status", "suggested").put("text", str(memory, "text")).put("note", "Nothing is saved until the user taps Save on the card.") }
+                    else {
+                        cards.recordMemory("suggestion:$id", "Remember this?", buildJsonObject { put("memory", memory) })
+                        val review = ConfirmationReviews.memorySuggestion(memory)!!
+                        group?.add(review.member)
+                        org.json.JSONObject().put("status", "suggested").put("text", str(memory, "text").orEmpty()).also { out -> review.fields.forEach { (key, field) -> out.put(key, (field as JsonPrimitive).content) } }
+                    }
                 }
             }
             "search", "list" -> {

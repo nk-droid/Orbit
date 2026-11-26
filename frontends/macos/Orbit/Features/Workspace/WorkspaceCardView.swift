@@ -84,6 +84,7 @@ struct WorkspaceActionCardView: View {
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if status == "pending" {
                 Text("Review this exact change. It runs only after you approve here.").font(OrbitTypography.body(12))
+                VoiceHint()
                 if let expiry = row["expiresAt"] as? Double { Text("Review expires \(Date(timeIntervalSince1970: expiry).formatted(date: .omitted, time: .shortened))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             }
             if status == "unknown" { Text("The outcome is unknown. Check Google before requesting another change.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
@@ -119,6 +120,7 @@ struct WorkspaceActionCardView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Google needs confirmation").font(OrbitTypography.body(13)).fontWeight(.medium)
             Text(value["message"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
+            if Confirm.google(row).voice { VoiceHint() }
             if value["mode"] as? String == "url" {
                 if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { Button("Open Google confirmation ↗") { stopVoice(); Platform.open(url) } }
                 Text("Finish on Google, then continue here.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))

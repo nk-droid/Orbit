@@ -62,7 +62,7 @@ class NotionStore(
             val row = reviews[member.id] ?: error("This review is no longer on this device.")
             receive(request("/actions/${member.id}/approve", NotionModel.approveBody(row, via)))
         }
-        override suspend fun reject(member: GroupMember) { receive(request("/actions/${member.id}/cancel", JsonObject(emptyMap()))) }
+        override suspend fun reject(member: GroupMember, via: String) { receive(request("/actions/${member.id}/cancel", buildJsonObject { put("via", via) })) }
     }
     /** The reviews the assistant prepared in one turn. The runtime shares one group across integrations; alone, Notion keeps its own. */
     var group = ApprovalGroup(mapOf("notion" to groupActions))
@@ -158,7 +158,7 @@ class NotionStore(
     fun checkConnection(id: String) = perform { request("/connections/$id/check", JsonObject(emptyMap())); refresh() }
     /** Approve sends the digest the card displayed and how the user answered: "card" (button), "voice" or "typed". */
     fun approve(row: JsonObject, via: String = "card"): Job = perform { receive(request("/actions/${NotionModel.text(row, "id")}/approve", NotionModel.approveBody(row, via))) }
-    fun cancel(row: JsonObject): Job = perform { receive(request("/actions/${NotionModel.text(row, "id")}/cancel", JsonObject(emptyMap()))) }
+    fun cancel(row: JsonObject): Job = perform { receive(request("/actions/${NotionModel.text(row, "id")}/cancel", buildJsonObject { put("via", "card") })) }
     /**
      * The user's own words after the assistant asked: their speech transcript or typed message, never model output. A short
      * yes approves and a short no rejects the pending Notion reviews of the current group; anything else decides nothing.

@@ -70,8 +70,8 @@ TOOL_FUNCTIONS = {"web": (f"{WEB}/lib/screen-awareness.ts", r"\brequest\(args: R
 # Members of the screen object that code outside the screen modules may read or call.
 CONSUMERS = {
     "web": (r"\bscreen(?:State)?\??\.(\w+)(?:\(\))?(?:\.(\w+))?", {"request", "privateMode", "stop", "dispose", "subscribe", "snapshot", "approved", "ready", "phase"}),
-    "android": (r"\bscreen\??\.(\w+)()", {"phase", "privateMode", "request", "sessionApproved", "stop", "modelSelected", "pauseCloud", "getString"}),
-    "macos": (r"\b(?:screen\??|ScreenAwareness\.shared)\.(\w+)()", {"activate", "approved", "attachWindow", "detachWindow", "phase", "privateMode", "sourceLost", "stop", "tool", "ready", "previewVoice", "voiceID", "declaration", "instruction"}),
+    "android": (r"\bscreen\??\.(\w+)()", {"phase", "privateMode", "request", "sessionApproved", "stop", "modelSelected", "pauseCloud", "getString", "group", "groupActions"}),  # group/groupActions: approve or reject signals into the screen module; nothing comes back
+    "macos": (r"\b(?:screen\??|ScreenAwareness\.shared)\.(\w+)()", {"activate", "approved", "attachWindow", "detachWindow", "phase", "privateMode", "sourceLost", "stop", "tool", "ready", "previewVoice", "voiceID", "declaration", "instruction", "answerConsent"}),  # answerConsent: a yes or no into the screen module; returns nothing
 }
 SOURCE_ROOTS = {"web": (WEB, (".ts", ".tsx")), "android": (ANDROID, (".kt",)), "macos": (MACOS, (".swift",))}
 

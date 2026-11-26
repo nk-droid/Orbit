@@ -28,6 +28,13 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     private val devicePaths = mutableSetOf<String>()
     private val shownCards = mutableSetOf<String>()
 
+    /** The shared approval group, set by the runtime. */
+    var group: ApprovalGroup? = null
+    /** Card-free decisions for the group: saving a draft by the user's own yes, or discarding it by their no. Errors are thrown so one member fails alone. */
+    val groupActions = object : MemberActions {
+        override suspend fun approve(member: GroupMember, via: String) { storeDraft(member.id, via) }
+        override suspend fun reject(member: GroupMember, via: String) { request("/drafts/${member.id}/discard", JsonObject(emptyMap())); drafts = drafts - member.id; cards.dismiss("workflow-draft:${member.id}"); group?.settle("workflow", member.id, "rejected") }
+    }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Sign in again to use workflows." } }
     private class Failure(message: String, val detail: JsonObject?) : Exception(message)
     private suspend fun request(path: String, body: JsonObject? = null, prefix: String = "/workflows", retry: Boolean = true): JsonObject {
@@ -125,8 +132,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         }
         when (WorkflowModel.text(parsed, "operation")) {
             "list" -> { workflows = (value["workflows"] as? JsonArray)?.map { it.jsonObject } ?: emptyList(); JSONObject(value.toString()) }
-            "draft_from_session", "update_draft" -> { keepDraft(value); JSONObject().put("status", "draft").put("draft", JSONObject(WorkflowModel.modelView(value).toString()))
-                .put("message", "Ask the user to review and tap Save on the draft card. It is not saved yet.") }
+            "draft_from_session", "update_draft" -> { keepDraft(value); draftResult(value) }
             "run" -> { (value["run"] as? JsonObject)?.let { keepRun(it) }; JSONObject(value.toString()) }
             "describe" -> JSONObject().put("status", "ok").put("workflow", JSONObject(value.toString()))
             else -> { keepRun(value); JSONObject().put("status", "ok").put("run", JSONObject(value.toString())) }
@@ -138,6 +144,14 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         }
     }
 
+    /** The draft joins the approval group when it has no problems; the model hears the question to ask. */
+    private fun draftResult(value: JsonObject): JSONObject {
+        val result = JSONObject().put("status", "draft").put("draft", JSONObject(WorkflowModel.modelView(value).toString()))
+        val review = ConfirmationReviews.workflowDraft(value)
+        if (review != null) { group?.add(review.member); review.fields.forEach { (key, field) -> result.put(key, (field as JsonPrimitive).content) } }
+        else result.put("message", "Ask the user to fix the listed problems on the draft card. It is not saved yet.")
+        return result
+    }
     // ----- card controls -----
     private fun perform(operation: suspend () -> Unit) {
         if (busy) return
@@ -159,15 +173,16 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         keepDraft(request("/drafts/$id/edit", buildJsonObject { put("expectedRevision", revision); put("changes", changes) }))
     }
     /** Save binds to the digest of the version this card shows. */
-    fun saveDraft(id: String) = perform {
+    fun saveDraft(id: String) = perform { storeDraft(id, "card") }
+    private suspend fun storeDraft(id: String, via: String) {
         val shown = drafts[id] ?: error("Open the draft card first.")
         check((shown["errors"] as? JsonArray).isNullOrEmpty()) { "Fix the listed problems before saving." }
-        try { request("/drafts/$id/save", buildJsonObject { put("digest", WorkflowModel.text(shown, "digest") ?: "") }) }
+        try { request("/drafts/$id/save", buildJsonObject { put("digest", WorkflowModel.text(shown, "digest") ?: ""); put("via", via) }) }
         catch (failure: Exception) { keepDraft(request("/drafts/$id")); throw failure }
-        drafts = drafts - id; cards.recordWorkflow("draft", id, "Workflow saved", "saved")
+        drafts = drafts - id; cards.recordWorkflow("draft", id, "Workflow saved", "saved"); group?.settle("workflow", id, "done")
         workflows = (request("")["workflows"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
     }
-    fun discardDraft(id: String) = perform { request("/drafts/$id/discard", JsonObject(emptyMap())); drafts = drafts - id; cards.dismiss("workflow-draft:$id") }
+    fun discardDraft(id: String) = perform { request("/drafts/$id/discard", JsonObject(emptyMap())); drafts = drafts - id; cards.dismiss("workflow-draft:$id"); group?.settle("workflow", id, "rejected") }
     fun run(workflowId: String) = perform {
         val value = request("/runs/start", buildJsonObject { put("workflow", workflowId); put("params", JsonObject(emptyMap())); put("timezone", ZoneId.systemDefault().id); put("operationId", UUID.randomUUID().toString()) })
         (value["run"] as? JsonObject)?.let { keepRun(it) }
@@ -181,14 +196,14 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     /** Approves exactly what the card shows: the batch digest, or each action's own digest. */
     fun approve(id: String) = perform {
         val (batch, actions) = reviews[id] ?: error("Load the review first.")
-        if (batch != null) request("/batches/${WorkflowModel.text(batch, "id")}/approve", buildJsonObject { put("digest", WorkflowModel.text(batch, "digest")) }, "/browser")
-        else actions.forEach { request("/actions/${WorkflowModel.text(it, "id")}/approve", buildJsonObject { put("digest", WorkflowModel.text(it, "digest")) }, "/browser") }
+        if (batch != null) request("/batches/${WorkflowModel.text(batch, "id")}/approve", buildJsonObject { put("digest", WorkflowModel.text(batch, "digest")); put("via", "card") }, "/browser")
+        else actions.forEach { request("/actions/${WorkflowModel.text(it, "id")}/approve", buildJsonObject { put("digest", WorkflowModel.text(it, "digest")); put("via", "card") }, "/browser") }
         reviews = reviews - id; keepRun(request("/runs/$id"))
     }
     fun reject(id: String) = perform {
         val (batch, actions) = reviews[id] ?: (null to emptyList())
-        if (batch != null) request("/batches/${WorkflowModel.text(batch, "id")}/reject", JsonObject(emptyMap()), "/browser")
-        else actions.forEach { request("/actions/${WorkflowModel.text(it, "id")}/reject", JsonObject(emptyMap()), "/browser") }
+        if (batch != null) request("/batches/${WorkflowModel.text(batch, "id")}/reject", buildJsonObject { put("via", "card") }, "/browser")
+        else actions.forEach { request("/actions/${WorkflowModel.text(it, "id")}/reject", buildJsonObject { put("via", "card") }, "/browser") }
         reviews = reviews - id; keepRun(request("/runs/$id"))
     }
 }

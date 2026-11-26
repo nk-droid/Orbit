@@ -28,6 +28,11 @@ struct MemoryTool {
     @Published var filter = ""
     var on: Bool { available && enabled }
     let model = try? MemoryModel.bundled()
+    /// The shared approval group, set by the app: a suggestion Orbit asked about is saved by a spoken or typed yes and dismissed by a no.
+    var group: ApprovalGroup?
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, via in try await self?.confirm(member.id, via: via) },
+        reject: { [weak self] member, via in try await self?.dismiss(member.id, via: via) })
     private weak var tasks: TaskStore?
     private weak var cards: TaskCardStore?
     private var seq = 0
@@ -190,8 +195,9 @@ struct MemoryTool {
     func edit(_ memoryId: String, text: String? = nil, pinned: Bool? = nil) async throws { var body: [String: Any] = [:]; if let text { body["text"] = text }; if let pinned { body["pinned"] = pinned }; try await write("/memory/\(enc(memoryId))", body) }
     func remove(_ memoryId: String) async throws { try await write("/memory/\(enc(memoryId))/delete") }
     func removeAll() async throws { try await write("/memory/delete-all") }
-    func confirm(_ memoryId: String) async throws { try await write("/memory/\(enc(memoryId))/confirm"); cards?.resolveMemory(key: "suggestion:\(memoryId)", outcome: "Saved to memory.") }
-    func dismiss(_ memoryId: String) async throws { try await write("/memory/\(enc(memoryId))/dismiss"); cards?.resolveMemory(key: "suggestion:\(memoryId)", outcome: "Not saved.") }
+    /// `via` says how the user chose Save: the card's button (`card`) or their own spoken or typed yes.
+    func confirm(_ memoryId: String, via: String = "card") async throws { try await write("/memory/\(enc(memoryId))/confirm", MemoryModel.decisionBody(via: via)); group?.settle(.memory, memoryId, status: "done"); cards?.resolveMemory(key: "suggestion:\(memoryId)", outcome: "Saved to memory.") }
+    func dismiss(_ memoryId: String, via: String = "card") async throws { try await write("/memory/\(enc(memoryId))/dismiss", MemoryModel.decisionBody(via: via)); group?.settle(.memory, memoryId, status: "cancelled"); cards?.resolveMemory(key: "suggestion:\(memoryId)", outcome: "Not saved.") }
     func undo(_ memoryId: String, card: String? = nil) async throws { try await write("/memory/\(enc(memoryId))/undo"); if let card { cards?.resolveMemory(key: card, outcome: "Undone.") } }
     func showLearned() async {
         guard let reply = try? await call("GET", "/memory/learned/notice"), reply.status == 200, let learned = reply.json["items"] as? [[String: Any]], !learned.isEmpty else { return }
@@ -214,7 +220,12 @@ struct MemoryTool {
                 guard reply.status == 200, let memory = reply.json["memory"] as? [String: Any], let memoryId = memory["id"] as? String else { return ["status": "error", "code": code(reply.json), "error": message(reply.json, "Orbit could not save that.")] }
                 if reply.json["saved"] as? Bool == true { cards?.recordMemory(key: "saved:\(memoryId)", title: "Remembered", data: ["memory": memory]); return ["status": "saved", "text": memory["text"] ?? "", "note": "Saved to memory on all your devices. The user can undo it on the card."] }
                 cards?.recordMemory(key: "suggestion:\(memoryId)", title: "Remember this?", data: ["memory": memory])
-                return ["status": "suggested", "text": memory["text"] ?? "", "note": "Nothing is saved until the user taps Save on the card."]
+                // Orbit asks "Should I remember that …?"; the user's yes saves it, their no dismisses it, or they use the card.
+                let member = Confirm.memory(memory)
+                group?.add(member)
+                var result: [String: Any] = ["status": "suggested", "text": memory["text"] ?? "", "reviewId": memoryId]
+                Confirm.decorate(&result, prompt: ConfirmationRules.shared.prompt("memory", ["fact": memory["text"] as? String ?? ""]), fallback: member)
+                return result
             case "search", "list":
                 let reply = operation == "search" ? try await call("GET", "/memory/search?q=\((args["query"] as? String ?? "").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "")") : try await call("GET", "/memory")
                 guard reply.status == 200 else { return ["status": "error", "error": message(reply.json, "Orbit could not read memory.")] }

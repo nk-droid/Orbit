@@ -181,6 +181,30 @@ try {
   assert.equal(await controller.sendText('Hello again'),true); assert.equal(state.status,'','a new message clears the ended status')
  }
  await controller.stop()
+ // Spoken and typed confirmations: replies that need the user show as status text without a model call, and card commands run
+ // only when exactly one visible card offers them.
+ {
+  const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+  const { registerCardCommand } = await server.ssrLoadModule('/src/lib/card-commands.ts')
+  const acts = { approve: async()=>{}, reject: async()=>{} }
+  const member = (source,id,extra={}) => ({ source, id, summary:'Change.', targets:[id], voice:true, tap:true, ...extra })
+  const group = new ApprovalGroup({ notion: acts, github: acts })
+  controller=new LiveVoice(value=>{state=value},{tool:async()=>({status:'error'})},cards,workspace,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,group)
+  const turn = async text => { if (sessions.at(-1)) { sessions.at(-1).push({type:'serverContent',turnComplete:true}); await wait(); outputs.at(-1).playing=false; await wait() } return controller.sendText(text) }
+  group.add(member('notion','a')); group.seal(); group.add(member('notion','b'))
+  assert.equal(await turn('no'),true)
+  assert.equal(await turn('yes'),true); assert.equal(state.status,'Which one? Tap it on its card, or ask me to bring it up again.')
+  group.clear(); group.add(member('notion','e',{ expiresAt: 1 }))
+  assert.equal(await turn('yes'),true); assert.equal(state.status,'That review expired. Ask me to prepare it again.')
+  group.clear(); group.add(member('github','r',{ tap:false, confirmText:'ada/site' }))
+  assert.equal(await turn('yes'),true); assert.equal(state.status,'Type ada/site in the message box to confirm.')
+  const ran = []; const stopA = registerCardCommand('shorter', via => ran.push(['a',via]))
+  assert.equal(await turn('Make it shorter.'),true); assert.deepEqual(ran,[['a','typed']])
+  const stopB = registerCardCommand('shorter', via => ran.push(['b',via]))
+  assert.equal(await turn('make it shorter'),true); assert.equal(ran.length,1,'two cards offer it, so nothing runs')
+  assert.equal(await turn('make it shorter and send it'),true); assert.equal(ran.length,1,'only a whole-message phrase counts')
+  stopA(); stopB(); await controller.stop()
+ }
  // A screen tool can request approval, but the local panel never feeds its
  // question/answer into the real cloud controller or reopens its microphone.
  const { ScreenAwareness } = await server.ssrLoadModule('/src/lib/screen-awareness.ts')

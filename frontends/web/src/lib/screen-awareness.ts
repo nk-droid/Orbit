@@ -3,6 +3,8 @@ import config from '../../../../shared/config/screen-awareness.json'
 import { screenRequest, validConsent, type ScreenConsent, type ScreenMode } from './screen-policy'
 import { NanoVision } from './nano-vision'
 import { plainMessage } from './text'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { confirmPrompt, reviewFields, type Via } from './confirmations'
 
 export interface LocalFrame { pixels: ArrayBuffer; width: number; height: number }
 export interface LocalVision { load(progress: (value: number) => void): Promise<void>; infer(frame: LocalFrame, question: string): Promise<string>; close(): void }
@@ -14,7 +16,17 @@ export interface ScreenState {
 const initial = (): ScreenState => ({ phase: 'idle', pending: null, mode: null, approved: false, sourceReady: false, question: '', ready: false, loading: false, progress: 0, answer: '', error: '', frames: 0, readAloud: readAloudSaved(), speechNote: '' })
 const readAloudKey = 'orbit:screen:readAloud'
 function readAloudSaved() { try { return typeof localStorage === 'undefined' || localStorage.getItem(readAloudKey) !== 'off' } catch { return true } }
+/** The session screen-access question as an approval-group member. A yes grants only the in-app session approval; the OS picker still needs a tap. */
+export function screenMember(pending: ScreenConsent): GroupMember {
+  return { source: 'screen', id: pending.id, summary: 'Look at your screen.', targets: [], voice: true, tap: true, expiresAt: Math.floor(pending.expiresAt / 1000) }
+}
 export class ScreenAwareness {
+  /** The shared approval group, set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async member => { this.approveByAnswer(member.id) },
+    reject: async member => { if (this.state.pending?.id === member.id) this.finish() },
+  }
   private speaker = new LocalSpeaker()
   /** Read answers aloud with an on-device browser voice. Remembered in this browser. */
   setReadAloud(value: boolean) {
@@ -50,7 +62,8 @@ export class ScreenAwareness {
       }
       const pending: ScreenConsent = { id: crypto.randomUUID(), owner: this.owner, mode: request.action, question: request.question, expiresAt: Date.now() + config.consentSeconds * 1000 }
       this.publish({ phase: 'confirmation', pending })
-      return { status: 'confirmation_required', requestId: pending.id, localOnly: true, message: 'Approve Orbit screen access once for this app session, then choose an OS source. Nothing has been captured. Later requests reuse this approval; local answers never return to this cloud conversation.' }
+      this.group?.add(screenMember(pending))
+      return { status: 'confirmation_required', requestId: pending.id, localOnly: true, note: 'Approve Orbit screen access once for this app session, then choose an OS source. Nothing has been captured. Later requests reuse this approval; local answers never return to this cloud conversation.', ...reviewFields(confirmPrompt('screen')) }
     } catch (error) { return { status: 'error', error: plainMessage(error, 'Invalid screen request.') } }
   }
   setQuestion(question: string) {
@@ -74,11 +87,22 @@ export class ScreenAwareness {
     catch (error) { if (epoch === this.generation) this.publish({ error: plainMessage(error, 'Local model could not load.') }) }
     finally { if (epoch === this.generation) this.publish({ loading: false }) }
   }
+  /**
+   * The user's own yes (spoken or typed) to the session question. It grants the same in-app session approval as the button;
+   * choosing the screen or window still needs a tap, because the browser only opens its picker from a user gesture.
+   */
+  approveByAnswer(id: string) {
+    if (!validConsent(this.state.pending, id, this.owner)) throw Error('This first confirmation expired or was replaced. Request screen access again.')
+    if (!this.state.question.trim() || !this.state.ready) throw Error('Load the local model on the screen card first.')
+    this.publish({ approved: true, pending: null, phase: 'reconnect', error: '' })
+    this.group?.settle('screen', id, 'done')
+  }
   async approve(id: string) {
     if (!validConsent(this.state.pending, id, this.owner)) { this.publish({ error: 'This first confirmation expired or was replaced. Request screen access again.' }); return }
     if (!this.state.question.trim() || !this.state.ready) { this.publish({ error: 'Enter a question and load the local model first.' }); return }
     // The user's button grants session access in memory only. No tool sets this flag.
     this.publish({ approved: true, pending: null })
+    this.group?.settle('screen', id, 'done')
     await this.chooseSource()
   }
   async chooseSource() {
@@ -151,9 +175,14 @@ export class ScreenAwareness {
     if (this.busy || this.state.loading) { this.vision.close(); this.publish({ ready: false, loading: false }) }
     this.busy = false
     if (this.state.phase === 'choosing') this.closeSource()
+    if (this.state.pending) this.group?.settle('screen', this.state.pending.id, 'rejected')
     this.publish({ phase: 'idle', pending: null, question: '', answer: '', error: '', frames: 0, mode: null })
   }
   /** Explicit revoke, sign-out, or app/tab initialization boundary. */
   stop() { this.finish(); this.closeSource(); this.vision.close(); this.publish(initial()) }
   dispose() { this.stop(); this.listeners.clear() }
 }
+
+/** App wiring for the approval group. Lives here so code outside the screen modules never reads the screen object's members. */
+export const screenGroupActions = (screen: ScreenAwareness): MemberActions => screen.groupActions
+export function attachScreenGroup(screen: ScreenAwareness, group: ApprovalGroup) { screen.group = group }

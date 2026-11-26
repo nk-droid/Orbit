@@ -5,6 +5,8 @@ import settings from '../../../../shared/config/workflows.json'
 import type { TaskCardStore } from './task-cards'
 import type { BrowserAction } from './browser-session'
 import { codePointLength, isBlank, plainMessage, truncate } from './text'
+import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { confirmPrompt, reviewFields, type Via } from './confirmations'
 
 export interface WorkflowParameter { name: string; label: string; type: string; kind: 'public' | 'private'; default?: string; required?: boolean }
 export interface WorkflowStep { id: string; kind: string; capability?: string; op?: string; args?: Record<string, unknown>; consequential?: boolean; steps?: WorkflowStep[]; [key: string]: unknown }
@@ -68,7 +70,37 @@ export function describeStep(step: WorkflowStep): string {
 
 export function flatSteps(steps: WorkflowStep[]): WorkflowStep[] { return steps.flatMap(step => [step, ...flatSteps(step.steps || [])]) }
 
+/** Saving a workflow draft as an approval-group member: a spoken or typed yes saves it, a no discards it. */
+export function draftMember(draft: Pick<WorkflowDraft, 'id' | 'definition'>): GroupMember {
+  return { source: 'workflow', id: draft.id, summary: 'Save a workflow.', targets: [draft.definition.name], voice: true, tap: true }
+}
+/** A workflow run waiting for the user to approve its browser steps (one batch or its individual actions). */
+export const runReviewId = (runId: string) => `run:${runId}`
+export function runReviewMember(runId: string, review: Review): GroupMember {
+  const count = review.batch ? review.batch.actions.length : review.actions.length
+  return { source: 'browser', id: runReviewId(runId), summary: `Approve ${count} browser step${count === 1 ? '' : 's'} of a workflow.`, targets: [], voice: true, tap: true }
+}
 export class WorkflowStore {
+  /** The shared approval group, set by the app. */
+  group?: ApprovalGroup
+  readonly groupActions: MemberActions = {
+    approve: async (member, via) => { if (member.source === 'workflow') await this.doSave(member.id, via); else await this.doApprove(member.id.replace(/^run:/, ''), via) },
+    reject: async (member, via = 'card') => { if (member.source === 'workflow') await this.doDiscard(member.id, via); else await this.doReject(member.id.replace(/^run:/, ''), via) },
+  }
+  /** A draft the user can save joins the approval group and the model gets the question to ask. */
+  private draftReview(draftId: string): object {
+    const view = this.state.drafts[draftId]
+    if (!view || view.errors.length) return {}
+    this.group?.add(draftMember(view))
+    return reviewFields(confirmPrompt('workflowSave', { name: view.definition.name }))
+  }
+  /** A run waiting for approval of its browser steps. */
+  private runReview(run: WorkflowRun): object {
+    const review = this.state.reviews[run.id]
+    if (run.waiting?.status !== 'waiting_approval' || !review) return {}
+    const member = runReviewMember(run.id, review); this.group?.add(member)
+    return reviewFields(confirmPrompt('single', { summary: member.summary }))
+  }
   private state: WorkflowState = { workflows: [], drafts: {}, runs: {}, reviews: {}, documents: [], busy: false, error: '' }
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setInterval>
@@ -182,7 +214,7 @@ export class WorkflowStore {
       if (operation === 'describe') return { status: 'ok', workflow: await this.request('/' + encodeURIComponent(text('workflow', 120))) }
       if (operation === 'draft_from_session') {
         const draft = await this.request('/drafts', { name: text('name', 80) }); await this.keepDraft(draft)
-        return { status: 'draft', draft: modelDraft(draft), message: 'Improve the draft with update_draft, then ask the user to review and tap Save on the draft card. It is not saved yet.' }
+        return { status: 'draft', draft: modelDraft(draft), note: 'Improve the draft with update_draft before asking. It is not saved yet.', ...this.draftReview(draft.id) }
       }
       if (operation === 'update_draft') {
         const draftId = id('draftId'), changes = json(args.changesJson, null)
@@ -190,7 +222,7 @@ export class WorkflowStore {
         const known = this.state.drafts[draftId] ?? await this.request(`/drafts/${draftId}`)
         try {
           const draft = await this.request(`/drafts/${draftId}/changes`, { expectedRevision: known.revision, changes }); await this.keepDraft(draft)
-          return { status: 'draft', draft: modelDraft(draft) }
+          return { status: 'draft', draft: modelDraft(draft), ...this.draftReview(draft.id) }
         } catch (error) {
           const detail = (error as { detail?: { code?: string; current?: WorkflowDraft } }).detail
           if (detail?.code === 'revision_conflict' && detail.current) { await this.keepDraft(detail.current); return { status: 'conflict', draft: modelDraft(detail.current), error: (error as Error).message } }
@@ -212,7 +244,7 @@ export class WorkflowStore {
       else if (operation === 'guide') run = await this.request(`/runs/${runId}/guide`, { path: text('path'), ref: text('ref', 16) })
       else run = await this.request(`/runs/${runId}/cancel`, {})
       await this.keepRun(run)
-      return { status: 'ok', run }
+      return { status: 'ok', run, ...this.runReview(run) }
     } catch (error) {
       const detail = (error as { detail?: { code?: string; candidates?: unknown } }).detail
       return { status: 'error', error: plainMessage(error, 'The workflow request failed.'), ...(detail?.code ? { code: detail.code } : {}), ...(detail?.candidates ? { candidates: detail.candidates } : {}) }
@@ -242,19 +274,20 @@ export class WorkflowStore {
     })
   }
   /** Save binds to the digest of the version shown on the card, fetched fresh from the owner-only view. */
-  saveDraft(draftId: string) {
-    return this.perform(async () => {
-      const shown = this.state.drafts[draftId]
-      if (!shown?.digest) throw Error('Open the draft card first.')
-      if (shown.errors.length) throw Error('Fix the listed problems before saving.')
-      try { await this.request(`/drafts/${draftId}/save`, { digest: shown.digest }) }
-      catch (error) { await this.keepDraft(await this.request(`/drafts/${draftId}`)); throw error }
-      const drafts = { ...this.state.drafts }; delete drafts[draftId]
-      this.emit({ drafts }); this.cards.recordWorkflow('draft', draftId, 'Workflow saved', 'saved')
-      this.emit({ workflows: (await this.request('')).workflows })
-    })
+  saveDraft(draftId: string, via: Via = 'card') { return this.perform(() => this.doSave(draftId, via)) }
+  private async doSave(draftId: string, via: Via) {
+    const shown = this.state.drafts[draftId]
+    if (!shown?.digest) throw Error('Open the draft card first.')
+    if (shown.errors.length) throw Error('Fix the listed problems before saving.')
+    try { await this.request(`/drafts/${draftId}/save`, { digest: shown.digest, via }) }
+    catch (error) { await this.keepDraft(await this.request(`/drafts/${draftId}`)); throw error }
+    const drafts = { ...this.state.drafts }; delete drafts[draftId]
+    this.emit({ drafts }); this.cards.recordWorkflow('draft', draftId, 'Workflow saved', 'saved')
+    this.group?.settle('workflow', draftId, 'done')
+    this.emit({ workflows: (await this.request('')).workflows })
   }
-  discardDraft(draftId: string) { return this.perform(async () => { await this.request(`/drafts/${draftId}/discard`, {}); const drafts = { ...this.state.drafts }; delete drafts[draftId]; this.emit({ drafts }); this.cards.dismiss(`workflow-draft:${draftId}`) }) }
+  discardDraft(draftId: string, via: Via = 'card') { return this.perform(() => this.doDiscard(draftId, via)) }
+  private async doDiscard(draftId: string, via: Via) { await this.request(`/drafts/${draftId}/discard`, { via }); const drafts = { ...this.state.drafts }; delete drafts[draftId]; this.emit({ drafts }); this.group?.settle('workflow', draftId, 'rejected'); this.cards.dismiss(`workflow-draft:${draftId}`) }
   runWorkflow(workflowId: string) {
     return this.perform(async () => { const value = await this.request('/runs/start', { workflow: workflowId, params: {}, timezone: timezone(), operationId: crypto.randomUUID() }); await this.keepRun(value.run); this.start() })
   }
@@ -265,24 +298,24 @@ export class WorkflowStore {
   skipItem(runId: string) { return this.runAction(runId, 'skip-item') }
   cancel(runId: string) { return this.runAction(runId, 'cancel') }
   /** Approves exactly what the card shows: the batch digest, or each action's own digest. */
-  approve(runId: string) {
-    return this.perform(async () => {
-      const review = this.state.reviews[runId]
-      if (!review) throw Error('Load the review first.')
-      if (review.batch) await this.request(`/batches/${review.batch.id}/approve`, { digest: review.batch.digest }, true, '/browser')
-      else for (const action of review.actions) await this.request(`/actions/${action.id}/approve`, { digest: action.digest }, true, '/browser')
-      const reviews = { ...this.state.reviews }; delete reviews[runId]; this.emit({ reviews })
-      await this.keepRun(await this.request(`/runs/${runId}`))
-    })
+  approve(runId: string, via: Via = 'card') { return this.perform(() => this.doApprove(runId, via)) }
+  private async doApprove(runId: string, via: Via) {
+    const review = this.state.reviews[runId]
+    if (!review) throw Error('Load the review first.')
+    if (review.batch) await this.request(`/batches/${review.batch.id}/approve`, { digest: review.batch.digest, via }, true, '/browser')
+    else for (const action of review.actions) await this.request(`/actions/${action.id}/approve`, { digest: action.digest, via }, true, '/browser')
+    const reviews = { ...this.state.reviews }; delete reviews[runId]; this.emit({ reviews })
+    this.group?.settle('browser', runReviewId(runId), 'done')
+    await this.keepRun(await this.request(`/runs/${runId}`))
   }
-  reject(runId: string) {
-    return this.perform(async () => {
-      const review = this.state.reviews[runId]
-      if (review?.batch) await this.request(`/batches/${review.batch.id}/reject`, {}, true, '/browser')
-      else for (const action of review?.actions || []) await this.request(`/actions/${action.id}/reject`, {}, true, '/browser')
-      const reviews = { ...this.state.reviews }; delete reviews[runId]; this.emit({ reviews })
-      await this.keepRun(await this.request(`/runs/${runId}`))
-    })
+  reject(runId: string, via: Via = 'card') { return this.perform(() => this.doReject(runId, via)) }
+  private async doReject(runId: string, via: Via) {
+    const review = this.state.reviews[runId]
+    if (review?.batch) await this.request(`/batches/${review.batch.id}/reject`, { via }, true, '/browser')
+    else for (const action of review?.actions || []) await this.request(`/actions/${action.id}/reject`, { via }, true, '/browser')
+    const reviews = { ...this.state.reviews }; delete reviews[runId]; this.emit({ reviews })
+    this.group?.settle('browser', runReviewId(runId), 'rejected')
+    await this.keepRun(await this.request(`/runs/${runId}`))
   }
   /** Stores a file for attach steps. Files stay on the Orbit server for this account. */
   addDocument(file: { name: string; type: string; size: number; arrayBuffer(): Promise<ArrayBuffer> }) {

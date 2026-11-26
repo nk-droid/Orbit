@@ -28,14 +28,6 @@ func safeGoogleURL(_ raw: String, authorization: Bool = false) -> URL? {
           (authorization ? ["accounts.google.com"] : ["accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com"]).contains(url.host ?? "") else { return nil }
     return url
 }
-/// A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card.
-func googleGroupMember(_ row: [String: Any]) -> GroupMember {
-    let preview = row["preview"] as? [String: Any] ?? [:]
-    let target = (preview["emailPreview"] as? [String: Any])?["subject"] as? String ?? (preview["chatPreview"] as? [String: Any])?["space"] as? String ?? preview["title"] as? String
-    let tool = row["tool"] as? String ?? "", service = row["service"] as? String ?? ""
-    let summary = (preview["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "\(googleServiceLabels[service] ?? "Google") change (\(tool.replacingOccurrences(of: "_", with: " ")))"
-    return GroupMember(source: .google, id: row["id"] as? String ?? "", summary: summary, targets: target.map { [$0] } ?? [], voice: false, tap: tool != "gmail.send" && !(row["confirmation"] is [String: Any]), expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
-}
 private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
 }
@@ -61,17 +53,24 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     private var reviews: [String: [String: Any]] = [:]
     /// The shared approval group (spec: parallel-tools §4.5), set by the app.
     var group: ApprovalGroup?
-    /// Card-free decisions for the group. Google never takes a spoken answer; a Gmail send or a confirmation stays on its card.
+    /// Card-free decisions for the group: a spoken or typed yes or no for every Google write, a Gmail send only when it was asked on its own, and a
+    /// Google confirmation question without fields. Each decision carries how the user said it.
     private(set) lazy var groupActions = MemberActions(
-        approve: { [weak self] member, _ in
-            guard let self else { return }
-            guard let row = self.reviews[member.id], row["tool"] as? String != "gmail.send" else { throw self.failure("Approve this change on its own card.") }
-            self.receive(try await self.request("/workspace/actions/\(member.id)/approve", ["digest": row["digest"] as? String ?? ""]))
+        approve: { [weak self] member, via in
+            guard let self, let row = self.reviews[member.id] else { throw NSError(domain: "OrbitWorkspace", code: 1, userInfo: [NSLocalizedDescriptionKey: "This review is no longer on this device."]) }
+            if row["status"] as? String == "confirmation_required" { self.receive(try await self.request("/workspace/actions/\(member.id)/confirm", try self.confirmBody(row, choice: "accept", content: [:], via: via))); return }
+            if row["tool"] as? String == "gmail.send", via == "card" { throw self.failure("Approve this change on its own card.") }
+            self.receive(try await self.request("/workspace/actions/\(member.id)/approve", GoogleModel.approvalBody(row, via: via)))
         },
-        reject: { [weak self] member in
+        reject: { [weak self] member, via in
             guard let self else { return }
-            self.receive(try await self.request("/workspace/actions/\(member.id)/cancel", [:]))
+            if let row = self.reviews[member.id], row["status"] as? String == "confirmation_required" { self.receive(try await self.request("/workspace/actions/\(member.id)/confirm", try self.confirmBody(row, choice: "decline", content: [:], via: via))); return }
+            self.receive(try await self.request("/workspace/actions/\(member.id)/cancel", Confirm.withVia([:], via)))
         })
+    private func confirmBody(_ row: [String: Any], choice: String, content: [String: Any], via: String) throws -> [String: Any] {
+        guard let challenge = (row["confirmation"] as? [String: Any])?["challengeId"] as? String else { throw failure("This Google confirmation is no longer waiting.") }
+        return Confirm.withVia(["challengeId": challenge, "choice": choice, "content": content], via)
+    }
     private let network = URLSession(configuration: .ephemeral, delegate: WorkspaceNetworkDelegate(), delegateQueue: nil)
     var connections: [[String: Any]] { status["connections"] as? [[String: Any]] ?? [] }
     var configured: Bool { status["configured"] as? Bool == true }
@@ -154,7 +153,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
             if ["executing", "confirmation_required", "sending_scheduled", "sending"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
-            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group?.settle(.google, id, status: row["status"] as? String ?? "") }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; if row["status"] as? String != "confirmation_required" { group?.settle(.google, id, status: row["status"] as? String ?? "") } } // a Google question is its own member, asked by the assistant
         }
         cards?.recordWorkspace(result, explicit: explicit)
         if explicit, let card = result["card"] as? [String: Any], let kind = card["kind"] as? String {
@@ -185,8 +184,16 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             }
             var result = try await request("/workspace/tool", body)
             if result["connections"] != nil { status = result; result["selectedConnectionId"] = selected }
-            if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(googleGroupMember(action)) }
-            receive(result); return GoogleModel.withoutView(result)
+            var asked: GroupMember?
+            if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, let id = action["id"] as? String {
+                // A pending write, or a Google confirmation question the user can answer with a yes or no.
+                let member = Confirm.google(action)
+                if action["status"] as? String == "pending" || (action["status"] as? String == "confirmation_required" && member.voice) { reviews[id] = action; group?.add(member); asked = member }
+            }
+            receive(result)
+            var output = GoogleModel.withoutView(result)
+            if let asked, let action = result["action"] as? [String: Any] { Confirm.decorate(&output, prompt: (action["preview"] as? [String: Any])?["approvalPrompt"] as? String ?? action["approvalPrompt"] as? String, fallback: asked) }
+            return output
         } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     func perform(_ operation: @escaping @MainActor () async throws -> Void) {
@@ -232,12 +239,13 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
         receive(result)
         if let fresh = (result["action"] as? [String: Any])?["id"] as? String, fresh != id { receive(try await request("/workspace/actions/\(id)/cancel", [:])) }
     }
+    /// The card's Approve and Cancel buttons (`via` is `card`).
     func action(_ row: [String: Any], _ operation: String) {
-        guard let id = row["id"] as? String, let digest = row["digest"] as? String, ["approve", "cancel"].contains(operation) else { return }
-        perform { self.receive(try await self.request("/workspace/actions/\(id)/\(operation)", operation == "approve" ? ["digest": digest] : [:])) }
+        guard let id = row["id"] as? String, row["digest"] is String, ["approve", "cancel"].contains(operation) else { return }
+        perform { self.receive(try await self.request("/workspace/actions/\(id)/\(operation)", operation == "approve" ? GoogleModel.approvalBody(row, via: "card") : Confirm.withVia([:], "card"))) }
     }
     func confirm(_ row: [String: Any], choice: String, content: [String: Any] = [:]) {
-        guard let id = row["id"] as? String, let confirmation = row["confirmation"] as? [String: Any], let challenge = confirmation["challengeId"] as? String else { return }
-        perform { self.receive(try await self.request("/workspace/actions/\(id)/confirm", ["challengeId": challenge, "choice": choice, "content": content])) }
+        guard let id = row["id"] as? String else { return }
+        perform { self.receive(try await self.request("/workspace/actions/\(id)/confirm", try self.confirmBody(row, choice: choice, content: content, via: "card"))) }
     }
 }

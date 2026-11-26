@@ -33,6 +33,49 @@ struct ParallelRules: @unchecked Sendable {
     func sourceLabel(_ source: String) -> String { (group["sources"] as? [String: String])?[source] ?? source }
 }
 
+/// shared/config/confirmations.json (docs/features/confirmations.md). Bundled as Confirmations.json; checks load it from the repo by URL.
+/// Holds the sentences the assistant asks, the status-line replies, the source labels and the card-command phrases.
+struct ConfirmationRules: @unchecked Sendable {
+    let config: [String: Any]
+    init(_ config: [String: Any]) { self.config = config }
+    init(url: URL) throws {
+        guard let value = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] else { throw NSError(domain: "OrbitConfirmations", code: 1, userInfo: [NSLocalizedDescriptionKey: "The confirmation settings are unreadable. Rebuild Orbit."]) }
+        self.init(value)
+    }
+    /// Loaded once from the app bundle. Without the file prompts are empty and no card command matches. The checks, which have no bundle, set it from the repo's file before anything reads it.
+    nonisolated(unsafe) static var shared: ConfirmationRules = {
+        guard let url = Bundle.main.url(forResource: "Confirmations", withExtension: "json"), let rules = try? ConfirmationRules(url: url) else { return ConfirmationRules([:]) }
+        return rules
+    }()
+    /// Card wording where only a tap used to work: the buttons stay, and a spoken or typed answer works too.
+    static let voiceHint = "Say yes or no, or use the buttons."
+    var sources: [String: String] { config["sources"] as? [String: String] ?? [:] }
+    var prompts: [String: String] { config["prompts"] as? [String: String] ?? [:] }
+    var replies: [String: String] { config["replies"] as? [String: String] ?? [:] }
+    /// What the model is told with every pending review's approvalPrompt.
+    var message: String { config["message"] as? String ?? "" }
+    /// Card commands: command name to phrases (the description entry is not a phrase list).
+    var phrases: [String: [String]] { (config["phrases"] as? [String: Any] ?? [:]).compactMapValues { $0 as? [String] } }
+    func sourceLabel(_ source: String) -> String { sources[source] ?? ParallelRules.shared.sourceLabel(source) }
+    /// The named prompt with {placeholders} filled. Values are flattened to one line and clipped (display text only), like the backend's `prompt`.
+    func prompt(_ name: String, _ values: [String: String] = [:]) -> String {
+        var text = prompts[name] ?? (name == "single" ? "{summary} Should I go ahead? Say yes or no." : "")
+        for (key, value) in values { text = text.replacingOccurrences(of: "{\(key)}", with: String(value.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(200))) }
+        return text
+    }
+    /// A summary ready to precede a question: one line, ending with a full stop.
+    static func sentence(_ text: String) -> String {
+        let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard let last = line.last else { return "" }
+        return ".!?".contains(last) ? line : line + "."
+    }
+    /// The status line for a decision `hear` returned without deciding (clarify, typed_needed, expired), or nil.
+    func reply(for decision: String?, text: String? = nil) -> String? {
+        let key: String
+        switch decision { case "clarify": key = "clarify"; case "typed_needed": key = "typedNeeded"; case "expired": key = "expired"; default: return nil }
+        return (replies[key]).map { $0.replacingOccurrences(of: "{text}", with: text ?? "") }
+    }
+}
 enum ToolClass: Sendable { case parallel, ordered }
 
 /// Runs one model turn's tool calls (spec: parallel-tools §4.2); mirrors frontends/web/src/lib/tool-scheduler.ts.

@@ -6,10 +6,12 @@ import { createServer } from 'vite'
 const server = await createServer({ configFile: false, server: { middlewareMode: true, hmr: false, ws: false }, optimizeDeps: { noDiscovery: true, include: [] }, logLevel: 'error' })
 const vectors = JSON.parse(await readFile('../../shared/fixtures/tool-scheduler.json'))
 const approval = JSON.parse(await readFile('../../shared/fixtures/voice-approval.json'))
+const confirmations = JSON.parse(await readFile('../../shared/config/confirmations.json'))
 const parallel = JSON.parse(await readFile('../../shared/config/parallel.json'))
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 try {
   const { runBatch, toolClass, budgetedTools, trimForModel, CLIENT_CALLS } = await server.ssrLoadModule('/src/lib/tool-scheduler.ts')
+  const { cardCommand } = await server.ssrLoadModule('/src/lib/voice-approval.ts')
   const { ApprovalGroup, groupPrompt, groupKey } = await server.ssrLoadModule('/src/lib/approval-group.ts')
   assert.equal(CLIENT_CALLS, parallel.clientCalls)
   for (const [name, kind] of Object.entries(parallel.tools)) assert.equal(toolClass(name), kind, name)
@@ -50,7 +52,7 @@ try {
   for (const vector of approval.group.cases) {
     const fails = new Set(vector.fails ?? []), decided = []
     const actions = { approve: async (member, via) => { if (fails.has(member.id)) throw Error('review_changed'); decided.push(['approve', groupKey(member), via]) }, reject: async member => { decided.push(['reject', groupKey(member)]) } }
-    const group = new ApprovalGroup({ notion: actions, github: actions, google: actions })
+    const group = new ApprovalGroup(Object.fromEntries(Object.keys(confirmations.sources).map(source => [source, actions])))
     let prompt, decision, refused = []
     for (const stepRow of vector.steps) {
       if (stepRow.add) { if (!group.add(stepRow.add)) refused.push(groupKey(stepRow.add)); prompt = group.prompt() }
@@ -64,8 +66,12 @@ try {
     if ('decision' in vector.expect) assert.equal(decision, vector.expect.decision, `${vector.name}: decision`)
     if ('prompt' in vector.expect) assert.equal(prompt, vector.expect.prompt, `${vector.name}: prompt`)
     if (vector.expect.members) assert.deepEqual(view.entries.map(groupKey), vector.expect.members, `${vector.name}: members`)
+    if (vector.expect.older) assert.deepEqual(view.older.map(groupKey), vector.expect.older, `${vector.name}: older`)
     if (vector.expect.refused) assert.deepEqual(refused, vector.expect.refused, `${vector.name}: refused`)
     for (const row of decided) if (row[0] === 'approve' && view.entries.find(entry => groupKey(entry) === row[1])?.voice === false) assert.equal(row[2], 'card', 'members without spoken approval are only approved by a tap')
   }
-  console.log(`ORBIT_WEB_TOOL_SCHEDULER_CHECK success: ${vectors.cases.length} scheduler vectors (parallel lane capped at ${CLIENT_CALLS}, ordered lane in order, request-order responses, dropped late results), ${vectors.budget.length + vectors.trim.length} budget vectors and ${approval.group.cases.length} approval-group vectors.`)
+  // ---- card commands ----
+  for (const row of approval.phrases.vectors) assert.equal(cardCommand(row.text), row.expect, `phrase ${JSON.stringify(row.text)}`)
+  for (const [command, list] of Object.entries(confirmations.phrases)) if (Array.isArray(list)) for (const phrase of list) assert.equal(cardCommand(phrase), command, phrase)
+  console.log(`ORBIT_WEB_TOOL_SCHEDULER_CHECK success: ${vectors.cases.length} scheduler vectors (parallel lane capped at ${CLIENT_CALLS}, ordered lane in order, request-order responses, dropped late results), ${vectors.budget.length + vectors.trim.length} budget vectors and ${approval.group.cases.length} approval-group vectors and ${approval.phrases.vectors.length} card-command phrases.`)
 } finally { await server.close() }

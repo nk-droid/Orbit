@@ -3,6 +3,7 @@ const ChartCard = lazy(() => import('./ChartCard'))
 import { GoogleAccountsCard, WorkspaceActionCard } from './WorkspaceCard'
 import { NotionAccountsCard, NotionListCard, NotionPageCard, NotionPagesCard, NotionReviewCard } from './NotionCards'
 import { PendingChangesCard } from './PendingChangesCard'
+import { useCardCommand } from '../lib/card-commands'
 import { CardBoundary } from './CardBoundary'
 import type { ApprovalGroup } from '../lib/approval-group'
 import type { NotionStore } from '../lib/notion'
@@ -204,7 +205,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
         {card.data && card.kind === 'notion_list' && <NotionListCard data={card.data} stopVoice={stopVoice} />}
         {card.data && card.kind === 'notion_page' && <NotionPageCard data={card.data} stopVoice={stopVoice} />}
         {card.data && card.kind === 'notion_pages' && <NotionPagesCard data={card.data} stopVoice={stopVoice} />}
-        {group && card.kind === 'pending_changes' && <PendingChangesCard group={group} />}
+        {group && card.kind === 'pending_changes' && <PendingChangesCard group={group} cardId={card.id} />}
         {github && card.kind === 'github_accounts' && <GitHubAccountsCard store={github} stopVoice={stopVoice} />}
         {github && card.kind === 'github_review' && card.github && <GitHubReviewCard key={card.github.id} row={card.github} store={github} stopVoice={stopVoice} />}
         {card.data && card.kind === 'github_list' && <GitHubListCard data={card.data} stopVoice={stopVoice} />}
@@ -232,6 +233,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
 /** Undo for the last close, and deck notices. Mounted even when no card is visible. */
 export function CardUndo({ store }: { store: TaskCardStore }) {
   const view = useSyncExternalStore(store.subscribe, store.deckView)
+  useCardCommand('undo', view.undo ? () => { store.undo() } : null) // "undo" or "bring it back" within the 8 s window
   return <div className="card-undo-region" role="status" aria-live="polite">{(view.undo || view.notice) && <div className="card-undo">
       <span>{view.undo ? view.undo.count > 1 ? `Closed ${view.undo.count} cards` : `Closed ‘${view.undo.title}’` : view.notice}</span>
       {view.undo ? <button onClick={() => store.undo()}>Undo</button> : <button className="icon-button sm" aria-label="Dismiss notice" onClick={() => store.clearNotice()}>×</button>}

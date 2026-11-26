@@ -3,6 +3,7 @@ import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { reviewFields, reviewPrompt, type Via } from './confirmations'
 import intents from '../../../../shared/config/workspace-intents.json'
 import { isBlank, plainMessage, stripBidiAndZeroWidth, truncate } from './text'
 
@@ -36,12 +37,28 @@ export function fileDetail(preview: Pick<FilePreview, 'kind' | 'mimeType' | 'nam
 }
 const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
 export const intentNames = Object.keys(intents.intents)
-/** A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card. */
+/** Whether a Google confirmation (elicitation) asks for values. One that needs a field is filled in on its card. */
+const needsFields = (row: WorkspaceAction) => !!row.confirmation && ((row.confirmation.requestedSchema?.required?.length ?? 0) > 0 || row.confirmation.mode === 'url')
+/**
+ * A Google review as an approval-group member: a spoken or typed yes or no decides it. A Gmail send asks its own question
+ * (only decided by a yes when it is alone in its group; the 10 s Undo still applies); a confirmation that needs a value stays on its card.
+ */
 export function googleMember(row: WorkspaceAction): GroupMember {
   const preview = (row.preview ?? {}) as Record<string, any>
   const target = preview.emailPreview?.subject ?? preview.chatPreview?.space ?? preview.title
+  const send = row.tool === 'gmail.send'
   return { source: 'google', id: row.id, summary: typeof preview.summary === 'string' && preview.summary ? preview.summary : `${(googleServices as Record<string, string>)[row.service] ?? 'Google'} change (${row.tool.replaceAll('_', ' ')})`, targets: typeof target === 'string' ? [target] : [],
-    voice: false, tap: row.tool !== 'gmail.send' && !row.confirmation, expiresAt: row.expiresAt }
+    voice: !needsFields(row), tap: !send && !row.confirmation, ...(send ? { ownQuestion: true } : {}), expiresAt: row.expiresAt }
+}
+/** The question the assistant asks for a Google review. */
+export function googlePrompt(row: WorkspaceAction): string {
+  const preview = (row.preview ?? {}) as Record<string, any>
+  if (row.tool === 'gmail.send') {
+    const to = Array.isArray(row.arguments?.to) ? row.arguments.to as unknown[] : preview.emailPreview?.to
+    const recipients = (Array.isArray(to) ? to : []).map(item => String(item)).filter(Boolean).join(', ')
+    return reviewPrompt(preview.approvalPrompt, 'gmailSend', { recipients: recipients || 'the recipients' })
+  }
+  return reviewPrompt(preview.approvalPrompt, 'single', { summary: googleMember(row).summary })
 }
 export const safeMailURL = (raw: unknown) => { try { const url = new URL(String(raw)); return url.protocol === 'https:' && url.hostname === 'mail.google.com' && !url.username && !url.password && (!url.port || url.port === '443') ? url.href : null } catch { return null } }
 /** Which intent rebuilds a pending draft with new text, and the draft's current text. Email and Chat drafts only. */
@@ -81,8 +98,13 @@ export class WorkspaceStore {
   /** The shared approval group (spec: parallel-tools §4.5), set by the app. */
   group?: ApprovalGroup
   readonly groupActions: MemberActions = {
-    approve: async member => { const row = this.reviews.get(member.id); if (!row || row.tool === 'gmail.send') throw Error('Approve this change on its own card.'); this.receive(await this.request('/workspace/actions/' + row.id + '/approve', { digest: row.digest })) },
-    reject: async member => { this.receive(await this.request('/workspace/actions/' + member.id + '/cancel', {})) },
+    approve: async (member, via) => {
+      const row = this.reviews.get(member.id); if (!row) throw Error('This review is no longer on this device.')
+      if (needsFields(row)) throw Error('Finish this on its own card.')
+      if (row.confirmation) this.receive(await this.request('/workspace/actions/' + row.id + '/confirm', { challengeId: row.confirmation.challengeId, choice: 'accept', via }))
+      else this.receive(await this.request('/workspace/actions/' + row.id + '/approve', { digest: row.digest, via }))
+    },
+    reject: async (member, via = 'card') => { this.receive(await this.request('/workspace/actions/' + member.id + '/cancel', { via })) },
   }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -196,8 +218,10 @@ export class WorkspaceStore {
       const value = await this.request('/workspace/tool', { operation: args.operation, service: args.service, connectionId, toolName: args.toolName, taskId: args.taskId, arguments: argumentsValue, operationId: crypto.randomUUID(), ...(args.operation === 'intent' ? { intent: args.intent, params: { ...(connectionId ? { connectionId } : {}), ...params } } : {}) })
       if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
       const action: WorkspaceAction | undefined = value.action
-      if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
-      return withoutView(this.receive(value))
+      const review = !!action && !action.readOnly && (action.status === 'pending' || (action.status === 'confirmation_required' && !!action.confirmation))
+      if (action && review) { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
+      const result = withoutView(this.receive(value))
+      return action && review && googleMember(action).voice ? { ...result, ...reviewFields(googlePrompt(action)) } : result
     } catch (error) { return { status: 'error', error: plainMessage(error, 'Google task failed. Check its status before retrying.') } }
   }
   async perform(task: () => Promise<any>) {
@@ -232,6 +256,6 @@ export class WorkspaceStore {
     const result = this.receive(await this.request('/workspace/tool', { operation: 'intent', intent: target.intent, operationId: crypto.randomUUID(), params: { ...target.params(text), connectionId: row.connectionId } }))
     if (result.action?.id && result.action.id !== row.id) this.receive(await this.request('/workspace/actions/' + row.id + '/cancel', {}))
   }) }
-  action(row: WorkspaceAction, operation: 'approve' | 'cancel') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest } : {})) }) }
-  confirm(row: WorkspaceAction, choice: 'accept' | 'decline', content?: object) { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/confirm', { challengeId: row.confirmation?.challengeId, choice, content })) }) }
+  action(row: WorkspaceAction, operation: 'approve' | 'cancel', via: Via = 'card') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/' + operation, operation === 'approve' ? { digest: row.digest, via } : { via })) }) }
+  confirm(row: WorkspaceAction, choice: 'accept' | 'decline', content?: object, via: Via = 'card') { return this.perform(async () => { this.receive(await this.request('/workspace/actions/' + row.id + '/confirm', { challengeId: row.confirmation?.challengeId, choice, content, via })) }) }
 }

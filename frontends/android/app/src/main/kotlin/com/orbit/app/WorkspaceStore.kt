@@ -17,14 +17,33 @@ fun safeGoogleURL(raw: String, authorization: Boolean = false): String? = runCat
     val hosts = if (authorization) listOf("accounts.google.com") else listOf("accounts.google.com", "myaccount.google.com", "workspace.google.com", "console.cloud.google.com")
     raw.takeIf { url.scheme == "https" && url.port in listOf(-1, 443) && url.userInfo == null && url.host in hosts }
 }.getOrNull()
-/** A Google review as an approval-group member: never a spoken answer; a Gmail send (10 s undo) and a Google confirmation stay on their own card. */
+/** A Google review as an approval-group member: a spoken or typed yes works; a Gmail send has its own question and is decided by a yes only when alone in its group. */
 fun googleMember(row: JSONObject): GroupMember {
     fun JSONObject?.str(key: String): String? = if (this == null || isNull(key)) null else optString(key).takeIf { it.isNotEmpty() }
     val preview = row.optJSONObject("preview") ?: JSONObject()
     val target = preview.optJSONObject("emailPreview").str("subject") ?: preview.optJSONObject("chatPreview").str("space") ?: preview.str("title")
     val summary = preview.str("summary") ?: "${googleServiceLabels[row.optString("service")] ?: "Google"} change (${row.optString("tool").replace('_', ' ')})"
-    return GroupMember("google", row.optString("id"), summary, listOfNotNull(target), voice = false, tap = row.optString("tool") != "gmail.send" && row.optJSONObject("confirmation") == null,
-        expiresAt = row.optDouble("expiresAt").takeIf { !it.isNaN() })
+    return GroupMember("google", row.optString("id"), summary, listOfNotNull(target), voice = true, tap = row.optString("tool") != "gmail.send" && row.optJSONObject("confirmation") == null,
+        expiresAt = row.optDouble("expiresAt").takeIf { !it.isNaN() }, ownQuestion = row.optString("tool") == "gmail.send")
+}
+/** The question for a Google review: the backend's own, else built from confirmations.json. */
+fun googleApprovalPrompt(row: JSONObject): String {
+    val rowJson = kotlinx.serialization.json.Json.parseToJsonElement(row.toString()) as kotlinx.serialization.json.JsonObject
+    Confirmations.backendPrompt(rowJson)?.let { return it }
+    val preview = row.optJSONObject("preview")
+    if (row.optString("tool") == "gmail.send") {
+        val mail = preview?.optJSONObject("emailPreview")
+        fun list(key: String) = mail?.optJSONArray(key)?.let { array -> (0 until array.length()).map { array.optString(it) } } ?: mail?.optString(key)?.takeIf { it.isNotEmpty() }?.let { listOf(it) } ?: emptyList()
+        return Confirmations.prompt("gmailSend", "recipients" to (list("to") + list("cc")).joinToString(", "))
+    }
+    return Confirmations.single(googleMember(row).summary)
+}
+/** A Google confirmation (elicitation) form with no required fields can be answered yes or no; forms that need values and links stay on the card. */
+fun googleConfirmationVoice(row: JSONObject): Boolean {
+    val confirmation = row.optJSONObject("confirmation") ?: return false
+    if (confirmation.optString("mode") == "url") return false
+    val required = confirmation.optJSONObject("requestedSchema")?.optJSONArray("required")
+    return required == null || required.length() == 0
 }
 class WorkspaceStore(private val owner: String, private val cards: TaskCardStore) {
     var status by mutableStateOf(JSONObject()); private set
@@ -41,16 +60,21 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     private var refreshing = false
     private val watched = mutableSetOf<String>()
     private val reviews = mutableMapOf<String, JSONObject>()
+    /** Group member ID of a Google confirmation form -> (its action row, the challenge it answers). */
+    private val confirmations = mutableMapOf<String, Pair<JSONObject, String>>()
     /** The shared approval group (spec: parallel-tools §4.5), set by the runtime. */
     var group: ApprovalGroup? = null
     /** Card-free decisions for the group. A Gmail send (10 s undo) stays on its own card. Errors are thrown so one member fails alone. */
     val groupActions = object : MemberActions {
         override suspend fun approve(member: GroupMember, via: String) {
-            val row = reviews[member.id]
-            if (row == null || row.optString("tool") == "gmail.send") error("Approve this change on its own card.")
-            receive(request("/workspace/actions/${member.id}/approve", JSONObject().put("digest", row.getString("digest"))))
+            confirmations[member.id]?.let { (row, challenge) -> receive(request("/workspace/actions/${row.getString("id")}/confirm", JSONObject().put("challengeId", challenge).put("choice", "accept").put("content", JSONObject()).put("via", via))); return }
+            val row = reviews[member.id] ?: error("This change is no longer on this device.")
+            receive(request("/workspace/actions/${member.id}/approve", JSONObject().put("digest", row.getString("digest")).put("via", via)))
         }
-        override suspend fun reject(member: GroupMember) { receive(request("/workspace/actions/${member.id}/cancel", JSONObject())) }
+        override suspend fun reject(member: GroupMember, via: String) {
+            confirmations[member.id]?.let { (row, challenge) -> receive(request("/workspace/actions/${row.getString("id")}/confirm", JSONObject().put("challengeId", challenge).put("choice", "decline").put("content", JSONObject()).put("via", via))); return }
+            receive(request("/workspace/actions/${member.id}/cancel", JSONObject().put("via", via)))
+        }
     }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Open the task again after signing in." } }
     private suspend fun request(path: String, body: JSONObject? = null, retry: Boolean = true): JSONObject {
@@ -107,7 +131,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     }
     fun start() { watcher?.cancel(); watcher = scope.launch { while (isActive) { refresh(); delay(4000) } } }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); authorizationUrl = "" }
+    fun close() { generation++; pause(); scope.cancel(); watched.clear(); reviews.clear(); confirmations.clear(); authorizationUrl = "" }
     suspend fun refresh(show: Boolean = false, reportErrors: Boolean = show) {
         if (show) cards.recordWorkspace(if (status.has("connections")) status else JSONObject().put("connections", org.json.JSONArray()))
         if (refreshing) { if (show && status.has("connections")) cards.recordWorkspace(status); return }
@@ -131,7 +155,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun refreshSetup() { scope.launch { refresh(false, true) } }
     private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
         value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required", "sending_scheduled", "sending")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
-        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("google", id, row.optString("status")) } }
+        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("google", id, row.optString("status")); trackConfirmation(row) } }
         cards.recordWorkspace(value, explicit)
         val card = value.optJSONObject("card")
         if (card != null && explicit) {
@@ -143,6 +167,14 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
             }
         }
         return value
+    }
+    /** A Google confirmation form that needs no values joins the group so a yes or no answers it; one that is answered or gone settles. */
+    private fun trackConfirmation(row: JSONObject) {
+        val id = row.optString("id")
+        if (row.optString("status") == "confirmation_required" && googleConfirmationVoice(row)) {
+            val challenge = row.getJSONObject("confirmation").optString("challengeId"); val key = "confirm:$challenge"
+            if (confirmations[key] == null) { confirmations[key] = row to challenge; group?.add(GroupMember("google", key, Confirmations.sentence(row.getJSONObject("confirmation").optString("message").ifBlank { "Google needs a confirmation" }), listOfNotNull(googleServiceLabels[row.optString("service")]), voice = true, tap = false)) }
+        } else confirmations.entries.filter { it.value.first.optString("id") == id }.map { it.key }.forEach { key -> confirmations.remove(key); group?.settle("google", key, "done") }
     }
     suspend fun tool(args: JSONObject): JSONObject = try {
         GoogleModel.checkWorkspaceArgs(kotlinx.serialization.json.Json.parseToJsonElement(args.toString()) as kotlinx.serialization.json.JsonObject)
@@ -160,6 +192,9 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
         value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending") { reviews[id] = row; group?.add(googleMember(row)) } }
         val shown = receive(value)
+        value.optJSONObject("action")?.takeIf { row -> row.optString("id").isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending" }?.let { row ->
+            shown.put("reviewId", row.optString("id")).put("approvalPrompt", googleApprovalPrompt(row)).put("message", Confirmations.message)
+        }
         if (shown.optJSONObject("action")?.optJSONObject("result")?.has("view") == true) JSONObject(GoogleModel.withoutView(kotlinx.serialization.json.Json.parseToJsonElement(shown.toString()) as kotlinx.serialization.json.JsonObject).toString()) else shown
     } catch (cancelled: CancellationException) { throw cancelled }
     catch (cause: Exception) { JSONObject().put("status", "error").put("error", Plain.of(cause, "Google task failed. Check its status before retrying.")) }
@@ -204,10 +239,10 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     }
     fun action(row: JSONObject, operation: String) = perform {
         check(operation in listOf("approve", "cancel"))
-        receive(request("/workspace/actions/${row.getString("id")}/$operation", if (operation == "approve") JSONObject().put("digest", row.getString("digest")) else JSONObject()))
+        receive(request("/workspace/actions/${row.getString("id")}/$operation", if (operation == "approve") JSONObject().put("digest", row.getString("digest")).put("via", "card") else JSONObject().put("via", "card")))
     }
     fun confirm(row: JSONObject, choice: String, content: JSONObject = JSONObject()) = perform {
         val challenge = row.getJSONObject("confirmation").getString("challengeId")
-        receive(request("/workspace/actions/${row.getString("id")}/confirm", JSONObject().put("challengeId", challenge).put("choice", choice).put("content", content)))
+        receive(request("/workspace/actions/${row.getString("id")}/confirm", JSONObject().put("challengeId", challenge).put("choice", choice).put("content", content).put("via", "card")))
     }
 }

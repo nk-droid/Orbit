@@ -6,6 +6,7 @@ import githubIntents from '../../../../shared/config/github-intents.json'
 import githubPolicy from '../../../../shared/config/github-tools.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import { reviewFields, reviewPrompt, type Via } from './confirmations'
 import { plainMessage } from './text'
 
 /** GitHub through Orbit's backend (spec: .kiro/specs/github-integration). The model can only prepare; approval is a card control. */
@@ -61,10 +62,11 @@ export function carryInstallations(previous: GitHubStatus | null, fresh: GitHubS
   return { ...fresh, connections: fresh.connections.map(row => row.installations === undefined && old.get(row.id) !== undefined ? { ...row, installations: old.get(row.id) } : row) }
 }
 const active = new Set(['executing'])
-/** A GitHub review as an approval-group member: never a spoken answer; high tier needs its own typed confirmation. */
+/** A GitHub review as an approval-group member: a spoken yes or no decides it; one that needs the repository name only accepts that name typed in the message box. */
 export function githubMember(row: GitHubAction): GroupMember {
   const target = row.preview?.target, targets = [target ? `${row.repo ?? ''}#${target.number} ${target.title}`.trim() : row.repo].filter((value): value is string => !!value)
-  return { source: 'github', id: row.id, summary: row.preview?.summary || 'Change on GitHub.', targets, voice: false, tap: !row.requiresTypedConfirmation, expiresAt: row.expiresAt }
+  return { source: 'github', id: row.id, summary: row.preview?.summary || 'Change on GitHub.', targets, voice: true, tap: !row.requiresTypedConfirmation, expiresAt: row.expiresAt,
+    ...(row.requiresTypedConfirmation ? { confirmText: row.confirmationText || row.preview?.confirmationText || row.repo || '' } : {}) }
 }
 
 export class GitHubStore {
@@ -78,8 +80,12 @@ export class GitHubStore {
   /** The shared approval group (spec: parallel-tools §4.5), set by the app. */
   group?: ApprovalGroup
   readonly groupActions: MemberActions = {
-    approve: async member => { const row = this.reviews.get(member.id); if (!row || row.requiresTypedConfirmation) throw Error('Approve this change on its own card.'); this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest })) },
-    reject: async member => { this.receive(await this.request('/actions/' + member.id + '/cancel', {})) },
+    approve: async (member, via) => {
+      const row = this.reviews.get(member.id); if (!row) throw Error('This review is no longer on this device.')
+      if (row.requiresTypedConfirmation && (via !== 'typed' || !member.confirmText)) throw Error('Type the repository name in the message box, or approve this change on its own card.')
+      this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via, ...(row.requiresTypedConfirmation ? { typedConfirmation: member.confirmText } : {}) }))
+    },
+    reject: async (member, via = 'card') => { this.receive(await this.request('/actions/' + member.id + '/cancel', { via })) },
   }
   snapshot = () => this.state
   subscribe = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener) } }
@@ -142,7 +148,11 @@ export class GitHubStore {
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: GitHubAction | undefined = value.action
       if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(githubMember(action)) }
-      if (action && !action.readOnly) return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary, message: action.status === 'pending' ? 'A review card is on screen. Nothing changes in GitHub until the user approves it there.' : undefined }
+      if (action && !action.readOnly) {
+        const pending = action.status === 'pending', member = githubMember(action)
+        const question = pending ? reviewPrompt((action as any).approvalPrompt ?? (action.preview as any)?.approvalPrompt, member.confirmText ? 'typed' : 'single', { summary: member.summary, text: member.confirmText ?? '' }) : ''
+        return { status: pending ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary, ...(pending ? reviewFields(question) : {}) }
+      }
       return value
     } catch (error) { return { status: 'error', ...(typeof (error as any)?.code === 'string' ? { code: (error as any).code } : {}), error: plainMessage(error, 'GitHub task failed. Check its status before retrying.') } }
   }
@@ -163,7 +173,7 @@ export class GitHubStore {
   rename(id: string, label: string) { return this.perform(async () => { this.emit({ status: await this.request('/connections/' + id + '/label', { label }) }) }) }
   setReadOnly(id: string, readOnly: boolean) { return this.perform(async () => { this.emit({ status: await this.request('/connections/' + id + '/read-only', { readOnly }) }) }) }
   /** Card controls only. Approve sends the digest the card displayed and, for high-tier actions, what the user typed. */
-  approve(row: GitHubAction, typed?: string) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, ...(row.requiresTypedConfirmation ? { typedConfirmation: typed ?? '' } : {}) })) }) }
-  cancel(row: GitHubAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', {})) }) }
+  approve(row: GitHubAction, typed?: string, via: Via = 'card') { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/approve', { digest: row.digest, via, ...(row.requiresTypedConfirmation ? { typedConfirmation: typed ?? '' } : {}) })) }) }
+  cancel(row: GitHubAction, via: Via = 'card') { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/cancel', { via })) }) }
   check(row: GitHubAction) { return this.perform(async () => { this.receive(await this.request('/actions/' + row.id + '/check', {})) }) }
 }

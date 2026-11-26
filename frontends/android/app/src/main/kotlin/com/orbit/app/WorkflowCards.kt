@@ -50,6 +50,7 @@ fun WorkflowDraftCard(store: WorkflowStore, draftId: String) {
         val errors = (draft["errors"] as? JsonArray)?.map { it.jsonPrimitive.content } ?: emptyList()
         errors.forEach { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        if (errors.isEmpty()) Text(Confirmations.CARD_HINT, style = MaterialTheme.typography.labelSmall)
         Row {
             OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy && errors.isEmpty(), onClick = { store.saveDraft(draftId) }) { Text("Save workflow") }
             Spacer(Modifier.width(8.dp))

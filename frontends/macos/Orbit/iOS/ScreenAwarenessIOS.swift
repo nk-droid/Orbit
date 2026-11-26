@@ -33,6 +33,7 @@ import Foundation
     }
     func checkModel() {}
     func approve(_ id: String, stopCloud: () -> Void) {}
+    func answerConsent(_ yes: Bool, stopCloud: () -> Void) throws { throw ScreenPolicy.failure(Self.unavailable) }
     func chooseSource() {}
     func run(_ requestedMode: String = "snapshot") {}
     func finish() {}

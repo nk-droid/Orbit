@@ -40,6 +40,13 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
     private var shownCards: Set<String> = []
     private let network = URLSession(configuration: .ephemeral, delegate: WorkflowNetworkDelegate(), delegateQueue: nil)
 
+    /// The shared approval group and the browser store that decides a run's browser approvals, set by the app.
+    var group: ApprovalGroup?
+    weak var browser: BrowserSessionStore?
+    /// Saving a draft takes a spoken or typed yes (Save) or no (Discard); the card's buttons send `card`.
+    private(set) lazy var groupActions = MemberActions(
+        approve: { [weak self] member, via in try await self?.save(member.id, via: via) },
+        reject: { [weak self] member, _ in try await self?.discard(member.id) })
     init() { model = try? .bundled() }
 
     func activate(_ account: AccountStore, cards: TaskCardStore) {
@@ -90,7 +97,10 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
             let key = "\(id):\(card["path"] as? String ?? "")"
             if shownCards.insert(key).inserted { _ = cards?.present(card.filter { ["kind", "title", "body", "items", "chart"].contains($0.key) }) }
         }
-        guard let waiting = run["waiting"] as? [String: Any], waiting["status"] as? String == "waiting_approval" else { return }
+        guard let waiting = run["waiting"] as? [String: Any], waiting["status"] as? String == "waiting_approval" else {
+            if let batch = reviews[id]?.batch?["id"] as? String { browser?.settleBatch(batch) }
+            return
+        }
         do {
             if let batch = waiting["batch"] as? String {
                 let value = try await request("/batches/\(batch)", prefix: "/browser")
@@ -101,6 +111,14 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
                 reviews[id] = (nil, actions)
             }
         } catch {}
+    }
+    /// A run waiting for approval of browser actions: the assistant asks about the batch (or the first action); a yes decides them like the card's Approve.
+    private func askAboutRun(_ run: [String: Any], into result: inout [String: Any]) {
+        guard let id = run["id"] as? String, let review = reviews[id], let browser else { return }
+        let members: [GroupMember] = review.batch.map { [browser.ask(batch: $0, actions: review.actions)] } ?? review.actions.map { browser.ask(action: $0) }
+        guard let first = members.first else { return }
+        result["reviewId"] = first.id
+        Confirm.decorate(&result, prompt: nil, fallback: first)
     }
     private func poll() async {
         guard !polling, runs.values.contains(where: { WorkflowModel.activeStatuses.contains($0["status"] as? String ?? "") }) else { return }
@@ -147,10 +165,17 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
             case "list": workflows = value["workflows"] as? [[String: Any]] ?? []; return value
             case "draft_from_session", "update_draft":
                 try await keepDraft(value)
-                return ["status": "draft", "draft": WorkflowModel.modelView(value), "message": "Ask the user to review and tap Save on the draft card. It is not saved yet."]
-            case "run": if let run = value["run"] as? [String: Any] { await keepRun(run) }; return value
+                var result: [String: Any] = ["status": "draft", "draft": WorkflowModel.modelView(value)]
+                // A draft that can be saved: the assistant asks "Save this as the workflow …?" and the user's yes saves it. A draft with problems isn't asked about.
+                if let id = value["id"] as? String, (value["errors"] as? [Any] ?? []).isEmpty {
+                    let member = Confirm.workflowDraft(id: id, name: (value["definition"] as? [String: Any])?["name"] as? String ?? "")
+                    group?.add(member); result["reviewId"] = id
+                    Confirm.decorate(&result, prompt: ConfirmationRules.shared.prompt("workflowSave", ["name": member.targets.first ?? "workflow"]), fallback: member)
+                } else { result["message"] = "Ask the user to fix the problems on the draft card, then save it there. It is not saved yet." }
+                return result
+            case "run": var result = value; if let run = value["run"] as? [String: Any] { await keepRun(run); askAboutRun(run, into: &result) }; return result
             case "describe": return ["status": "ok", "workflow": value]
-            default: await keepRun(value); return ["status": "ok", "run": value]
+            default: await keepRun(value); var result: [String: Any] = ["status": "ok", "run": value]; askAboutRun(value, into: &result); return result
             }
         } catch let failure as WorkflowFailure {
             var result: [String: Any] = ["status": "error", "error": failure.message]
@@ -179,17 +204,21 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
         perform { try await self.keepDraft(try await self.request("/drafts/\(id)/edit", ["expectedRevision": self.drafts[id]?["revision"] as? Int ?? 1, "changes": changes])) }
     }
     /// Save binds to the digest of the version this card shows.
-    func saveDraft(_ id: String) {
-        perform {
-            guard let shown = self.drafts[id], let digest = shown["digest"] as? String else { throw WorkflowModel.failure("Open the draft card first.") }
-            guard (shown["errors"] as? [Any] ?? []).isEmpty else { throw WorkflowModel.failure("Fix the listed problems before saving.") }
-            do { _ = try await self.request("/drafts/\(id)/save", ["digest": digest]) }
-            catch { try await self.keepDraft(try await self.request("/drafts/\(id)")); throw error }
-            self.drafts[id] = nil; self.cards?.recordWorkflow(type: "draft", ref: id, title: "Workflow saved", status: "saved")
-            self.workflows = try await self.request("")["workflows"] as? [[String: Any]] ?? []
-        }
+    func saveDraft(_ id: String) { perform { try await self.save(id, via: "card") } }
+    /// Saves exactly the version the card shows (or the one the assistant just asked about), with how the user said yes.
+    func save(_ id: String, via: String) async throws {
+        guard let shown = drafts[id], let digest = shown["digest"] as? String else { throw WorkflowModel.failure("Open the draft card first.") }
+        guard (shown["errors"] as? [Any] ?? []).isEmpty else { throw WorkflowModel.failure("Fix the listed problems before saving.") }
+        do { _ = try await request("/drafts/\(id)/save", WorkflowModel.saveBody(digest: digest, via: via)) }
+        catch { try await keepDraft(try await request("/drafts/\(id)")); throw error }
+        drafts[id] = nil; cards?.recordWorkflow(type: "draft", ref: id, title: "Workflow saved", status: "saved")
+        group?.settle(.workflow, id, status: "done")
+        workflows = try await request("")["workflows"] as? [[String: Any]] ?? []
     }
-    func discardDraft(_ id: String) { perform { _ = try await self.request("/drafts/\(id)/discard", [:]); self.drafts[id] = nil; self.cards?.dismiss("workflow-draft:\(id)") } }
+    func discardDraft(_ id: String) { perform { try await self.discard(id) } }
+    func discard(_ id: String) async throws {
+        _ = try await request("/drafts/\(id)/discard", [:]); drafts[id] = nil; cards?.dismiss("workflow-draft:\(id)"); group?.settle(.workflow, id, status: "cancelled")
+    }
     func run(_ workflowId: String) {
         perform {
             let value = try await self.request("/runs/start", ["workflow": workflowId, "params": [String: String](), "timezone": TimeZone.current.identifier, "operationId": UUID().uuidString.lowercased()])
@@ -206,16 +235,16 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
     func approve(_ id: String) {
         perform {
             guard let review = self.reviews[id] else { throw WorkflowModel.failure("Load the review first.") }
-            if let batch = review.batch, let batchId = batch["id"] as? String { _ = try await self.request("/batches/\(batchId)/approve", ["digest": batch["digest"] as? String ?? ""], prefix: "/browser") }
-            else { for action in review.actions { _ = try await self.request("/actions/\(action["id"] as? String ?? "")/approve", ["digest": action["digest"] as? String ?? ""], prefix: "/browser") } }
+            if let batch = review.batch, let batchId = batch["id"] as? String { _ = try await self.request("/batches/\(batchId)/approve", BrowserSessionModel.approvalBody(batch, via: "card"), prefix: "/browser") }
+            else { for action in review.actions { _ = try await self.request("/actions/\(action["id"] as? String ?? "")/approve", BrowserSessionModel.approvalBody(action, via: "card"), prefix: "/browser") } }
             self.reviews[id] = nil; await self.keepRun(try await self.request("/runs/\(id)"))
         }
     }
     func reject(_ id: String) {
         perform {
             let review = self.reviews[id]
-            if let batch = review?.batch, let batchId = batch["id"] as? String { _ = try await self.request("/batches/\(batchId)/reject", [:], prefix: "/browser") }
-            else { for action in review?.actions ?? [] { _ = try await self.request("/actions/\(action["id"] as? String ?? "")/reject", [:], prefix: "/browser") } }
+            if let batch = review?.batch, let batchId = batch["id"] as? String { _ = try await self.request("/batches/\(batchId)/reject", BrowserSessionModel.rejectBody(via: "card"), prefix: "/browser") }
+            else { for action in review?.actions ?? [] { _ = try await self.request("/actions/\(action["id"] as? String ?? "")/reject", BrowserSessionModel.rejectBody(via: "card"), prefix: "/browser") } }
             self.reviews[id] = nil; await self.keepRun(try await self.request("/runs/\(id)"))
         }
     }

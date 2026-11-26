@@ -15,6 +15,7 @@ struct ScreenAwarenessView: View {
                 Text("Cloud voice stops before analysis. Images and local answers are not uploaded or saved to history. Answers are read aloud with the Mac’s own voice, not the cloud. Done keeps access; Stop screen access revokes it.").font(.caption)
                 questionField
                 modelButton
+                Text(ConfirmationRules.voiceHint + " The macOS picker still needs a click.").font(.caption).foregroundStyle(.secondary)
                 HStack { Button("Cancel", action: screen.finish); Button("Allow screen access for this session") { screen.approve(consent.id, stopCloud: stopCloud) }.disabled(!screen.ready || screen.checking) }
             } else {
                 Text(screen.phase == "choosing" ? "Choose a source in the macOS picker." : screen.phase == "analyzing" ? "Analyzing locally…" : screen.phase == "sharing" ? "Watching locally. Done pauses analysis and keeps session access." : screen.phase == "result" ? "Local answer · session screen access stays available." : screen.sourceReady ? "Screen access is ready for another question." : "Session approval is remembered. Choose an OS source to reconnect.")

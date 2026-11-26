@@ -111,7 +111,7 @@ struct GitHubModel: @unchecked Sendable {
         let status = action["status"] as? String ?? ""
         var out: [String: Any] = ["status": status == "pending" ? "review_required" : status, "taskId": action["id"] as Any, "tier": action["tier"] as Any]
         if let summary = (action["preview"] as? [String: Any])?["summary"] { out["summary"] = summary }
-        if status == "pending" { out["message"] = "A review card is on screen. Nothing changes in GitHub until the user approves it there." }
+        if status == "pending" { Confirm.decorate(&out, prompt: action["approvalPrompt"] as? String, fallback: groupMember(action)) }
         return out
     }
     static func errorResult(_ error: Error) -> [String: Any] {
@@ -158,13 +158,16 @@ struct GitHubModel: @unchecked Sendable {
     }
 
     // ----- approval -----
-    /// The approval body: the digest the card displayed, plus what the user typed only for the high tier. The backend checks both.
-    static func approvalBody(_ row: [String: Any], typed: String?) -> [String: Any] {
-        var body: [String: Any] = ["digest": row["digest"] as? String ?? ""]
+    /// The approval body: the digest the card displayed, how the user said yes (`card`, `voice` or `typed`), and what the user typed only for the high tier. The backend checks both.
+    static func approvalBody(_ row: [String: Any], typed: String?, via: String = "card") -> [String: Any] {
+        var body: [String: Any] = ["digest": row["digest"] as? String ?? "", "via": via]
         if row["requiresTypedConfirmation"] as? Bool == true { body["typedConfirmation"] = typed ?? "" }
         return body
     }
-    /// A GitHub review as an approval-group member: never a spoken answer; high tier needs its own typed confirmation.
+    /// The reject body: how the user said no.
+    static func cancelBody(via: String) -> [String: Any] { ["via": via] }
+    /// A GitHub review as an approval-group member: a yes or no for ordinary changes; a change that needs the repository name takes only that name
+    /// typed in the message box (`confirmText`), and a no rejects it.
     static func groupMember(_ row: [String: Any]) -> GroupMember {
         let preview = row["preview"] as? [String: Any], repo = row["repo"] as? String ?? ""
         var targets: [String] = []
@@ -173,12 +176,17 @@ struct GitHubModel: @unchecked Sendable {
             targets = ["\(repo)#\(number) \(title)".trimmingCharacters(in: .whitespacesAndNewlines)]
         } else if !repo.isEmpty { targets = [repo] }
         let summary = (preview?["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Change on GitHub."
-        return GroupMember(source: .github, id: row["id"] as? String ?? "", summary: summary, targets: targets, voice: false, tap: row["requiresTypedConfirmation"] as? Bool != true, expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
+        let typed = row["requiresTypedConfirmation"] as? Bool == true
+        let text = (row["confirmationText"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (preview?["confirmationText"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (typed && !repo.isEmpty ? repo : nil)
+        return GroupMember(source: .github, id: row["id"] as? String ?? "", summary: summary, targets: targets, voice: true, tap: !typed, expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue, confirmText: typed ? text : nil)
     }
-    /// The body of a group approval: the digest only. A review that needs its typed owner/name is approved on its own card.
-    static func groupApprovalBody(_ row: [String: Any]) throws -> [String: Any] {
-        if row["requiresTypedConfirmation"] as? Bool == true { throw failure("Approve this change on its own card.") }
-        return approvalBody(row, typed: nil)
+    /// The body of a group approval: the digest and `via`, plus the name the user typed for a change that needs it (only a typed answer reaches here).
+    static func groupApprovalBody(_ row: [String: Any], via: String) throws -> [String: Any] {
+        if row["requiresTypedConfirmation"] as? Bool == true {
+            guard via == "typed" else { throw failure("Type the repository name in the message box, or approve this change on its own card.") }
+            return approvalBody(row, typed: row["confirmationText"] as? String, via: via)
+        }
+        return approvalBody(row, typed: nil, via: via)
     }
     /// High tier: Approve stays disabled until the typed text equals the confirmation text (surrounding whitespace ignored, case and everything else exact).
     static func typedConfirmationMatches(_ row: [String: Any], typed: String) -> Bool {

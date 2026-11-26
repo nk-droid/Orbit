@@ -104,20 +104,21 @@ try {
   assert.ok(text.includes(L.visibility.public) && text.includes(L.approve) && text.includes(L.reject))
   queue = ['approve comment']
   await act(async () => { await github.approve(reviewCard.github) })
-  assert.ok(requests.at(-1).url.endsWith(`/github/actions/${reviewCard.github.id}/approve`) && requests.at(-1).body.digest === reviewCard.github.digest && !('typedConfirmation' in requests.at(-1).body))
+  assert.ok(requests.at(-1).url.endsWith(`/github/actions/${reviewCard.github.id}/approve`) && requests.at(-1).body.digest === reviewCard.github.digest && !('typedConfirmation' in requests.at(-1).body) && requests.at(-1).body.via === 'card')
+  assert.ok(prepared.approvalPrompt && prepared.approvalPrompt.includes('Say yes or no') && prepared.message.includes('approvalPrompt'), 'the model gets the question to ask and the shared message')
   // ---- parallel-tools: two comment reviews from one turn, approved together with Approve all (never by voice) ----
   const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
-  github.group = new ApprovalGroup({ notion: undefined, github: github.groupActions, google: undefined })
+  const realNow = Date.now; Date.now = () => 1699999000000 // the recorded reviews expire at 1700000000
+  github.group = new ApprovalGroup({ github: github.groupActions })
   for (const name of ['parallel issue read 3', 'parallel issue read 5']) { queue = [name]; assert.equal((await github.tool({ operation: 'intent', intent: 'issue', paramsJson: '{}' })).action.status, 'succeeded') }
   const groupReviews = []
   for (const name of ['group review 1', 'group review 2']) { queue = [name]; groupReviews.push(await github.tool({ operation: 'intent', intent: 'comment', paramsJson: '{}' })) }
-  assert.equal(github.group.size(), 2); assert.match(github.group.prompt(), /2 need a tap on their cards\.$/)
+  assert.equal(github.group.size(), 2); assert.match(github.group.prompt(), /Should I go ahead with both\? Say yes or no\.$/)
   let before = requests.length
-  assert.equal(await github.group.hear('yes', 'voice'), null); assert.equal(requests.length, before, 'a spoken yes never approves GitHub changes')
   queue = ['group approve 1', 'group approve 2']
-  before = requests.length
-  await github.group.approveAll()  // the answer sealed the group; its card's Approve all still works
-  assert.deepEqual(requests.slice(before).map(row => row.url.split('/github')[1]).sort(), groupReviews.map(review => `/actions/${review.taskId}/approve`).sort())
+  assert.equal(await github.group.hear('yes', 'voice'), 'yes')
+  assert.deepEqual(requests.slice(before).map(row => row.url.split('/github')[1]).sort(), groupReviews.map(review => `/actions/${review.taskId}/approve`).sort(), 'a spoken yes approves ordinary GitHub changes')
+  assert.ok(requests.slice(before).every(row => row.body.via === 'voice' && row.body.digest), 'via voice and the reviewed digest are sent')
   github.group = undefined
   // ---- G6: a merge with failing checks needs the typed owner/name ----
   let merge; queue = ['merge review']
@@ -138,10 +139,22 @@ try {
   assert.equal(requests.at(-1).body.typedConfirmation, 'ada/site')
   await act(async () => root.render(null))
   // ---- G13 diff, G5 guard, G9 reconcile, refusals ----
+  github.group = new ApprovalGroup({ github: github.groupActions })
   queue = ['push to default branch']
   const push = await github.tool({ operation: 'call', toolName: 'push_files', argumentsJson: JSON.stringify({ owner: 'ada', repo: 'site', branch: 'main', message: 'docs', files: [{ path: 'README.md', content: 'x' }] }) })
   const pushRow = cards.snapshot().find(card => card.id === `github:${push.taskId}`).github
   assert.equal(pushRow.tier, 'high'); assert.match(pushRow.preview.diff, /-Old line/)
+  // A change that needs the repository name: a spoken yes or name points to the message box; only the typed name approves.
+  assert.ok(pushRow.requiresTypedConfirmation && push.approvalPrompt.includes(pushRow.confirmationText) && push.approvalPrompt.includes('message box'), 'the model is told to ask for the typed name')
+  assert.equal(github.group.members()[0].confirmText, pushRow.confirmationText)
+  let sent = requests.length
+  assert.equal(await github.group.hear('yes', 'voice'), 'typed_needed'); assert.equal(github.group.typedNeeded(), pushRow.confirmationText)
+  assert.equal(await github.group.hear(pushRow.confirmationText, 'voice'), 'typed_needed')
+  assert.equal(await github.group.hear('something else', 'typed'), null); assert.equal(requests.length, sent, 'nothing is approved without the typed name')
+  queue = ['approve merge']
+  assert.equal(await github.group.hear(` ${pushRow.confirmationText.toUpperCase()} `, 'typed'), 'yes')
+  assert.deepEqual([requests.at(-1).body.typedConfirmation, requests.at(-1).body.via], [pushRow.confirmationText, 'typed'])
+  github.group = undefined; Date.now = realNow
   queue = ['public write after private read']
   const guarded = await github.tool({ operation: 'intent', intent: 'comment', paramsJson: JSON.stringify({ repo: 'ada/site', number: 3, body: 'hello' }) })
   const guardRow = cards.snapshot().find(card => card.id === `github:${guarded.taskId}`).github

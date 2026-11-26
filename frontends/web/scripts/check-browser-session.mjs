@@ -107,7 +107,7 @@ try {
   const allow = [...container.querySelectorAll('button')].find(b => b.textContent === 'Let Orbit see this browser')
   await act(async () => { allow.click(); await new Promise(resolve => setTimeout(resolve, 10)) })
   const permission = requests.findLast(r => r.url.endsWith('/screenshots'))
-  assert.deepEqual(permission.body, { allow: true }); assert.match(permission.url, /^\/api\/browser\/sessions\/[^/]+\/screenshots$/)
+  assert.deepEqual(permission.body, { allow: true, via: 'card' }); assert.match(permission.url, /^\/api\/browser\/sessions\/[^/]+\/screenshots$/)
   assert.ok(container.textContent.includes('Stop sharing screenshots'))
   respond = url => url.endsWith('/tool') ? { code: 200, body: step('screenshot') } : { code: 200, body: step('screenshots_allowed') }
   let shot; await act(async () => { shot = await store.tool({ operation: 'screenshot' }) })
@@ -122,6 +122,38 @@ try {
 
   for (const unsafe of ['javascript:alert(1)', 'file:///etc/hosts', 'https://user:pass@example.org/', '']) assert.equal(safeWebURL(unsafe), null)
 
+  // Spoken and typed confirmations: actions and the screenshot permission join the approval group; the same-site grant never does.
+  {
+    const { ApprovalGroup } = await server.ssrLoadModule('/src/lib/approval-group.ts')
+    const realNow = Date.now; Date.now = () => 1794999000000 // the recorded actions expire at 1795000000
+    const group = new ApprovalGroup({ browser: store.groupActions }); store.group = group
+    respond = url => url.endsWith('/tool') ? { code: 200, body: step('approval_required') } : { code: 200, body: step('current_with_pending') }
+    const click = await store.tool({ operation: 'click', ref: 'e3', element: 'Add to basket' })
+    assert.equal(click.status, 'approval_required'); assert.match(click.approvalPrompt, /^Click .*Add to basket.*Should I go ahead\? Say yes or no\.$/); assert.match(click.message, /Ask the user the approvalPrompt/)
+    assert.deepEqual(group.members().map(member => [member.source, member.voice]), [['browser', true]])
+    respond = url => url.endsWith('/approve') ? { code: 200, body: step('approved') } : { code: 200, body: step('current_after') }
+    assert.equal(await group.hear('go ahead', 'voice'), 'yes')
+    const spoken = requests.findLast(r => r.url.endsWith('/approve'))
+    assert.deepEqual(spoken.body, { digest: step('approval_required').action.digest, via: 'voice' }); assert.equal(spoken.url, `/api/browser/actions/${step('approval_required').action.id}/approve`)
+    respond = url => url.endsWith('/tool') ? { code: 200, body: step('dialog_click') } : { code: 200, body: step('current_with_pending') }
+    await store.tool({ operation: 'click', ref: 'e3', element: 'Delete list' })
+    respond = url => url.endsWith('/reject') ? { code: 200, body: step('dialog_dismissed') } : { code: 200, body: step('current_after') }
+    assert.equal(await group.hear('no', 'typed'), 'no')
+    assert.deepEqual(requests.findLast(r => r.url.endsWith('/reject')).body, { via: 'typed' })
+    respond = url => url.endsWith('/tool') ? { code: 200, body: step('screenshot_permission_required') } : { code: 200, body: step('current_screenshot_requested') }
+    const wants = await store.tool({ operation: 'screenshot' })
+    assert.equal(wants.approvalPrompt, 'Can Orbit see the Orbit browser for this session? Say yes or no.')
+    respond = () => ({ code: 200, body: step('screenshots_allowed') })
+    assert.equal(await group.hear('yes', 'voice'), 'yes')
+    assert.deepEqual(requests.findLast(r => r.url.endsWith('/screenshots')).body, { allow: true, via: 'voice' })
+    // The 10-minute same-site grant has no spoken or typed path: no member, no via.
+    const before = group.size()
+    await store.grant('https://shop.example')
+    assert.deepEqual(requests.findLast(r => r.url.endsWith('/grants')).body, { origin: 'https://shop.example' }); assert.equal(group.size(), before)
+    group.add({ source: 'browser', id: 'x', summary: 'x', targets: [], voice: false, tap: true })
+    assert.equal(await group.hear('yes', 'voice'), null, 'a member that is not voice-approvable is never decided by a yes')
+    store.group = undefined; Date.now = realNow
+  }
   // Responses that complete after an account switch never update trusted state.
   auth.currentUser = { uid: 'bob' }
   assert.equal((await store.tool({ operation: 'snapshot' })).status, 'error')

@@ -37,6 +37,25 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     var memory by mutableStateOf<MemoryStore?>(null); private set
     /** Set by a memory card's Review button; MainActivity opens Settings → Memory with this filter. */
     var settingsRequest by mutableStateOf<String?>(null)
+    /** A short status line for an answer that decided nothing ("Which one?", "Type … to confirm", "That review expired"). No model call. */
+    var confirmationNotice by mutableStateOf(""); private set
+    private var noticeJob: Job? = null
+    private fun showConfirmationNotice(text: String?) {
+        noticeJob?.cancel(); confirmationNotice = text.orEmpty()
+        if (!text.isNullOrEmpty()) noticeJob = scope.launch { delay(8_000); confirmationNotice = "" }
+    }
+    /** The user's own words (speech transcript or typed message, never model output): decide the group's reviews, then run a card command. The message still reaches the assistant. */
+    private suspend fun heard(text: String, via: String) {
+        val shared = group ?: notion?.group
+        val decision = runCatching { shared?.hear(text, via) }.getOrNull()
+        showConfirmationNotice(Confirmations.reply(decision, shared?.typedName()))
+        cardCommand(text)?.let { runCardCommand(it, via) }
+    }
+    /** Undo restores the cards just closed (within their 8 s window); every other command runs only when exactly one visible card offers it. */
+    private fun runCardCommand(command: String, via: String) {
+        if (command == "undo") { if (cards.notice.undoCount > 0) cards.undo(); return }
+        CardCommands.run(command, via)
+    }
     /** The Continue / Start fresh buttons on the continue card. */
     fun continueConversation(yes: Boolean) { val store = memory ?: return; scope.launch { runCatching { voice.applyReplay(store.choose(yes)) } } }
     private var deviceWatching: Boolean? = null
@@ -90,16 +109,19 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
             // A different account must never see the previous account's tasks, outbox or device credential.
             if (owner != null && owner != next) TaskStore.wipe(application, owner!!)
             owner = next; workspace = next?.let { WorkspaceStore(it, cards) }; notion = next?.let { NotionStore(it, cards) }; github = next?.let { GitHubStore(it, cards) }; browse = next?.let { BrowserSessionStore(it, cards) }
-            groupSubscription?.invoke(); groupSubscription = null
-            group = if (notion != null && github != null && workspace != null) ApprovalGroup(mapOf("notion" to notion!!.groupActions, "github" to github!!.groupActions, "google" to workspace!!.groupActions)).also { shared ->
-                notion!!.group = shared; github!!.group = shared; workspace!!.group = shared
-                groupSubscription = shared.subscribe { cards.recordGroup(shared.view) }
-            } else null
             workflows = next?.let { WorkflowStore(it, cards) { args -> chrome.request(args, uiVisible) } }
             tasks = next?.let { TaskStore(application, it, cards, reminders) }; taskWatching = null
             devices = tasks?.let { DeviceCommandStore(it, cards) }; deviceWatching = null
             memory = tasks?.let { MemoryStore(it, cards) }; memory?.let { store -> scope.launch { store.load() } }
             maps = next?.let { MapsStore(it, cards, locationHelper) }
+            groupSubscription?.invoke(); groupSubscription = null
+            group = if (notion != null && github != null && workspace != null && browse != null && workflows != null && tasks != null && memory != null) ApprovalGroup(mapOf(
+                "notion" to notion!!.groupActions, "github" to github!!.groupActions, "google" to workspace!!.groupActions, "browser" to browse!!.groupActions,
+                "tasks" to tasks!!.groupActions, "workflow" to workflows!!.groupActions, "memory" to memory!!.groupActions, "screen" to screen.groupActions)).also { shared ->
+                notion!!.group = shared; github!!.group = shared; workspace!!.group = shared; browse!!.group = shared; tasks!!.group = shared; workflows!!.group = shared; memory!!.group = shared
+                groupSubscription = shared.subscribe { cards.recordGroup(shared.view) }
+            } else null
+            screen.group = group
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
         }
@@ -123,7 +145,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         voice.browseTool = { args -> browse?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use the Orbit browser.") }
         voice.workflowTool = { args -> workflows?.tool(args) ?: JSONObject().put("status", "error").put("error", "Sign in to use saved workflows.") }
         voice.notionAvailable = { notion != null }
-        voice.notionHear = { text, via -> (group ?: notion?.group)?.hear(text, via) }
+        voice.notionHear = { text, via -> heard(text, via) }
         voice.approvalGroup = { group }
         voice.notionTool = { args -> notion?.let { JSONObject(it.tool(Json.parseToJsonElement(args.toString()).jsonObject).toString()) } ?: JSONObject().put("status", "error").put("error", "Sign in to use Notion.") }
         voice.githubAvailable = { github != null }

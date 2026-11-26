@@ -126,8 +126,10 @@ struct GitHubReviewCardView: View {
             }
             if status == "pending" {
                 Text(L("pendingNote") + expiry).font(OrbitTypography.body(12))
+                if !typedRequired { VoiceHint() }
                 if typedRequired {
                     Text(githubModel?.typedPrompt(confirmation) ?? confirmation).font(OrbitTypography.body(12))
+                    VoiceHint(text: "Or type the name in the message box. A no still works by voice.")
                     TextField(githubModel?.typedPrompt(confirmation) ?? "", text: $form.typed).autocorrectionDisabled()
                 }
                 OrbitFlow {

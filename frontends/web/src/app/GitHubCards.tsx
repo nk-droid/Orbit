@@ -66,7 +66,7 @@ export function GitHubReviewCard({ row, store, stopVoice }: { row: GitHubAction;
     {(preview.warnings || []).map(warning => <p className="orbit-error" key={warning}>{warning}</p>)}
     {preview.body && <DocOr doc={(preview as any).bodyDoc} text={preview.body} open={url => { stopVoice(); defaultOpen(url) }} />}
     {preview.diff && <details open><summary>{L.diff}</summary><CodeBlock text={preview.diff} language="diff" /></details>}
-    {row.status === 'pending' && <p>{L.pendingNote} Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
+    {row.status === 'pending' && <p>{L.pendingNote} You can also say or type yes{row.requiresTypedConfirmation ? ` (this one needs ${row.confirmationText || 'the repository name'} typed in the message box)` : ''}. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'pending' && row.requiresTypedConfirmation && <label className="notion-typed">{L.typedPrompt.replace('{text}', row.confirmationText || '')}
       <input value={typed} onChange={event => setTyped(event.target.value)} autoComplete="off" spellCheck={false} aria-label={L.typedPrompt.replace('{text}', row.confirmationText || '')} /></label>}
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy || !ready} onClick={() => { void store.approve(row, typed) }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}

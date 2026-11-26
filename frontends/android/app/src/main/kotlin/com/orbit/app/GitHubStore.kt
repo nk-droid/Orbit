@@ -57,14 +57,15 @@ class GitHubStore(
     private val reviews = mutableMapOf<String, JsonObject>()
     /** The shared approval group (spec: parallel-tools §4.5), set by the runtime. */
     var group: ApprovalGroup? = null
-    /** Card-free decisions for the group. A change that needs its own typed confirmation is never decided here. Errors are thrown so one member fails alone. */
+    /** Card-free decisions for the group. A change that needs its repository name is approved only by the typed name. Errors are thrown so one member fails alone. */
     val groupActions = object : MemberActions {
         override suspend fun approve(member: GroupMember, via: String) {
-            val row = reviews[member.id]
-            if (row == null || GitHubModel.flag(row, "requiresTypedConfirmation")) error("Approve this change on its own card.")
-            receive(request("/actions/${member.id}/approve", buildJsonObject { put("digest", GitHubModel.text(row, "digest") ?: "") }))
+            val row = reviews[member.id] ?: error("This change is no longer on this device.")
+            // A change that needs the repository name is approved only by the message the user typed, which the group already matched.
+            if (GitHubModel.flag(row, "requiresTypedConfirmation") && (member.confirmText == null || via != "typed" && via != "card")) error("Type the repository name to confirm.")
+            receive(request("/actions/${member.id}/approve", GitHubModel.approveBody(row, member.confirmText, via)))
         }
-        override suspend fun reject(member: GroupMember) { receive(request("/actions/${member.id}/cancel", JsonObject(emptyMap()))) }
+        override suspend fun reject(member: GroupMember, via: String) { receive(request("/actions/${member.id}/cancel", buildJsonObject { put("via", via) })) }
     }
     /** Late responses after sign-out or an account switch are dropped (generation and owner checks). */
     private fun current(stamp: Int = generation) { check(stamp == generation && session.valid(owner)) { "The Orbit account changed. Open the task again after signing in." } }
@@ -157,7 +158,7 @@ class GitHubStore(
     fun rename(id: String, label: String) = perform { status = request("/connections/$id/label", buildJsonObject { put("label", label) }) }
     fun setReadOnly(id: String, readOnly: Boolean) = perform { status = request("/connections/$id/read-only", buildJsonObject { put("readOnly", readOnly) }) }
     /** Card controls only. Approve sends the digest the card displayed and, for high-tier actions, what the user typed. */
-    fun approve(row: JsonObject, typed: String? = null) = perform { receive(request("/actions/${GitHubModel.text(row, "id")}/approve", GitHubModel.approveBody(row, typed))) }
-    fun cancel(row: JsonObject) = perform { receive(request("/actions/${GitHubModel.text(row, "id")}/cancel", JsonObject(emptyMap()))) }
+    fun approve(row: JsonObject, typed: String? = null) = perform { receive(request("/actions/${GitHubModel.text(row, "id")}/approve", GitHubModel.approveBody(row, typed, "card"))) }
+    fun cancel(row: JsonObject) = perform { receive(request("/actions/${GitHubModel.text(row, "id")}/cancel", buildJsonObject { put("via", "card") })) }
     fun check(row: JsonObject) = perform { receive(request("/actions/${GitHubModel.text(row, "id")}/check", JsonObject(emptyMap()))) }
 }

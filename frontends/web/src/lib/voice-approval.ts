@@ -1,4 +1,5 @@
 import config from '../../../../shared/config/notion-intents.json'
+import confirmations from '../../../../shared/config/confirmations.json'
 
 /**
  * The user's own short yes or no to the assistant's approval question (spec: notion-integration §7.5), from their speech
@@ -6,9 +7,22 @@ import config from '../../../../shared/config/notion-intents.json'
  * shared/fixtures/voice-approval.json.
  */
 const rules = config.voiceApproval
+const normalise = (raw: string) => raw.toLowerCase().replaceAll('’', "'").replace(/[^a-z0-9' ]/g, ' ').split(' ').filter(Boolean).join(' ')
+export type CardCommand = 'approveAll' | 'rejectAll' | 'undo' | 'summarize' | 'shorter' | 'friendlier' | 'continue' | 'startFresh'
+const phrases = Object.fromEntries(Object.entries(confirmations.phrases).filter(([, list]) => Array.isArray(list))) as Record<CardCommand, string[]>
+/** A card command in the user's own words: the whole message (one leading or trailing "please" ignored) must be one phrase. */
+export function cardCommand(raw: unknown): CardCommand | null {
+  if (typeof raw !== 'string') return null
+  let words = normalise(raw).split(' ').filter(Boolean)
+  if (words[0] === 'please') words = words.slice(1); else if (words.at(-1) === 'please') words = words.slice(0, -1)
+  const text = words.join(' ')
+  if (!text) return null
+  for (const [command, list] of Object.entries(phrases)) if (list.includes(text)) return command as CardCommand
+  return null
+}
 export function decideApproval(raw: unknown): 'yes' | 'no' | null {
   if (typeof raw !== 'string') return null
-  const text = raw.toLowerCase().replaceAll('’', "'").replace(/[^a-z0-9' ]/g, ' ').split(' ').filter(Boolean).join(' ')
+  const text = normalise(raw)
   if (!text || text.split(' ').length > rules.maxWords) return null
   const padded = ` ${text} `
   if (rules.no.some(phrase => padded.includes(` ${phrase} `))) return 'no' // negation wins

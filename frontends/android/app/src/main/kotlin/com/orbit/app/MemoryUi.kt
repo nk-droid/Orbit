@@ -41,10 +41,12 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
                 val conversation = data["conversation"] as? JsonObject
                 Text(conversation?.let { MemoryModel.continuedLine(it).replace("Continued from", "Carry on the conversation from") + "?" } ?: "Carry on your last conversation?")
                 ContinueTitle(str(conversation, "id"), ui.store)
+                OfferCardCommand("continue") { ui.onContinue(true) }
+                OfferCardCommand("startFresh") { ui.onContinue(false) }
                 Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { ui.onContinue(true) }) { Text("Continue") }; OrbitButton(onClick = { ui.onContinue(false) }) { Text("Start fresh") } }
             }
             key.startsWith("suggestion:") && memory != null -> {
-                Text("“${str(memory, "text")}”"); Text("Nothing is saved unless you tap Save.", style = MaterialTheme.typography.bodySmall)
+                Text("“${str(memory, "text")}”"); Text("Nothing is saved until you answer. ${Confirmations.CARD_HINT}", style = MaterialTheme.typography.bodySmall)
                 Row { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { act { ui.store.confirm(str(memory, "id")!!) } }, enabled = !busy) { Text("Save") }; OrbitButton(onClick = { act { ui.store.dismiss(str(memory, "id")!!) } }, enabled = !busy) { Text("Not now") } }
             }
             (key.startsWith("saved:") || key.startsWith("forgot:")) && memory != null -> {
