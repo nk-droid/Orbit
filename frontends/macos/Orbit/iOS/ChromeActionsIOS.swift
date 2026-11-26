@@ -20,7 +20,7 @@ import UIKit
 
     /// The Chrome URL for a request: https pages use googlechromes://, http pages googlechrome://. Throws for what iOS can't do.
     private func chromeURL(_ request: ChromeRequest) throws -> (url: URL, label: String) {
-        guard ["open", "search", "new_tab"].contains(request.action) else { throw ChromeRequest.failure(request.action == "new_window" ? "Chrome on iPhone and iPad can’t open a chosen window. Ask for a new tab instead." : "This action does not open a browser.") }
+        guard ["open", "search", "new_tab", "navigate"].contains(request.action) else { throw ChromeRequest.failure(request.action == "new_window" ? "Chrome on iPhone and iPad can’t open a chosen window. Ask for a new tab instead." : "This action does not open a browser.") }
         guard request.mode == "current" || request.mode == "default" else { throw ChromeRequest.failure(Self.noProfiles) }
         guard installed else { throw ChromeRequest.failure("Chrome isn’t installed on this \(Platform.deviceNoun), or Orbit can’t see it. Install Google Chrome from the App Store first.") }
         var destination = request.destination
@@ -45,7 +45,7 @@ import UIKit
             if request.action == "profiles" { return ["status": "unsupported", "error": Self.noProfiles] }
             let target = try chromeURL(request)
             queued = target.url; queuedLabel = target.label; readyAt = nil
-            return ["status": "opening", "target": target.label, "action": request.action, "message": "Chrome will open after this spoken acknowledgement finishes; page loading is not verified."]
+            return ["status": "opening", "target": target.label, "action": request.action, "message": request.action == "navigate" ? "Chrome on iPhone and iPad opens a new tab; it can’t change the current one. It opens after this spoken acknowledgement finishes; page loading is not verified." : "Chrome will open after this spoken acknowledgement finishes; page loading is not verified."] .merging(request.action == "navigate" ? ["fallback": true] : [:]) { $1 }
         } catch { return ["status": "error", "error": error.orbitMessage] }
     }
     /// A stable drained audio state prevents the app switch from cutting off speech.

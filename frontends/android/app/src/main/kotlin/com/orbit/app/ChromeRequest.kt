@@ -3,8 +3,11 @@ package com.orbit.app
 /** Pure validation keeps unsupported privacy/window targets from silently becoming normal tabs. */
 data class ChromeRequest(val action: String, val destination: String?) {
     companion object {
-        val actions = listOf("capabilities", "profiles", "open", "search", "new_tab", "new_window")
+        val actions = listOf("capabilities", "profiles", "open", "search", "new_tab", "new_window", "navigate")
         val modes = listOf("current", "default", "profile", "guest")
+        /** Chrome intent extras: every tab Orbit opens carries its application id; navigate reuses that tab instead of creating one. */
+        fun tabExtras(action: String, applicationId: String): Map<String, Any> =
+            mapOf("com.android.browser.application_id" to applicationId, "create_new_tab" to (action != "navigate"))
         fun parse(args: Map<String, Any?>): ChromeRequest {
             require(args.keys.all { it in listOf("action", "mode", "profile", "url", "query") } && args.values.all { it is String }) { "Unsupported Chrome arguments." }
             val action = args["action"] as? String
@@ -22,7 +25,8 @@ data class ChromeRequest(val action: String, val destination: String?) {
             val query = args["query"] as? String
             require(url == null || url.isNotEmpty()) { "Use a website address or omit url." }
             require(action == "search" || query == null) { "Use search for a search query." }
-            val target = ChromeDestination.resolve(if (action == "new_tab") "open" else action!!, url, query)
+            require(action != "navigate" || !url.isNullOrBlank()) { "Use navigate with a website address." }
+            val target = ChromeDestination.resolve(if (action == "new_tab" || action == "navigate") "open" else action!!, url, query)
             return ChromeRequest(action, target ?: if (action == "new_tab") "https://www.google.com/" else null)
         }
     }

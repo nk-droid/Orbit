@@ -12,7 +12,7 @@ import org.json.JSONObject
 class ChromeActions(private val context: Context) {
     companion object {
         const val NAME = "open_chrome"
-        val INSTRUCTION get() = JSONObject(BuildConfig.BROWSER_TOOL).getString("instruction") + " On this Android phone new_tab without url opens the Google start page. All website/search actions request a fresh normal Chrome tab in Chrome's current phone window. In the background status=requires_tap means tap the Open Chrome notification. Do not claim Chrome is open until the user does so."
+        val INSTRUCTION get() = JSONObject(BuildConfig.BROWSER_TOOL).getString("instruction") + " On this Android phone new_tab without url opens the Google start page. open, search and new_tab request a fresh normal Chrome tab in Chrome's current phone window; navigate loads the url in the tab Orbit opened last. In the background status=requires_tap means tap the Open Chrome notification. Do not claim Chrome is open until the user does so."
         private const val PACKAGE = "com.android.chrome"
         private const val CHANNEL = "orbit-browser-actions"
         private const val NOTIFICATION = 4103
@@ -25,7 +25,7 @@ class ChromeActions(private val context: Context) {
         require(request.action !in listOf("capabilities", "profiles")) { "This action does not open a browser." }
         val target = request.destination
         val intent = if (target == null) context.packageManager.getLaunchIntentForPackage(PACKAGE)
-            else Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(PACKAGE).addCategory(Intent.CATEGORY_BROWSABLE).putExtra(Browser.EXTRA_CREATE_NEW_TAB, true)
+            else Intent(Intent.ACTION_VIEW, Uri.parse(target)).setPackage(PACKAGE).addCategory(Intent.CATEGORY_BROWSABLE).apply { ChromeRequest.tabExtras(request.action, context.packageName).let { putExtra(Browser.EXTRA_APPLICATION_ID, it.getValue("com.android.browser.application_id") as String); putExtra(Browser.EXTRA_CREATE_NEW_TAB, it.getValue("create_new_tab") as Boolean) } }
         require(intent != null && intent.resolveActivity(context.packageManager) != null) { "Chrome is not installed or is disabled on this phone." }
         return intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
@@ -41,7 +41,8 @@ class ChromeActions(private val context: Context) {
         clear()
         if (visible) {
             queued = target
-            JSONObject().put("status", "opening").put("message", "Chrome will open after this spoken reply finishes.")
+            JSONObject().put("status", "opening").put("message", if (request.action == "navigate") "Chrome will load it in the tab Orbit opened after this spoken reply finishes. If Chrome has no such tab it opens one." else "Chrome will open after this spoken reply finishes.")
+                .apply { if (request.action == "navigate") put("action", "navigate") }
         } else {
             notifyOpen(target)
             JSONObject().put("status", "requires_tap").put("message", "Tap the Open Chrome notification to open Chrome. Android restricts background apps from bringing activities to the front.")

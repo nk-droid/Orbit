@@ -97,7 +97,7 @@ object WorkflowModel {
         val status = text(result, "status")
         if (name == "show_task_card" && status == "displayed" && text(args, "kind") in listOf("note", "checklist"))
             return buildJsonObject { put("capability", "cards"); put("op", text(args, "kind")); put("args", JsonObject(args.filterKeys { it in listOf("kind", "title", "body", "items") })) }
-        if (name == ChromeActions.NAME && status in listOf("requires_tap", "opening", "ok") && text(args, "action") in listOf("open", "search", "new_tab", "new_window"))
+        if (name == ChromeActions.NAME && status in listOf("requires_tap", "opening", "opened", "ok") && text(args, "action") in listOf("open", "search", "new_tab", "new_window", "navigate"))
             return buildJsonObject { put("capability", "device"); put("op", "open_chrome"); put("args", args) }
         return null
     }

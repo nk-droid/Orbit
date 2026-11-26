@@ -110,7 +110,7 @@ struct WorkflowModel {
         if name == "show_task_card", status == "displayed", let kind = args["kind"] as? String, ["note", "checklist"].contains(kind) {
             return ["capability": "cards", "op": kind, "args": args.filter { ["kind", "title", "body", "items"].contains($0.key) }]
         }
-        if name == "open_chrome", ["requires_tap", "opening", "ok"].contains(status), ["open", "search", "new_tab", "new_window"].contains(args["action"] as? String ?? "") {
+        if name == "open_chrome", ["requires_tap", "opening", "opened", "ok"].contains(status), ["open", "search", "new_tab", "new_window", "navigate"].contains(args["action"] as? String ?? "") {
             return ["capability": "device", "op": "open_chrome", "args": args]
         }
         return nil

@@ -6,7 +6,7 @@ struct ChromeRequest {
     let mode: String
     let profile: String?
     let destination: String?
-    static let actions = ["capabilities", "profiles", "open", "search", "new_tab", "new_window"]
+    static let actions = ["capabilities", "profiles", "open", "search", "new_tab", "new_window", "navigate"]
     static let modes = ["current", "default", "profile", "guest"]
     static func failure(_ message: String) -> NSError { NSError(domain: "OrbitBrowser", code: 1, userInfo: [NSLocalizedDescriptionKey: message]) }
 
@@ -30,6 +30,7 @@ struct ChromeRequest {
             destination = components.url!.absoluteString
         } else {
             guard query == nil else { throw Self.failure("Use action=search for a search query.") }
+            guard action != "navigate" || url != nil else { throw Self.failure("navigate needs a url to load in the current tab.") }
             if let url {
                 // "example.com" and "example.com:8080/x" get https://; "https:evil.com" and "https:/evil.com" are refused, not rewritten.
                 let hasScheme = url.contains("://") || url.range(of: #"^[A-Za-z][A-Za-z0-9+.\-]*:(?!\d+([/?#]|$))"#, options: .regularExpression) != nil
@@ -73,6 +74,9 @@ struct ChromeLaunchPlan {
     let arguments: [String]
     let label: String
     let requiresExistingProfile: Bool
+    /// True when the page should replace the current tab (Apple Events on macOS). Only for navigate on the normal profile:
+    /// Chrome's front window may belong to another profile or Guest, so those use the normal launch (a new tab in the target).
+    let navigatesCurrentTab: Bool
     static func resolve(_ request: ChromeRequest, previous: ChromeTarget?, profiles: () throws -> [ChromeProfile]) throws -> ChromeLaunchPlan {
         let mode = request.mode == "current" ? previous?.mode ?? "default" : request.mode
         // Normal/Guest browsing must work when macOS denies access to Chrome's files.
@@ -83,6 +87,7 @@ struct ChromeLaunchPlan {
         if mode == "current", let previous { mode = previous.mode; profile = previous.profile }
         if mode == "current" { mode = "default" }
         requiresExistingProfile = mode == "profile"
+        navigatesCurrentTab = request.action == "navigate" && mode == "default" && request.destination != nil
         var args: [String] = []
         if mode == "guest" { target = ChromeTarget(mode: "guest", profile: nil); label = "Guest"; args.append("--guest") }
         else if mode == "profile" {
@@ -98,5 +103,23 @@ struct ChromeLaunchPlan {
         if request.action == "new_window" { args.append("--new-window") }
         if let destination = request.destination { args.append(destination) }
         arguments = args
+    }
+}
+
+/// The AppleScript that loads a validated URL in Chrome's current tab. The URL is embedded as a string literal with
+/// backslashes and quotes escaped; anything with control characters or a non-HTTP(S) scheme yields nil (no script).
+enum ChromeNavigation {
+    static func escape(_ value: String) -> String { value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") }
+    static func script(for url: String) -> String? {
+        let lower = url.lowercased()
+        guard lower.hasPrefix("https://") || lower.hasPrefix("http://"), url.count <= 2048,
+              !url.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else { return nil }
+        return """
+        tell application "Google Chrome"
+            if (count of windows) is 0 then error "Chrome has no window" number 1000
+            set URL of active tab of front window to "\(escape(url))"
+            activate
+        end tell
+        """
     }
 }

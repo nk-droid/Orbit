@@ -47,6 +47,29 @@ import Foundation
             do { _ = try ChromeRequest.fromHandoff(URL(string: raw)!) } catch { continue }
             throw ChromeRequest.failure("Malformed handoff accepted.")
         }
+        // navigate: Apple Events for the normal profile, the launch path for profile/Guest, and safe script text.
+        for args in [["action": "navigate", "url": "https://www.amazon.in/s?k=iphone+18"], ["action": "navigate", "url": "example.com", "mode": "default"]] {
+            let plan = try ChromeLaunchPlan.resolve(ChromeRequest(args), previous: nil, profiles: deniedMetadata)
+            guard plan.navigatesCurrentTab, plan.arguments.last?.hasPrefix("https://") == true else { throw ChromeRequest.failure("navigate did not choose the current-tab path.") }
+        }
+        let guestNav = try ChromeLaunchPlan.resolve(ChromeRequest(["action": "navigate", "url": "https://example.com", "mode": "guest"]), previous: nil, profiles: deniedMetadata)
+        let profileNav = try ChromeLaunchPlan(ChromeRequest(["action": "navigate", "url": "https://example.com", "profile": "Profile 1"]), profiles: profiles, previous: nil)
+        let inheritedNav = try ChromeLaunchPlan(ChromeRequest(["action": "navigate", "url": "https://example.com"]), profiles: profiles, previous: explicit.target)
+        let plainOpen = try ChromeLaunchPlan(ChromeRequest(["action": "open", "url": "https://example.com"]), profiles: profiles, previous: nil)
+        guard !guestNav.navigatesCurrentTab, !profileNav.navigatesCurrentTab, !inheritedNav.navigatesCurrentTab, !plainOpen.navigatesCurrentTab,
+              guestNav.arguments == ["--guest", "https://example.com"], profileNav.arguments == ["--profile-directory=Profile 1", "https://example.com"]
+        else { throw ChromeRequest.failure("navigate chose Apple Events for a profile/Guest target, or open did.") }
+        guard let source = ChromeNavigation.script(for: "https://example.com/a?b=1"), source.contains("set URL of active tab of front window to \"https://example.com/a?b=1\"") else { throw ChromeRequest.failure("navigate script wrong.") }
+        guard ChromeNavigation.escape("a\"b\\c") == "a\\\"b\\\\c" else { throw ChromeRequest.failure("AppleScript escaping wrong.") }
+        let hostile = "https://example.com/\" & (do shell script \"x\") & \"\\"
+        guard let escaped = ChromeNavigation.script(for: hostile), escaped.contains(ChromeNavigation.escape(hostile)), !escaped.contains("/\" & (do shell") else { throw ChromeRequest.failure("A quote or backslash could break out of the script literal.") }
+        for bad in ["javascript:alert(1)", "https://example.com/\nx", "file:///etc/passwd"] where ChromeNavigation.script(for: bad) != nil { throw ChromeRequest.failure("Script built for \(bad).") }
+        // Validation may accept a quote or backslash (URLs can contain them); then the script literal must stay closed.
+        for url in [hostile, "https://example.com/a\\b", "https://example.com/a\"b"] {
+            guard let destination = try? ChromeRequest(["action": "navigate", "url": url]).destination else { continue }
+            guard let text = ChromeNavigation.script(for: destination), text.contains("to \"" + ChromeNavigation.escape(destination) + "\"\n"), !destination.contains("\"") || !text.contains("to \"" + destination + "\"\n") else { throw ChromeRequest.failure("Unsafe script for \(url)") }
+        }
+        guard (try? ChromeRequest(["action": "navigate", "url": hostile])) == nil else { throw ChromeRequest.failure("Validation accepted a spaced injection URL.") }
         print("ORBIT_BROWSER_CHECK success: shared safety vectors, exact/ambiguous profile selection, tab/window routing, Guest retention, explicit normal reset, and handoff validation passed.")
     }
 }
