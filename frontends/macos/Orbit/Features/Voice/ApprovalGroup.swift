@@ -8,7 +8,7 @@ import Foundation
 /// spoken answer; Approve all and Reject all on the Pending changes card decide the members a tap can approve. The model never decides anything.
 /// Spoken and typed confirmations (docs/features/confirmations.md): every kind of review can join, a change that needs its name typed
 /// (`confirmText`) takes only the typed name, and a change with its own question (`ownQuestion`, a Gmail send) takes a yes or no only when it is alone.
-enum GroupSource: String, Sendable { case notion, github, google, browser, tasks, workflow, memory, screen }
+enum GroupSource: String, Sendable { case notion, github, google, browser, tasks, workflow, memory, screen, settings }
 enum MemberState: String, Sendable { case pending, approved, rejected, failed, done }
 struct GroupMember: Sendable {
     var source: GroupSource
@@ -184,7 +184,7 @@ func groupPrompt(_ members: [GroupMember], rules: ParallelRules = .shared, label
     /// The question is built on this device from the reviews; the model can't approve anything. `items` are the batch's fresh results in request order.
     func annotate(_ items: inout [(name: String, output: [String: Any])]) {
         guard let prompt = prompt() else { return }
-        let sources: [String: GroupSource] = ["notion": .notion, "github": .github, "google_workspace": .google, "browse_web": .browser, "manage_tasks": .tasks, "workflows": .workflow, "memory": .memory, "request_screen_awareness": .screen]
+        let sources: [String: GroupSource] = ["notion": .notion, "github": .github, "google_workspace": .google, "browse_web": .browser, "manage_tasks": .tasks, "workflows": .workflow, "memory": .memory, "request_screen_awareness": .screen, "orbit_settings": .settings]
         let members = items.indices.filter { index in
             guard let source = sources[items[index].name] else { return false }
             let output = items[index].output

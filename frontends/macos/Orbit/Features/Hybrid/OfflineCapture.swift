@@ -33,8 +33,8 @@ struct ReminderDraftCardView: View {
                 TextField("Remind me to", text: Binding(get: { form.title ?? draft["title"] as? String ?? "" }, set: { form.title = String($0.prefix(80)) }))
                 HStack(spacing: 6) { Text(DeviceTime.parse(draft["dueAt"] as? String ?? "").map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "").font(OrbitTypography.body(12)).fontWeight(.medium); HybridSourceBadge(source: "on_device") }
                 HStack {
-                    Button("Save") { form.save(card: card, draft: draft, store: store, reminders: reminders) }.disabled(form.busy || (form.title ?? draft["title"] as? String ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button("Discard") { store.settleReminderDraft(card.id, status: "discarded") }.disabled(form.busy)
+                    OrbitButton("Save") { form.save(card: card, draft: draft, store: store, reminders: reminders) }.disabled(form.busy || (form.title ?? draft["title"] as? String ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+                    OrbitButton("Discard") { store.settleReminderDraft(card.id, status: "discarded") }.disabled(form.busy)
                 }.controlSize(.small)
                 if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             }

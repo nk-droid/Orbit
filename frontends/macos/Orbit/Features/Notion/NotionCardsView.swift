@@ -13,7 +13,7 @@ private struct OpenInNotionButton: View {
     let stopVoice: () -> Void
     var body: some View {
         if let safe = notionModel?.safeNotionURL(url) {
-            Button(L("openInNotion") + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
+            OrbitButton(L("openInNotion") + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
         }
     }
 }
@@ -32,7 +32,7 @@ struct NotionAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notice["title"] as? String ?? "").font(OrbitTypography.body(13)).fontWeight(.medium)
                     Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
-                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                    OrbitButton(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
                 }.orbitInset(tone: OrbitGlassDesign.color("accent"))
             }
             Text(L("intro")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -40,13 +40,13 @@ struct NotionAccountsCardView: View {
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { workspace(row, id) }
             }
             VStack(alignment: .leading, spacing: 12) {
-            Toggle(L("readOnly"), isOn: $form.readOnly)
+            OrbitToggle(L("readOnly"), isOn: $form.readOnly)
             OrbitFlow {
-                Button(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
+                OrbitButton(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
             }.controlSize(.small)
             }.orbitInset()
             if let url = store.authorizationURL {
-                Button(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
+                OrbitButton(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text(L("continueHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             Text(L("removeHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -65,16 +65,16 @@ struct NotionAccountsCardView: View {
             if row["status"] as? String == "reconnect_required" { Text(L("reconnectNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             DisclosureGroup("Manage") {
                 VStack(alignment: .leading, spacing: 11) {
-                    Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
+                    OrbitToggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
                     HStack {
                         TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
-                        Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
+                        OrbitButton(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
                     }.controlSize(.small)
                     OrbitFlow {
-                        Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
-                        Button(L("check")) { store.checkConnection(id) }.disabled(store.busy || !connected)
+                        OrbitButton(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
+                        OrbitButton(L("check")) { store.checkConnection(id) }.disabled(store.busy || !connected)
                         Spacer(minLength: 0)
-                        Button(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
+                        OrbitButton(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
                     }.controlSize(.small)
                 }.padding(.top, 8)
             }.font(OrbitTypography.body(12))
@@ -113,14 +113,14 @@ struct NotionReviewCardView: View {
                 if let prompt = row["approvalPrompt"] as? String, !prompt.isEmpty { Text("“\(prompt)”").font(OrbitTypography.body(12)).italic().textSelection(.enabled) }
                 Text(L("voiceHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 OrbitFlow {
-                    Button(L("approve")) { store.approve(row, via: "card") }.orbitPrimary().disabled(store.busy)
-                    Button(L("reject")) { store.cancel(row) }.disabled(store.busy)
+                    OrbitButton(L("approve")) { store.approve(row, via: "card") }.orbitPrimary().disabled(store.busy)
+                    OrbitButton(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
             }
             if status != "pending", let via = row["approvedVia"] as? String, !via.isEmpty { Text(notionModel?.approvedViaLabel(via) ?? via).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if status == "unknown" {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
-                Button(L("checkNotion")) { store.check(row) }.controlSize(.small).disabled(store.busy)
+                OrbitButton(L("checkNotion")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
             // The raw arguments and the raw result share one collapsed disclosure; the approve controls stay visible.
             DisclosureGroup("Details") {

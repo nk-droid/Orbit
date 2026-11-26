@@ -140,6 +140,8 @@ struct HybridRewriteView: View {
                     Button("Shorter") { state.rewrite("shorter", text: target.text, row: row, store: store) }
                     Button("Friendlier") { state.rewrite("friendlier", text: target.text, row: row, store: store) }
                 }.controlSize(.small).fixedSize().disabled(!state.busy.isEmpty || store.busy)
+                .voiceControl("Shorter", enabled: state.busy.isEmpty && !store.busy) { state.rewrite("shorter", text: target.text, row: row, store: store) }
+                .voiceControl("Friendlier", enabled: state.busy.isEmpty && !store.busy) { state.rewrite("friendlier", text: target.text, row: row, store: store) }
                 Text("Rewriting makes a new draft for you to review. Nothing is sent until you approve it.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             }
@@ -183,9 +185,9 @@ struct WorkflowNameSuggestionView: View {
                     TextField("Name", text: $state.name)
                     TextField("Description", text: $state.description)
                     HStack(spacing: 6) { Text("Suggested").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")); HybridSourceBadge(source: state.source); Text("Edit before using it.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-                    HStack { Button("Use this name") { apply(String(state.name.prefix(40)), String(state.description.prefix(140))) }.disabled(busy || state.name.trimmingCharacters(in: .whitespaces).isEmpty); Button("Dismiss") { state.suggested = false } }.controlSize(.small)
+                    HStack { OrbitButton("Use this name") { apply(String(state.name.prefix(40)), String(state.description.prefix(140))) }.disabled(busy || state.name.trimmingCharacters(in: .whitespaces).isEmpty); OrbitButton("Dismiss") { state.suggested = false } }.controlSize(.small)
                 } else {
-                    Button(state.busy ? "Suggesting…" : "Suggest a name") { state.run(steps) }.controlSize(.small).disabled(state.busy)
+                    OrbitButton(state.busy ? "Suggesting…" : "Suggest a name") { state.run(steps) }.controlSize(.small).disabled(state.busy)
                 }
                 if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             }

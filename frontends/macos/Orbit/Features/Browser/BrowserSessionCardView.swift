@@ -35,8 +35,8 @@ struct BrowserSessionCardView: View {
                 Text("On \(action["origin"] as? String ?? action["url"] as? String ?? "") · expires in \(remaining(action["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 VoiceHint()
                 OrbitFlow {
-                    Button(isDialog ? "Accept" : "Approve") { store.approve(action) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
-                    Button(isDialog ? "Dismiss" : "Reject") { store.reject(action) }
+                    OrbitButton(isDialog ? "Accept" : "Approve") { store.approve(action) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
+                    OrbitButton(isDialog ? "Dismiss" : "Reject") { store.reject(action) }
                 }.disabled(store.busy).controlSize(.small)
             }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain)
                 .accessibilityLabel(isDialog ? "The page is asking you to confirm" : "Browser action awaiting approval")
@@ -49,8 +49,8 @@ struct BrowserSessionCardView: View {
                 Text("Screenshots of this signed-out browser would be sent to Gemini through Firebase AI Logic, only until you stop or the session ends. Your own screen and browser are never included.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 VoiceHint()
                 OrbitFlow {
-                    Button("Let Orbit see this browser") { store.allowScreenshots(true) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
-                    Button("Not now") { store.allowScreenshots(false) }
+                    OrbitButton("Let Orbit see this browser") { store.allowScreenshots(true) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
+                    OrbitButton("Not now") { store.allowScreenshots(false) }
                 }.disabled(store.busy).controlSize(.small)
             }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel("Orbit wants to see this page")
         }
@@ -65,14 +65,15 @@ struct BrowserSessionCardView: View {
             if let origin {
                 if let grant = (session["grants"] as? [[String: Any]])?.first(where: { $0["origin"] as? String == origin }) {
                     Text("Clicks allowed on \(origin) for \(remaining(grant["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                // The 10-minute grant is card-only: a plain Button, never registered as a voice control.
                 } else { Button("Allow clicks on this site for 10 min") { store.grant(origin) }.disabled(store.busy) }
             }
-            if sharing { Button("Stop sharing screenshots") { store.allowScreenshots(false) }.disabled(store.busy) }
-            else if !requested { Button("Let Orbit see this browser") { store.allowScreenshots(true) }.disabled(store.busy) }
+            if sharing { OrbitButton("Stop sharing screenshots") { store.allowScreenshots(false) }.disabled(store.busy) }
+            else if !requested { OrbitButton("Let Orbit see this browser") { store.allowScreenshots(true) }.disabled(store.busy) }
             if let url = BrowserSessionModel.safeWebURL(session["url"] as? String) {
-                Button("Open this page in Chrome") { try? ChromeActions.shared.launch(ChromeRequest(["action": "open", "url": url.absoluteString])) }
+                OrbitButton("Open this page in Chrome") { try? ChromeActions.shared.launch(ChromeRequest(["action": "open", "url": url.absoluteString])) }
             }
-            Button("Stop browsing") { store.close() }.disabled(store.busy)
+            OrbitButton("Stop browsing") { store.close() }.disabled(store.busy)
         }.controlSize(.small)
     }
 }

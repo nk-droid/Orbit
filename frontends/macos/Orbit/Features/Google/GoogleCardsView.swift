@@ -223,15 +223,15 @@ struct EmailReviewView: View {
                 let seconds = preview["undoSeconds"] as? Int ?? 10
                 note("Nothing is \(draftOnly ? "created" : "sent") until you press \(draftOnly ? "Create draft" : "Send"). After Send you have \(seconds) seconds to undo.")
                 VoiceHint()
-                OrbitFlow { Button(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                OrbitFlow { OrbitButton(draftOnly ? "Create draft" : "Send") { store.action(row, "approve") }.orbitPrimary(); OrbitButton("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
                 HybridRewriteView(row: row, store: store)
             }
             if status == "sending_scheduled" {
-                OrbitFlow { Text("Sending in \(live.undoLeft) s…").font(OrbitTypography.body(12)); Button("Undo") { store.action(row, "cancel") }.disabled(store.busy || !live.canUndo).controlSize(.small) }
+                OrbitFlow { Text("Sending in \(live.undoLeft) s…").font(OrbitTypography.body(12)); OrbitButton("Undo") { store.action(row, "cancel") }.disabled(store.busy || !live.canUndo).controlSize(.small) }
             }
             if !live.message.isEmpty { Text(live.message).font(OrbitTypography.body(12)).foregroundStyle(["failed", "unknown"].contains(status) ? Color.red : Color.primary) }
-            if live.canCheck { Button("Check Gmail") { store.checkSend(row) }.controlSize(.small).disabled(store.busy) }
-            if let url = live.openUrl { Button(status == "failed" ? "Open Gmail ↗" : "Open in Gmail ↗") { Platform.open(url) }.controlSize(.small) }
+            if live.canCheck { OrbitButton("Check Gmail") { store.checkSend(row) }.controlSize(.small).disabled(store.busy) }
+            if let url = live.openUrl { OrbitButton(status == "failed" ? "Open Gmail ↗" : "Open in Gmail ↗") { Platform.open(url) }.controlSize(.small) }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             note("Dismissing this card does not cancel the email.")
         }
@@ -249,7 +249,7 @@ struct ChatReviewView: View {
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
             if status == "pending" { VoiceHint() }
-            if status == "pending" { OrbitFlow { Button("Post") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
+            if status == "pending" { OrbitFlow { OrbitButton("Post") { store.action(row, "approve") }.orbitPrimary(); OrbitButton("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy); HybridRewriteView(row: row, store: store) }
             if status == "executing" { Text("Posting…").font(OrbitTypography.body(12)) }
             if status == "succeeded" { Text("Posted.").font(OrbitTypography.body(12)) }
             if status == "failed" { Text(result["message"] as? String ?? "This message wasn’t posted.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
@@ -270,7 +270,7 @@ struct ConversationPanelView: View {
             note(memory?.on == true ? "Remembered across your devices for 24 hours, encrypted on Orbit’s server. Turn off in Settings → Memory." : "This session only, kept in memory. It is cleared when the conversation ends or you sign out.")
             if let memory, !memory.notice.isEmpty { note(memory.notice) }
             if let memory, memory.on {
-                OrbitFlow { Button("Don’t remember this conversation") { Task { try? await memory.forgetConversation() } }.disabled(!memory.recording); Button("Start fresh") { Task { await memory.startFresh() } } }.controlSize(.small)
+                OrbitFlow { OrbitButton("Don’t remember this conversation") { Task { try? await memory.forgetConversation() } }.disabled(!memory.recording); OrbitButton("Start fresh") { Task { await memory.startFresh() } } }.controlSize(.small)
             }
             if record.entries.isEmpty { Text("Nothing said yet.").font(OrbitTypography.body(12)) }
             OrbitCardScroll {

@@ -38,25 +38,37 @@ extension View {
     /// This view offers `commands` to a spoken or typed card command while `enabled`; `action` receives the command that was said.
     func offersCardCommands(_ commands: [String], enabled: Bool = true, _ action: @escaping (String) -> Void) -> some View { modifier(CardCommandOffer(commands: commands, enabled: enabled, action: action)) }
 }
-/// What the user's own words do beyond answering an approval question: the status line for an answer that decided nothing, and card commands.
+/// What the user's own words do beyond answering an approval question: the status line for an answer that decided nothing, card commands, and
+/// the buttons, toggles and settings they name ("Snooze 10 min", "turn off learning", "delete all memories").
 /// Typed messages and speech transcripts only; the message still goes to the model, which only acknowledges.
 @MainActor final class ConfirmationRouter {
     private let group: ApprovalGroup
     private weak var cards: TaskCardStore?
     private weak var voice: VoiceSession?
     private let registry: CardCommandRegistry
-    init(group: ApprovalGroup, cards: TaskCardStore, voice: VoiceSession, registry: CardCommandRegistry = .shared) { self.group = group; self.cards = cards; self.voice = voice; self.registry = registry }
+    private let controls: VoiceControlRegistry
+    private let session: VoiceControlSession
+    init(group: ApprovalGroup, cards: TaskCardStore, voice: VoiceSession, registry: CardCommandRegistry = .shared, controls: VoiceControlRegistry = .shared, session: VoiceControlSession = VoiceControlSession()) {
+        self.group = group; self.cards = cards; self.voice = voice; self.registry = registry; self.controls = controls; self.session = session
+    }
     func heard(_ text: String, via: String) async {
         voice?.setNote(nil)
+        // The answer to a destructive control's question (Delete all memories, Sign out) belongs to that question, not to a pending review.
+        if session.asking { runControls(text); return }
         let decision = await group.hear(text, via: via)
         if let line = group.reply(for: decision) { voice?.setNote(line) }
-        guard let command = VoiceApproval.cardCommand(text) else { return }
-        switch command {
-        case "approveAll": if singlePendingChangesCard() { await group.approveAll(via: via) }
-        case "rejectAll": if singlePendingChangesCard() { await group.rejectAll(via: via) }
-        case "undo": if let cards, cards.notice.undoCount > 0 { cards.undo() }
-        default: registry.run(command)
+        if let command = VoiceApproval.cardCommand(text) {
+            switch command {
+            case "approveAll": if singlePendingChangesCard() { await group.approveAll(via: via) }; return
+            case "rejectAll": if singlePendingChangesCard() { await group.rejectAll(via: via) }; return
+            case "undo": if let cards, cards.notice.undoCount > 0 { cards.undo() }; return
+            default: if registry.run(command) { return } // card commands win; with none or several offers the words may still name a control
+            }
         }
+        if decision == nil { runControls(text) }
+    }
+    private func runControls(_ text: String) {
+        if let line = session.hear(text, controls: controls.controls(), run: { [controls] control, action in controls.run(control, action) }) { voice?.setNote(line) }
     }
     /// Approve all and Reject all exist on exactly one visible Pending changes card that still waits for the user.
     private func singlePendingChangesCard() -> Bool { (cards?.visible ?? []).filter { $0.kind == "pending_changes" && $0.status == "pending" }.count == 1 }

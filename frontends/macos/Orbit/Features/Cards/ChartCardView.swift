@@ -29,7 +29,7 @@ struct ChartCardView: View {
             if !pie { Text([graph.xLabel.map { "X: \($0)" }, (graph.yLabel != nil || graph.unit != nil) ? "Y: \(graph.yLabel ?? "Value")\(graph.unit.map { " (\($0))" } ?? "")" : nil].compactMap { $0 }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             let labels = pie ? graph.labels : graph.series.map(\.name)
             VStack(alignment: .leading, spacing: 5) { ForEach(labels.indices, id: \.self) { index in HStack(spacing: 7) { Circle().fill(graphColors[index % graphColors.count]).frame(width: 8, height: 8); Text(labels[index]).font(OrbitTypography.body(11)) } } }
-            Button(state.showData ? "Hide data" : "Show data") { state.showData.toggle() }.controlSize(.small)
+            OrbitButton(state.showData ? "Hide data" : "Show data") { state.showData.toggle() }.controlSize(.small)
             if state.showData {
                 ScrollView([.horizontal, .vertical]) {
                     VStack(alignment: .leading, spacing: 9) {

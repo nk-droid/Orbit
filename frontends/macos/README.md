@@ -1,8 +1,10 @@
 # Orbit macOS client
 
-Orbit as a native Mac app: Swift 6 and SwiftUI, built with Swift Package Manager, using `firebase-ios-sdk` 13.2.0 (FirebaseAILogic and FirebaseAppCheck). Voice and typed chat connect straight to Gemini Live through Firebase AI Logic; account data goes through the [backend](../../backend/README.md).
+Orbit as a native Mac app, sharing Swift sources with [iOS](../../docs/platforms/ios/README.md): Swift 6 and SwiftUI, built with Swift Package Manager, using `firebase-ios-sdk` 13.2.0 (FirebaseAILogic and FirebaseAppCheck). Voice and typed chat connect straight to Gemini Live through Firebase AI Logic; account data goes through the [backend](../../backend/README.md).
 
 Mac-only features: native Chrome launch with profiles, Guest, tabs and windows; opening pages sent from your other devices after a tap; and on-device screen awareness with Vision OCR plus Apple Foundation Models.
+
+For a fresh checkout, follow [Firebase setup](../../docs/getting-started/firebase.md), [backend configuration](../../docs/getting-started/running.md#shared-backend) and [Mac launch/signing](../../docs/getting-started/running.md#native-macos). See [Using Orbit](../../docs/getting-started/using-orbit.md) for first-use checks.
 
 ## Requirements
 
@@ -42,7 +44,8 @@ On a new checkout, `python3 scripts/configure-firebase.py` from the repository r
 
 ```
 Orbit/App/          OrbitApp.swift (entry, window, URL handoff, debug --check-* handlers), Settings
-Orbit/Design/       Glass theme and presence views
+Orbit/Design/       Shared Apple platform adapters, glass theme and presence views
+Orbit/iOS/          iPhone/iPad entry, audio, Chrome handoff and screen-unavailable adapter
 Orbit/Features/     One folder per feature: Account, Browser, Cards, Devices, Google, Memory,
                     Reminders, Screen, Tasks, Voice, Workflows, Workspace
                       *Model.swift   pure rules, compiled alone by the Swift check scripts
@@ -59,6 +62,8 @@ Tool parameter schemas are hand-written in the Swift tool files (for example `Br
 cd frontends/macos && swift build --configuration debug
 ```
 
+Short tasks prefer Apple Foundation Models on macOS 26+ and use Firebase AI Logic cloud fallback only when the per-device setting permits it. The same hybrid runner supplies iOS 26+; screen capture remains Mac-only.
+
 There is no XCTest target. Feature logic is checked by standalone scripts compiled with the model file they test, for example:
 
 ```sh
@@ -66,6 +71,6 @@ swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionMo
 .cache/check-browser-session
 ```
 
-`python3 scripts/regression.py --suite macos` from the repository root builds the app and runs every Swift check; `--privacy` adds `check-local-vision`, which runs Apple's on-device model on a generated image. The app UI, ScreenCaptureKit capture and TCC permissions are tested by hand.
+`python3 scripts/regression.py --suite macos` builds the app and runs the standalone Swift checks, including `check-hybrid-local` on the real Apple model when available. `--privacy` runs the screen boundary and local Vision/model check. The `ios` suite compiles shared Apple code for Catalyst and builds the Simulator target when prerequisites are present. The app UI, ScreenCaptureKit capture and TCC permissions are tested by hand.
 
 See [Native macOS](../../docs/getting-started/running.md#native-macos) and the [documentation index](../../docs/README.md).

@@ -42,31 +42,31 @@ struct MemoryCardView: View {
             else if key == "offer" {
                 Text("Orbit can remember your conversations for 24 hours so you can carry on from another device, keep facts you ask it to, and learn lasting facts about you from what you say.").font(OrbitTypography.body(12))
                 caption("Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. See, edit and delete everything in Settings → Memory.")
-                OrbitFlow { Button("Turn on memory") { form.run { try await store.configure(enabled: true, offered: true) } }; Button("Not now") { form.run { try await store.configure(offered: true) } } }.controlSize(.small).disabled(form.busy)
+                OrbitFlow { OrbitButton("Turn on memory") { form.run { try await store.configure(enabled: true, offered: true) } }; OrbitButton("Not now") { form.run { try await store.configure(offered: true) } } }.controlSize(.small).disabled(form.busy)
             } else if key == "continue" {
                 let conversation = data["conversation"] as? [String: Any]
                 Text(conversation.map { MemoryModel.continuedLine($0).replacingOccurrences(of: "Continued from", with: "Carry on the conversation from") + "?" } ?? "Carry on your last conversation?").font(OrbitTypography.body(12))
                 if let title = form.title { HStack(spacing: 6) { caption("“\(title.text)”"); HybridSourceBadge(source: title.source) } }
-                HStack { Button("Continue") { onContinue(true) }; Button("Start fresh") { onContinue(false) } }.controlSize(.small)
+                HStack { OrbitButton("Continue") { onContinue(true) }; OrbitButton("Start fresh") { onContinue(false) } }.controlSize(.small)
                     .offersCardCommands(["continue", "startFresh"], enabled: !form.busy) { command in onContinue(command == "continue") }
                     .task(id: conversation?["id"] as? String) { if let id = conversation?["id"] as? String { await form.loadTitle(id, store: store) } }
             } else if key.hasPrefix("suggestion:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption("Nothing is saved unless you tap Save or say yes."); VoiceHint()
-                OrbitFlow { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
+                OrbitFlow { OrbitButton("Save") { form.run { try await store.confirm(id) } }; OrbitButton("Not now") { form.run { try await store.dismiss(id) } } }.controlSize(.small).disabled(form.busy)
             } else if key.hasPrefix("saved:") || key.hasPrefix("forgot:"), let memory, let id = memory["id"] as? String {
                 Text("“\(memory["text"] as? String ?? "")”").font(OrbitTypography.body(12)); caption(key.hasPrefix("saved:") ? "Saved to memory on all your devices." : "Removed from memory on all your devices.")
-                Button("Undo") { form.run { try await store.undo(id, card: key) } }.controlSize(.small).disabled(form.busy)
+                OrbitButton("Undo") { form.run { try await store.undo(id, card: key) } }.controlSize(.small).disabled(form.busy)
             } else if key == "learned" {
                 ForEach(Array((data["items"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, item in
                     let id = item["id"] as? String ?? ""
                     HStack {
                         Text(item["text"] as? String ?? "").font(OrbitTypography.body(12)).strikethrough(form.undone.contains(id))
                         Spacer()
-                        if !form.undone.contains(id) { Button("Undo") { form.run { try await store.undo(id); form.undone.insert(id) } }.controlSize(.small).disabled(form.busy) }
+                        if !form.undone.contains(id) { OrbitButton("Undo") { form.run { try await store.undo(id); form.undone.insert(id) } }.controlSize(.small).disabled(form.busy) }
                     }
                 }
                 caption("Learned from what you said. Health, money, beliefs, credentials and exact addresses are never learned.")
-                Button("Review", action: onReview).controlSize(.small)
+                OrbitButton("Review", action: onReview).controlSize(.small)
             }
             if !form.error.isEmpty { Text(form.error).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }
@@ -81,8 +81,8 @@ struct MemorySettingsView: View {
         if !store.loaded { Text("Loading memory settings…") }
         else if !store.available { caption("Memory isn’t set up on this Orbit server yet. It needs an encryption key (ORBIT_DATA_KEY).") }
         else {
-            Toggle("Remember conversations and facts across my devices", isOn: Binding(get: { store.enabled }, set: { on in form.run { try await store.configure(enabled: on, offered: true); if on { try await store.refresh() } } }))
-            if store.enabled { Toggle("Learn from conversations", isOn: Binding(get: { store.learn }, set: { on in form.run { try await store.configure(learn: on) } })) }
+            OrbitToggle("Remember conversations and facts across my devices", isOn: Binding(get: { store.enabled }, set: { on in form.run { try await store.configure(enabled: on, offered: true); if on { try await store.refresh() } } }))
+            if store.enabled { OrbitToggle("Learn from conversations", isOn: Binding(get: { store.learn }, set: { on in form.run { try await store.configure(learn: on) } })) }
             caption("Conversations are kept 24 hours so you can continue on another device; facts stay until you delete them. Stored encrypted on Orbit’s server and sent to Gemini through Firebase AI Logic at the start of each conversation. With learning on, what you said is read once more afterwards to find lasting facts: on this \(Platform.deviceNoun) when Apple’s model can, otherwise by Gemini in the cloud. Health, money, beliefs, credentials and exact addresses are never learned automatically.")
             if !store.enabled { caption("Memory is off. Anything already saved stays until you delete it.") }
             if store.enabled {
@@ -92,11 +92,11 @@ struct MemorySettingsView: View {
                 }
                 if store.items.isEmpty { caption("Nothing remembered yet.") }
                 ForEach(Array(store.items.enumerated()), id: \.offset) { _, item in row(item) }
-                HStack { TextField("Add something to remember", text: $form.adding); Button("Add") { let text = form.adding.trimmingCharacters(in: .whitespaces); guard !text.isEmpty else { return }; form.run { try await store.add(String(text.prefix(300))); form.adding = "" } } }
+                HStack { TextField("Add something to remember", text: $form.adding); OrbitButton("Add") { let text = form.adding.trimmingCharacters(in: .whitespaces); guard !text.isEmpty else { return }; form.run { try await store.add(String(text.prefix(300))); form.adding = "" } } }
             }
             OrbitFlow {
-                if form.confirm == "memories" { Button("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }.orbitDestructive(); Button("Keep them") { form.confirm = "" } }
-                else if form.confirm == "conversations" { Button("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }.orbitDestructive(); Button("Keep it") { form.confirm = "" } }
+                if form.confirm == "memories" { OrbitButton("Delete all memories") { form.run { try await store.removeAll(); form.confirm = "" } }.orbitDestructive(); OrbitButton("Keep them") { form.confirm = "" } }
+                else if form.confirm == "conversations" { OrbitButton("Delete conversation history") { form.run { try await store.forgetAllConversations(); form.confirm = "" } }.orbitDestructive(); OrbitButton("Keep it") { form.confirm = "" } }
                 else {
                     Menu("Delete…") {
                         Button("Delete all memories…") { form.confirm = "memories" }
@@ -114,13 +114,13 @@ struct MemorySettingsView: View {
             if form.editing?.id == id {
                 HStack {
                     TextField("Memory", text: Binding(get: { form.editing?.text ?? "" }, set: { form.editing = (id, String($0.prefix(300))) }))
-                    Button("Save") { let text = form.editing?.text ?? ""; form.run { try await store.edit(id, text: text); form.editing = nil } }; Button("Cancel") { form.editing = nil }
+                    OrbitButton("Save") { let text = form.editing?.text ?? ""; form.run { try await store.edit(id, text: text); form.editing = nil } }; OrbitButton("Cancel") { form.editing = nil }
                 }
             } else { Text((pinned ? "📌 " : "") + (item["text"] as? String ?? "")).font(OrbitTypography.body(12)) }
             caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + (source?["by"] as? String == "learned" ? ((source?["inference"] as? String).map { " " + ((try? HybridTaskModel.bundled())?.label($0) ?? $0).lowercased() } ?? "") : "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
             OrbitFlow {
-                if suggested { Button("Save") { form.run { try await store.confirm(id) } }; Button("Not now") { form.run { try await store.dismiss(id) } } }
-                else { Button("Edit") { form.editing = (id, item["text"] as? String ?? "") }; Button(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; Button("Delete") { form.run { try await store.remove(id) } }.orbitDestructive() }
+                if suggested { OrbitButton("Save") { form.run { try await store.confirm(id) } }; OrbitButton("Not now") { form.run { try await store.dismiss(id) } } }
+                else { OrbitButton("Edit") { form.editing = (id, item["text"] as? String ?? "") }; OrbitButton(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; OrbitButton("Delete") { form.run { try await store.remove(id) } }.orbitDestructive() }
             }.controlSize(.small)
         }
     }

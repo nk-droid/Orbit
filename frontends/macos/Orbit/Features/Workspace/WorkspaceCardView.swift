@@ -18,25 +18,25 @@ struct GoogleAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notice["title"] as? String ?? "About Google content").font(OrbitTypography.body(13)).fontWeight(.medium)
                     Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
-                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                    OrbitButton(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
                 }.orbitInset(tone: OrbitGlassDesign.color("accent"))
             }
             Text("Connect Google accounts independently of your Orbit sign-in. Choose an account before a task.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             VStack(alignment: .leading, spacing: 12) {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 10) {
                 ForEach(googleServiceLabels.keys.sorted(), id: \.self) { id in
-                    Toggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { form.services.contains(id) }, set: { if $0 { form.services.insert(id) } else { form.services.remove(id) } }))
+                    OrbitToggle(googleServiceLabels[id] ?? id, isOn: Binding(get: { form.services.contains(id) }, set: { if $0 { form.services.insert(id) } else { form.services.remove(id) } }))
                 }
             }
             OrbitFlow {
-                Button("Add Google account") { store.connect(Array(form.services)) }.orbitPrimary().disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
+                OrbitButton("Add Google account") { store.connect(Array(form.services)) }.orbitPrimary().disabled(!store.configured || form.services.isEmpty || store.busy || (store.status["disclosure"] as? [String: Any])?["accepted"] as? Bool == false)
             }.controlSize(.small)
             }.orbitInset()
             ForEach(store.connections.compactMap { $0["id"] as? String }, id: \.self) { id in
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
             if let url = store.authorizationURL {
-                Button("Continue with Google ↗") { stopVoice(); Platform.open(url) }.orbitPrimary()
+                OrbitButton("Continue with Google ↗") { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text("Return here after consent and refresh. This link expires in ten minutes.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
@@ -53,12 +53,12 @@ struct GoogleAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
                         TextField("Account label", text: Binding(get: { form.labels[id] ?? row["label"] as? String ?? "" }, set: { form.labels[id] = String($0.prefix(80)) }))
-                        Button("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
+                        OrbitButton("Save label") { store.rename(id, label: form.labels[id] ?? row["label"] as? String ?? "") }.disabled(store.busy)
                     }.controlSize(.small)
                     OrbitFlow {
-                        Button("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
+                        OrbitButton("Reconnect") { store.connect(Array(form.services), id: id) }.disabled(store.busy || form.services.isEmpty)
                         Spacer(minLength: 0)
-                        Button("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
+                        OrbitButton("Disconnect") { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
                     }.controlSize(.small)
                 }.padding(.top, 8)
             }.font(OrbitTypography.body(12))
@@ -104,7 +104,7 @@ struct WorkspaceActionCardView: View {
                 }.font(OrbitTypography.body(12))
             }
             if status == "pending" {
-                OrbitFlow { Button("Approve change") { store.action(row, "approve") }.orbitPrimary(); Button("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
+                OrbitFlow { OrbitButton("Approve change") { store.action(row, "approve") }.orbitPrimary(); OrbitButton("Cancel") { store.action(row, "cancel") } }.controlSize(.small).disabled(store.busy)
             }
             if status == "confirmation_required", let confirmation { confirmationView(confirmation) }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
@@ -122,7 +122,7 @@ struct WorkspaceActionCardView: View {
             Text(value["message"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
             if Confirm.google(row).voice { VoiceHint() }
             if value["mode"] as? String == "url" {
-                if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { Button("Open Google confirmation ↗") { stopVoice(); Platform.open(url) } }
+                if let raw = value["url"] as? String, let url = safeGoogleURL(raw) { OrbitButton("Open Google confirmation ↗") { stopVoice(); Platform.open(url) } }
                 Text("Finish on Google, then continue here.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             } else {
                 ForEach(fields.keys.sorted(), id: \.self) { key in
@@ -130,7 +130,7 @@ struct WorkspaceActionCardView: View {
                 }
             }
             OrbitFlow {
-                Button(value["mode"] as? String == "url" ? "I finished on Google" : "Confirm with Google") {
+                OrbitButton(value["mode"] as? String == "url" ? "I finished on Google" : "Confirm with Google") {
                     var content: [String: Any] = [:]
                     for (key, field) in fields {
                         let type = field["type"] as? String
@@ -139,14 +139,14 @@ struct WorkspaceActionCardView: View {
                     }
                     store.confirm(row, choice: "accept", content: content)
                 }
-                Button("Decline") { store.confirm(row, choice: "decline") }
+                OrbitButton("Decline") { store.confirm(row, choice: "decline") }
             }.controlSize(.small).disabled(store.busy)
         }.orbitInset(tone: OrbitGlassDesign.color("accent"))
     }
     @ViewBuilder private func fieldView(_ key: String, _ field: [String: Any]) -> some View {
         let title = field["title"] as? String ?? key
         if field["type"] as? String == "boolean" {
-            Toggle(title, isOn: Binding(get: { form.flags[key] ?? false }, set: { form.flags[key] = $0 })).font(OrbitTypography.body(12))
+            OrbitToggle(title, isOn: Binding(get: { form.flags[key] ?? false }, set: { form.flags[key] = $0 })).font(OrbitTypography.body(12))
         } else if let choices = field["enum"] as? [String] {
             Picker(title, selection: Binding(get: { form.values[key] ?? "" }, set: { form.values[key] = $0 })) { Text("Choose…").tag(""); ForEach(choices, id: \.self) { Text($0).tag($0) } }.font(OrbitTypography.body(12))
         } else { TextField(title, text: Binding(get: { form.values[key] ?? "" }, set: { form.values[key] = String($0.prefix(4000)) })).font(OrbitTypography.body(12)) }

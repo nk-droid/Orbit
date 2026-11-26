@@ -19,11 +19,11 @@ struct OnboardingView: View {
     var body: some View {
         WelcomeLayout(phase: screen.privateMode ? "approval" : voice.phase, caption: store.step?.id == "welcome" && !name.isEmpty ? "Good to have you, \(name.split(separator: " ").first.map(String.init) ?? name)." : nil, actionLabel: voice.micOn ? "Stop listening" : "Talk with Orbit", orbitEnabled: canTalk, onOrbit: onVoice) {
             // Orbit says its reply aloud, so the transcript isn't repeated here.
-            Button(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).disabled(!canTalk)
+            OrbitButton(voice.micOn ? "Stop listening" : "Talk with Orbit", action: onVoice).disabled(!canTalk)
             if let error = voice.error { Text(error).foregroundStyle(OrbitGlassDesign.color("alert")) }
         } content: {
             VStack(alignment: .leading, spacing: 18) {
-                HStack { Text("\(store.progress.index + 1) / \(store.definition?.steps.count ?? 7)").font(OrbitTypography.mono(10)).foregroundStyle(.secondary); Spacer(); Button("Sign out", action: onSignOut); Button("Set up later", action: onLater) }.font(.caption).buttonStyle(.plain)
+                HStack { Text("\(store.progress.index + 1) / \(store.definition?.steps.count ?? 7)").font(OrbitTypography.mono(10)).foregroundStyle(.secondary); Spacer(); OrbitButton("Sign out", action: onSignOut); OrbitButton("Set up later", action: onLater) }.font(.caption).buttonStyle(.plain)
                 ProgressView(value: Double(store.progress.index + 1), total: Double(max(1, store.definition?.steps.count ?? 7)))
                 #if os(macOS)
                 if screen.privateMode { ScreenAwarenessView(screen: screen, stopCloud: voice.stop) }
@@ -34,7 +34,7 @@ struct OnboardingView: View {
                 if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }
                 HStack {
                     TextField("Or tell Orbit…", text: $input).textFieldStyle(.roundedBorder).onSubmit(onSend).disabled(screen.privateMode).accessibilityLabel("Reply to Orbit during onboarding")
-                    Button("Send", action: onSend).disabled(screen.privateMode || voice.busy || OrbitText.isBlank(input))
+                    OrbitButton("Send", action: onSend).disabled(screen.privateMode || voice.busy || OrbitText.isBlank(input))
                 }.controlSize(.large).padding(.top, 8)
                 if let counter = OrbitComposer.counter(input) { Text(counter).font(.caption.monospaced()).foregroundStyle(OrbitComposer.isOver(input) ? Color.red : Color.secondary).frame(maxWidth: .infinity, alignment: .trailing) }
             }

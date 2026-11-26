@@ -255,7 +255,7 @@ private struct CodePlanView: View {
             HStack {
                 Text(plan.language.uppercased()).font(OrbitTypography.mono(9)).tracking(1).foregroundStyle(RichColor.muted)
                 Spacer()
-                Button(copy.copied ? plan.copiedLabel : plan.copyLabel) { copy.copy(plan.text) }.orbitQuiet().controlSize(.small)
+                OrbitButton(copy.copied ? plan.copiedLabel : plan.copyLabel) { copy.copy(plan.text) }.orbitQuiet().controlSize(.small)
             }.padding(.leading, 12).padding(.trailing, 4).padding(.vertical, 2)
             Rectangle().fill(Color.white.opacity(0.05)).frame(height: 1)
             if OrbitRender.flat { lines } else { ScrollView(.horizontal) { lines }.scrollIndicators(.never) }

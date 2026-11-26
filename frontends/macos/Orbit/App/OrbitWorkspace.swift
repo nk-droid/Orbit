@@ -36,6 +36,9 @@ import SwiftUI
     @StateObject var devices = DeviceCommandStore()
     @StateObject var memory = MemoryStore()
     @StateObject var google = GooglePanels()
+    /// The window's settings for orbit_settings and for spoken or typed controls (docs/features/confirmations.md).
+    @StateObject var settingsHost = OrbitSettingsHost()
+    @StateObject var hybridSetting = HybridSettingState()
     /// The full reply opened from the docked stage line.
     @State var replyOpen = false
     @Environment(\.scenePhase) var scenePhase
@@ -73,6 +76,15 @@ import SwiftUI
             notion.group = group; github.group = group; workspace.group = group; voice.group = group
             browse.group = group; workflows.group = group; workflows.browser = browse; tasks.group = group; memory.group = group
             group.onChange = { [weak cards = cards] view in cards?.recordGroup(view) }
+            settingsHost.memory = memory; settingsHost.voice = voice; settingsHost.reminders = reminders; settingsHost.browser = browser; settingsHost.screen = screen
+            settingsHost.cards = cards; settingsHost.setup = setup; settingsHost.workspace = workspace; settingsHost.notion = notion; settingsHost.github = github
+            settingsHost.workflows = workflows; settingsHost.browse = browse; settingsHost.hybrid = hybridSetting
+            settingsHost.showPanel = { google.panel = $0 }; settingsHost.signOut = { signOut() }
+            settingsHost.activate(group: group) { [weak voice = voice] line in voice?.setNote(line) }
+            VoiceControlRegistry.shared.provide(owner: "settings:\(model.windowID.uuidString)") { [weak settingsHost = settingsHost, weak voice = voice] in
+                settingsHost?.controls { line in voice?.setNote(line) } ?? []
+            }
+            voice.settingsTool = { [weak settingsHost = settingsHost] args in await settingsHost?.tool?.tool(args) ?? ["status": "error", "error": "Settings are unavailable."] }
             // The user's own words (speech transcript or typed message, never the model's) answer the assistant's question for every kind of review,
             // and run card commands ("approve all", "undo", "shorter", "continue"). A status line says when an answer decided nothing.
             let router = ConfirmationRouter(group: group, cards: cards, voice: voice)
@@ -121,7 +133,7 @@ import SwiftUI
             model.setupLoaded = true
         }
         .onAppear { screen.attachWindow(model.windowID) }
-        .onDisappear { voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); notion.stop(); github.stop(); browse.stop(); workflows.stop(); tasks.stop(); devices.stop() }
+        .onDisappear { VoiceControlRegistry.shared.withdraw(owner: "settings:\(model.windowID.uuidString)"); voice.stop(); screen.detachWindow(model.windowID); workspace.stop(); notion.stop(); github.stop(); browse.stop(); workflows.stop(); tasks.stop(); devices.stop() }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitShowChromeProfiles"))) { _ in browser.showProfiles(cards) }
         .onReceive(NotificationCenter.default.publisher(for: .init("OrbitPanel"))) { note in if note.object as? String == "settings" { memory.filter = "" }; google.panel = note.object as? String }
         .sheet(isPresented: Binding(get: { google.panel != nil }, set: { if !$0 { google.panel = nil } })) {
@@ -129,7 +141,7 @@ import SwiftUI
             if google.panel == "conversation" { ConversationPanelView(record: google.record, memory: memory) { google.panel = nil } }
             else if google.panel == "settings" {
                 OrbitSettingsView(email: account.user?.email ?? "", voice: voice, reminders: reminders, screen: screen, browser: browser,
-                    setUp: { google.panel = nil; setup.restart() }, connections: connections, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
+                    setUp: { google.panel = nil; setup.restart() }, hybrid: hybridSetting, connections: connections, allowChromeProfiles: { voice.stop(); browser.allowProfileAccess(cards) }, close: { google.panel = nil }, memory: memory)
             } else { AboutGoogleView { google.panel = nil } }
             }.orbitButtons()
             #if os(iOS)
@@ -257,12 +269,12 @@ import SwiftUI
                     else if let ended = voice.ended, voice.reply.isEmpty { Text(ended).font(OrbitTypography.body(13)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                     else if !voice.reply.isEmpty { LightTextView(text: voice.reply).frame(maxWidth: 560) }
                     else if cards.cards.isEmpty { Text("Type a thought. Or tap Orbit to talk.").font(OrbitTypography.body(13)).foregroundStyle(.secondary) }
-                    if browser.needsProfileAccess { Button("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }.controlSize(.small) }
+                    if browser.needsProfileAccess { OrbitButton("Allow Chrome profile access…") { voice.stop(); browser.allowProfileAccess(cards) }.controlSize(.small) }
                     if !browser.message.isEmpty { Text(browser.message).font(OrbitTypography.body(11)).foregroundStyle(.secondary).textSelection(.enabled) }
                     if !model.notice.isEmpty || !reminders.message.isEmpty { Text(model.notice.isEmpty ? reminders.message : model.notice).font(OrbitTypography.body(11)).foregroundStyle(.secondary).multilineTextAlignment(.center).textSelection(.enabled) }
                     if let conflict = reminders.queue.first(where: { $0.error != nil }) {
                         Text(conflict.error ?? "A saved change needs review.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
-                        Button("Use latest saved version") { do { try reminders.discard(conflict.id) } catch { model.notice = error.orbitMessage } }.controlSize(.small)
+                        OrbitButton("Use latest saved version") { do { try reminders.discard(conflict.id) } catch { model.notice = error.orbitMessage } }.controlSize(.small)
                     }
     }
     func toolbar(wide: Bool, showDate: Bool) -> some View {
@@ -315,6 +327,10 @@ import SwiftUI
             .buttonStyle(.plain)
             #endif
             .menuIndicator(.hidden).fixedSize().accessibilityLabel("Account and controls")
+            // Menu items exist only while the menu is open, so its commands register here ("Sign out" and "Stop screen access" are settings).
+            .voiceControl("Settings…") { memory.filter = ""; google.panel = "settings" }
+            .voiceControl("Conversation") { google.panel = "conversation" }
+            .voiceControl("End conversation", enabled: voice.active) { voice.stop() }
     }
     func commandDock(wide: Bool) -> some View {
         VStack(spacing: 8) {

@@ -46,7 +46,7 @@ struct FilePreviewView: View {
             content
             if let url = preview.openUrl {
                 let label = GoogleModel.fileOpenLabel(preview.source)
-                Button(label + " ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel(label)
+                OrbitButton(label + " ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel(label)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -117,7 +117,7 @@ struct MailFileChips: View {
                     Text(file.name).font(OrbitTypography.body(12)).lineLimit(1).truncationMode(.middle)
                     if let size = GoogleModel.fileSizeLabel(file.size) { Text(size).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                     Spacer(minLength: 0)
-                    Button("Preview") { state.toggle(file, connectionId: connectionId) }.controlSize(.small).accessibilityLabel("Preview \(file.name)")
+                    OrbitButton("Preview") { state.toggle(file, connectionId: connectionId) }.controlSize(.small).accessibilityLabel("Preview \(file.name)")
                 }
                 if state.openKey == file.messageId + "/" + file.attachmentId {
                     if let preview = state.preview { FilePreviewView(preview: preview, close: { state.close() }) }

@@ -45,7 +45,7 @@ struct TaskPlanView: View {
                         Text(TaskModel.stepTime(step)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                         let result = (step["result"] as? [String: Any])?["error"] as? String
                         Text((stepWords[stepStatus] ?? stepStatus) + (result.map { " — " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(stepStatus == "failed" ? .red : .secondary)
-                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { Button("Show reminder") { showReminder(reminderId) }.buttonStyle(OrbitLinkButtonStyle()).font(OrbitTypography.body(11)) }
+                        if stepStatus == "succeeded", let reminderId = (step["result"] as? [String: Any])?["reminderId"] as? String { OrbitButton("Show reminder") { showReminder(reminderId) }.buttonStyle(OrbitLinkButtonStyle()).font(OrbitTypography.body(11)) }
                     }
                 }
             }
@@ -54,12 +54,12 @@ struct TaskPlanView: View {
             if let first = queued.first, failed == nil {
                 Text(store.online ? "\(verb(first)) is sending from this device…" : "\(verb(first)) is saved on this device and will send when Orbit is online.").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).accessibilityLabel("Pending change")
             }
-            if let failed { Text(failed.errorMessage ?? "").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")); Button("Discard my change") { store.discard(taskId) }.controlSize(.small) }
+            if let failed { Text(failed.errorMessage ?? "").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")); OrbitButton("Discard my change") { store.discard(taskId) }.controlSize(.small) }
             if !store.online { Text("Last confirmed \(store.lastConfirmed.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "never").").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if !state.error.isEmpty { Text(state.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             OrbitFlow {
-                if waiting { Button("Approve") { act { try store.approve(taskId) } }.orbitPrimary().disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); Button("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
-                if open && !focusCurrent { Button("Continue here") { act { try store.continueHere(taskId) } }.disabled(!queued.isEmpty) }
+                if waiting { OrbitButton("Approve") { act { try store.approve(taskId) } }.orbitPrimary().disabled(!queued.isEmpty).keyboardShortcut(.defaultAction); OrbitButton("Reject") { act { try store.reject(taskId) } }.disabled(!queued.isEmpty) }
+                if open && !focusCurrent { OrbitButton("Continue here") { act { try store.continueHere(taskId) } }.disabled(!queued.isEmpty) }
             }.controlSize(.small)
         }
     }

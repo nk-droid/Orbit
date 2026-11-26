@@ -14,7 +14,7 @@ private struct OpenInGitHubButton: View {
     var title: String? = nil
     var body: some View {
         if let safe = githubModel?.safeGitHubURL(url) {
-            Button((title ?? L("openInGithub")) + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
+            OrbitButton((title ?? L("openInGithub")) + " ↗") { stopVoice(); Platform.open(safe) }.orbitQuiet().controlSize(.small)
         }
     }
 }
@@ -33,7 +33,7 @@ struct GitHubAccountsCardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notice["title"] as? String ?? "").font(OrbitTypography.body(13)).fontWeight(.medium)
                     Text(notice["text"] as? String ?? "").font(OrbitTypography.body(12))
-                    Button(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                    OrbitButton(notice["accept"] as? String ?? "I understand") { store.acceptDisclosure() }.orbitPrimary().controlSize(.small).disabled(store.busy)
                 }.orbitInset(tone: OrbitGlassDesign.color("accent"))
             }
             Text(L("intro")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
@@ -41,13 +41,13 @@ struct GitHubAccountsCardView: View {
                 if let row = store.connections.first(where: { $0["id"] as? String == id }) { account(row, id) }
             }
             VStack(alignment: .leading, spacing: 12) {
-            Toggle(L("readOnly"), isOn: $form.readOnly)
+            OrbitToggle(L("readOnly"), isOn: $form.readOnly)
             OrbitFlow {
-                Button(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
+                OrbitButton(L("connect")) { store.connect(readOnly: form.readOnly) }.orbitPrimary().disabled(!store.configured || store.busy || store.disclosure?["accepted"] as? Bool == false)
             }.controlSize(.small)
             }.orbitInset()
             if let url = store.authorizationURL {
-                Button(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
+                OrbitButton(L("continue")) { stopVoice(); Platform.open(url) }.orbitPrimary()
                 Text(L("continueHint")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
@@ -69,16 +69,16 @@ struct GitHubAccountsCardView: View {
             if let items = row["installations"] as? [[String: Any]] { Text(installationsLine(items)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             DisclosureGroup("Manage") {
                 VStack(alignment: .leading, spacing: 11) {
-                    Toggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
+                    OrbitToggle(L("readOnly"), isOn: Binding(get: { row["readOnly"] as? Bool == true }, set: { store.setReadOnly(id, $0) })).disabled(store.busy)
                     HStack {
                         TextField(L("labelPlaceholder"), text: Binding(get: { current }, set: { form.labels[id] = String($0.prefix(80)) }))
-                        Button(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
+                        OrbitButton(L("saveLabel")) { store.rename(id, label: current) }.disabled(store.busy || current.trimmingCharacters(in: .whitespaces).isEmpty)
                     }.controlSize(.small)
                     OrbitFlow {
-                        Button(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
+                        OrbitButton(L("reconnect")) { store.connect(connectionId: id) }.disabled(store.busy)
                         OpenInGitHubButton(url: store.status["installUrl"], stopVoice: stopVoice, title: L("installMore"))
                         Spacer(minLength: 0)
-                        Button(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
+                        OrbitButton(L("disconnect")) { store.disconnect(id) }.orbitDestructive().disabled(store.busy)
                     }.controlSize(.small)
                 }.padding(.top, 8)
             }.font(OrbitTypography.body(12))
@@ -133,13 +133,13 @@ struct GitHubReviewCardView: View {
                     TextField(githubModel?.typedPrompt(confirmation) ?? "", text: $form.typed).autocorrectionDisabled()
                 }
                 OrbitFlow {
-                    Button(L("approve")) { store.approve(row, typed: form.typed) }.orbitPrimary().disabled(store.busy || !ready)
-                    Button(L("reject")) { store.cancel(row) }.disabled(store.busy)
+                    OrbitButton(L("approve")) { store.approve(row, typed: form.typed) }.orbitPrimary().disabled(store.busy || !ready)
+                    OrbitButton(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
             }
             if status == "unknown" {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))
-                Button(L("checkGithub")) { store.check(row) }.controlSize(.small).disabled(store.busy)
+                OrbitButton(L("checkGithub")) { store.check(row) }.controlSize(.small).disabled(store.busy)
             }
             if let result = row["result"] as? [String: Any] { OpenInGitHubButton(url: result["url"], stopVoice: stopVoice) }
             // The raw arguments and the raw result share one collapsed disclosure; the approve controls stay visible.

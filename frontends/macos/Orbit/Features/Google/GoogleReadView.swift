@@ -28,14 +28,14 @@ struct GoogleReadView: View {
                 OrbitListRow(title: title, detail: detail, open: link.map { url in { Platform.open(url) } })
             }
             if view["truncated"] as? Bool == true { muted("Showing the first 50.") }
-            if let url = GoogleModel.viewLink(view["url"]) { Button("Open in Google ↗") { Platform.open(url) }.controlSize(.small) }
+            if let url = GoogleModel.viewLink(view["url"]) { OrbitButton("Open in Google ↗") { Platform.open(url) }.controlSize(.small) }
         }
     }
     private var text: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(view["text"] as? String ?? "").font(OrbitTypography.body(13)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             if view["truncated"] as? Bool == true { muted("Showing the start of the document.") }
-            if let url = GoogleModel.viewLink(view["url"]) { let label = (view["linkLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Open in Google Docs"; Button(label + " ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel(label) }
+            if let url = GoogleModel.viewLink(view["url"]) { let label = (view["linkLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Open in Google Docs"; OrbitButton(label + " ↗") { Platform.open(url) }.controlSize(.small).accessibilityLabel(label) }
         }
     }
     private var table: some View {

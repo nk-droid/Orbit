@@ -39,7 +39,7 @@ struct TaskCardsView: View {
         VStack(spacing: 14) {
             if let error = state.error { Text(error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if let big = store.maximizedId, store.cards.count > 1 {
-                Button("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true).id(big)
+                OrbitButton("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true).id(big)
             }
             ForEach(store.maximizedId.flatMap { id in store.cards.first { $0.id == id }.map { [$0] } } ?? Array(store.visible.reversed())) { card in
                 cardView(card, box: nil)
@@ -51,7 +51,7 @@ struct TaskCardsView: View {
     private var stageBody: some View {
         let layout = store.layoutState, orb = layout.orb
         return ZStack(alignment: .topLeading) {
-            if store.maximizedId != nil { Button("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
+            if store.maximizedId != nil { OrbitButton("") { store.unmaximize() }.keyboardShortcut(.cancelAction).opacity(0).frame(width: 0, height: 0).accessibilityHidden(true) }
             ForEach(layout.placements.filter { !$0.hidden && $0.rect != nil }) { place in
                 if let rect = place.rect, let card = store.cards.first(where: { $0.id == place.id }) {
                     let dx = Double(orb.x) - Double(rect.x + rect.w / 2), dy = Double(orb.y) - Double(rect.y + rect.h / 2)
@@ -210,17 +210,20 @@ struct TaskCardsView: View {
             Text(item.localLabel(reminders.deviceTimezone)).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text(conflict?.error ?? (!pending.isEmpty ? "Saved on this device · awaiting sync" : reminders.online ? "Saved to your account" : "Device copy · offline")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             OrbitFlow {
-                if conflict != nil { Button("Use latest saved version") { attempt { try reminders.discard(item.id) } } }
+                if conflict != nil { OrbitButton("Use latest saved version") { attempt { try reminders.discard(item.id) } } }
                 else if item.status == "pending" {
-                    Button("Done") { change("complete", item) }.accessibilityLabel("Complete \(item.title)")
+                    OrbitButton("Done") { change("complete", item) }.accessibilityLabel("Complete \(item.title)")
                     Menu {
                         Button("Snooze 10 min") { change("snooze", item) }
                         Button("Cancel reminder") { change("cancel", item) }
                     } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize().accessibilityLabel("More actions for \(item.title)")
+                    // Menu items exist only while the menu is open, so the spoken and typed commands register here.
+                    .voiceControl("Snooze 10 min") { change("snooze", item) }.voiceControl("Cancel reminder", destructive: true) { change("cancel", item) }
                 } else {
                     Menu {
                         Button("Reopen") { change("reopen", item) }
                     } label: { Image(systemName: "ellipsis") }.menuIndicator(.hidden).fixedSize().accessibilityLabel("More actions for \(item.title)")
+                    .voiceControl("Reopen") { change("reopen", item) }
                 }
             }.controlSize(.small)
         }
@@ -240,7 +243,7 @@ struct CardUndoView: View {
             HStack {
                 Text(notice.undoCount > 1 ? "Closed \(notice.undoCount) cards" : notice.undoCount == 1 ? "Closed ‘\(notice.undoTitle ?? "card")’" : notice.text).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 Spacer()
-                if notice.undoCount > 0 { Button("Undo") { store.undo() }.keyboardShortcut("z", modifiers: [.command, .shift]) } else { Button("Dismiss") { store.clearNotice() } }
+                if notice.undoCount > 0 { OrbitButton("Undo") { store.undo() }.keyboardShortcut("z", modifiers: [.command, .shift]) } else { OrbitButton("Dismiss") { store.clearNotice() } }
             }.controlSize(.small).padding(.horizontal, 24).padding(.vertical, 8).background(OrbitGlassDesign.color("surface")).accessibilityElement(children: .combine)
         }
     }
@@ -261,7 +264,7 @@ struct TaskCardShelfView: View {
                             Button { store.restore(card.id) } label: { HStack(spacing: 12) { Text((attention ? "● " : "") + card.title).lineLimit(1); Image(systemName: "arrow.up.right").font(.system(size: 9)) }.font(OrbitTypography.body(11)).padding(.horizontal, 12).padding(.vertical, 8).background(OrbitGlassDesign.color("surface"), in: RoundedRectangle(cornerRadius: 4)).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("muted").opacity(0.25), lineWidth: 1)) }.buttonStyle(.plain).accessibilityLabel("Restore \(card.title) card" + (attention ? ", needs you" : ""))
                         }
                     }
-                    if background.count > 1 { Button("Restore all") { store.restoreAll() }.controlSize(.small) }
+                    if background.count > 1 { OrbitButton("Restore all") { store.restoreAll() }.controlSize(.small) }
                 }.padding(.horizontal, 24).padding(.vertical, 12)
             }.frame(maxHeight: 58)
         }

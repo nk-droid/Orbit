@@ -31,7 +31,7 @@ struct AccountGate<Content: View>: View {
                 // Spoken prompts aren't repeated on screen; VoiceOver still reads them from the step labels.
                 WelcomeLayout(phase: speech.listening ? "listening" : speech.speaking ? "speaking" : "idle", onOrbit: { speech.speak(account.user != nil ? prompts.verify : prompt) }) {
                     if account.user == nil, !account.restoring, form.step != "password" {
-                        Button(speech.listening ? "Finish dictation" : "Use voice", action: dictate).disabled(account.busy)
+                        OrbitButton(speech.listening ? "Finish dictation" : "Use voice", action: dictate).disabled(account.busy)
                         if !speech.status.isEmpty { Text(speech.status).font(.caption) }
                     }
                 } content: {
@@ -42,8 +42,8 @@ struct AccountGate<Content: View>: View {
                             Text("Check your inbox.").font(OrbitTypography.title(30)).accessibilityLabel("Check your inbox. " + prompts.verify).accessibilityAddTraits(.isHeader)
                             Text(user.email).font(OrbitTypography.body(12)).foregroundStyle(.secondary)
                             primary("I’ve verified my email") { account.perform { try await account.refreshVerification() } }
-                            Button("Resend verification email") { account.perform { try await account.sendVerification() } }.disabled(account.busy)
-                            Button("Sign out / use another account") { speech.stop(); account.perform { try account.signOut() } }.disabled(account.busy)
+                            OrbitButton("Resend verification email") { account.perform { try await account.sendVerification() } }.disabled(account.busy)
+                            OrbitButton("Sign out / use another account") { speech.stop(); account.perform { try account.signOut() } }.disabled(account.busy)
                         } else {
                             Text(form.mode == "reset" ? "RESET PASSWORD" : "\(number) / \(form.mode == "signup" ? 3 : 2)").font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("accent"))
                                 .accessibilityLabel((form.mode == "reset" ? "Reset password. " : "Step \(number) of \(form.mode == "signup" ? 3 : 2). ") + (form.step == "name" ? prompts.greeting + " " : "") + prompt).accessibilityAddTraits(.isHeader)
@@ -52,19 +52,19 @@ struct AccountGate<Content: View>: View {
                             } else if form.step == "email" {
                                 field("Email") { TextField("you@example.com", text: $form.email).textContentType(.emailAddress).onSubmit(advance).disabled(account.busy) }
                             } else {
-                                HStack { Text(form.email).font(.caption).foregroundStyle(.secondary); Spacer(); Button("Edit email", action: back).disabled(account.busy) }
+                                HStack { Text(form.email).font(.caption).foregroundStyle(.secondary); Spacer(); OrbitButton("Edit email", action: back).disabled(account.busy) }
                                 field("Password") { SecureField("Password", text: $form.password).textContentType(form.mode == "signup" ? .newPassword : .password).onSubmit(advance).disabled(account.busy) }
                                 Text("Typed only. Your password stays out of voice and AI.").font(.caption).foregroundStyle(.secondary)
                             }
                             primary(form.step != "password" ? form.mode == "reset" ? "Send reset link" : "Continue" : form.mode == "signup" ? "Create account" : "Sign in", action: advance)
                                 .disabled(form.step == "name" ? form.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : form.step == "email" ? form.email.isEmpty : form.password.isEmpty)
                             HStack(spacing: 16) {
-                            if form.step != "name" && form.mode == "signup" { Button("Back", action: back).disabled(account.busy) }
-                            if form.step == "name" { Button("Skip name") { speech.stop(); form.name = ""; form.step = "email" }.disabled(account.busy) }
-                            if form.mode == "signin" { Button("Forgot password?") { changeMode("reset") }.disabled(account.busy) }
-                            Button(form.mode == "signin" ? "New to Orbit? Create an account" : "Already use Orbit? Sign in") { changeMode(form.mode == "signin" ? "signup" : "signin") }.disabled(account.busy)
+                            if form.step != "name" && form.mode == "signup" { OrbitButton("Back", action: back).disabled(account.busy) }
+                            if form.step == "name" { OrbitButton("Skip name") { speech.stop(); form.name = ""; form.step = "email" }.disabled(account.busy) }
+                            if form.mode == "signin" { OrbitButton("Forgot password?") { changeMode("reset") }.disabled(account.busy) }
+                            OrbitButton(form.mode == "signin" ? "New to Orbit? Create an account" : "Already use Orbit? Sign in") { changeMode(form.mode == "signin" ? "signup" : "signin") }.disabled(account.busy)
                             }.font(.caption).foregroundStyle(.secondary)
-                            if account.error != nil { Button("Retry restoring session") { Task { await account.retryRestore() } }.disabled(account.busy) }
+                            if account.error != nil { OrbitButton("Retry restoring session") { Task { await account.retryRestore() } }.disabled(account.busy) }
                         }
                         if account.busy { ProgressView().controlSize(.small) }
                         if !form.fieldError.isEmpty { Text(form.fieldError).font(.caption).foregroundStyle(OrbitGlassDesign.color("alert")) }

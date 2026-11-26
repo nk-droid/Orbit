@@ -8,12 +8,13 @@ struct OrbitSettingsView: View {
     @ObservedObject var screen: ScreenAwareness
     @ObservedObject var browser: ChromeActions
     var setUp: () -> Void
+    /// The window's "use the cloud" setting, shared with spoken and typed commands.
+    @ObservedObject var hybrid: HybridSettingState
     /// Settings → Connections: one plain button per account card; each closes Settings and opens that card.
     var connections: [(title: String, open: () -> Void)] = []
     var allowChromeProfiles: () -> Void
     var close: () -> Void
     var memory: MemoryStore? = nil
-    @StateObject private var hybrid = HybridSettingState()
     private func caption(_ text: String) -> some View { OrbitHint(text: text) }
     var body: some View {
         OrbitPanel(title: "Settings", close: close) {
@@ -21,31 +22,31 @@ struct OrbitSettingsView: View {
             VStack(alignment: .leading, spacing: 20) {
                 OrbitSettingsSection(title: "Account") {
                     OrbitValueRow(label: "Signed in as", value: email)
-                    Button("Set up Orbit again…", action: setUp).frame(maxWidth: .infinity, alignment: .leading)
+                    OrbitButton("Set up Orbit again…", action: setUp).frame(maxWidth: .infinity, alignment: .leading)
                     caption("Walks through apps, notifications, voice, Chrome, screen and location again.")
                 }
                 if !connections.isEmpty {
                     OrbitSettingsSection(title: "Connections") {
                         ForEach(connections.indices, id: \.self) { index in
-                            Button(connections[index].title, action: connections[index].open).frame(maxWidth: .infinity, alignment: .leading)
+                            OrbitButton(connections[index].title, action: connections[index].open).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
                 if let memory { OrbitSettingsSection(title: "Memory") { MemorySettingsView(store: memory) } }
                 OrbitSettingsSection(title: "Voice") {
-                    Toggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
+                    OrbitToggle("Allow voice interruptions", isOn: $voice.allowVoiceInterruptions)
                     caption(voice.allowVoiceInterruptions ? "You can speak over Orbit. Headphones help prevent echo." : "Orbit finishes speaking before it listens again.")
                 }
                 OrbitSettingsSection(title: "Notifications and sync") {
                     OrbitValueRow(label: "Reminder alerts", value: reminders.alertStatus)
                     OrbitFlow {
-                        if !reminders.alertsEnabled { Button("Enable notifications") { Task { await reminders.enableAlerts() } } }
+                        if !reminders.alertsEnabled { OrbitButton("Enable notifications") { Task { await reminders.enableAlerts() } } }
                     }
                     if !reminders.message.isEmpty { caption(reminders.message) }
                 }
                 #if os(macOS)
                 OrbitSettingsSection(title: "Chrome") {
-                    Button("Allow Chrome profile access…", action: allowChromeProfiles)
+                    OrbitButton("Allow Chrome profile access…", action: allowChromeProfiles)
                     caption(browser.needsProfileAccess ? "Needed to open a named Chrome profile. Normal and Guest windows work without it." : "Lets Orbit read Chrome’s profile names to open a named profile. Normal and Guest windows work without it.")
                 }
                 OrbitSettingsSection(title: "Voice for screen answers") {
@@ -53,10 +54,10 @@ struct OrbitSettingsView: View {
                         Text("Best installed voice").tag("")
                         ForEach(LocalSpeaker.choices()) { Text($0.label).tag($0.id) }
                     }
-                    Button("Play sample") { screen.previewVoice() }
+                    OrbitButton("Play sample") { screen.previewVoice() }
                     if LocalSpeaker.onlyBasicVoices { caption("Only basic voices are installed, and they sound robotic. Download an Enhanced or Premium voice: System Settings → Accessibility → Spoken Content → System voice → Manage Voices. Orbit picks it up automatically. Voices run on this Mac.") }
                     else { caption("Screen answers are read on this Mac. Enhanced and Premium voices sound the most natural.") }
-                    Button("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { Platform.open(url) } }
+                    OrbitButton("Open Spoken Content settings…") { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.universalaccess?SpokenContent") { Platform.open(url) } }
                 }
                 #else
                 OrbitSettingsSection(title: "Chrome") {
@@ -65,7 +66,7 @@ struct OrbitSettingsView: View {
                 }
                 #endif
                 OrbitSettingsSection(title: "Privacy") {
-                    Toggle((try? HybridTaskModel.bundled())?.settingLabel ?? "Use the cloud when this device can't run it", isOn: $hybrid.allowed)
+                    OrbitToggle((try? HybridTaskModel.bundled())?.settingLabel ?? "Use the cloud when this device can't run it", isOn: $hybrid.allowed)
                     caption(((try? HybridTaskModel.bundled())?.settingHelp ?? "") + (hybrid.allowed ? " Each result says whether it ran on this \(Platform.deviceNoun) or in the cloud." : " Off: these features run only when Apple’s on-device model can, and otherwise don’t run."))
                 }
                 #if os(macOS)

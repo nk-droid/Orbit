@@ -29,8 +29,8 @@ struct PendingChangesCardView: View {
             if !pending.isEmpty {
                 VoiceHint()
                 OrbitFlow {
-                    Button(rules.approveAll) { run { await group.approveAll() } }.orbitPrimary().disabled(state.busy || !pending.contains { $0.member.tap })
-                    Button(rules.rejectAll) { run { await group.rejectAll() } }.disabled(state.busy)
+                    OrbitButton(rules.approveAll) { run { await group.approveAll() } }.orbitPrimary().disabled(state.busy || !pending.contains { $0.member.tap })
+                    OrbitButton(rules.rejectAll) { run { await group.rejectAll() } }.disabled(state.busy)
                 }.controlSize(.small)
             }
         }

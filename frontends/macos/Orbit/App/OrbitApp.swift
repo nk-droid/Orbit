@@ -15,7 +15,7 @@ enum OrbitLauncher {
         if CommandLine.arguments.contains("--check-settings") {
             // Renders the Settings panel offscreen to ORBIT_STAGE_PNG (default /tmp/orbit-settings.png); no account, no network.
             OrbitTypography.register(); OrbitRender.flat = true
-            let view = ZStack { OrbitGlassBackdrop(); OrbitSettingsView(email: "you@example.com", voice: VoiceSession(), reminders: ReminderStore(), screen: ScreenAwareness.shared, browser: ChromeActions.shared, setUp: {}, allowChromeProfiles: {}, close: {}).frame(height: 1500).padding(30) }.frame(width: 560, height: 1560).environment(\.colorScheme, .dark)
+            let view = ZStack { OrbitGlassBackdrop(); OrbitSettingsView(email: "you@example.com", voice: VoiceSession(), reminders: ReminderStore(), screen: ScreenAwareness.shared, browser: ChromeActions.shared, setUp: {}, hybrid: HybridSettingState(), allowChromeProfiles: {}, close: {}).frame(height: 1500).padding(30) }.frame(width: 560, height: 1560).environment(\.colorScheme, .dark)
             let renderer = ImageRenderer(content: view)
             let path = ProcessInfo.processInfo.environment["ORBIT_STAGE_PNG"] ?? "/tmp/orbit-settings.png"
             if let image = renderer.nsImage, let tiff = image.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)); print("ORBIT_SETTINGS_RENDER success: \(path)") } else { print("ORBIT_SETTINGS_RENDER failure"); exit(1) }

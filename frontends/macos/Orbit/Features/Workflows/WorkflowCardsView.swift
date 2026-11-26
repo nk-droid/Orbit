@@ -30,7 +30,7 @@ struct WorkflowDraftCardView: View {
             HStack {
                 Text(WorkflowModel.describeStep(step) + (effect.map { " · " + (store.model?.effectLabels[$0] ?? $0) } ?? "")).font(OrbitTypography.body(12)).foregroundStyle(effect == "consequential" ? OrbitGlassDesign.color("warm") : .primary).textSelection(.enabled)
                 Spacer()
-                if effect == "consequential", step["kind"] as? String == "step" { Button("Don’t ask each time") { store.editDraft(draftId, [["op": "unmark_consequential", "stepId": id]]) }.controlSize(.small).disabled(store.busy) }
+                if effect == "consequential", step["kind"] as? String == "step" { OrbitButton("Don’t ask each time") { store.editDraft(draftId, [["op": "unmark_consequential", "stepId": id]]) }.controlSize(.small).disabled(store.busy) }
             }
         }
         let parameters = definition["parameters"] as? [[String: Any]] ?? []
@@ -40,7 +40,7 @@ struct WorkflowDraftCardView: View {
             if isPrivate {
                 HStack {
                     SecureField("Private value for \(label)", text: Binding(get: { form.values[name] ?? "" }, set: { form.values[name] = $0 }))
-                    Button("Keep") { store.editDraft(draftId, [["op": "set_private_value", "param": name, "value": form.values[name] ?? ""]]); form.values[name] = nil }.disabled(store.busy || (form.values[name] ?? "").isEmpty)
+                    OrbitButton("Keep") { store.editDraft(draftId, [["op": "set_private_value", "param": name, "value": form.values[name] ?? ""]]); form.values[name] = nil }.disabled(store.busy || (form.values[name] ?? "").isEmpty)
                 }
             }
         }
@@ -48,8 +48,8 @@ struct WorkflowDraftCardView: View {
         ForEach(errors.indices, id: \.self) { Text(errors[$0]).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         if errors.isEmpty { VoiceHint() }
         OrbitFlow {
-            Button("Save workflow") { store.saveDraft(draftId) }.orbitPrimary().disabled(store.busy || !errors.isEmpty)
-            Button("Discard") { store.discardDraft(draftId) }.disabled(store.busy)
+            OrbitButton("Save workflow") { store.saveDraft(draftId) }.orbitPrimary().disabled(store.busy || !errors.isEmpty)
+            OrbitButton("Discard") { store.discardDraft(draftId) }.disabled(store.busy)
         }.controlSize(.small)
     }
 }
@@ -68,13 +68,13 @@ struct WorkflowRunCardView: View {
         let status = run["status"] as? String ?? "", waiting = run["waiting"] as? [String: Any]
         Text("\(store.model?.label(status) ?? status) · version \(run["version"] ?? "")" + ((run["reason"] as? String).map { " · " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         if let rows = run["private"] as? [[String: Any]], !rows.isEmpty { Text("Private values: " + rows.map { "\($0["label"] ?? "") \($0["set"] as? Bool == true ? "✓" : "—")" }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-        if status == "paused" { Button("Continue") { store.resume(runId) }.orbitPrimary().controlSize(.small).disabled(store.busy) }
+        if status == "paused" { OrbitButton("Continue") { store.resume(runId) }.orbitPrimary().controlSize(.small).disabled(store.busy) }
         else if let waiting { waitingView(waiting) }
         if let steps = run["steps"] as? [[String: Any]], !steps.isEmpty { Text("Steps: " + steps.map { "\($0["path"] ?? "") \($0["status"] ?? "")" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         if !["completed", "failed", "cancelled"].contains(status) {
             OrbitFlow {
-                if (waiting?["path"] as? String ?? "").contains("[") { Button("Skip this item") { store.skipItem(runId) } }
-                Button("Cancel run") { store.cancel(runId) }
+                if (waiting?["path"] as? String ?? "").contains("[") { OrbitButton("Skip this item") { store.skipItem(runId) } }
+                OrbitButton("Cancel run") { store.cancel(runId) }
             }.controlSize(.small).disabled(store.busy)
         }
     }
@@ -90,8 +90,8 @@ struct WorkflowRunCardView: View {
                         Text(BrowserSessionModel.describe(action) + " · on \(action["origin"] as? String ?? action["url"] as? String ?? "")").font(OrbitTypography.title(12)).textSelection(.enabled)
                     }
                     OrbitFlow {
-                        Button(review.batch != nil ? "Approve all" : "Approve") { store.approve(runId) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
-                        Button("Reject") { store.reject(runId) }
+                        OrbitButton(review.batch != nil ? "Approve all" : "Approve") { store.approve(runId) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
+                        OrbitButton("Reject") { store.reject(runId) }
                     }.controlSize(.small).disabled(store.busy)
                 }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel("Workflow step awaiting approval")
             } else { Text("Loading what needs your approval…").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
@@ -102,7 +102,7 @@ struct WorkflowRunCardView: View {
                 if field["kind"] as? String == "private" { SecureField("\(label) (private)", text: Binding(get: { form.values[name] ?? "" }, set: { form.values[name] = $0 })) }
                 else { TextField(label, text: Binding(get: { form.values[name] ?? "" }, set: { form.values[name] = $0 })) }
             }
-            Button("Continue") { store.values(runId, form.values); form.values = [:] }.controlSize(.small).disabled(store.busy || fields.contains { (form.values[$0["name"] as? String ?? ""] ?? "").isEmpty })
+            OrbitButton("Continue") { store.values(runId, form.values); form.values = [:] }.controlSize(.small).disabled(store.busy || fields.contains { (form.values[$0["name"] as? String ?? ""] ?? "").isEmpty })
         } else if reason == "choose" {
             let items = waiting["items"] as? [[String: Any]] ?? [], handled = waiting["handled"] as? [String: Any] ?? [:]
             Text(waiting["title"] as? String ?? "Choose").font(OrbitTypography.title(12))
@@ -113,7 +113,7 @@ struct WorkflowRunCardView: View {
                 }.disabled(handled["\(index)"] != nil)
             }
             let min = waiting["min"] as? Int ?? 0, max = waiting["max"] as? Int ?? items.count
-            Button("Continue with \(form.picked.count)") { store.choose(runId, waiting["path"] as? String ?? "", form.picked.sorted()); form.picked = [] }.controlSize(.small).disabled(store.busy || form.picked.count < min || form.picked.count > max)
+            OrbitButton("Continue with \(form.picked.count)") { store.choose(runId, waiting["path"] as? String ?? "", form.picked.sorted()); form.picked = [] }.controlSize(.small).disabled(store.busy || form.picked.count < min || form.picked.count > max)
         } else if reason == "needs_guidance" {
             Text(verbatim: "Orbit couldn’t find exactly one \(waiting["role"] as? String ?? "") named “\(waiting["name"] as? String ?? "")” (\((waiting["candidates"] as? NSNumber)?.intValue ?? 0) found). Tell Orbit which one to use, or skip.").font(OrbitTypography.body(12))
         }
@@ -130,7 +130,7 @@ struct WorkflowListCardView: View {
                 HStack {
                     Text("\(row["name"] as? String ?? "") · v\(row["version"] ?? "")" + ((row["lastRun"] as? [String: Any]).map { " · last run " + (store.model?.label($0["status"] as? String) ?? "") } ?? "")).font(OrbitTypography.body(12))
                     Spacer()
-                    Button("Run") { if let id = row["id"] as? String { store.run(id) } }.orbitPrimary().controlSize(.small).disabled(store.busy)
+                    OrbitButton("Run") { if let id = row["id"] as? String { store.run(id) } }.orbitPrimary().controlSize(.small).disabled(store.busy)
                 }
             }
             if !store.documents.isEmpty { Text("Stored files: " + store.documents.compactMap { $0["name"] as? String }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
