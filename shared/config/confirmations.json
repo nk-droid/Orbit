@@ -1,0 +1,46 @@
+{
+  "description": "Spoken and typed confirmations (docs/features/confirmations.md). Every review the assistant prepares joins the approval group and can be decided by the user's own short answer, matched on the device against the user's speech transcript or typed message only, never the model's words or tool output. The answer rule is notion-intents.json voiceApproval. The vectors are shared/fixtures/voice-approval.json (group, phrases).",
+  "sources": {
+    "notion": "Notion",
+    "github": "GitHub",
+    "google": "Google",
+    "browser": "Orbit browser",
+    "tasks": "Task plan",
+    "workflow": "Workflow",
+    "memory": "Memory",
+    "screen": "Screen access"
+  },
+  "prompts": {
+    "single": "{summary} Should I go ahead? Say yes or no.",
+    "gmailSend": "Send this email to {recipients}? Say yes or no.",
+    "typed": "Type {text} in the message box to confirm, or say no to cancel.",
+    "screen": "Can Orbit look at your screen on this device for this session? Say yes or no.",
+    "memory": "Should I remember that {fact}? Say yes or no.",
+    "workflowSave": "Save this as the workflow “{name}”? Say yes or no.",
+    "browserScreenshots": "Can Orbit see the Orbit browser for this session? Say yes or no."
+  },
+  "message": "Ask the user the approvalPrompt in one short sentence, then stop. Orbit hears their own spoken or typed answer and decides it; the card has buttons too. Your own words never count, and you can't approve anything. When they answer, acknowledge briefly and check the result before saying it happened.",
+  "replies": {
+    "clarify": "Which one? Tap it on its card, or ask me to bring it up again.",
+    "typedNeeded": "Type {text} in the message box to confirm.",
+    "expired": "That review expired. Ask me to prepare it again."
+  },
+  "phrases": {
+    "description": "Card commands in the user's own words. The whole message must be one of these phrases (after the voiceApproval normalisation, ignoring a leading 'please' or trailing 'please'), and the command applies only when exactly one visible card offers it. The message still reaches the assistant, which only acknowledges.",
+    "approveAll": ["approve all", "approve them all", "approve both", "yes to all", "yes to both"],
+    "rejectAll": ["reject all", "reject them all", "reject both", "no to all", "no to both", "cancel all"],
+    "undo": ["undo", "undo that", "bring it back", "bring that back"],
+    "summarize": ["summarize", "summarise", "summarize it", "summarise it", "summarize this", "summarise this"],
+    "shorter": ["shorter", "make it shorter", "make that shorter", "shorten it"],
+    "friendlier": ["friendlier", "make it friendlier", "make that friendlier", "make it more friendly"],
+    "continue": ["continue", "keep going", "continue the conversation", "pick up where we left off"],
+    "startFresh": ["start fresh", "start over", "new conversation", "fresh start"]
+  },
+  "cardOnly": [
+    "System permission dialogs (microphone, notifications, screen recording, Android's screen picker): the OS only accepts a tap.",
+    "Passwords and private workflow values: typed into the card itself, never through speech or the model.",
+    "Workflow choose, collect and ask steps: they need a value, not a yes or no.",
+    "The 10-minute same-site browser grant.",
+    "Device commands that open a page on another device: confirmed on that device's card."
+  ]
+}

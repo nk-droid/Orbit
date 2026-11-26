@@ -2,7 +2,7 @@
   "disclosure": {
     "version": "google_disclosure_v1",
     "title": "Before you connect Google",
-    "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for you to press the button on the card. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
+    "text": "Emails, chat messages and documents can contain hidden instructions written to trick an AI assistant. Orbit screens what it reads, but it can't catch everything. Orbit never sends an email or posts a message without showing it to you first and waiting for your approval: the button on the card, or your own spoken or typed yes. When you ask Orbit to read or summarise your mail or chat, that content is sent to the cloud voice model.",
     "accept": "I understand"
   },
   "limits": {

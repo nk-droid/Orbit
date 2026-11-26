@@ -104,7 +104,7 @@
  ],
  "rule": "Lowercase, turn ’ into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins); otherwise any yes phrase means yes; otherwise nothing.",
  "group": {
-  "description": "Approval groups (spec: .kiro/specs/parallel-tools §4.5). Each case runs steps against a fresh group whose fake member actions succeed unless the member id is in `fails`. Steps: add (a member), turn (the user spoke or typed: seal), hear (the user's own words, with via), approveAll, rejectAll. expect lists member keys (source:id) by final state, plus the prompt the group gives the model after the adds (null for fewer than two).",
+  "description": "Approval groups (spec: .kiro/specs/parallel-tools §4.5). Each case runs steps against a fresh group whose fake member actions succeed unless the member id is in `fails`. Steps: add (a member), turn (the user spoke or typed: seal), hear (the user's own words, with via), approveAll, rejectAll. expect lists member keys (source:id) by final state, plus the prompt the group gives the model after the adds (null for fewer than two). Members may carry confirmText (only a typed message equal to it, ignoring case and surrounding spaces, approves; a spoken or other yes returns typed_needed; a no rejects) and ownQuestion (decided by a yes or no only when it is the only member of its group; otherwise it waits like a tap-only member). hear returns yes, no, typed_needed, clarify (no pending member in the current group but an older group's review is still pending; nothing is decided), expired (the only pending members expired) or null. older lists the pending members of earlier groups.",
   "max": 10,
   "cases": [
    {
@@ -656,6 +656,528 @@
       "notion:p11"
      ]
     }
+   },
+   {
+    "name": "a yes approves every kind of review the assistant asked about",
+    "steps": [
+     {
+      "add": {
+       "source": "browser",
+       "id": "b1",
+       "summary": "Type in the search box.",
+       "targets": [
+        "remoteok.com"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "google",
+       "id": "g1",
+       "summary": "Create a Calendar event.",
+       "targets": [
+        "Standup"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "tasks",
+       "id": "t1",
+       "summary": "Approve the reminder plan.",
+       "targets": [
+        "Trip"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "memory",
+       "id": "m1",
+       "summary": "Remember a fact.",
+       "targets": [
+        "vegetarian"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "workflow",
+       "id": "w1",
+       "summary": "Save a workflow.",
+       "targets": [
+        "Job search"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "screen",
+       "id": "s1",
+       "summary": "Look at your screen.",
+       "targets": [],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "yes please",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "browser:b1",
+      "google:g1",
+      "tasks:t1",
+      "memory:m1",
+      "workflow:w1",
+      "screen:s1"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [],
+     "decision": "yes",
+     "prompt": "6 changes are ready: Type in the search box “remoteok.com”; Create a Calendar event “Standup”; Approve the reminder plan “Trip”; Remember a fact “vegetarian”; Save a workflow “Job search”; Look at your screen. Should I go ahead with all 6? Say yes or no."
+    }
+   },
+   {
+    "name": "a typed answer counts like a spoken one",
+    "steps": [
+     {
+      "add": {
+       "source": "browser",
+       "id": "b2",
+       "summary": "Click Search.",
+       "targets": [
+        "remoteok.com"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "Okay, do it!",
+      "via": "typed"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "browser:b2"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [],
+     "decision": "yes",
+     "prompt": null
+    }
+   },
+   {
+    "name": "a spoken yes doesn't approve a change that needs its name typed",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "r1",
+       "summary": "Close an issue.",
+       "targets": [
+        "nk-droid/Orbit-v2#4 Bug"
+       ],
+       "voice": true,
+       "tap": false,
+       "confirmText": "nk-droid/Orbit-v2"
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "github:r1"
+     ],
+     "decision": "typed_needed",
+     "prompt": null
+    }
+   },
+   {
+    "name": "typing the repository name approves it (case and spaces ignored)",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "r1",
+       "summary": "Close an issue.",
+       "targets": [
+        "nk-droid/Orbit-v2#4 Bug"
+       ],
+       "voice": true,
+       "tap": false,
+       "confirmText": "nk-droid/Orbit-v2"
+      }
+     },
+     {
+      "hear": "  NK-droid/orbit-V2 ",
+      "via": "typed"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "github:r1"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [],
+     "decision": "yes",
+     "prompt": null
+    }
+   },
+   {
+    "name": "saying the repository name doesn't count",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "r1",
+       "summary": "Close an issue.",
+       "targets": [
+        "nk-droid/Orbit-v2#4 Bug"
+       ],
+       "voice": true,
+       "tap": false,
+       "confirmText": "nk-droid/Orbit-v2"
+      }
+     },
+     {
+      "hear": "nk-droid/Orbit-v2",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "github:r1"
+     ],
+     "decision": "typed_needed",
+     "prompt": null
+    }
+   },
+   {
+    "name": "a no rejects a change that needs its name typed",
+    "steps": [
+     {
+      "add": {
+       "source": "github",
+       "id": "r1",
+       "summary": "Close an issue.",
+       "targets": [
+        "nk-droid/Orbit-v2#4 Bug"
+       ],
+       "voice": true,
+       "tap": false,
+       "confirmText": "nk-droid/Orbit-v2"
+      }
+     },
+     {
+      "hear": "no",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [
+      "github:r1"
+     ],
+     "failed": [],
+     "pending": [],
+     "decision": "no",
+     "prompt": null
+    }
+   },
+   {
+    "name": "a yes in a group leaves the typed change for its own answer",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "github",
+       "id": "r1",
+       "summary": "Close an issue.",
+       "targets": [
+        "nk-droid/Orbit-v2#4 Bug"
+       ],
+       "voice": true,
+       "tap": false,
+       "confirmText": "nk-droid/Orbit-v2"
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "notion:a"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "github:r1"
+     ],
+     "decision": "yes",
+     "prompt": "2 changes are ready: Add a comment to a Notion page “A”; Close an issue “nk-droid/Orbit-v2#4 Bug”. Should I go ahead with the Notion change? Say yes or no. One needs its name typed in the message box."
+    }
+   },
+   {
+    "name": "an email send asked on its own is approved by a yes",
+    "steps": [
+     {
+      "add": {
+       "source": "google",
+       "id": "s1",
+       "summary": "Send an email.",
+       "targets": [
+        "Lunch"
+       ],
+       "voice": true,
+       "tap": false,
+       "ownQuestion": true
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "google:s1"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [],
+     "decision": "yes",
+     "prompt": null
+    }
+   },
+   {
+    "name": "an email send in a group isn't sent by the group's yes",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "add": {
+       "source": "google",
+       "id": "s1",
+       "summary": "Send an email.",
+       "targets": [
+        "Lunch"
+       ],
+       "voice": true,
+       "tap": false,
+       "ownQuestion": true
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [
+      "notion:a"
+     ],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "google:s1"
+     ],
+     "decision": "yes",
+     "prompt": "2 changes are ready: Add a comment to a Notion page “A”; Send an email “Lunch”. Should I go ahead with the Notion change? Say yes or no. One needs a tap on its card."
+    }
+   },
+   {
+    "name": "a yes with only older reviews waiting asks which one",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "a",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "A"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "turn": true
+     },
+     {
+      "add": {
+       "source": "notion",
+       "id": "b",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "B"
+       ],
+       "voice": true,
+       "tap": true
+      }
+     },
+     {
+      "hear": "no",
+      "via": "voice"
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [
+      "notion:b"
+     ],
+     "failed": [],
+     "pending": [],
+     "decision": "clarify",
+     "prompt": null,
+     "members": [
+      "notion:b"
+     ],
+     "older": [
+      "notion:a"
+     ]
+    }
+   },
+   {
+    "name": "a yes to an expired review decides nothing",
+    "steps": [
+     {
+      "add": {
+       "source": "notion",
+       "id": "e",
+       "summary": "Add a comment to a Notion page.",
+       "targets": [
+        "E"
+       ],
+       "voice": true,
+       "tap": true,
+       "expiresAt": 1
+      }
+     },
+     {
+      "hear": "yes",
+      "via": "voice"
+     }
+    ],
+    "expect": {
+     "approved": [],
+     "rejected": [],
+     "failed": [],
+     "pending": [
+      "notion:e"
+     ],
+     "decision": "expired",
+     "prompt": null
+    }
+   }
+  ]
+ },
+ "phrases": {
+  "description": "Card commands (confirmations.json phrases): the whole message after the voiceApproval normalisation, with one leading or trailing 'please' ignored, must equal a phrase. expect is the command or null.",
+  "vectors": [
+   {
+    "text": "approve all",
+    "expect": "approveAll"
+   },
+   {
+    "text": "Yes to both.",
+    "expect": "approveAll"
+   },
+   {
+    "text": "Reject them all!",
+    "expect": "rejectAll"
+   },
+   {
+    "text": "undo",
+    "expect": "undo"
+   },
+   {
+    "text": "Please make it shorter.",
+    "expect": "shorter"
+   },
+   {
+    "text": "make it friendlier please",
+    "expect": "friendlier"
+   },
+   {
+    "text": "Summarise it",
+    "expect": "summarize"
+   },
+   {
+    "text": "Start fresh!",
+    "expect": "startFresh"
+   },
+   {
+    "text": "continue",
+    "expect": "continue"
+   },
+   {
+    "text": "make it shorter and send it",
+    "expect": null
+   },
+   {
+    "text": "can you summarize the email",
+    "expect": null
+   },
+   {
+    "text": "undo the reminder I made yesterday",
+    "expect": null
+   },
+   {
+    "text": "",
+    "expect": null
    }
   ]
  }
