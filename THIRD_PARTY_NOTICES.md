@@ -11,3 +11,9 @@ The downloaded model weights are not committed or bundled in Orbit’s applicati
 ## Frontend graph libraries
 
 [Recharts](https://github.com/recharts/recharts), MIT License, version `3.10.1`, renders web graphs; [react-is](https://github.com/facebook/react), MIT License, version `19.2.0`, supplies React element checks. Transitive dependencies retain their upstream notices. [Vico](https://github.com/patrykandpatrick/vico), Apache License 2.0, version `3.1.0`, renders Android graphs. macOS uses Apple’s system Swift Charts framework. The web-only `jsdom:27.4.0` development test dependency uses the MIT License and is not bundled into the production app.
+
+## Documentation artwork
+
+The documentation diagrams embed third-party product logos, stored with their sources in [`docs/diagrams/brand-icons/`](docs/diagrams/brand-icons/README.md). The logos and product names are trademarks of their respective owners. They identify the technologies Orbit works with, do not imply endorsement, and are not covered by Orbit's license.
+
+The diagram renderer uses [elkjs](https://github.com/kieler/elkjs), EPL-2.0 OR GPL-3.0-or-later, version `0.12.1`, and [opentype.js](https://github.com/opentypejs/opentype.js), MIT License, version `1.3.4`. They are development tools and are not bundled into the apps.

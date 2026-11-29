@@ -1,0 +1,221 @@
+{
+  "firebase": {
+    "title": "Firebase",
+    "file": "firebase.svg",
+    "mime": "image/svg+xml",
+    "source": "https://firebase.google.com/static/downloads/brand-guidelines/SVG/logo-logomark.svg",
+    "sha256": "120799f51cff880e87bdc5c3954f1938ecc4cd401bec3fe188e1e22db641c556"
+  },
+  "kiro": {
+    "title": "Kiro",
+    "file": "kiro.svg",
+    "mime": "image/svg+xml",
+    "source": "https://kiro.dev/icon.svg?fe599162bb293ea0",
+    "sha256": "774cbc1c7ecec8c935a6091595583d7a92fc8289d6f1db3f071c0f50c61c369f"
+  },
+  "fastapi": {
+    "title": "FastAPI",
+    "file": "fastapi.png",
+    "mime": "image/png",
+    "source": "https://fastapi.tiangolo.com/img/favicon.png",
+    "sha256": "d16f72cf5a2773eba499cc7f3db1923c6f5f73de990f739e3a05806aafec15b7"
+  },
+  "sqlite": {
+    "title": "SQLite",
+    "file": "sqlite.svg",
+    "mime": "image/svg+xml",
+    "source": "https://sqlite.org/images/sqlite370_banner.svg",
+    "sha256": "1a0b8c3218bea5c43a03515f7ec0e43d8ae86ebc248d03111d384a0ff7d6ec87",
+    "background": "#ffffff",
+    "notes": "Standalone mark extracted from the official banner; paths, gradient and colors are preserved.",
+    "sourceFile": "originals/sqlite.svg",
+    "sourceSha256": "462c4ce8229b585dd6880cd308b121d9de63eb619db05e469598594e80d7b151"
+  },
+  "github": {
+    "title": "GitHub",
+    "file": "github.svg",
+    "mime": "image/svg+xml",
+    "source": "https://github.githubassets.com/favicons/favicon-dark.svg",
+    "sha256": "aaefddf5fb6fb27b69945bb1c3d4452fc06923d6f68396fac5f786c3a12487ac"
+  },
+  "slack": {
+    "title": "Slack",
+    "file": "slack.svg",
+    "mime": "image/svg+xml",
+    "source": "https://a.slack-edge.com/1f40066/marketing/img/nav/logo.svg",
+    "sha256": "1f40066b694020057218c46eb2a11982b278d89b2dc8f96a21e4ea04e2b9db3b"
+  },
+  "notion": {
+    "title": "Notion",
+    "file": "notion.png",
+    "mime": "image/png",
+    "source": "https://www.notion.so/images/logo-ios.png",
+    "sha256": "59c42a0afd20dc9dd0cf598e105e774a484bf10cdbec1ffc3a33c9cb59579b47"
+  },
+  "gemini": {
+    "title": "Google Gemini",
+    "file": "gemini.svg",
+    "mime": "image/svg+xml",
+    "source": "https://www.gstatic.com/images/branding/productlogos/gemini/v1/192px.svg",
+    "sha256": "2a60c2610c33938a402dc487286f7ba2b02c9816dd448bb34b58af1099cbc3d5"
+  },
+  "chrome": {
+    "title": "Google Chrome",
+    "file": "chrome.svg",
+    "mime": "image/svg+xml",
+    "source": "https://www.google.com/chrome/static/images/chrome-logo.svg",
+    "sha256": "2bb1a2c9b9ae4d36f62ea53811554636cf3c5b74d9845e1dbacca0ce62dc7880"
+  },
+  "google": {
+    "title": "Google",
+    "file": "google.png",
+    "mime": "image/png",
+    "source": "https://www.gstatic.com/images/branding/googleg/1x/googleg_standard_color_128dp.png",
+    "sha256": "5b95eed86b7603081f22edd5da01de4c028b118b20885793b9b3ad5f6cbe1e71"
+  },
+  "gmail": {
+    "title": "Gmail",
+    "file": "gmail.png",
+    "mime": "image/png",
+    "source": "https://www.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png",
+    "sha256": "a5cf5c35082aa506518402699c5c5bbc2416742904c60a8cdd81731a2b080bad"
+  },
+  "maps": {
+    "title": "Google Maps",
+    "file": "maps.svg",
+    "mime": "image/svg+xml",
+    "source": "https://fonts.gstatic.com/s/i/productlogos/maps/v7/192px.svg",
+    "sha256": "8cd1a6b63933b799253176a4f9489279672a0c1d223fffaa382fd98accbddead"
+  },
+  "android": {
+    "title": "Android",
+    "file": "android.svg",
+    "mime": "image/svg+xml",
+    "source": "https://developer.android.com/static/images/brand/android-head_flat.svg",
+    "viewport": [0, 0, 152, 89],
+    "dimensions": [152, 89],
+    "sha256": "5f05dae657da9f31e5d4a09b7976f39881617f6b3e4d4562d9ee16295d250bdb"
+  },
+  "python": {
+    "title": "Python",
+    "file": "python.png",
+    "mime": "image/png",
+    "source": "https://www.python.org/static/opengraph-icon-200x200.png",
+    "sha256": "fd04e86f3b8992bd599bab7ec407223aebd14541b7b055f5725d6d55398708c5",
+    "viewport": [
+      24,
+      24,
+      152,
+      152
+    ],
+    "dimensions": [
+      200,
+      200
+    ]
+  },
+  "typescript": {
+    "title": "TypeScript",
+    "file": "typescript.png",
+    "mime": "image/png",
+    "source": "https://www.typescriptlang.org/icons/icon-512x512.png",
+    "sha256": "7f1a15dce667115c1922522ab89cc36e965999aeebb51f027dc01dc7d54ce6fb"
+  },
+  "kotlin": {
+    "title": "Kotlin",
+    "file": "kotlin.svg",
+    "mime": "image/svg+xml",
+    "source": "https://kotlinlang.org/assets/images/favicon.svg",
+    "sha256": "275ff90601e51cb193ced27b025a62772bb04d563bf1d6a4bc5ec484da195b79"
+  },
+  "swift": {
+    "title": "Swift",
+    "file": "swift.svg",
+    "mime": "image/svg+xml",
+    "source": "https://www.swift.org/assets/images/swift.svg",
+    "sha256": "254abf7ea9b9ac621e7bbdec5d76758d8444c2c2e8b2ca8824eda778969e4c82",
+    "viewport": [
+      0,
+      0,
+      59.391,
+      59.391
+    ],
+    "dimensions": [
+      191.186,
+      59.391
+    ]
+  },
+  "apple": {
+    "title": "Apple",
+    "file": "apple.svg",
+    "mime": "image/svg+xml",
+    "source": "https://www.apple.com/",
+    "sha256": "173a4aceb67e416738f3af19eeda9de484cac388914881915dc94e4f6ce77687",
+    "viewport": [
+      0,
+      13,
+      14,
+      16
+    ],
+    "dimensions": [
+      14,
+      44
+    ],
+    "background": "#ffffff",
+    "notes": "Original navigation SVG extracted from the vendor page; the source paths and black fill are preserved."
+  },
+  "playwright": {
+    "title": "Playwright",
+    "file": "playwright.svg",
+    "mime": "image/svg+xml",
+    "source": "https://playwright.dev/img/playwright-logo.svg",
+    "sha256": "6b0a4367bdeab10995bc239278f04c68c10e48adbec15e799e01909a0d66dcb9"
+  },
+  "react": {
+    "title": "React",
+    "file": "react.svg",
+    "mime": "image/svg+xml",
+    "source": "https://react.dev/images/brand/logo_dark.svg",
+    "sha256": "e5278257e728c9527af74185f73f0715ffde03d713512aded478d832665e8f24"
+  },
+  "mcp": {
+    "title": "Model Context Protocol",
+    "file": "mcp.svg",
+    "mime": "image/svg+xml",
+    "source": "https://raw.githubusercontent.com/modelcontextprotocol/docs/main/logo/dark.svg",
+    "sha256": "ae239dea9d037a331575487390bf900d6baacf896991185b3dd861ac4b9941d5",
+    "viewport": [
+      0,
+      0,
+      195,
+      195
+    ],
+    "dimensions": [
+      1338,
+      195
+    ]
+  },
+  "litert": {
+    "title": "LiteRT",
+    "file": "litert.webp",
+    "mime": "image/webp",
+    "source": "https://raw.githubusercontent.com/google-ai-edge/LiteRT/main/docs/sources/litert_logo.png",
+    "sha256": "6b3a5d7f9c9e6eb4b61d5500e7e66d50c2269763112952c78aeb07bd45723734",
+    "viewport": [
+      320,
+      70,
+      500,
+      580
+    ],
+    "dimensions": [
+      2400,
+      714
+    ]
+  },
+  "gradle": {
+    "title": "Gradle",
+    "file": "gradle.svg",
+    "mime": "image/svg+xml",
+    "source": "https://gradle.org/assets/images/homepage/gradlephant.svg",
+    "sha256": "19375b0c51c6ccaf3e565692db9ceb21065e821179e24076136509ea37764a8e"
+  }
+}
