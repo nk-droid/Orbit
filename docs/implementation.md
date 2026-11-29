@@ -96,9 +96,9 @@ References: [Kiro specs](https://kiro.dev/docs/specs/), [Kiro hooks](https://kir
 
 ## Verification limits
 
-`python3 scripts/regression.py --all` last ran on 29 November 2026 at commit `082cdb3`. All 85 checks passed: 2 static, 55 with mocked boundaries, 27 builds and 1 real Apple Foundation Models check using synthetic input. They include 576 backend tests, 194 Android unit tests, the iOS Catalyst compilation and the iOS Simulator build. Builds were incremental.
+`python3 scripts/regression.py --all --real` last ran on 29 November 2026 at commit `1660e73`, with no uncommitted changes. All 90 checks passed: 2 static, 55 with mocked boundaries, 27 builds and 6 against real components. They include 587 backend tests, 194 Android unit tests, the iOS Catalyst compilation and the iOS Simulator build. The real checks are the Playwright browser tests, card layout in Chrome, tasks, device commands and memory against a real backend with test sign-in, and Apple Foundation Models with synthetic input. Builds were incremental.
 
-Seven optional checks were skipped: the real Playwright tests, the Firebase Auth emulator check, card layout in real Chrome, three checks against the real backend (tasks, device commands and memory) and the Mac's local vision check. The run did not exercise Gemini Live, provider accounts or physical devices. Reports are written to `.cache/regression-evidence/`, which Git ignores, and `latest.json` is replaced by each full run.
+Two optional checks were skipped: the Firebase Auth emulator check and the Mac's local vision check. The run did not exercise Gemini Live, provider accounts or physical devices. Reports are written to `.cache/regression-evidence/`, which Git ignores, and `latest.json` is replaced by each full run.
 
 Manual evidence recorded in feature guides includes iOS Simulator account/typed Live flows, Google reads with two accounts, a Gmail send with the undo window, and Maps weather/place/route responses. These records are separate from automated fixtures and do not establish coverage of every provider operation.
 
