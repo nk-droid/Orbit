@@ -61,7 +61,7 @@ try {
   cloudAnswers.push('A long thread about the launch.')
   const long = await runHybrid({ task: 'card_summary', prompt: framed('x'.repeat(20000)) })
   assert.equal(long.source, 'in_cloud'); assert.equal(localPrompts.length, before, 'no local attempt for over-budget input')
-  assert.match(cloudRequests.at(-1).url, /models\/gemini-3\.8-flash:generateContent/)
+  assert.ok(cloudRequests.at(-1).url.includes(`models/${hybrid.hybridSettings.tasks.card_summary.cloudModel}:generateContent`))
 
   // 4. No local model (H3): cloud.
   availability = 'downloadable'
@@ -114,11 +114,23 @@ try {
   assert.equal(draft.title, 'Call Mum'); assert.equal(draft.dueAt, '2026-11-21T18:00:00.000Z'); assert.equal(draft.source, 'on_device')
   const relative = await draftReminder('remind me in 20 minutes to stretch', now, 'Europe/London', offline('{"isReminder":true,"title":"Stretch","delayMinutes":20}'))
   assert.equal(relative.dueAt, '2026-11-21T10:20:00.000Z')
+  // A local model sometimes returns both times. The user's own words decide, so "at 9 tomorrow" never becomes "in 2 hours".
+  const both = '{"isReminder":true,"title":"Send scope","delayMinutes":120,"dueLocal":"2026-11-22T09:00"}'
+  assert.equal((await draftReminder('remind me at 9 tomorrow to send the scope', now, 'Europe/London', offline(both))).dueAt, '2026-11-22T09:00:00.000Z')
+  assert.equal((await draftReminder('remind me in 2 hours to send the scope', now, 'Europe/London', offline(both))).dueAt, '2026-11-21T12:00:00.000Z')
+  // A task with no cloud model must not hand Firebase an empty model name: the SDK refuses it, even on-device only.
+  const { hybridParams } = await server.ssrLoadModule('/src/lib/hybrid-task.ts')
+  const localOnly = hybridParams('only_on_device', { instruction: 'x', cloudModel: '', maxOutputTokens: 128 })
+  assert.equal(localOnly.mode, 'only_on_device'); assert.equal(localOnly.inCloudParams, undefined)
+  assert.equal(hybridParams('prefer_on_device', { instruction: 'x', cloudModel: 'm', maxOutputTokens: 128 }).inCloudParams.model, 'm')
   assert.equal(await draftReminder('remind me what you can do', now, 'Europe/London', offline('{"isReminder":false}')), null)
   await assert.rejects(draftReminder('remind me yesterday', now, 'Europe/London', offline('{"isReminder":true,"title":"Old","dueLocal":"2026-11-20T09:00"}')), /already passed/)
   let generated = false
   await assert.rejects(draftReminder('remind me to stretch', now, 'Europe/London', { ...offline('{}', false), generate: async () => { generated = true; return { text: '{}', source: 'on_device' } } }), error => error.code === 'local_unavailable')
   assert.equal(generated, false, 'nothing is sent without a local model')
+
+  // Offline capture's own code is loaded when the app opens, so it doesn't need the network later.
+  assert.match(await readFile('src/app/App.tsx', 'utf8'), /useEffect\(\(\) => \{ void prepareOfflineCapture\(\) \}, \[\]\)/, 'the app prepares offline capture while online')
 
   // 10. Draft rewrites become new reviews through the existing intents; the model has no rewrite operation (H8).
   const { rewriteTarget, WorkspaceStore } = await server.ssrLoadModule('/src/lib/workspace.ts')

@@ -1,6 +1,6 @@
 import { MemoryStore } from '../lib/memory'
 import { extractFacts } from '../lib/memory-extract'
-import { draftReminder, isReminderRequest } from '../lib/offline-capture'
+import { draftReminder, isReminderRequest, prepareOfflineCapture } from '../lib/offline-capture'
 import { DeviceCommandStore } from '../lib/device-commands'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from 'react'
 import { useLiveVoice } from '../lib/use-live-voice'
@@ -46,6 +46,7 @@ export default function App() { return <AccountGate>{user => <OrbitWorkspace key
 function OrbitWorkspace({ user }: { user: User }) {
   const reminders = useMemo(() => new ReminderStore(user), [user.uid])
   const saved = useSyncExternalStore(reminders.subscribe, reminders.snapshot)
+  useEffect(() => { void prepareOfflineCapture() }, [])
   useEffect(() => { reminders.start(); return () => reminders.stop() }, [reminders])
   const cards = useMemo(() => new TaskCardStore(), [user.uid])
   const shownCards = useSyncExternalStore(cards.subscribe, cards.snapshot)

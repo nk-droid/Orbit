@@ -185,7 +185,7 @@ struct GoogleModel {
         case "pending": return EmailReview(canSend: true, canCancel: true)
         case "sending_scheduled": return EmailReview(canUndo: left > 0, undoLeft: max(0, Int(ceil(left))))
         case "sending": return EmailReview(message: "Sending…")
-        case "succeeded": return EmailReview(message: result?["sent"] as? Bool == false ? (result?["message"] as? String ?? "Draft created in Gmail.") : "Sent.", openUrl: url)
+        case "succeeded": return EmailReview(message: result?["sent"] as? Bool == false || action["tool"] as? String == "create_draft" ? (result?["message"] as? String ?? "Draft created in Gmail.") : "Sent.", openUrl: url)
         case "cancelled": return EmailReview(message: "Cancelled. Nothing was sent.")
         case "failed": return EmailReview(message: result?["message"] as? String ?? "This email wasn’t sent.", openUrl: url)
         case "unknown": return EmailReview(canCheck: true, message: (result?["message"] as? String ?? "Orbit isn’t sure this email was sent.") + " It will not be sent again automatically.")

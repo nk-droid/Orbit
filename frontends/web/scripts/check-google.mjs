@@ -202,6 +202,7 @@ try {
   await act(async () => { [...container.querySelectorAll('button')].find(b => b.textContent === 'Undo').click(); await settle(30) })
   assert.ok(sent.findLast(entry => entry.url.includes('/cancel')))
   await show(actionOf('mail send undone')); assert.ok(text().includes('Cancelled. Nothing was sent.'))
+  await show({ ...actionOf('mail send done'), tool: 'create_draft', result: { draftId: 'd1' } }); assert.ok(text().includes('Draft created in Gmail.') && !text().includes('Sent.'), 'a created draft is never called sent')
   const done = actionOf('mail send done'); await show(done)
   const openGmail = [...container.querySelectorAll('a')].find(a => a.textContent.startsWith('Open in Gmail')); assert.ok(openGmail && safeMailURL(openGmail.href)); assert.ok(text().includes('Sent.'))
   assert.equal(safeMailURL('https://evil.example/mail'), null); assert.equal(safeMailURL('javascript:alert(1)'), null)

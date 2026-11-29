@@ -27,14 +27,20 @@ import Foundation
         // Offline reminder capture: keywords, and validation with the reminder rules (H9–H11).
         precondition(model.isReminderRequest("Remind me to call Mum at 6") && model.isReminderRequest("Don’t let me forget the keys") && !model.isReminderRequest("what's the weather"))
         let zone = TimeZone(identifier: "Europe/London")!, now = DeviceTime.parse("2026-11-21T10:00:00Z")!
-        let draft = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Call Mum", "dueLocal": "2026-11-21T18:00"], now: now, zone: zone)!
+        let draft = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Call Mum", "dueLocal": "2026-11-21T18:00"], text: "remind me to call Mum at 6 pm", now: now, zone: zone)!
         precondition(draft["title"] as? String == "Call Mum" && draft["dueAt"] as? String == "2026-11-21T18:00:00.000Z" && draft["source"] as? String == "on_device", "\(draft)")
-        let relative = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Stretch", "delayMinutes": 20], now: now, zone: zone)!
+        let relative = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Stretch", "delayMinutes": 20], text: "remind me in 20 minutes to stretch", now: now, zone: zone)!
         precondition(relative["dueAt"] as? String == "2026-11-21T10:20:00.000Z")
-        let notReminder = try OfflineCaptureModel.draft(from: ["isReminder": false], now: now, zone: zone)
+        // Both times returned: the user's own words decide, so "at 9 tomorrow" never becomes "in 2 hours".
+        let both: [String: Any] = ["isReminder": true, "title": "Send scope", "delayMinutes": 120, "dueLocal": "2026-11-22T09:00"]
+        let clockTime = try OfflineCaptureModel.draft(from: both, text: "remind me at 9 tomorrow to send the scope", now: now, zone: zone)!
+        precondition(clockTime["dueAt"] as? String == "2026-11-22T09:00:00.000Z" && clockTime["delayMinutes"] == nil, "\(clockTime)")
+        let spoken = try OfflineCaptureModel.draft(from: both, text: "remind me in 2 hours to send the scope", now: now, zone: zone)!
+        precondition(spoken["dueAt"] as? String == "2026-11-21T12:00:00.000Z" && spoken["dueLocal"] == nil, "\(spoken)")
+        let notReminder = try OfflineCaptureModel.draft(from: ["isReminder": false], text: "what can you do", now: now, zone: zone)
         precondition(notReminder == nil)
-        do { _ = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Old", "dueLocal": "2026-11-20T09:00"], now: now, zone: zone); preconditionFailure("a past time was accepted") } catch {}
-        do { _ = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "When?"], now: now, zone: zone); preconditionFailure("a reminder without a time was accepted") } catch {}
+        do { _ = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "Old", "dueLocal": "2026-11-20T09:00"], text: "remind me yesterday", now: now, zone: zone); preconditionFailure("a past time was accepted") } catch {}
+        do { _ = try OfflineCaptureModel.draft(from: ["isReminder": true, "title": "When?"], text: "remind me", now: now, zone: zone); preconditionFailure("a reminder without a time was accepted") } catch {}
 
         // Draft rewrites become new reviews through the existing intents (H8).
         let email: [String: Any] = ["service": "gmail", "tool": "gmail.send", "status": "pending", "preview": ["emailPreview": [:]], "arguments": ["to": ["sam@example.com"], "cc": [], "subject": "Hike", "body": "Hi Sam"]]

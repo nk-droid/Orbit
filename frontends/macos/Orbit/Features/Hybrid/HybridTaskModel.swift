@@ -63,11 +63,16 @@ struct HybridTaskModel {
 
 /// The pure part: turn the model's JSON into a validated draft with the reminder rules (requirement 5.3).
 enum OfflineCaptureModel {
-    static func draft(from value: [String: Any], now: Date, zone: TimeZone) throws -> [String: Any]? {
+    /// "in 20 minutes", "after an hour", "2 hours from now". Keep in step with the web's offline-capture.ts.
+    private static let relativeTime = #"(?i)\b(?:in|after)\s+(?:about\s+)?(?:an?|half|one|two|three|four|five|six|ten|fifteen|twenty|thirty|\d+)\b[^.]{0,16}?\b(?:min|hour|hr|day|week)|\bfrom now\b"#
+    static func draft(from value: [String: Any], text: String, now: Date, zone: TimeZone) throws -> [String: Any]? {
         guard value["isReminder"] as? Bool == true, let title = (value["title"] as? String).map(OrbitText.trimmed), !title.isEmpty else { return nil }
-        var args: [String: Any] = [:]
-        if let delay = (value["delayMinutes"] as? NSNumber)?.doubleValue, delay > 0 { args["delayMinutes"] = delay.rounded() }
-        else if var local = value["dueLocal"] as? String, !local.isEmpty { if local.count == 16 { local += ":00" }; args["dueLocal"] = local }
+        var delay: [String: Any]?, local: [String: Any]?
+        if let minutes = (value["delayMinutes"] as? NSNumber)?.doubleValue, minutes > 0 { delay = ["delayMinutes": minutes.rounded()] }
+        if let due = value["dueLocal"] as? String, !due.isEmpty { local = ["dueLocal": due.count == 16 ? due + ":00" : due] }
+        // A local model can return both. The user's own words decide: a delay only when they asked for one.
+        if delay != nil, local != nil { if text.range(of: relativeTime, options: .regularExpression) == nil { delay = nil } else { local = nil } }
+        let args: [String: Any] = delay ?? local ?? [:]
         guard let due = try DeviceTime.schedule(args, now: now, zone: zone) else { throw HybridTaskModel.failure("Orbit couldn’t tell when to remind you. Try “remind me at 6 pm to …” or “in 20 minutes”.") }
         guard due > now else { throw HybridTaskModel.failure("That time has already passed. Try another time.") }
         return args.merging(["title": OrbitText.truncated(title, scalars: 80), "dueAt": DeviceTime.canonical(due), "localDueAt": DeviceTime.local(due, zone: zone), "source": "on_device"]) { $1 }

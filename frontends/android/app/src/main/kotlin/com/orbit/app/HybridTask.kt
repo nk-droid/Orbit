@@ -21,7 +21,7 @@ import kotlinx.serialization.json.*
  */
 @OptIn(PublicPreviewAPI::class)
 object HybridTask {
-    class Failure(val code: String, message: String) : Exception(message)
+    class Failure(val code: String, message: String) : IllegalStateException(message)  // Plain.of shows only these messages
     data class Result(val value: JsonElement, val source: String, val model: String)
     private const val PREFS = "orbit-hybrid"
     @Volatile private var app: Context? = null

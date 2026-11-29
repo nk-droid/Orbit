@@ -11,7 +11,7 @@ import SwiftUI
         let schema = Schema.object(properties: ["isReminder": .boolean(), "title": .string(), "delayMinutes": .double(), "dueLocal": .string()], optionalProperties: ["title", "delayMinutes", "dueLocal"])
         let result = try await HybridTask.run("offline_reminder", prompt: prompt, schema: schema, validate: { ($0 as? [String: Any])?["isReminder"] is Bool })
         guard result.source == "on_device", let value = result.value as? [String: Any] else { throw HybridTaskModel.failure("This needs Apple’s on-device model.") }
-        return try OfflineCaptureModel.draft(from: value, now: now, zone: zone)
+        return try OfflineCaptureModel.draft(from: value, text: text, now: now, zone: zone)
     }
 }
 

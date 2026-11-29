@@ -62,6 +62,8 @@ import Foundation
         var scheduled = review; scheduled["status"] = "sending_scheduled"; scheduled["result"] = ["undoUntil": 104.0]
         let counting = GoogleModel.emailReview(scheduled, now: 100); precondition(!counting.canSend && counting.canUndo && counting.undoLeft == 4)
         precondition(!GoogleModel.emailReview(scheduled, now: 105).canUndo)
+        var draft = action("mail send done"); draft["tool"] = "create_draft"; draft["result"] = ["draftId": "d1"]
+        precondition(GoogleModel.emailReview(draft, now: 0).message == "Draft created in Gmail.", "a created draft is never called sent")
         let done = GoogleModel.emailReview(action("mail send done"), now: 0); precondition(done.message == "Sent." && done.openUrl != nil)
         var unknown = action("mail send two approved"); unknown["status"] = "unknown"; unknown["result"] = ["message": "The connection dropped."]
         let uncertain = GoogleModel.emailReview(unknown, now: 0); precondition(uncertain.canCheck && !uncertain.canSend && uncertain.message.contains("will not be sent again automatically"))

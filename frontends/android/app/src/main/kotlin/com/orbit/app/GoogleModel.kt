@@ -143,7 +143,7 @@ object GoogleModel {
             "pending" -> EmailReview(true, true, false, 0, false, "", null)
             "sending_scheduled" -> EmailReview(false, false, left > 0, Math.max(0.0, Math.ceil(left)).toInt(), false, "", null)
             "sending" -> EmailReview(false, false, false, 0, false, "Sending…", null)
-            "succeeded" -> EmailReview(false, false, false, 0, false, if ((result?.get("sent") as? JsonPrimitive)?.booleanOrNull == false) text(result, "message") ?: "Draft created in Gmail." else "Sent.", url)
+            "succeeded" -> EmailReview(false, false, false, 0, false, if ((result?.get("sent") as? JsonPrimitive)?.booleanOrNull == false || text(action, "tool") == "create_draft") text(result, "message") ?: "Draft created in Gmail." else "Sent.", url)
             "cancelled" -> EmailReview(false, false, false, 0, false, "Cancelled. Nothing was sent.", null)
             "failed" -> EmailReview(false, false, false, 0, false, text(result, "message") ?: "This email wasn’t sent.", url)
             "unknown" -> EmailReview(false, false, false, 0, true, (text(result, "message") ?: "Orbit isn’t sure this email was sent.") + " It will not be sent again automatically.", null)

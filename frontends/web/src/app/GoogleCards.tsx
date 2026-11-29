@@ -153,7 +153,7 @@ export function EmailReviewCard({ row, store }: { row: WorkspaceAction; store: W
       <DraftRewrite row={row} store={store} /></>}
     {scheduled && <div className="task-card-actions" role="status"><span>Sending in {left} s…</span><button disabled={state.busy || left <= 0} onClick={() => { void store.action(row, 'cancel') }}>Undo</button></div>}
     {row.status === 'sending' && <p role="status">Sending…</p>}
-    {row.status === 'succeeded' && <p role="status">{result.sent === false ? result.message || 'Draft created in Gmail.' : 'Sent.'} {open && <a href={open} target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>}</p>}
+    {row.status === 'succeeded' && <p role="status">{result.sent === false || row.tool === 'create_draft' ? result.message || 'Draft created in Gmail.' : 'Sent.'} {open && <a href={open} target="_blank" rel="noopener noreferrer">Open in Gmail ↗</a>}</p>}
     {row.status === 'cancelled' && <p role="status">Cancelled. Nothing was sent.</p>}
     {row.status === 'failed' && <p className="orbit-error" role="alert">{result.message || 'This email wasn’t sent.'} {open && <a href={open} target="_blank" rel="noopener noreferrer">Open Gmail ↗</a>}</p>}
     {row.status === 'unknown' && <div role="alert"><p className="orbit-error">{result.message || 'Orbit isn’t sure this email was sent.'} It will not be sent again automatically.</p><button disabled={state.busy} onClick={() => { void store.checkSend(row) }}>Check Gmail</button></div>}

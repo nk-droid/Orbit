@@ -71,20 +71,32 @@ async function promptApiReady() {
   catch { return false }
 }
 
-async function firebaseGenerate(mode: HybridMode, prompt: string, params: GenerateParams) {
-  // Loaded lazily: it reads the ignored local Firebase config and sets up App Check, like memory learning always has.
-  const { hybridApp } = await import('./hybrid-firebase')
+/** Firebase's hybrid parameters for one call. A task with no cloud model gets no cloud parameters: the SDK refuses an
+ *  empty model name, even in on-device-only mode, and then the local model would never run. */
+export function hybridParams(mode: HybridMode, params: GenerateParams) {
   const json = !!params.schema
-  const model = getGenerativeModel(getAI(hybridApp(), { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), {
+  return {
     mode: mode === 'prefer_on_device' ? InferenceMode.PREFER_ON_DEVICE : mode === 'only_on_device' ? InferenceMode.ONLY_ON_DEVICE : InferenceMode.ONLY_IN_CLOUD,
-    inCloudParams: { model: params.cloudModel, systemInstruction: params.instruction,
-      generationConfig: { maxOutputTokens: params.maxOutputTokens, ...(json ? { responseMimeType: 'application/json', responseSchema: params.schema } : {}) } },
+    ...(params.cloudModel ? { inCloudParams: { model: params.cloudModel, systemInstruction: params.instruction,
+      generationConfig: { maxOutputTokens: params.maxOutputTokens, ...(json ? { responseMimeType: 'application/json', responseSchema: params.schema } : {}) } } } : {}),
     onDeviceParams: {
-      createOptions: { ...textOnly, initialPrompts: [{ role: 'system', content: [{ type: 'text', value: params.instruction }] }] },
+      createOptions: { ...textOnly, initialPrompts: [{ role: 'system' as const, content: [{ type: 'text' as const, value: params.instruction }] }] },
       // Chrome's Prompt API takes a plain JSON Schema object.
       ...(json ? { promptOptions: { responseConstraint: (params.schema as unknown as { toJSON(): object }).toJSON() } } : {}),
     },
-  })
+  }
+}
+
+/** Loads the Firebase setup while the page is online. It is a separate chunk, so without this the first offline
+ *  reminder would try to download it and fail exactly when the network is gone. Sends nothing and starts no model. */
+export async function warmHybrid() { try { await import('./hybrid-firebase'); return true } catch { return false } }
+
+async function firebaseGenerate(mode: HybridMode, prompt: string, params: GenerateParams) {
+  // Without a cloud model only the on-device mode makes sense; never let the SDK pick a default cloud model.
+  if (!params.cloudModel && mode !== 'only_on_device') throw new Error('This task has no cloud model.')
+  // Loaded lazily: it reads the ignored local Firebase config and sets up App Check, like memory learning always has.
+  const { hybridApp } = await import('./hybrid-firebase')
+  const model = getGenerativeModel(getAI(hybridApp(), { backend: new GoogleAIBackend(), useLimitedUseAppCheckTokens: true }), hybridParams(mode, params))
   const result = await model.generateContent(prompt)
   const reported = result.response.inferenceSource
   // The SDK reports where it ran; without a report, say "in the cloud" unless the mode allowed nothing else.

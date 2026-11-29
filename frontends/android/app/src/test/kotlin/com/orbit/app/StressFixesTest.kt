@@ -59,6 +59,8 @@ class StressFixesTest {
     }
     @Test fun plainMessagesKeepOwnTextAndHideLibraryExceptions() {
         assertEquals("Use a positive number of minutes.", Plain.of(IllegalArgumentException("Use a positive number of minutes.")))
+        val refusal = "This phone can’t run it on the device, and using the cloud is turned off in Settings."
+        assertEquals(refusal, Plain.of(HybridTask.Failure("local_unavailable", refusal), "fallback"))
         assertEquals("fallback", Plain.of(java.time.DateTimeException("Invalid value for MonthOfYear (valid values 1 - 12): 13"), "fallback"))
         assertEquals("fallback", Plain.of(org.json.JSONException("JSONObject[\"action\"] not found."), "fallback"))
         assertEquals("fallback", Plain.of(NumberFormatException("For input string"), "fallback"))

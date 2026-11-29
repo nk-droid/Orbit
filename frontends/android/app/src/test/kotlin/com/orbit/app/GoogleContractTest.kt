@@ -72,6 +72,7 @@ class GoogleContractTest {
         val scheduled = GoogleModel.emailReview(JsonObject(review + mapOf("status" to JsonPrimitive("sending_scheduled"), "result" to buildJsonObject { put("undoUntil", 104.0) })), 100.0)
         assertTrue(!scheduled.canSend && scheduled.canUndo); assertEquals(4, scheduled.undoLeft)
         assertFalse(GoogleModel.emailReview(JsonObject(review + mapOf("status" to JsonPrimitive("sending_scheduled"), "result" to buildJsonObject { put("undoUntil", 104.0) })), 105.0).canUndo)
+        assertEquals("Draft created in Gmail.", GoogleModel.emailReview(JsonObject(action("mail send done") + mapOf("tool" to JsonPrimitive("create_draft"), "result" to buildJsonObject { put("draftId", "d1") })), 0.0).message)
         val done = GoogleModel.emailReview(action("mail send done"), 0.0); assertEquals("Sent.", done.message); assertNotNull(done.openUrl)
         val unknown = GoogleModel.emailReview(JsonObject(action("mail send two approved") + mapOf("status" to JsonPrimitive("unknown"), "result" to buildJsonObject { put("message", "The connection dropped.") })), 0.0)
         assertTrue(unknown.canCheck && !unknown.canSend && unknown.message.contains("will not be sent again automatically"))
