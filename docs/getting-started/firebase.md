@@ -166,8 +166,8 @@ Model choices are shared configuration:
 | `shared/config/voice.json` | `model` | `gemini-3.1-flash-live-preview` |
 | `shared/config/voice.json` | `voice` | `Puck` |
 | `shared/config/voice.json` | `promptModel` | `gemini-3.8-flash-tts` |
-| `shared/config/hybrid-tasks.json` | Cloud task models | `gemini-3.8-flash`; learning takes its job model |
-| `shared/config/memory-tool.json` | `extraction.model` | `gemini-3.8-flash` |
+| `shared/config/hybrid-tasks.json` | Cloud task models | `gemini-3.5-flash-lite`; learning takes its job model |
+| `shared/config/memory-tool.json` | `extraction.model` | `gemini-3.5-flash-lite` |
 
 Confirm access to the configured models using [Firebase's supported-model reference](https://firebase.google.com/docs/ai-logic/models). A Live request needs a Live-compatible model, fixed-prompt speech needs a TTS model, and structured learning needs a model supporting the configured JSON output. If changing a name, use the appropriate field and capability; rebuild native apps and restart Live sessions to load shared configuration. Firebase Remote Config is not used by Orbit.
 

@@ -30,7 +30,7 @@
           "text": "I'm vegetarian."
         }
       ],
-      "model": "gemini-3.8-flash",
+      "model": "gemini-3.5-flash-lite",
       "userTurns": [
         "Remember that I'm vegetarian",
         "Find two hotels in Goa near the beach",

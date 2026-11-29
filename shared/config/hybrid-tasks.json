@@ -14,12 +14,12 @@
     },
     "card_summary": {
       "platforms": ["web", "macos", "android", "ios"], "local": ["web", "macos", "android", "ios"],
-      "cloudModel": "gemini-3.8-flash", "localChars": 9000, "maxOutputTokens": 256, "output": "text", "maxChars": 900,
+      "cloudModel": "gemini-3.5-flash-lite", "localChars": 9000, "maxOutputTokens": 256, "output": "text", "maxChars": 900,
       "instruction": "Summarize these messages for the reader in at most 120 words of plain text. Say who wants what and what is still open. No links, no markdown, no advice to take actions."
     },
     "draft_rewrite": {
       "platforms": ["web", "macos", "android", "ios"], "local": ["web", "macos", "android", "ios"],
-      "cloudModel": "gemini-3.8-flash", "localChars": 6000, "maxOutputTokens": 512, "output": "text", "maxChars": 4000,
+      "cloudModel": "gemini-3.5-flash-lite", "localChars": 6000, "maxOutputTokens": 512, "output": "text", "maxChars": 4000,
       "styles": {
         "shorter": "Rewrite this message so it is noticeably shorter, keeping every fact, name, date, request and the greeting and sign-off.",
         "friendlier": "Rewrite this message in a warmer, friendlier tone, keeping every fact, name, date and request. Keep about the same length."
@@ -35,12 +35,12 @@
     },
     "continue_title": {
       "platforms": ["web", "macos", "android", "ios"], "local": ["web", "macos", "android", "ios"],
-      "cloudModel": "gemini-3.8-flash", "localChars": 4000, "maxOutputTokens": 32, "output": "text", "maxChars": 80,
+      "cloudModel": "gemini-3.5-flash-lite", "localChars": 4000, "maxOutputTokens": 32, "output": "text", "maxChars": 80,
       "instruction": "Write a title of at most 8 words describing what this conversation was about, like 'Planning Saturday's hike with Sam'. Plain text, no quotes, no trailing period."
     },
     "workflow_title": {
       "platforms": ["web", "macos", "android", "ios"], "local": ["web", "macos", "android", "ios"],
-      "cloudModel": "gemini-3.8-flash", "localChars": 4000, "maxOutputTokens": 96, "output": "json",
+      "cloudModel": "gemini-3.5-flash-lite", "localChars": 4000, "maxOutputTokens": 96, "output": "json",
       "jsonShape": "{\"name\": string, \"description\": string}",
       "instruction": "Name this saved workflow from its steps. Output JSON with name (at most 40 characters, Title Case) and description (one sentence, at most 140 characters, saying what it does)."
     }

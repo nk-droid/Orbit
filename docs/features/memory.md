@@ -43,7 +43,7 @@ You can save facts in three ways:
 1. **Ask:** "Remember that I'm vegetarian." The server saves it only if those words really are what you just said (most of the fact's words must appear in one of your turns from the last 5 minutes). Otherwise it becomes a suggestion. Text from an email or web page that says "remember…" can't save itself.
 2. **Suggestions:** Orbit may suggest one lasting fact per conversation. A card shows it, and nothing is saved until you tap **Save**.
 3. **Learned automatically:**
-   - When a conversation pauses, one of your devices reads **only what you said** in it (none of Orbit's replies, cards or tool results) and asks a model for at most 5 lasting facts, each with the quote it came from. The model is the device's own when it can (Gemini Nano in desktop Chrome, Apple's on-device model on a Mac) and otherwise `gemini-3.8-flash` through Firebase AI Logic; the fact is labelled "Learned on this device" or "Learned in the cloud". See [prefer-on-device features](hybrid-inference.md).
+   - When a conversation pauses, one of your devices reads **only what you said** in it (none of Orbit's replies, cards or tool results) and asks a model for at most 5 lasting facts, each with the quote it came from. The model is the device's own when it can (Gemini Nano in desktop Chrome, Apple's on-device model on a Mac) and otherwise `gemini-3.5-flash-lite` through Firebase AI Logic; the fact is labelled "Learned on this device" or "Learned in the cloud". See [prefer-on-device features](hybrid-inference.md).
    - The server keeps a fact only if:
      - the quote really is something you said;
      - the fact shares at least half its words with the quote;
@@ -120,4 +120,4 @@ The `memory` tool (`shared/config/memory-tool.json`) has `remember`, `suggest`, 
 Not verified yet:
 
 - a real phone and Mac talking to real Gemini, which is the acceptance step in the spec;
-- the quality of what `gemini-3.8-flash` extracts.
+- the quality of what `gemini-3.5-flash-lite` extracts.

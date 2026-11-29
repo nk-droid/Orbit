@@ -111,7 +111,7 @@ Firebase AI Logic powers cloud inference across all four clients and Gemini Nano
 | --- | --- | --- |
 | Live voice and typed conversation | `gemini-3.1-flash-live-preview`, Puck | Streaming audio, transcription and function calling through each client's Live SDK |
 | Fixed account/setup speech | `gemini-3.8-flash-tts` | Fixed prompt text, with system speech fallback; passwords remain manually typed |
-| Short tasks | Ready local model, otherwise permitted `gemini-3.8-flash` | Learning, summaries, draft rewrites, conversation titles and workflow names |
+| Short tasks | Ready local model, otherwise permitted `gemini-3.5-flash-lite` | Learning, summaries, draft rewrites, conversation titles and workflow names |
 | Local screen analysis | Nano through Firebase AI Logic on web/supported Android | `ONLY_ON_DEVICE` and strict inference-source checks keep this path local |
 
 Model, voice, instructions and task budgets live in [`voice.json`](shared/config/voice.json), [`hybrid-tasks.json`](shared/config/hybrid-tasks.json) and [`memory-tool.json`](shared/config/memory-tool.json). Native apps bundle these settings, so changes require a rebuild and a fresh Live session.

@@ -104,7 +104,7 @@ This is separate from user dictation. Native name/email dictation uses on-device
 | `continue_title` | 4,000 | 32 tokens, text | Recent owned conversation turns; title on continuation card |
 | `workflow_title` | 4,000 | 96 tokens, JSON | Workflow step metadata; editable name/description |
 
-These character budgets select a route; they do not guarantee the local model can fit every input in its token context. Learning takes its cloud model/instruction from the claimed job (`memory-tool.json` configures `gemini-3.8-flash`). Other cloud-eligible tasks use `gemini-3.8-flash`. Offline reminders have no cloud model and are enabled on web/macOS/iOS only.
+These character budgets select a route; they do not guarantee the local model can fit every input in its token context. Learning takes its cloud model/instruction from the claimed job (`memory-tool.json` configures `gemini-3.5-flash-lite`). Other cloud-eligible tasks use `gemini-3.5-flash-lite`. Offline reminders have no cloud model and are enabled on web/macOS/iOS only.
 
 ### Routing
 

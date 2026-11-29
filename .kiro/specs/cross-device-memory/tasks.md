@@ -25,7 +25,7 @@ Built with the recommended decisions D1–D9. Open: the manual checkpoints 9, 16
 - **Idempotency responses** are encrypted because they can contain memory text.
 - **The assistant's hourly write limit** uses a separate write log independent of suggestion trimming.
 - **Sensitive-value checks** include GitHub-style tokens containing hyphens and are covered by generated tests.
-- **Extraction model:** `gemini-3.8-flash` for permitted cloud learning, configured in `memory-tool.json`; local learning uses the hybrid runner.
+- **Extraction model:** `gemini-3.5-flash-lite` for permitted cloud learning, configured in `memory-tool.json`; local learning uses the hybrid runner.
 - **"Orbit learned…" card:** shown once, on whichever device opens next, often the one that ran the extraction.
 - **Typed messages** and final speech transcripts are included in the Conversation log when Memory is enabled.
 - **Encryption configuration:** `ORBIT_DATA_KEY` falls back to `ORBIT_GOOGLE_TOKEN_KEY`; Memory is unavailable only when neither usable key is configured.

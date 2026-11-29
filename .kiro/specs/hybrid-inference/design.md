@@ -45,7 +45,7 @@ References: [Firebase hybrid inference](https://firebase.google.com/docs/ai-logi
 
 ### 4.2 Shared configuration
 
-`hybrid-tasks.json` supplies platforms/local platforms, model, instructions, `localChars`, token limits, output kind and schemas. Local budgets are 9,000 characters for learning/summaries, 6,000 for rewrites and 500 for offline reminders; title budgets and output caps are also in the file. Cloud tasks use `gemini-3.8-flash`; learning takes the configured model/instruction from its claimed job. Offline reminders have `cloudModel: null` and are enabled only for web/macOS/iOS.
+`hybrid-tasks.json` supplies platforms/local platforms, model, instructions, `localChars`, token limits, output kind and schemas. Local budgets are 9,000 characters for learning/summaries, 6,000 for rewrites and 500 for offline reminders; title budgets and output caps are also in the file. Cloud tasks use `gemini-3.5-flash-lite`; learning takes the configured model/instruction from its claimed job. Offline reminders have `cloudModel: null` and are enabled only for web/macOS/iOS.
 
 ### 4.3 User control
 

@@ -234,7 +234,7 @@ def claimed(device, conversation_id):
 def test_learning_gets_only_user_turns_and_saves_what_is_supported(phone, mac):
     conversation_id = learning_ready(phone, "I just moved to Pune last week", "Book a table for Friday", "I usually run at 6 am before work")
     job = claimed(mac, conversation_id)
-    assert job["userTurns"] == ["I just moved to Pune last week", "Book a table for Friday", "I usually run at 6 am before work"] and job["model"] == "gemini-3.8-flash"
+    assert job["userTurns"] == ["I just moved to Pune last week", "Book a table for Friday", "I usually run at 6 am before work"] and job["model"] == "gemini-3.5-flash-lite"
     result = mac.post("/api/memory/learned", json={"conversationId": conversation_id, "claimId": job["claimId"], "operations": [
         {"op": "add", "text": "I live in Pune.", "kind": "place", "category": "place", "evidence": "I just moved to Pune"},
         {"op": "add", "text": "I run at 6 am.", "kind": "routine", "category": "routine", "evidence": "I usually run at 6 am before work"},
@@ -268,7 +268,7 @@ LEARNING_OPS = [
     {"op": "add", "text": "I have high blood pressure.", "kind": "fact", "category": "fact", "evidence": "Book a table for Friday"},
 ]
 
-@pytest.mark.parametrize("inference", [None, {"source": "on_device", "model": "gemini-nano"}, {"source": "in_cloud", "model": "gemini-3.8-flash"}])
+@pytest.mark.parametrize("inference", [None, {"source": "on_device", "model": "gemini-nano"}, {"source": "in_cloud", "model": "gemini-3.5-flash-lite"}])
 def test_learned_facts_record_where_they_were_learned_and_get_the_same_checks(phone, inference):
     conversation_id = learning_ready(phone, *LEARNING_CASE)
     job = claimed(phone, conversation_id)
