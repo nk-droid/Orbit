@@ -1,6 +1,8 @@
 # Configure Firebase for Orbit
 
-[Documentation index](../README.md) · [Complete setup](running.md) · [Firebase AI Logic architecture](../architecture/firebase-ai-logic.md)
+1. [Documentation index](../README.md)
+2. [Complete setup](running.md)
+3. [Firebase AI Logic architecture](../architecture/firebase-ai-logic.md)
 
 Complete this guide before launching a client. It configures Firebase Authentication, AI Logic, platform app identities and development App Check tokens. Google Workspace OAuth, Maps keys and Notion/GitHub connections are separate [backend integrations](running.md#turn-on-the-remaining-features).
 

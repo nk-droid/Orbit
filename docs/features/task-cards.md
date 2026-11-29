@@ -1,6 +1,6 @@
 # Contextual task cards
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit keeps one assistant screen. Task cards appear below its mark when a request benefits from structured content; the input bar stays available. The mark becomes smaller while cards are visible. Dismissing or clearing cards restores the quiet layout. There are no new feature tabs.
 

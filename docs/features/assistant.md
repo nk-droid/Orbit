@@ -1,6 +1,6 @@
 # One Orbit screen
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 After onboarding is finished or deferred, all client apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the dark cyan orb and framed cards share one design across all clients. See [the interface guide](../architecture/interface.md).
 

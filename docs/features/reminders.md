@@ -1,6 +1,6 @@
 # Reminders
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Times are resolved in the current device timezone, saved as UTC timestamps with millisecond precision, and converted to the viewing device's local time. See [device time and UTC storage](../architecture/timekeeping.md) for examples, assistant input, migration, and daylight-saving handling.
 

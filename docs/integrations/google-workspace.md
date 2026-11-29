@@ -1,6 +1,6 @@
 # Google Workspace in Orbit
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit provides a shared Google Workspace gateway for Gmail, Chat, Calendar, Docs, Sheets and Drive. Web, Android, macOS and iOS use the same authenticated FastAPI backend. Typed input and Firebase AI Logic Live voice discover tools, read account data and prepare reviewed writes. OAuth credentials and token encryption are configured on the backend.
 

@@ -1,6 +1,6 @@
 # New-user onboarding
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit requires an account on web, Android, macOS and iOS. This gives one Firebase user ID across devices and a verified identity for shared-backend APIs. An end user uses Orbit's configured Firebase project; they do not need a Firebase account, their own cloud project, API keys, the Firebase CLI, or development tokens.
 

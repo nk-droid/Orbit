@@ -1,6 +1,6 @@
 # MCP in Orbit: two separate roles
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit uses the Model Context Protocol in two unrelated places. They have different users, credentials and safety rules, and nothing connects them.
 

@@ -1,6 +1,6 @@
 # Graph cards
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Graph cards are available on web, Android, macOS and iOS. Apple targets share `ChartCardView.swift`; iOS uses the same validation and Swift Charts renderer. Chart generation uses cloud Live; rendering is local.
 

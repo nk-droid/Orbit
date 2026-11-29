@@ -1,6 +1,6 @@
 # Memory across your devices
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit can remember two things, on every device signed in to your account:
 

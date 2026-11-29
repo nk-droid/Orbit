@@ -1,6 +1,6 @@
 # Browser automation (`browse_web`)
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit can look things up and act on public websites for you, in a browser that runs on the Orbit server. On this Mac that is the same machine as the backend. The browser is driven by [Playwright MCP](https://github.com/microsoft/playwright-mcp), pinned to version 0.0.86. It's available from web, Android, macOS and iOS through the backend.
 

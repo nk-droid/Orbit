@@ -1,6 +1,6 @@
 # Android from VS Code on the Mac
 
-[Documentation index](../../README.md)
+1. [Documentation index](../../README.md)
 
 The app uses Kotlin/Compose compiler 2.4.21 with AGP 9.0.1 built-in Kotlin support, Firebase BoM 35.2.0 and `firebase-ai-ondevice` 16.0.0-beta08. It includes account setup, Live voice, reviewed integrations, short-task routing and local screen analysis.
 

@@ -1,5 +1,6 @@
 # Spoken and typed confirmations
-[Documentation index](../README.md)
+
+1. [Documentation index](../README.md)
 
 Supported review cards accept their button, a short spoken answer, or a short typed answer. The table below records exceptions, including typed repository names and actions that need their own card.
 

@@ -1,13 +1,17 @@
 # Orbit
 
-[![Clients: Web, Android, macOS and iOS](https://img.shields.io/badge/Clients-Web%20%7C%20Android%20%7C%20macOS%20%7C%20iOS-5FDCFF?style=flat-square)](#clients)
-[![Firebase AI Logic](https://img.shields.io/badge/Firebase-AI%20Logic-FFCA28?style=flat-square&logo=firebase)](#firebase-ai-logic)
-[![Kiro: Specs and Hooks](https://img.shields.io/badge/Kiro-Specs%20%26%20Hooks-8B5CF6?style=flat-square)](#kiro)
+<p align="center">
+  <a href="#clients"><img src="https://img.shields.io/badge/Clients-Web%20%7C%20Android%20%7C%20macOS%20%7C%20iOS-5FDCFF?style=flat-square" alt="Clients: Web, Android, macOS and iOS" /></a>
+  <a href="#firebase-ai-logic"><img src="https://img.shields.io/badge/Firebase-AI%20Logic-FFCA28?style=flat-square&amp;logo=firebase" alt="Firebase AI Logic" /></a>
+  <a href="#kiro"><img src="https://img.shields.io/badge/Kiro-Specs%20%26%20Hooks-8B5CF6?style=flat-square" alt="Kiro: Specs and Hooks" /></a>
+</p>
 
-[![React 19](https://img.shields.io/badge/React-19-149ECA?style=flat-square&logo=react)](frontends/web/README.md)
-[![Kotlin and Compose](https://img.shields.io/badge/Kotlin-Compose-7F52FF?style=flat-square&logo=kotlin)](frontends/android/README.md)
-[![Swift 6](https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift)](frontends/macos/README.md)
-[![Python 3.11 or later](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python)](backend/README.md)
+<p align="center">
+  <a href="frontends/web/README.md"><img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&amp;logo=react" alt="React 19" /></a>
+  <a href="frontends/android/README.md"><img src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?style=flat-square&amp;logo=kotlin" alt="Kotlin and Compose" /></a>
+  <a href="frontends/macos/README.md"><img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&amp;logo=swift" alt="Swift 6" /></a>
+  <a href="backend/README.md"><img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&amp;logo=python" alt="Python 3.11 or later" /></a>
+</p>
 
 <p align="center">
   <img src="docs/assets/orbit.png" alt="Orbit app icon: a cyan planet and orbit with an amber satellite" width="160" height="160" />
@@ -19,7 +23,13 @@ Orbit is a voice and text personal assistant for web, Android, macOS, iPhone and
 
 Start with a conversation, turn useful context into a plan, and review actions on cards. Short tasks use a ready device model first, with cloud inference governed by your device setting. Your account's reminders, plans and pending approvals are accessible across signed-in devices, so you can start on your phone and review the work on your computer.
 
-[Demo](#demo) · [Features](#features) · [Architecture](#how-orbit-works) · [Firebase AI Logic](#firebase-ai-logic) · [Kiro](#kiro) · [Setup](#run-locally) · [Documentation](docs/README.md)
+1. [Demo](#demo)
+2. [Features](#features)
+3. [Architecture](#how-orbit-works)
+4. [Firebase AI Logic](#firebase-ai-logic)
+5. [Kiro](#kiro)
+6. [Setup](#run-locally)
+7. [Documentation](docs/README.md)
 
 ## Demo
 

@@ -1,6 +1,6 @@
 # Rich text in cards
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Available on web, Android, macOS and iOS. Apple targets share the Swift parser and renderer; source content remains subject to each integration's consent and confirmation rules.
 

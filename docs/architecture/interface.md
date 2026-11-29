@@ -1,6 +1,6 @@
 # Orbit interface
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Web, Android, macOS and iOS share a dark cyan surface, animated Orbit presence, input dock and contextual card stage.
 

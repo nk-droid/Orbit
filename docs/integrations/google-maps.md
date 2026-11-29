@@ -1,6 +1,6 @@
 # Google Maps in Orbit
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Orbit answers place, route and weather questions through Google's **Maps Experience agent tools**, the Grounding Lite MCP server at `https://mapstools.googleapis.com/mcp`. The model calls `google_maps`; the Orbit backend holds the API key and makes the MCP call. The key never reaches any client.
 

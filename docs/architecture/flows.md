@@ -1,6 +1,6 @@
 # How Orbit works
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Start with the overview, then follow the links for individual request flows. These diagrams describe the current implementation, including permission, failure, and retry boundaries. They are not a roadmap or a claim that every service is already configured.
 

@@ -1,6 +1,6 @@
 # Orbit on iPhone and iPad
 
-[Documentation index](../../README.md)
+1. [Documentation index](../../README.md)
 
 The iOS target builds with Xcode and has iOS Simulator runtime evidence. Physical iPhone/iPad acceptance remains pending. Its requirements and tasks are in [the hybrid-inference spec](../../../.kiro/specs/hybrid-inference/).
 

@@ -1,6 +1,6 @@
 # Prefer-on-device features
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Short Orbit tasks prefer a ready device model and use Gemini in the cloud only when the per-device setting allows it. Results show **On this device** or **In the cloud**. The configuration is [`shared/config/hybrid-tasks.json`](../../shared/config/hybrid-tasks.json); the [Kiro spec](../../.kiro/specs/hybrid-inference/) records requirements and acceptance tasks.
 

@@ -1,6 +1,6 @@
 # Chrome on Mac, Android, and Orbit web
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Use voice or the input box. The assistant calls `open_chrome` locally to open **your own** Chrome; FastAPI and Google Workspace MCP never launch or control your browser. Chrome profiles are local browser identities, separate from Orbit sign-in and connected Google accounts.
 

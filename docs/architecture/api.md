@@ -1,6 +1,6 @@
 # Orbit backend API
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 FastAPI supplies authenticated account data and integration coordination for all clients: reminders, devices, tasks, memory, workflows, Google Workspace/Maps, Notion, GitHub, browser automation and same-computer Chrome actions. Live audio and client model calls bypass FastAPI.
 

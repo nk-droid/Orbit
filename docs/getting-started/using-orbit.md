@@ -1,6 +1,8 @@
 # Use Orbit after setup
 
-[Documentation index](../README.md) · [Complete setup](running.md) · [Account and onboarding reference](onboarding.md)
+1. [Documentation index](../README.md)
+2. [Complete setup](running.md)
+3. [Account and onboarding reference](onboarding.md)
 
 Start the shared backend and the client you want to use. Sign in with a verified Orbit account. The same account on another device gives access to its shared reminders, tasks, connections and opt-in Memory; the backend must be reachable from both devices.
 

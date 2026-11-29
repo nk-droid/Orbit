@@ -1,6 +1,6 @@
 # Android background voice and Hey Orbit
 
-[Documentation index](../../README.md)
+1. [Documentation index](../../README.md)
 
 Open Orbit, sign in, then use **Account and controls → Settings → Background conversation**. Allow microphone and notification permissions. Tap Orbit to start speaking, then switch to Chrome or another app. The active Firebase Live session continues, including spoken replies. Background mode is off by default. After enabling Hey Orbit once, the local listener stays available without Orbit’s screen open. Android may recover an already-armed listener after ordinary process reclamation during the same boot. A cold manual app launch never silently enables the microphone.
 

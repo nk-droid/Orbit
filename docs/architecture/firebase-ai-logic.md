@@ -1,6 +1,8 @@
 # Firebase AI Logic in Orbit
 
-[Documentation index](../README.md) · [Firebase setup](../getting-started/firebase.md) · [Kiro and implementation overview](../implementation.md)
+1. [Documentation index](../README.md)
+2. [Firebase setup](../getting-started/firebase.md)
+3. [Kiro and implementation overview](../implementation.md)
 
 Firebase AI Logic is the client inference layer for cloud conversation, fixed-prompt speech and supported Nano requests. It connects Orbit's TypeScript, Kotlin and shared Swift clients to the configured models. FastAPI handles identity checks, persisted data, provider OAuth and action coordination. It does not receive the Live audio stream or invoke a model.
 

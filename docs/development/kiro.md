@@ -1,6 +1,8 @@
 # Develop Orbit with Kiro
 
-[Documentation index](../README.md) · [Application setup](../getting-started/running.md) · [Kiro and Firebase overview](../implementation.md)
+1. [Documentation index](../README.md)
+2. [Application setup](../getting-started/running.md)
+3. [Kiro and Firebase overview](../implementation.md)
 
 Kiro is Orbit's development environment. Its repository configuration gives the coding agent product/architecture context, feature requirements, implementation tasks, tool access and automatic check commands. The installed Orbit apps do not depend on Kiro or the developer's CLI login.
 

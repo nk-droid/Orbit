@@ -1,6 +1,6 @@
 # Local screen awareness
 
-[Documentation index](../README.md)
+1. [Documentation index](../README.md)
 
 Available on web, Android and macOS. iPhone/iPad screen requests return an explicit unavailable result; no screen content is routed to a cloud fallback.
 

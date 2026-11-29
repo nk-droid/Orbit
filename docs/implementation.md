@@ -1,6 +1,6 @@
 # Kiro and Firebase AI Logic
 
-[Documentation index](README.md)
+1. [Documentation index](README.md)
 
 This guide describes how Kiro supports Orbit's development workflow and how Firebase AI Logic supplies client inference. Source links and local verification records identify implementation and acceptance limits.
 

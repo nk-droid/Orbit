@@ -1,6 +1,8 @@
 # Run Orbit
 
-[Documentation index](../README.md) · [Firebase setup](firebase.md) · [Using Orbit](using-orbit.md)
+1. [Documentation index](../README.md)
+2. [Firebase setup](firebase.md)
+3. [Using Orbit](using-orbit.md)
 
 This guide takes a fresh checkout through dependencies, Firebase, the backend, each client, provider connections and first-use checks. Start with web and the backend, verify them, then add native clients and integrations. You can use one client or all four targets; they share one Firebase project, one account identity and one FastAPI backend.
 
