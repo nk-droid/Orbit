@@ -266,7 +266,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             onSignOut = { requestSignOut() },
             privateMode = screen.privateMode, notice = notice) {
             if (screen.privateMode) ScreenAwarenessPanel(screen)
-            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, notion = runtime.notion, github = runtime.github, group = runtime.group) }
+            else { setupCard(); if (cards.visible.isNotEmpty()) TaskCards(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "about" }, notion = runtime.notion, github = runtime.github, group = runtime.group) }
         }
         return
     }
@@ -305,7 +305,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 HorizontalDivider(color = glass.muted.copy(alpha = 0.16f))
                 androidx.activity.compose.BackHandler(enabled = cards.maximizedId != null && !screen.privateMode) { cards.unmaximize() }
                 if (screen.privateMode) { Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { ScreenAwarenessPanel(screen) } }
-                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "conversation" }, runtime.notion, runtime.github, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
+                else OrbitStage(cards, reminders, workspace, runtime::stopAll, runtime.browse, runtime.workflows, runtime.tasks, { panel = "about" }, runtime.notion, runtime.github, phase, stateLabel, voice.reply, runtime.listeningError ?: voice.error ?: account.error,
                     notice.ifBlank { runtime.confirmationNotice.ifBlank { reminders.message } }, running, ::toggleVoice, Modifier.weight(1f), group = runtime.group, ended = voice.endedMessage)
                 CardUndo(cards)
                 TaskCardShelf(cards)

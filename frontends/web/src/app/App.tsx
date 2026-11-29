@@ -175,7 +175,7 @@ function OrbitWorkspace({ user }: { user: User }) {
       <SetupCard store={setup} workspace={workspace} onVoice={() => { void voice.startOnboarding() }}
         onNotifications={async () => { try { await reminders.enableAlerts() } catch (error) { setNotice(plainMessage(error, 'Could not enable notifications.')) } }}
         onScreen={() => { screen.request({ action: 'snapshot' }) }} onStopVoice={() => { void voice.stop() }} onBrowser={() => { browser.tool({ action: 'open' }) }} onLocation={() => { void coarseLocation().then(result => setNotice(result.status === 'ok' ? 'Approximate location works for nearby searches this session. It isn’t saved.' : result.message)) }} />
-      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+      {visible.length > 0 && <TaskCards cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('about')} stopVoice={() => { void voice.stop() }} />}
       {notice && <p role="status">{notice}</p>}
       <CardUndo store={cards} />
     </>}
@@ -211,7 +211,7 @@ function OrbitWorkspace({ user }: { user: User }) {
           </div>
         </section>
         {localMode && <div className="orbit-local-panel"><ScreenAwarenessPanel store={screen} state={screenState} /></div>}
-        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('conversation')} stopVoice={() => { void voice.stop() }} />}
+        {!localMode && <TaskCards stage cards={visible} store={cards} reminders={reminders} workspace={workspace} notion={notion} github={github} group={group} browse={browse} workflows={workflows} tasks={tasks} memory={memory} memoryActions={memoryActions} onSources={() => setPanel('about')} stopVoice={() => { void voice.stop() }} />}
       </div>
       </div>
       <CardUndo store={cards} />
