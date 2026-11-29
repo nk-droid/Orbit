@@ -1,6 +1,8 @@
 # Requirements: cross-device task continuation
 
-Derived from `design.md` (design-first). The first vertical slice is the `reminder_plan` task kind on web, Android and macOS. "The system" means the Orbit backend together with the Orbit client the user is using.
+Status: Implemented on the backend and all clients; broader real-device acceptance remains open. See [feature guide](../../../docs/features/task-continuation.md).
+
+Derived from `design.md` (design-first). The first vertical slice is the `reminder_plan` task kind on web, Android, macOS and iOS. "The system" means the Orbit backend together with the Orbit client the user is using.
 
 **Glossary**
 
@@ -34,7 +36,7 @@ Derived from `design.md` (design-first). The first vertical slice is the `remind
 
 ## Requirement 2: Shared task and event schemas
 
-**User story:** As a developer, I want one schema for tasks, events, commands and devices, so that all three clients and the backend agree on meaning.
+**User story:** As a developer, I want one schema for tasks, events, commands and devices, so that all clients and the backend agree on meaning.
 
 2.1 THE system SHALL define device, task, task-event and task-command JSON Schemas in `shared/schemas/`, and the backend SHALL validate every command against the command schema and reject unknown fields with 422.
 
@@ -146,9 +148,9 @@ Derived from `design.md` (design-first). The first vertical slice is the `remind
 
 ## Requirement 8: Consistent behaviour across platforms
 
-**User story:** As a user, I want the same task to look and behave the same on web, Android and macOS.
+**User story:** As a user, I want the same task to look and behave the same on web, Android, macOS and iOS.
 
-8.1 THE web, Android and macOS clients SHALL each implement registration, the task outbox, polling, the task card, and the `manage_tasks` tool for the `reminder_plan` kind before any second task kind is added.
+8.1 THE web, Android, macOS and iOS clients SHALL each implement registration, the task outbox, polling, the task card, and the `manage_tasks` tool for the `reminder_plan` kind before any second task kind is added.
 
 8.2 THE clients SHALL use the same shared labels, limits, command types and error codes from `shared/config/task-tool.json`.
 

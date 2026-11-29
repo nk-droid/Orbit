@@ -1,5 +1,7 @@
 # Requirements: memory across devices
 
+Status: Implemented on the backend and all clients; real-device continuation and learning acceptance remains in tasks.md. See [feature guide](../../../docs/features/memory.md).
+
 Derived from `design.md` (design-first), assuming the recommended decisions D1–D9. "The system" means the Orbit backend together with the Orbit client the user is using.
 
 **Glossary**
@@ -82,7 +84,7 @@ Derived from `design.md` (design-first), assuming the recommended decisions D1�
 
 **User story:** As a user, I want to see everything Orbit remembers and change it on any device.
 
-7.1 Settings → Memory SHALL list memories with search, kind, source device, date and last use, and offer Edit, Pin, Delete and **Delete all memories** on web, Android and macOS.
+7.1 Settings → Memory SHALL list memories with search, kind, source device, date and last use, and offer Edit, Pin, Delete and **Delete all memories** on web, Android, macOS and iOS.
 7.2 WHEN the user asks "what do you remember about me?", THE assistant SHALL use `memory.list` and say the memories.
 7.3 Changes made on one device SHALL appear on the user's other devices the next time they open Settings or start a connection.
 

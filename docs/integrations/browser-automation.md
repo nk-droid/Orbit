@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md)
 
-Orbit can look things up and act on public websites for you, in a browser that runs on the Orbit server. On this Mac that is the same machine as the backend. The browser is driven by [Playwright MCP](https://github.com/microsoft/playwright-mcp), pinned to version 0.0.86. It's available from web, Android and macOS through the backend.
+Orbit can look things up and act on public websites for you, in a browser that runs on the Orbit server. On this Mac that is the same machine as the backend. The browser is driven by [Playwright MCP](https://github.com/microsoft/playwright-mcp), pinned to version 0.0.86. It's available from web, Android, macOS and iOS through the backend.
 
 It is **not** your Chrome:
 
@@ -44,7 +44,7 @@ sequenceDiagram
 - **Run immediately (reads):** start, status, navigate, back, snapshot, find, wait, tabs, scroll, hover, screenshot, close.
   - **scroll** takes `direction` (down, up, top, bottom) and optionally a `ref` to scroll inside a list or bring an element into view. Orbit runs its own fixed scroll script; the model supplies only the direction and ref. After scrolling it waits half a second so lazy-loaded content can appear, then returns the new snapshot and whether the page reached the top or end.
   - **hover** moves the pointer over an element, for menus and tooltips that only appear on hover.
-  - **screenshot** shows the page image to the model, only after you allow it on the card (see below).
+  - **screenshot** shows the page image to the model, only after your own screenshot-sharing confirmation (see below).
 - **Need your approval on the card (interactions):** click, type, select, press.
   - An approval binds the page URL and the exact element line from the snapshot, for example `button "Add to basket"`.
   - If the page changed before the action runs, it's marked **Page changed** and nothing happens.
@@ -84,7 +84,7 @@ sequenceDiagram
 - **Prompt injection.** Page text goes through the same screening as Google content and is marked untrusted. Pages that look like instructions to the assistant are withheld from the model, as text and as screenshots. Dialog text is reported as untrusted.
 - **Data handling.**
   - Page text is sent to the cloud voice model while Orbit browses, because the model is driving. The card says so.
-  - Screenshots go only to your card, unless you tapped **Let Orbit see this browser** for the session. Then the model also receives the screenshots it asks for.
+  - Screenshots go only to your card, unless you confirmed **Let Orbit see this browser** for the session. Then the model also receives the screenshots it asks for.
   - Snapshots and screenshots are kept in memory.
   - Action records, including any text you approved to type, are deleted 24 hours after the session closes. Nothing is logged.
 - **Limits.**
@@ -94,6 +94,14 @@ sequenceDiagram
 
 ## Setup
 
+Complete [backend setup](../getting-started/running.md#shared-backend). Install Node/npm and Google Chrome on the computer running FastAPI, and ensure that the backend process can find `npx` on PATH. The phone itself does not run Playwright MCP.
+
+On a machine where Chrome is already installed, no separate `playwright install` is needed for the default `chrome` channel. The first runtime session may take longer while `npx` fetches the pinned MCP package; keep network access available for that initial setup.
+
+To verify, start FastAPI, sign in to a configured client and ask `Open https://example.com in the Orbit browser`. Expect a browser card with a real page title/snapshot. Prepare a harmless interaction and inspect/reject its review before granting any interaction. Do not test with localhost/private-network pages: the runtime egress policy blocks them by design. Stop browsing when finished.
+
+If the browser reports unavailable, distinguish a missing Node/npx executable, missing browser channel, initial package-download failure and a blocked destination. Backend health only proves FastAPI is running. A separate developer Playwright MCP server in Kiro does not configure the runtime browser.
+
 The backend host needs Node.js 20+ and Google Chrome. On Linux, use `ORBIT_BROWSER_CHANNEL=chromium` after `npx playwright install chromium`. The first session downloads `@playwright/mcp@0.0.86` through `npx`. `GET /api/browser/status` reports whether the host is ready.
 
 | Setting | Purpose |
@@ -101,6 +109,8 @@ The backend host needs Node.js 20+ and Google Chrome. On Linux, use `ORBIT_BROWS
 | `ORBIT_BROWSER_CHANNEL` | Browser channel, `chrome` by default |
 | `ORBIT_BROWSER_DIR` | Per-session working folders (mode 700), default `backend/.data/browser-sessions` |
 | `ORBIT_ENV=test` + `ORBIT_BROWSER_TEST_ALLOW=host:port` | Tests only: allow one local fixture site. Refused outside `ORBIT_ENV=test` |
+
+Supported action reviews, screenshot-sharing consent and accepting page dialogs can use the user's own spoken/typed yes/no under the [confirmation rules](../features/confirmations.md). The same-site 10-minute grant stays card-only. iOS uses shared Swift browser cards and URL-only local Chrome handoff; screen access remains unavailable.
 
 ## Platform behaviour
 

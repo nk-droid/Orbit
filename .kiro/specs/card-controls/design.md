@@ -1,6 +1,6 @@
 # Design: interacting with Orbit cards
 
-Status: draft for review. Platforms: web (React), Android (Compose), macOS (SwiftUI). Decisions to confirm are in §10.
+Status: Implemented across all clients; interactive accessibility acceptance remains in tasks.md.
 
 Where cards sit on screen, and how they animate, is specified separately in `.kiro/specs/card-layout/`. This spec covers what each control does, not where cards are placed.
 
@@ -8,25 +8,9 @@ Where cards sit on screen, and how they animate, is specified separately in `.ki
 
 Let people manage the task-card deck the way they manage windows: minimize, restore, maximize, close, and act on the whole deck. Make the same controls available by voice ("close the reminder card", "make the chart bigger", "clear everything"). Never let card management hide or cancel something that still needs the user.
 
-## 2. What exists today
+## 2. Implementation components
 
-| Control | Web `TaskCards.tsx` / `task-cards.ts` | Android `TaskCards.kt` / `TaskCardStore.kt` | macOS `TaskCardsView.swift` / `TaskCardStore.swift` |
-| --- | --- | --- | --- |
-| Minimize to the **In background** shelf | `−` button, `minimize(id)` | same | same |
-| Restore from the shelf | shelf button, `restore(id)` | same | same |
-| Dismiss (close) | `×` button, `dismiss(id)`; remembered in `dismissed` so background refreshes don't bring it back | same | same |
-| Clear all | menu **Clear task cards**, `clear()` | menu | menu |
-| Maximize | none | none | none |
-| Undo | none | none | none |
-| Voice control | none. The model can only create note, checklist and chart cards (`show_task_card`) | none | none |
-| Deck limit | the newest 8 are kept (`slice(-maxCards)`) | `takeLast(8)` | `suffix(8)` |
-
-Gaps found while reviewing:
-
-- **Silent eviction.** The 8-card limit drops the oldest card even when it is a pending Google review, a browser approval, or a workflow run that's waiting on the user. The underlying task is not cancelled, but its controls disappear from the screen.
-- **No way to view a large card.** Charts, workflow drafts and browser screenshots are cramped in a 520–560 px column.
-- **Each client implements the deck rules separately**, and there is no shared test that they agree.
-- **Closing is irreversible.** One accidental tap removes a card. Closing a trusted card brings it back only when the next explicit result arrives.
+`shared/config/card-tool.json` defines `show_task_card` and `manage_cards`. Web `card-deck.ts`, Android `CardDeck.kt` and shared Swift `CardDeck.swift` implement views, attention protection, close/Undo and generated-card limits. No add operation automatically closes a card. `shared/fixtures/card-deck.json` is replayed by all three implementation languages.
 
 ## 3. Concepts
 
@@ -34,7 +18,7 @@ Gaps found while reviewing:
 | --- | --- |
 | Card view | Each card has exactly one view: `normal` (in the deck), `minimized` (on the shelf) or `maximized` (filling the card area). At most one card is maximized. |
 | Needs attention | A card whose underlying task waits on the user. Examples: a Google review (`pending`, `confirmation_required`), a browser session with a pending action, a workflow draft, a workflow run in `waiting_user`, `waiting_approval` or `paused`, a reminder conflict, and a Chrome hand-off card not yet tapped. It is computed by client code from trusted state, never from model input. |
-| Closed | Removed from the deck. Trusted cards stay suppressed from background refreshes (today's `dismissed` set) until an explicit request shows them again. |
+| Closed | Removed from the deck. Trusted cards stay suppressed from background refreshes (the suppressed-card set) until an explicit request shows them again. |
 | Undo | The last close or close-all can be reversed for a short time. |
 
 ## 4. Interaction model
@@ -58,12 +42,12 @@ Keyboard and system integration:
 
 - **Minimize all.** Every visible card goes to the shelf, including cards that need attention. Minimizing never cancels anything, and attention cards show a badge on the shelf.
 - **Restore all.** Every shelf card returns to the deck in its previous order.
-- **Close all** (today's **Clear task cards**). Closes every card that doesn't need attention. Attention cards stay, with the note "N cards still need you". Undo restores all of them.
+- **Close all**. Closes every card that doesn't need attention. Attention cards stay, with the note "N cards still need you". Undo restores all of them.
 - The shelf shows a count and an attention badge, for example "In background · 3 · 1 needs you".
 
 ### 4.3 Maximize presentation (decision D2)
 
-- **Web and macOS:** the maximized card fills the card area, which is the right-hand panel on wide layouts and the full content area on narrow ones. The Orbit presence and the input bar stay visible, so voice keeps working. Other cards stay in the deck underneath, and their count shows as "+N cards".
+- **Web and macOS:** the maximized card fills the card area, which is the stage below the docked orb. The Orbit presence and the input bar stay visible, so voice keeps working. Other cards stay in the deck underneath, and their count shows as "+N cards".
 - **Android:** the maximized card fills the screen below the top bar, with the dock still visible.
 - Card content adapts as follows:
   - Charts grow to the available height and show the data table by default.
@@ -78,12 +62,9 @@ Keyboard and system integration:
 - The undo buffer holds the last close operation only. Close-all counts as one operation.
 - Undo is local presentation state. Closing a card never deletes a reminder, cancels a Google or browser action, or cancels a workflow run, and undo never re-runs anything.
 
-### 4.5 Deck limit (fixes silent eviction)
+### 4.5 Generated-card guard
 
-- The soft limit stays at 8 cards (`card-tool.json maxCards`).
-- When a new card would exceed it, the oldest card that doesn't need attention and isn't maximized is closed. It isn't offered for undo, and the shelf note says "Older cards were closed".
-- Attention cards are never evicted.
-- A hard cap of 16 bounds memory. Beyond it, new generated note, checklist and chart cards are refused with a tool error ("Close some cards first"). Trusted cards still appear, and the oldest non-attention card is closed to make room.
+Adding a card never closes another card. At the configured hard guard of 16, generated notes/checklists/charts are refused with a tool error. Trusted result/review cards can still appear. Attention cards remain protected from model close and Close all.
 
 ## 5. Voice and text control (decision D1)
 
@@ -107,7 +88,7 @@ Rules (decision D6):
 - No action touches the underlying task. Results always include `externalActionExecuted: false`.
 - The assistant instruction: use `list` before acting when the target is ambiguous, prefer the most recent matching card, confirm briefly ("Closed the checklist."), and never claim a pending review was handled by closing it.
 
-Typed commands go through the same tool. There is no separate text parser.
+Card arrangement uses `manage_cards`; unambiguous named visible controls can also be matched locally from the user's own typed or spoken words (`shared/config/settings.json`).
 
 ## 6. Shared deck model
 
@@ -121,17 +102,17 @@ operations: add(card) · update(id, patch) · minimize(id) · restore(id) · max
 ```
 
 - `maximized` is a separate pointer, so a maximized card's underlying view is `normal`.
-- `update` is today's upsert for trusted projections. It keeps view, order and checklist state.
-- `add` of a suppressed trusted card is ignored unless it is explicit. That is today's behaviour, now part of the model.
-- `shared/fixtures/card-deck.json` holds operation sequences with the expected `DeckState` after each step. It covers eviction with attention cards, maximize/minimize interplay, undo expiry, model-close refusal and the hard cap. Web `check-cards.mjs`, Android `CardDeckTest.kt` and `scripts/check-card-deck.swift` replay it.
+- `update` upserts for trusted projections. It keeps view, order and checklist state.
+- `add` of a suppressed trusted card is ignored unless it is explicit.
+- `shared/fixtures/card-deck.json` holds operation sequences with the expected `DeckState` after each step. It covers attention protection without automatic closing, maximize/minimize interplay, undo expiry, model-close refusal and the hard cap. Web `check-cards.mjs`, Android `CardDeckTest.kt` and `scripts/check-card-deck.swift` replay it.
 
 Files:
 
 | Platform | Model | UI |
 | --- | --- | --- |
-| Web | `src/lib/card-deck.ts` (new, pure), used by `task-cards.ts` | `TaskCards.tsx` (header buttons, maximize layer, undo toast), `App.tsx` (menu items, Esc) |
-| Android | `CardDeck.kt` (new, pure), used by `TaskCardStore.kt` | `TaskCards.kt`, `MainActivity.kt` (menu, back handling) |
-| macOS | `Features/Cards/CardDeck.swift` (new, pure), used by `TaskCardStore.swift` | `TaskCardsView.swift`, `OrbitApp.swift` (Cards menu commands, Esc) |
+| Web | `src/lib/card-deck.ts` (pure), used by `task-cards.ts` | `TaskCards.tsx` (header buttons, maximize layer, undo toast), `App.tsx` (menu items, Esc) |
+| Android | `CardDeck.kt` (pure), used by `TaskCardStore.kt` | `TaskCards.kt`, `MainActivity.kt` (menu, back handling) |
+| macOS | `Features/Cards/CardDeck.swift` (pure), used by `TaskCardStore.swift` | `TaskCardsView.swift`, `OrbitApp.swift` (Cards menu commands, Esc) |
 | Model tool | `shared/config/card-tool.json` (`manage_cards`) | Declarations in `firebase.ts`, `VoiceViewModel.kt` and `TaskCardStore.swift` (`CardTool`), dispatch in `live-voice.ts`, `VoiceViewModel.kt` and `VoiceSession.swift` |
 
 The attention flag comes from each store's trusted state:
@@ -165,16 +146,16 @@ The attention flag comes from each store's trusted state:
 | Sign-out or account switch | The deck, undo buffer and suppressed set are cleared, as today |
 | The model calls with a stale `cardId` | `not_found`, plus the current list |
 | Voice says "close it" during a Google review | `needs_user`; the assistant explains that the review stays until the user approves or cancels it |
-| Screen-awareness local mode | Card controls are unchanged. `manage_cards` isn't available while the cloud session is paused, as today |
+| Screen-awareness local mode | Card state persists; `manage_cards` is unavailable while cloud Live is paused |
 
 ## 9. Testing
 
-- **Shared fixture** (`card-deck.json`), replayed on all three platforms, with at least 25 sequences.
-- **Seeded random property** on each platform: for random operation sequences, at most one card is maximized; attention cards are never evicted or model-closed; undo restores the exact pre-close state; card count ≤ 16.
+- **Shared fixture** (`card-deck.json`), replayed on all client implementations, with at least 25 sequences.
+- **Seeded random property** on each platform: for random operation sequences, at most one card is maximized; attention cards are never evicted or model-closed; undo restores the exact pre-close state; generated cards refused at the hard guard without removing trusted cards.
 - **Web DOM check** (`check-cards.mjs`): the header buttons, maximize layer, Esc, focus return, undo toast and shelf badge.
 - **Web assistant check** (`check-assistant.mjs`): `manage_cards` dispatch, and refusals for forged IDs, attention closes and unknown fields.
 - **Contract:** `manage_cards` results never include card bodies or private values. A test scans results built from workflow, reminder and Google cards.
-- **Manual:** keyboard (web, macOS), TalkBack/VoiceOver, Android back gesture, and voice commands on all three platforms.
+- **Manual:** keyboard (web, macOS), TalkBack/VoiceOver, Android back gesture, and voice commands on all client implementations.
 
 ## 10. Decisions to confirm
 
@@ -183,10 +164,10 @@ The attention flag comes from each store's trusted state:
 | D1 | Should Orbit manage cards by voice? | Yes, with the `manage_cards` tool | UI only |
 | D2 | What does maximize look like? | It fills the card area in the same window, with voice and the input bar still visible (full screen below the top bar on Android) | Separate window on macOS; browser fullscreen API on web |
 | D3 | Close safety | Undo toast for 8 seconds, no confirmation dialogs | Confirm before closing trusted cards; no undo |
-| D4 | Pinning cards (exempt from eviction, kept at the top) | Not in this slice. Attention cards are already protected | Add a pin control |
+| D4 | Pinning cards at the top | Not in this slice. Attention cards are already protected | Add a pin control |
 | D5 | Keep the deck layout (views, order) across reloads or devices | No. Cards stay session-only, as today | Persist per device; sync via the backend |
 | D6 | May the model close or minimize cards that need attention? | Minimize yes, close no | Both allowed; neither allowed |
 
 ## 11. iPhone and iPad
 
-Requirement 8. The controls are the shared Swift views, so iOS behaves like the Mac. The simulator run on 24 Nov 2026 showed the shelf's Maximize and Close buttons answering only on their 8 to 9 pt glyphs, because plain-style buttons hit-test drawn pixels only. Their frames now use `contentShape(Rectangle())` and measure 42 x 44 pt. Minimize, restore, close and Undo were exercised in the simulator.
+Requirement 8 uses shared Swift controls. iOS shelf/header icon buttons have rectangular 44-point hit areas through `contentShape(Rectangle())`, including plain-style buttons.

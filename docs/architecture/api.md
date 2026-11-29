@@ -2,11 +2,11 @@
 
 [Documentation index](../README.md)
 
-FastAPI is the shared service for account-owned reminders and Google Workspace integrations. Live voice inference runs directly through the Firebase AI Logic SDK in each client; FastAPI does not relay audio. Voice itself works independently; reminder sync requires FastAPI.
+FastAPI supplies authenticated account data and integration coordination for all clients: reminders, devices, tasks, memory, workflows, Google Workspace/Maps, Notion, GitHub, browser automation and same-computer Chrome actions. Live audio and client model calls bypass FastAPI.
 
 ## Protected request flow
 
-This applies to private reminder and Workspace routes, as well as `/api/me`. Public health and API documentation routes do not use this gate. Live audio bypasses FastAPI entirely.
+This applies to account-owned routes, as well as `/api/me`. Public health and API documentation routes do not use this gate. Live audio bypasses FastAPI entirely.
 
 ```mermaid
 flowchart TD
@@ -20,13 +20,13 @@ flowchart TD
     Email -->|"Yes"| Owner["Derive acting UID from verified claims"]
     Owner --> Route["Validate endpoint input and resource ownership"]
     Route -->|"Resource absent or owned by someone else"| Missing["404: no access to that record"]
-    Route -->|"Allowed"| Service["Run reminder or Workspace service"]
+    Route -->|"Allowed"| Service["Run the account-owned service"]
     Service --> Response["Return account-scoped response with no-store caching"]
 ```
 
 A request-body UID never chooses the acting account. Firebase identity verification also does not grant access to a Google account: Workspace execution separately checks its owned OAuth connection and scopes.
 
-## Current endpoints
+## Core endpoints
 
 | Endpoint | Purpose |
 | --- | --- |
@@ -44,11 +44,11 @@ A request-body UID never chooses the acting account. Firebase identity verificat
 | `GET /docs` | Interactive API documentation |
 | `GET /openapi.json` | Machine-readable API schema |
 
-The connectivity-only echo endpoint has been removed. There is no generic chat or conversation-history endpoint; Google provider calls use the Workspace routes below. The assistant workspaces now make real Live model requests through Firebase; these are separate from the FastAPI routes.
+Conversation memory routes are opt-in and described in [Memory](../features/memory.md). Gemini Live model requests use the client Firebase SDKs.
 
-During local development, the Mac can use `http://127.0.0.1:8000`. A phone can access the service through the Mac's Wi-Fi address or `adb reverse tcp:8000 tcp:8000`. These are service transport settings; the product UI no longer contains a connection-test form.
+During local development, the Mac can use `http://127.0.0.1:8000`. A phone can access the service through the Mac's Wi-Fi address or `adb reverse tcp:8000 tcp:8000`. All clients must reach the same service to share account-owned records.
 
-`/api/me` now validates the Firebase token signature, configured project audience and issuer, expiration, subject, and authentication time. It returns `uid`, `email`, `displayName`, and `emailVerified` from verified claims, with `Cache-Control: no-store`. Missing/invalid tokens return 401, unverified email returns 403, and certificate-service outages return 503. Google public certificates are cached; no service-account private key is required. Set `ORBIT_FIREBASE_PROJECT_ID` when deploying outside the checkout.
+`/api/me` validates the Firebase token signature, configured project audience and issuer, expiration, subject, and authentication time. It returns `uid`, `email`, `displayName`, and `emailVerified` from verified claims, with `Cache-Control: no-store`. Missing/invalid tokens return 401, unverified email returns 403, and certificate-service outages return 503. Google public certificates are cached; no service-account private key is required. Set `ORBIT_FIREBASE_PROJECT_ID` when deploying outside the checkout.
 
 Private integrations and saved data must use this verified UID and enforce per-resource ownership. Never accept a request-body UID as the acting user. Full-session revocation checks are still separate work. The current public health endpoint carries no user data.
 
@@ -78,7 +78,7 @@ Updates use the existing reminder ID and its current revision. `edit` accepts ti
 
 Data is in `backend/.data/orbit.sqlite3` by default (`ORBIT_DB_PATH` overrides it). The private directory is ignored by version control. Use one shared backend with persistent local storage for this version; multiple independently deployed SQLite replicas would have separate data. No server-side notification worker or Firebase database is provisioned. See [reminders](../features/reminders.md) for client scheduling and offline behavior.
 
-## Google connections and remote MCP tools
+## Google connections and Workspace tools
 
 All endpoints below require the same verified Firebase bearer token. Responses contain only the current UID's records; a supplied UID cannot override that owner. Requests forbid extra fields. Google access/refresh tokens and OAuth secrets are never returned. See [Google Workspace](../integrations/google-workspace.md) for configuration and limitations.
 
@@ -86,17 +86,17 @@ All endpoints below require the same verified Firebase bearer token. Responses c
 | --- | --- |
 | `GET /api/workspace/status` | `configured`, available services, own `connections`, setup message |
 | `GET /api/google/connections` | Same safe connection/status representation |
-| `POST /api/google/connect` | `{services: [gmail/chat/calendar/docs/sheets], connectionId?: existing ID, label?: string}` → short-lived `authorizationUrl`; UI opens it explicitly |
+| `POST /api/google/connect` | `{services: [gmail/chat/calendar/docs/sheets/drive], connectionId?: existing ID, label?: string}` → short-lived `authorizationUrl`; UI opens it explicitly |
 | `POST /api/google/connections/{id}/label` | `{label}`; updates label and connection revision |
 | `POST /api/google/connections/{id}/disconnect` | `{}`; removes local grant, cancels unapproved reviews |
 | `POST /api/workspace/tool` | `operation`, optional `service`, `connectionId`, `toolName`, `taskId`, `arguments` object, `operationId` UUID |
 | `GET /api/workspace/actions` | Up to 30 own pending/executing/confirmation/unknown actions for handoff |
 | `GET /api/workspace/actions/{id}` | `{status: task, action}`; reconciles expiry/restart state |
-| `POST /api/workspace/actions/{id}/approve` | `{digest}` from the exact displayed review; UI only |
+| `POST /api/workspace/actions/{id}/approve` | `{digest, via?: card|voice|typed}` from the displayed review; user action only |
 | `POST /api/workspace/actions/{id}/check` | `{}`; one Gmail check for a send whose outcome is `unknown`; returns the updated action |
 | `POST /api/google/disclosure` | `{version}`; records that this user accepted the current Google content notice. Status responses include `disclosure` |
 | `POST /api/maps/tool` | `{operation: places|route|along_route|weather, operationId, params, nearMe?: {lat, lng}}` → `{card, summary}`; needs `ORBIT_MAPS_API_KEY`; 60/hour, 300/day per account. See [Google Maps](../integrations/google-maps.md) |
-| `POST /api/workspace/actions/{id}/cancel` | `{}`; cancels pending reviews, or declines a waiting provider confirmation |
+| `POST /api/workspace/actions/{id}/cancel` | `{via?: card|voice|typed}`; cancels a review or declines a waiting provider confirmation |
 | `POST /api/workspace/actions/{id}/confirm` | `{challengeId, choice: accept/decline/cancel, content?: object}` from the current provider form; UI only |
 
 The public browser callback is `GET /api/google/oauth/callback?state=…&code=…` (or `error`). It is bound to the initiating account through expiring single-use state, PKCE, and nonce validation. It returns a small no-store HTML completion/error page with no tokens or redirect to a caller-supplied URL. Do not log its query parameters.
@@ -116,11 +116,35 @@ Example **preparation**, using a tool/schema that the selected server actually e
 }
 ```
 
-A write returns `action.status=pending`, exact arguments/account/service/tool, a digest, and expiry. It has not executed. UI approval uses the returned action ID and digest. Approval binds the connection revision and schema, and reserves execution atomically. Retrying the same operation ID with identical arguments returns the original action; reusing it with different arguments returns 409. Do not retry an unknown Google write with a new operation ID.
+A write returns `action.status=pending`, exact arguments/account/service/tool, a digest, and expiry. It has not executed. User approval uses the returned action ID and digest. Speech/typed answers are matched locally from the user's own words; the model cannot call approve. Approval binds the connection revision and schema, and reserves execution atomically. Retrying the same operation ID with identical arguments returns the original action; reusing it with different arguments returns 409. Do not retry an unknown Google write with a new operation ID.
 
-Action states are `pending`, `executing`, `confirmation_required`, `succeeded`, `failed`, `unknown`, `cancelled`, and `expired`. `succeeded` means the MCP call returned without `isError`; the result still determines what Google actually did. A provider URL/form challenge is separate from Orbit's review and must be answered by a human. `challengeId` rejects stale confirmation forms. Clients poll active tasks; voice does not need to remain connected. Pending reviews expire after ten minutes; in-flight sessions are limited to five minutes and cannot survive a backend restart.
+Action states are `pending`, `executing`, `confirmation_required`, `succeeded`, `failed`, `unknown`, `cancelled`, and `expired`. `succeeded` means the configured transport returned a successful result; the result still determines what Google actually did. A provider URL/form challenge is separate from Orbit's review and must be answered by a human. `challengeId` rejects stale confirmation forms. Clients poll active tasks; voice does not need to remain connected. Pending reviews expire after ten minutes; in-flight sessions are limited to five minutes and cannot survive a backend restart.
 
 Missing configuration returns explicit `configured:false` for status and HTTP 503 for Google execution/connection. Known provider access/configuration errors include `reconnect_required`, `google_access_required`, and `scope_required`. A Google 401 must not be mistaken for permission to switch accounts or replay a write. Other errors cover schema mismatch, stale connection/review, content screening, and missing ownership. An uncertain write result remains `unknown` and requires checking Google before another attempt.
+
+## Notion and GitHub
+
+Both integrations use the verified Firebase account, encrypted backend tokens and digest-bound review routes. Each prefix is `/api/notion` or `/api/github`.
+
+| Relative endpoint | Purpose |
+| --- | --- |
+| `GET /status`, `POST /disclosure`, `POST /connect` | Configuration, accepted notice and connection preparation |
+| `GET /oauth/callback` | Provider callback bound to single-use state; public browser route |
+| `POST /connections/{id}/disconnect`, `/label`, `/read-only` | Account-owned connection controls |
+| `POST /tool` | Discovery, reads, curated intents and write preparation; no approve operation |
+| `GET /actions`, `GET /actions/{id}` | Review and actual result retrieval |
+| `POST /actions/{id}/approve` | Reviewed digest and `via` (`card`, `voice`, `typed`); GitHub high-tier actions also require typed `owner/name` |
+| `POST /actions/{id}/cancel`, `/check` | Reject a review or reconcile an uncertain result |
+
+Notion also has `POST /connections/{id}/check`. See [Notion](../integrations/notion.md) and [GitHub](../integrations/github.md) for schemas, guards, OAuth and acceptance limits.
+
+## Same-computer Chrome actions
+
+`GET /api/chrome/status` and `POST /api/chrome/open` require a verified account and a loopback client. The latter validates `operationId`, action (`open`, `search`, `navigate`, `new_tab`, `new_window`), mode, profile and URL/query, and deduplicates retries. Chrome data is stored in the backend's Orbit profile directory. Remote web clients use native handoff cards. See [Chrome actions](../integrations/browser-actions.md).
+
+## File previews
+
+`POST /api/files/preview` prepares an account-owned Drive or Gmail attachment preview; `GET /api/files/preview/{id}` retrieves its content with authentication. Model results expose file metadata only. See [file previews](../features/file-previews.md).
 
 ## Browser automation
 
@@ -131,16 +155,17 @@ All of these routes require the same verified Firebase bearer token and return `
 | `GET /api/browser/status` | `{available, reason, package, notice}`: whether the host can launch Playwright MCP |
 | `POST /api/browser/tool` | `{operation, operationId?, url?, ref?, element?, text?, submit?, values?, key?, tabAction?, index?, seconds?, direction?, accept?}`, where `operation` is one of start, status, navigate, back, snapshot, find, wait, tabs, scroll, hover, screenshot, click, type, select, press, dialog, close. Reads return `{status: ok, url, title, snapshot, truncated, untrustedData}`; scroll adds `scroll: {direction, moved, atEnd, atTop}`; screenshot returns `modelImage: {mimeType, data}` once allowed on the card. Interactions return `{status: approval_required, action}` (or run directly under a site grant; `dialog` with `accept: true` always needs the card). Other statuses: `dialog_open` (with `dialog`, `action`), `permission_required`, `url_blocked`, `content_blocked`, `sensitive_field`, `session_busy`, `no_session`, `unavailable`, `unknown_ref`, `invalid_arguments` |
 | `GET /api/browser/sessions/current` | `{status, session: {id, status, url, title, origin, grants, log, screenshot?, dialog?, modelScreenshots, screenshotRequested}, actions, notice}` |
-| `POST /api/browser/sessions/{id}/screenshots` | `{allow}`; lets the model see this session's screenshots; card only |
+| `POST /api/browser/sessions/{id}/screenshots` | `{allow, via?: card|voice|typed}`; grants screenshot sharing through the user's confirmation |
 | `POST /api/browser/sessions/{id}/grants` | `{origin}`; must equal the current page's origin; card only |
 | `POST /api/browser/sessions/{id}/close` | `{}`; closes the browser and expires pending reviews |
 | `GET /api/browser/actions/{id}` | `{status: task, action}` |
-| `POST /api/browser/actions/{id}/approve` | `{digest}` from the displayed card; runs once; card only |
+| `POST /api/browser/actions/{id}/approve` | `{digest}` from the displayed card; runs once; user confirmation only |
 | `POST /api/browser/actions/{id}/reject` | `{}` |
 
 **Action states:** `pending_approval`, `executing`, `succeeded`, `failed`, `unknown`, `rejected`, `expired`, `stale`.
 
 **`operationId` rules:**
+
 - Repeating an `operationId` with the same body returns the original response.
 - Reusing it with a different body returns 409.
 

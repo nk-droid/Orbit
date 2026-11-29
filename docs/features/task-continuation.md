@@ -2,12 +2,15 @@
 
 [Documentation index](../README.md)
 
-Start a plan on one Orbit device and finish it on another. A task is saved on the Orbit server, so approvals, results and progress are the same on web, Android and macOS. The first task kind is a **reminder plan**: a short list of checklist steps and reminders. Spec: `.kiro/specs/cross-device-task-continuation/`.
+Start a plan on one Orbit device and finish it on another. A task is saved on the Orbit server, so approvals, results and progress are the same on web, Android, macOS and iOS. The first task kind is a **reminder plan**: a short list of checklist steps and reminders. Spec: `.kiro/specs/cross-device-task-continuation/`.
+
+iOS uses the shared Swift task store, device identity and card implementation. Simulator/build evidence and physical-device acceptance limits are in [the iOS guide](../platforms/ios/README.md).
 
 ## How it works
+
 1. Ask Orbit for a plan ("Help me prepare for Friday's trip: pack, and remind me Thursday 8 pm and Friday 7 am"). The assistant calls `manage_tasks` to create a draft and then submits it. It can't approve, reject, tick steps or move the task to another device.
 2. A **task card** appears on this device and, within a few seconds, on your other signed-in devices. It lists every step. Each reminder shows its time in the viewing device's zone, and names the zone it was set in when that differs.
-3. Review the plan and press **Approve** on any device. Approval is bound to the exact steps on the card (a digest of them) and to the task's revision. Nothing is created before then.
+3. Review the plan and approve on any device through the card or your own supported spoken/typed answer. Approval is bound to the exact steps on the card (a digest of them) and to the task's revision. Nothing is created before then.
 4. The server creates each reminder exactly once, in the same transaction that records the step result. Every device then shows the real result of each step ("Reminder created", or why it failed). The existing reminder sync shows the new reminders.
 5. **Continue here** marks this device as the one you are using. It is informational and never blocks the others. Tick checklist steps on any device. The task completes when every step is done.
 
@@ -78,7 +81,8 @@ See [API](../architecture/api.md#devices-and-tasks). Tool definition and shared 
 | macOS | `python3 scripts/regression.py --suite macos` runs `scripts/check-tasks.swift` |
 
 ## Manual acceptance (still to run on real devices)
-Run these with two or three signed-in devices and tick them off:
+Run these with at least two signed-in devices and tick them off:
+
 - [ ] Web creates a plan; Android shows the card and a notification; approve on Android; macOS shows "Approved on Android phone" and the new reminders; **Continue here** on the Mac, then finish the checklist.
 - [ ] Approve on Android with the phone offline (airplane mode), then reconnect: delivered once, two reminders, no duplicates.
 - [ ] Revise on web while Android still shows the old card; approving on Android is refused and the card refreshes (E3).

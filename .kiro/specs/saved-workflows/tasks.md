@@ -1,8 +1,10 @@
 # Implementation plan: saved workflows (generic)
 
+Status: Implemented on backend and all clients; optional real-browser and wider workflow acceptance remains open. See [feature guide](../../../docs/features/workflows.md).
+
 Ordering rule: every task depends only on earlier tasks. The adapter interface and engine come first, then the slice-1 adapters, then web, then native.
 
-**Before starting:** resolve D1–D9 in `design.md` §15. The plan assumes the recommended choices.
+**Implementation decisions:** D1–D9 in `design.md` §15. The implementation uses the choices.
 
 ## Phase 0: Contracts and fixtures
 
@@ -146,7 +148,7 @@ Ordering rule: every task depends only on earlier tasks. The adapter interface a
   - Add `docs/features/workflows.md`: concepts, saving, running, adapters, approvals, private values, the ledger, limits, how to add an adapter, and site terms.
   - Add the workflow routes to `docs/architecture/api.md`.
   - Update `README.md` and `.kiro/steering/product.md`.
-- [ ] 22. Manual acceptance on all three platforms
+- [ ] 22. Manual acceptance on all client implementations
   - The six examples from design §1 that slice 1 supports.
   - W1–W17.
 
@@ -155,7 +157,7 @@ Ordering rule: every task depends only on earlier tasks. The adapter interface a
 - Task 9: storage uses `workflow_steps` (checkpoints) and keeps run outputs and sealed private values on `workflow_runs`, instead of separate `workflow_outputs` and `workflow_private_values` tables.
 - Task 16: tool calls during assistant steps aren't tagged with `runId`/`stepId`; the backend scopes the account's browser while the step waits (`browser/scope.py`), which covers every client.
 - Tasks 19–20: Android and macOS have the store, cards, menu, declaration, device runner and contract checks. Uploading and choosing stored files is web-only for now.
-- Task 18 (web checkpoint with a live model) and task 22 (manual acceptance on all three platforms) still need a person with the apps running.
+- Task 18 (web checkpoint with a live model) and task 22 (manual acceptance on all client implementations) still need a person with the apps running.
 - Found while testing on real Chrome: Playwright MCP 0.0.86 uses frame-prefixed refs such as `f2e5`. The browser gateway, `/api/browser/tool` and the workflow matcher now accept them.
 
 ## Test plan summary

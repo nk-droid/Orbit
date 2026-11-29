@@ -1,6 +1,8 @@
 # Requirements: card layout and pop-open animation
 
-Derived from `design.md`. Applies to web, Android and macOS. Assumes the recommended decisions D1–D8 (design §12). Builds on `card-controls`.
+Status: Implemented across all clients; iPad/accessibility acceptance remains open. See [feature guide](../../../docs/features/task-cards.md).
+
+Derived from `design.md`. Applies to web, Android, macOS and iOS. Uses the implementation decisions D1–D8 (design §12). Builds on `card-controls`.
 
 ## Requirement 1: Cards pop open from the Orbit logo
 
@@ -19,8 +21,8 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 
 **User story:** As a user, I want cards spread around the screen, so that I can see several at once without scrolling one column.
 
-2.1 THE system SHALL place cards in slots on both sides of the orb, filling the slots in the order defined for the viewport class (design §4.3), starting at the center row and alternating right then left.
-2.2 THE system SHALL choose the slots from the viewport class: XL with three rows (six slots), XL with a short window and L with two rows (four slots), a short landscape window with one row (two slots), M with two columns under the orb, and S portrait as one stack.
+2.1 THE system SHALL use configured fill order: right-upper, left-upper, right-lower, left-lower in four-slot classes.
+2.2 XL3 and L2 SHALL use four edge slots, L1 two side slots, M two columns/two rows below the orb, and S one compact stack.
 2.3 THE system SHALL size cards from the stage width with the clamp in `shared/config/card-layout.json`, and SHALL scroll content inside a card that is taller than its slot.
 2.4 A card SHALL keep its slot until it is closed, minimized or the viewport class changes, and a freed slot SHALL be used by the next new card.
 2.5 WHEN the viewport class changes, THE system SHALL reassign cards in removed slots to the remaining slots by recency, overlapping if needed, with a 240 ms animation.
@@ -31,12 +33,12 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 **User story:** As a user, when there are many cards, I want them to overlap with the newest one in front.
 
 3.1 WHEN every slot is occupied, THE system SHALL place a new card on top of the stack whose top card is the oldest and does not need the user, or the oldest top card if every top card needs the user.
-3.2 THE system SHALL offset each covered card by 14 px toward the screen edge and 14 px down, so that its header strip stays visible, and SHALL show at most 3 strips per stack.
+3.2 THE system SHALL cascade full cards by `cascade.step` (40 units) toward the orb and down/up within the slot lane, with no header-strip-only presentation.
 3.3 THE newest card SHALL have the highest z-order on the stage.
-3.4 WHEN the user selects a peeking strip, THE system SHALL raise that card to the top of its stack, make it the most recent card for z-order, and keep later-added cards above it.
-3.5 THE system SHALL keep a header strip of every card that needs the user visible and selectable, and SHALL show its "Needs you" text.
-3.6 WHEN a card in a stack closes, THE system SHALL close the gap in the offsets with a 200 ms animation.
-3.7 On S portrait, THE system SHALL show the newest card as the front card with up to 4 older cards as 32 px header strips above it.
+3.4 WHEN the user presses a card, THE system SHALL raise its recency and z-order without moving it.
+3.5 Cards that need the user SHALL retain reachable controls and their Needs you text and SHALL NOT be auto-closed.
+3.6 WHEN assignments change, THE system SHALL animate the layout using the configured shift duration.
+3.7 On S, full-card cascade offsets SHALL leave underlying headers reachable and reduce height by at most half the box.
 
 ## Requirement 4: The orb stays centered on big screens
 
@@ -46,14 +48,14 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 4.2 On M, THE orb SHALL stay horizontally centered in a fixed upper position that doesn't change when cards open or close.
 4.3 On S portrait, THE orb MAY dock at the top center at 76 px/dp/pt while cards are open, and SHALL return to the center when no cards remain.
 4.4 WHILE a card is maximized, THE orb SHALL move to the top center at 76 px/dp/pt and stay horizontally centered, then return when the card is restored.
-4.5 THE system SHALL keep every card out of the orb zone and its response text column.
+4.5 Automatically slotted cards SHALL stay outside the orb/reply zone; user-dragged cards MAY overlap it and SHALL be clamped to the stage.
 4.6 THE response text under the orb SHALL stay within a column no wider than the orb diameter plus 80 px, and long text SHALL scroll within it.
 4.7 THE orb diameter SHALL be `clamp(150, 0.35 × stage height, 260)`, and MAY shrink to 180 on narrow L windows to make room for cards.
 
 ## Requirement 5: Accessibility
 
 5.1 Reading and Tab order SHALL follow recency, newest first, regardless of screen position.
-5.2 Covered cards SHALL be reachable through peek strips that are buttons labelled "Bring {title} to front".
+5.2 Covered cards SHALL remain reachable through the stage's labelled raise controls.
 5.3 WHEN a card opens, THE system SHALL announce "{title} card opened" in a polite live region, and SHALL move focus only if the user asked for that card.
 5.4 A stack SHALL announce how many cards it holds.
 5.5 THE layout SHALL not rely on color alone for cards that need the user.
@@ -63,8 +65,8 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 
 6.1 Each platform SHALL compute slot assignments with a pure layout model (`card-layout.ts`, `CardLayout.kt`, `CardLayout.swift`) that replays `shared/fixtures/card-layout.json`.
 6.2 THE numbers in design §4 SHALL be defined once in `shared/config/card-layout.json`.
-6.3 THE tests SHALL include a seeded random geometry property on each platform: no card intersects the orb zone, every card is inside the stage, the newest card has the highest z, cards that need the user keep a visible strip, and slots are stable when unrelated cards close.
-6.4 THE web checks SHALL include a DOM check of positions, z-order, peek buttons and announcements, and an opt-in real-Chrome check at 1440×900, 1024×700, 820×1180, 390×844 and 844×390 that compares measured boxes with the orb zone.
+6.3 Seeded geometry checks SHALL cover orb exclusion for slotted cards, in-stage rectangles, highest-recency z-order, full-card cascades, sticky slots and clamped moved cards.
+6.4 Web DOM checks SHALL cover placements, raising, header drag and announcements; optional real-Chrome checks SHALL measure viewport geometry and drag behavior.
 
 ## Requirement 7: iPhone and iPad
 

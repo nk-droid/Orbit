@@ -45,21 +45,21 @@ Android rejects desktop profiles, Guest, and explicit desktop-window selection. 
 
 ## Behavior by device
 
-| Request | Earlier behavior | Native macOS | Native Android / S23 FE | Web on this Mac or phone |
-| --- | --- | --- | --- | --- |
-| Open Chrome/site/search | Android only | Local Chrome launch, after the acknowledgement drains | Existing foreground launch / background notification | Same computer as the backend: opens at once through the backend (below). Elsewhere: contextual card; tap to hand off to the installed native Orbit app |
-| Choose a Chrome profile | Unavailable | Resolves an exact local ID or unique display name | Unsupported: Chrome has one profile in the current Android user | Mac: handoff carries the requested name/ID; phone: explains the limitation |
-| Guest mode | Unavailable | Launches Chrome with its Guest flag | Unsupported by mobile Chrome; no normal-tab fallback | Mac: native handoff; phone: explains the limitation |
-| New tab / website / search | Generic external launch on Android | Adds a tab to the most recently active Chrome window for the selected target; Chrome creates a window when none exists | Explicit `Browser.EXTRA_CREATE_NEW_TAB`; Chrome chooses its current phone window | Native handoff; optional “Open in this browser” only for requests that permit normal browsing |
-| New tab without a website | Unavailable | Chrome New Tab page | Google start page | Same native behavior; generic browser fallback opens Google |
-| Load a page in the current tab (`navigate`: "open Amazon", then "search iPhone 18 there" uses Amazon's own search address) | Unavailable | Apple Events set the URL of Chrome's active tab (normal profile; asks once for Automation permission). Profile or Guest targets, a denied permission or no Chrome window: a new tab instead, and the result says so | Reuses the tab Chrome opened for Orbit (`EXTRA_APPLICATION_ID`, no new tab); opens one if it's gone | Same computer: the tab Orbit opened or loaded last, through the backend. iPhone/iPad and the card fallback: a new tab |
-| New window | Unavailable | Explicit `--new-window` | Not exposed: a phone window cannot be selected through this integration | Same computer: a new Chrome window through the backend. Elsewhere: Mac handoff; unsupported on phone |
-| Follow-up “another tab” | No stored target | Retains the target last launched by Orbit in this Mac process, including Guest | Normal Chrome profile only | Uses the native app’s target when handed off on Mac |
-| Return to normal profile | No target control | `mode=default` asks Chrome to choose its current normal profile, without reading browser files or creating a Default profile | Normal profile | Explicit default can also use the visible current-browser link |
-| Choose a particular existing window by ID | Unavailable | Unavailable; Chrome chooses the target’s most recent window | Unavailable | Unavailable |
-| Read pages/history, close/reorder tabs, click forms | Unavailable | Unavailable | Unavailable | Unavailable |
+| Request | Native macOS | Native Android / S23 FE | Web on this Mac or phone |
+| --- | --- | --- | --- |
+| Open Chrome/site/search | Local Chrome launch, after the acknowledgement drains | Existing foreground launch / background notification | Same computer as the backend: opens at once through the backend (below). Elsewhere: contextual card; tap to hand off to the installed native Orbit app |
+| Choose a Chrome profile | Resolves an exact local ID or unique display name | Unsupported: Chrome has one profile in the current Android user | Mac: handoff carries the requested name/ID; phone: explains the limitation |
+| Guest mode | Launches Chrome with its Guest flag | Unsupported by mobile Chrome; no normal-tab fallback | Mac: native handoff; phone: explains the limitation |
+| New tab / website / search | Adds a tab to the most recently active Chrome window for the selected target; Chrome creates a window when none exists | Explicit `Browser.EXTRA_CREATE_NEW_TAB`; Chrome chooses its current phone window | Native handoff; optional “Open in this browser” only for requests that permit normal browsing |
+| New tab without a website | Chrome New Tab page | Google start page | Same native behavior; generic browser fallback opens Google |
+| Load a page in the current tab (`navigate`: "open Amazon", then "search iPhone 18 there" uses Amazon's own search address) | Apple Events set the URL of Chrome's active tab (normal profile; asks once for Automation permission). Profile or Guest targets, a denied permission or no Chrome window: a new tab instead, and the result says so | Reuses the tab Chrome opened for Orbit (`EXTRA_APPLICATION_ID`, no new tab); opens one if it's gone | Same computer: the tab Orbit opened or loaded last, through the backend. iPhone/iPad and the card fallback: a new tab |
+| New window | Explicit `--new-window` | Not exposed: a phone window cannot be selected through this integration | Same computer: a new Chrome window through the backend. Elsewhere: Mac handoff; unsupported on phone |
+| Follow-up “another tab” | Retains the target last launched by Orbit in this Mac process, including Guest | Normal Chrome profile only | Uses the native app’s target when handed off on Mac |
+| Return to normal profile | `mode=default` asks Chrome to choose its current normal profile, without reading browser files or creating a Default profile | Normal profile | Explicit default can also use the visible current-browser link |
+| Choose a particular existing window by ID | Unavailable; Chrome chooses the target’s most recent window | Unavailable | Unavailable |
+| Read pages/history, close/reorder tabs, click forms | Unavailable | Unavailable | Unavailable |
 
-Chrome’s own startup behavior, managed policies, and installed version control the final window and page. A successful launch means the command was submitted; it does not verify page loading or sign-in. Existing tabs are not overwritten or closed by Orbit. Target selection is in memory, cleared on Mac account change/app restart, and is not synced between devices.
+Chrome’s own startup behavior, managed policies, and installed version control the final window and page. A successful launch means the command was submitted; it does not verify page loading or sign-in. `navigate` updates the selected active/Orbit-owned tab under the platform rules; other actions do not close tabs. Target selection is in memory, cleared on Mac account change/app restart, and is not synced between devices.
 
 ## Orbit web on the same computer
 When the web app runs on the same computer as the backend (the usual `127.0.0.1:5173` setup), `open_chrome` opens Chrome right away instead of showing a card. The backend drives the installed Google Chrome with Playwright (`backend/src/orbit/local_chrome.py`, `channel="chrome"`, no extra browser download).
@@ -69,25 +69,25 @@ When the web app runs on the same computer as the backend (the usual `127.0.0.1:
 - **Who can use it:** only requests from this computer: a loopback client address and, when the browser sends one, a loopback `Origin`. Another computer or a page on another site gets `403 not_local`, and Orbit web falls back to the card. `ORBIT_LOCAL_CHROME=off` turns it off.
 - **What it does:** it opens pages only. It doesn't read them, and it isn't the Orbit browser (`browse_web`), which stays separate and signed out.
 - **Retries:** the request carries an `operationId`; a retry returns the original result for 10 minutes, and the same ID with a different request gets `409 operation_reused`.
-- **API:** `GET /api/chrome/status` (available, profiles) and `POST /api/chrome/open` (`action` open/search/new_tab/new_window, `mode` current/default/profile/guest, `profile`, `url`, `query`). The contract fixture is `shared/fixtures/local-chrome-contract.json`, written by `backend/tests/test_local_chrome.py` and replayed by `npm run test:browser`. Android and macOS open Chrome natively and don't use it. `ORBIT_TEST_PLAYWRIGHT=1` also runs a real-Chrome check (a tab in the same window, then a new window).
+- **API:** `GET /api/chrome/status` (available, profiles) and `POST /api/chrome/open` (`action` open/search/navigate/new_tab/new_window, `mode` current/default/profile/guest, `profile`, `url`, `query`). The contract fixture is `shared/fixtures/local-chrome-contract.json`, written by `backend/tests/test_local_chrome.py` and replayed by `npm run test:browser`. Android and macOS open Chrome natively and don't use it. `ORBIT_TEST_PLAYWRIGHT=1` also runs a real-Chrome check (a tab in the same window, then a new window).
 
 ## Setup
 
 ### Mac
 
 1. Install normal Google Chrome and create any desired profiles **in Chrome**.
-2. Run `./scripts/run-macos.sh`. It builds/signs Orbit and registers its `orbit-browser` URL handler. Relaunch an older running Orbit build to load the new code.
+2. Run `./scripts/run-macos.sh`. It builds/signs Orbit and registers its `orbit-browser` URL handler. The runner restarts the application to load its bundled configuration.
 3. Sign in to Orbit. Normal/Guest browsing needs no Chrome file access. To list or choose a named profile, use **Allow Chrome profile access…** if prompted, and select `~/Library/Application Support/Google/Chrome/Local State` in the system file picker. Only this metadata file is requested.
 4. No Google OAuth configuration, Chrome extension, browser debugging port, Accessibility access, or extra backend configuration is required.
 5. Use the account menu’s **Open Chrome**, **Open Chrome as Guest**, or **Chrome profiles**, or make a voice/typed request.
 
-The Mac launcher reuses an existing Orbit process rather than creating duplicate instances. A running process keeps its previous executable and Live tool definitions after a build; quit and reopen it to load a changed build. Browser launches explicitly yield macOS activation to Chrome and request focus after the spoken acknowledgement, including when Chrome was already running.
+The Mac runner quits a running Orbit, rebuilds and reopens it. Browser actions yield activation to Chrome after spoken acknowledgement; the result distinguishes submission from page load.
 
 The Mac app reads profile directory IDs/display names from Chrome’s local `Local State` metadata only for named-profile discovery/selection. Normal and Guest launches do not read it. A user-selected metadata file is retained with a bookmark where macOS permits; if access expires, select it again. Orbit checks profile-directory existence but does not read their contents. It validates profile directories against that metadata and the Chrome data directory. Profile names are exposed to the Live session only when requested. It does not read cookies, passwords, browsing history, or page contents. Process arguments are passed directly to the Chrome executable, without a shell or model-provided executable/flags.
 
 ### Android
 
-Install the rebuilt app with `./scripts/run-android.sh`. A website or search now requests a fresh tab rather than allowing reuse of an earlier external-intent tab. The foreground acknowledgement still finishes first. Background requests retain the **Open Chrome** notification and require its tap. The request does not enable background listening or change the force-stop/reboot boundaries.
+Install with `./scripts/run-android.sh`. Website/search/new-tab requests use `Browser.EXTRA_CREATE_NEW_TAB`; `navigate` reuses Orbit's Chrome tab when available. Foreground actions wait for the spoken acknowledgement. Background actions show an **Open Chrome** notification and require its tap.
 
 The phone cannot select desktop Chrome profiles or Guest. Connecting multiple Google accounts to Orbit does not add those Chrome capabilities. Orbit reports the limitation and opens nothing for such a request. It does not substitute Incognito.
 
@@ -125,11 +125,11 @@ Mac focus uses [Apple’s cooperative application activation](https://developer.
 
 ## If the Mac says it cannot open Chrome or nothing comes forward
 
-1. Rebuilding the app does not update a process or Live connection that is already running. Quit and reopen Orbit after building. The development launcher now reuses an existing process rather than spawning duplicate Orbit instances, and prints a reminder to restart.
+1. Rebuilding the app does not update a process or Live connection that is already running. Quit and reopen Orbit after building. The development launcher quits and reopens the app to load its executable and tool definitions.
 2. The native launcher explicitly yields macOS activation to Chrome and requests focus after the acknowledgement drains. A submitted process command alone is not a foreground-window success. If macOS declines activation, Orbit explains that Chrome must be brought forward from the Dock.
 3. If a named-profile request reports a file-access error, click **Allow Chrome profile access…** and select Chrome’s **Local State** file in the native system picker. Granting this file access is separate from Keychain approval.
 4. An ad hoc rebuild can cause macOS to request permission to access the existing **Orbit sign-in session** Keychain item. Approve that system prompt on the Mac (using the Mac login password there), or sign in again if access is denied. This permission belongs to macOS; Orbit does not receive the Mac password. Until access is granted, the current synchronous Keychain restore can prevent the startup window from responding. No Keychain ACL or security setting is bypassed by the browser feature.
 
-The original Mac process observed during this change predated the browser implementation. A real GUI check then exposed a separate macOS file-access denial: normal launches unnecessarily read protected Chrome profile metadata. The corrected planner does not access that file for normal or Guest launches. A regression check injects a failing metadata reader and verifies those requests still succeed; named-profile requests keep their validation and fail without switching targets when metadata access is denied. After Keychain approval, actual typed requests through the signed-in Mac app and Firebase Live tool successfully opened normal Chrome and Guest. Orbit’s own activation receipt confirmed Chrome became active for both. A final end-to-end check verified the foreground transition while switching back from Guest to normal; Orbit was left in normal browsing mode. These checks did not start the microphone or inspect browser page contents.
+Normal and Guest launches do not require Chrome profile metadata access. Named-profile requests validate their selection and fail without switching targets when metadata is unavailable. Mac debug acceptance recorded typed Live requests opening normal and Guest Chrome with activation receipts; these checks did not inspect page contents.
 
 A command-line diagnostic may inherit its terminal’s broader file permissions. A passing CLI profile-read check does not establish that the GUI app can read Chrome metadata; use the native file-picker grant for that access.

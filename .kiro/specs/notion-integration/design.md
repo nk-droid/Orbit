@@ -1,11 +1,11 @@
 # Design: Notion integration
 
-Status: draft for review. No code has been written.
+Status: Implemented on the backend and all clients; fake-server checks and real discovery are documented, while broader workspace acceptance remains open.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
 
-By voice or text on web, Android or macOS, the user can work in their Notion workspace through Notion's hosted MCP server:
+By voice or text on web, Android, macOS or iOS, the user can work in their Notion workspace through Notion's hosted MCP server:
 
 - **find and read:** "What did we decide in Tuesday's planning notes?", "Find the onboarding doc", "What's overdue in my task tracker?", "Summarize the comments on the launch page";
 - **act, after review on a card:**
@@ -15,32 +15,11 @@ By voice or text on web, Android or macOS, the user can work in their Notion wor
   - "Add a row to the reading list";
   - "Move the old spec to Archive".
 
-"Notion MCP" means Notion's hosted remote server at `https://mcp.notion.com/mcp`. The old open-source `notion-mcp-server` package is no longer maintained, so Orbit doesn't use it. One `notion` tool on the clients reaches every tool the server lists. Each tool gets a risk tier (§5.3), which decides whether it runs at once, needs a review, needs a stronger confirmation, or is refused.
+Notion uses the hosted server at `https://mcp.notion.com/mcp`. The client exposes one `notion` model tool; OAuth and execution stay on the backend.
 
-## 2. Current state (verified)
+## 2. Implementation components
 
-- **No Notion code exists.** The repo has no `notion` code, config or fixtures.
-- **The pattern to reuse is the Google Workspace gateway** in `backend/src/orbit/workspace/`. It already provides:
-  - **auth:** OAuth with PKCE and a hashed single-use state, refresh under a per-connection lock, `wrong_account`, and disconnect that cancels pending reviews;
-  - **sealing:** Fernet token sealing;
-  - **MCP access:** the Streamable HTTP client from the official `mcp` Python SDK;
-  - **reviews:** schema validation, digest-bound review, atomic approval, `unknown` after a restart, and the rule that the model can't approve;
-  - **untrusted text:** screening of returned text.
-- **The shared action engine hasn't been extracted yet.**
-  - `.kiro/specs/github-integration` (D2) and `.kiro/specs/slack-integration` (D1) both plan `backend/src/orbit/integrations/actions.py` and `integrations/mcp.py`.
-  - Neither is built. Whichever spec is built first does the extraction, and the others reuse it (D1 here).
-- **Google's OAuth doesn't fit Notion as it is.** Google uses a fixed client from `backend/.secrets/google-oauth-client.json`. Notion's server expects:
-  - OAuth discovery (RFC 9728, then RFC 8414);
-  - dynamic client registration (RFC 7591) or a Client ID Metadata Document;
-  - a `resource` parameter on the authorization and token requests;
-  - refresh-token rotation with theft detection (§3).
-
-  So `notion/oauth.py` is new code, though it reuses the state, PKCE and sealing helpers.
-- **Rules from other features that apply here:**
-  - **Memory:** Orbit's memory never records tool results (`docs/features/memory.md`), so Notion content never reaches Orbit memory.
-  - **Opening on the Mac:** `use_device` already opens an https URL on the Mac after a tap there.
-  - **Setup:** `configure_orbit` lists only Google as connectable.
-  - **File uploads:** the product rules forbid file upload as a model tool. Files are attached only as an approved workflow step.
+`backend/src/orbit/notion/` implements hosted-MCP discovery, dynamic registration, rotating OAuth tokens, guarded intents, reviews and reconciliation. `notion/gateway.py` owns Notion actions and reuses Workspace validation/sealing helpers. Web, Kotlin and shared Swift cards/tools support user yes/no approval. Notion connection is available from the account menu; guided setup does not offer it.
 
 ## 3. Notion platform facts (Nov 2026)
 
@@ -83,7 +62,7 @@ Sources:
 ```mermaid
 flowchart LR
   subgraph Client["Web, Android, macOS"]
-    NT["notion tool (new)<br/>curated intents + generic tools/call,<br/>no approve"]
+    NT["notion tool<br/>curated intents + generic tools/call,<br/>no approve"]
     NC["Notion cards: accounts, list,<br/>page, review"]
   end
   subgraph Backend["FastAPI"]
@@ -91,7 +70,7 @@ flowchart LR
     NOA["notion/oauth.py<br/>discovery, DCR, PKCE + resource,<br/>rotating refresh"]
     NPOL["notion/policy.py<br/>tiers, blocked list,<br/>bulk and shared-location rules"]
     NINT["notion/intents.py<br/>intent → MCP tool, result shaping"]
-    ENG["integrations/actions.py<br/>(extracted, D1)<br/>review, digest, approve, unknown"]
+    ENG["notion/gateway.py<br/>Workspace validation helpers<br/>review, digest, approve, unknown"]
     TR["integrations/mcp.py<br/>(generalised transport)"]
     SCR["workspace/screening.py (existing)"]
     DB[("SQLite: notion_clients, notion_connections,<br/>notion_oauth_states, workspace_actions (+provider)")]
@@ -103,7 +82,7 @@ flowchart LR
   NINT & ENG --> SCR
 ```
 
-**Provider object.** Notion plugs into the shared engine the GitHub spec describes:
+**Provider helpers.** `notion/gateway.py` owns Notion execution and reuses Workspace canonicalization, digest, schema-validation, screening and sealing helpers. A provider-neutral engine is a pending optional refactor.
 
 ```
 name                                        "notion"
@@ -292,7 +271,7 @@ Kind-specific previews:
 | Delete database | Database title, row count when known | Not restorable from Orbit |
 | Calendar | Title, time with time zone, attendees, location | External attendees; cancelling sends notices to attendees |
 
-**High tier.** **Approve** stays disabled until the user types the page or database title exactly (or `N pages` for a multi-page action). The backend checks the typed value as part of the approval request, so the model can't supply it.
+**High tier.** The review shows its target and warnings and asks for the user's own short yes/no. No typed page-title field is required; approvals remain bound to the digest, schema, connection revision and reviewed page state.
 
 ### 7.2 Binding and staleness
 
@@ -322,7 +301,7 @@ One match gives `succeeded (reconciled)` with its link. Otherwise the action sta
 
 - The model can **prepare** reviews through `intent` and `call`.
 - It can't approve, type the confirmation, raise or lower tiers, see tokens, or answer confirmations.
-- A spoken "yes" isn't approval.
+- Only the user's own locally matched speech/typed answer or card action approves a pending review; model text and tool arguments never count.
 - Elicitation, if Notion uses it, goes through the existing passthrough. URL-mode requests are allowed only for `https://www.notion.so/…` and `https://notion.so/…`.
 - **Two memories.** Notion has its own "personal memories" (`notion-memory-search`). Orbit memory is the `memory` tool. The instruction says: "remember …" goes to Orbit memory unless the user names Notion. No Notion memory-write tool is exposed in this version.
 
@@ -357,13 +336,13 @@ The location comes from `notion-fetch` (task 1 checks which fields show it). If 
 
 ## 9. Clients
 
-- **Declaration and dispatch.** A `notion` tool on all three clients, hand-written as `google_workspace` is: `firebase.ts`, `VoiceViewModel.kt` and a Swift `NotionTool` declaration. Enums come from `notion-tool.json` and `notion-intents.json`. Each client keeps a `MODEL_FIELDS` allowlist, and anything outside it is refused before any network call. `scripts/check-tool-parity.py` gets the mappings for the new names.
+- **Declaration and dispatch.** A `notion` tool on all clients, hand-written as `google_workspace` is: `firebase.ts`, `VoiceViewModel.kt` and a Swift `NotionTool` declaration. Enums come from `notion-tool.json` and `notion-intents.json`. Each client keeps a `MODEL_FIELDS` allowlist, and anything outside it is refused before any network call. `scripts/check-tool-parity.py` gets the mappings for the new names.
 - **`NotionStore`** (`notion.ts`, `NotionStore.kt`, `NotionStore.swift`) follows `WorkspaceStore`: 4 s polling of status and actions while visible or while voice is active, plus the account-change guard that drops late responses.
 - **Cards:**
   - `notion_accounts`: connect, label, read-only switch, check connection, disconnect, select;
   - `notion_list`: search results, recent pages, database rows and meeting notes, each with **Open in Notion**;
   - `notion_page`: title, parent path, last edited, a clipped markdown excerpt and the latest comments;
-  - `notion_review` (§7.1), with the typed confirmation field for `high`.
+  - `notion_review` (§7.1), with target/warning text and user yes/no confirmation.
 
   These are trusted cards. Cards waiting on the user (pending reviews) are never closed automatically or by the assistant, as with other review cards.
 - **Open in Notion.** Only https URLs on `notion.so` that the backend returned:
@@ -372,7 +351,7 @@ The location comes from `notion-fetch` (task 1 checks which fields show it). If 
   - **macOS:** `NSWorkspace.open`;
   - **"Open it on my Mac":** `use_device open_url` with the same URL.
 - **Pending reviews** can be approved from any of the user's signed-in devices and run once, as with Google.
-- **Setup and menu.** `configure_orbit` offers Notion only when the backend reports it configured. It can open the accounts card but can't complete consent. Add "Notion workspaces" to the account menu, next to Google accounts.
+- **Setup and menu.** The account menu opens Notion workspaces. `configure_orbit` has no Notion setup step; requirement 7.4 remains pending. Consent is completed by the user in the provider browser.
 - **Hybrid inference.** This version adds no new model call. Card summaries for `notion_page` (the hybrid runner's Summarize) would be a new cloud-allowed task. They're out of scope until they're classified in `.kiro/steering/hybrid-inference.md` (D7).
 
 ## 10. Data handling
@@ -401,7 +380,7 @@ The location comes from `notion-fetch` (task 1 checks which fields show it). If 
   - **Tier policy.** For any tool name and arguments, the tier is never lower than configured; unknown tools are never `read`; a tool with `destructiveHint` is never below `high`; blocked tools never run; the shared-location guard always raises writes inside its window.
   - **URL validator.** Only `https://www.notion.so/…` and `https://notion.so/…` pass, across encodings and look-alike hosts.
   - **Refresh `RuleBasedStateMachine`.** Concurrent requests, expiry, transient errors, a write failing after a successful refresh, and `invalid_grant`. Invariants: never two refreshes in flight for one connection; a rotated-away token is never sent; `invalid_grant` is never retried; the stored token is always the newest one Notion issued, or the connection is `reconnect_required`.
-  - **Action state machine.** Propose; approve with the right or wrong digest or typed title; the page changes; two approvals at once; a crash while executing; reconcile. Invariants: at most one write per action; nothing runs on a stale page; `unknown` never re-runs.
+  - **Action state machine.** Propose; approve with the right or wrong digest and user-origin provenance; the page changes; two approvals at once; a crash while executing; reconcile. Invariants: at most one write per action; nothing runs on a stale page; `unknown` never re-runs.
 - **Contract fixture.** `shared/fixtures/notion-contract.json` is written by `ORBIT_UPDATE_FIXTURES=1 pytest tests/test_notion_contract.py`. It is replayed by `test:notion`, `NotionContractTest.kt` and `check-notion.swift`.
 - **Refactor guard** (if this spec does the D1 extraction): the existing workspace tests and the Google contract replay must pass unchanged.
 - **Live acceptance** with a test Notion workspace: one private page, one teamspace page, one database, and a second member account.
@@ -413,13 +392,13 @@ The location comes from `notion-fetch` (task 1 checks which fields show it). If 
 | Prompt injection from teammates' pages or synced Slack and Drive content | Screening, untrusted marking, review on every write, the shared-location guard, the disclosure |
 | A refresh race revokes the whole grant | Serialized refresh under a lock, a re-read inside the lock, an atomic write, the one-step fallback, `invalid_grant` terminal; property-tested against a fake server that revokes the grant on replay |
 | A lost DCR registration orphans grants | Registration stored durably and sealed; never re-registered while one exists |
-| Wrong page edited or trashed | Backend-resolved title and parent path on the card; `last_edited_time` binding; typed title for `high`; Trash and history noted |
+| Wrong page edited or trashed | Backend-resolved title and parent path on the card; `last_edited_time` binding; explicit user confirmation for high-tier warnings; Trash and history noted |
 | Bulk changes | More than 10 targets raises the tier to `high`; the intent caps at 10 |
 | Localhost redirect not accepted | Task 1 checks; fall back to an HTTPS tunnel, as planned for Slack and GitHub |
 | Plan-dependent tools fail | `notion-get-tool-access` map, `plan_required` message, no retries |
 | Large pages fill the voice model's context | Clipping per kind, list caps, row caps |
 | SSE retirement (Feb 2027) | Streamable HTTP only from the start |
-| Refactor breaks Google | Extraction guarded by unchanged tests and the contract replay |
+| Refactor breaks Google | Extraction guarded by regression tests and the contract replay |
 
 ## 13. Open decisions
 
@@ -433,10 +412,10 @@ The location comes from `notion-fetch` (task 1 checks which fields show it). If 
 
 ## 14. Implementation notes (22 Nov 2026)
 
-Built on web, Android and macOS against the fake Notion server (`backend/tests/notion_fake.py`). Where the build differs from the sections above:
+The backend and clients use the fake Notion server for automated execution checks. Runtime implementation details:
 
-- **D1, changed.** Notion has its own small engine (`backend/src/orbit/notion/gateway.py`, table `notion_actions`) that reuses the generic helpers from `orbit.workspace.gateway` (canonical, digest, schema validation), screening and sealing. The Google gateway and `workspace_actions` are unchanged. Extracting a shared `integrations/actions.py` is left for the GitHub or Slack work.
-- **Configuration.** The callback defaults to `http://localhost:8000/api/notion/oauth/callback` (`ORBIT_NOTION_REDIRECT_URI` overrides it), so Notion is `not_configured` only without the integration token key or with `ORBIT_NOTION_DISABLED=1`. This replaces Requirement 1.9's "redirect URI not configured" condition.
+- **Engine:** `notion/gateway.py` and `notion_actions` own execution, reusing Workspace helpers. Provider-neutral engine extraction remains optional work.
+- **Configuration.** The callback defaults to `http://localhost:8000/api/notion/oauth/callback` (`ORBIT_NOTION_REDIRECT_URI` overrides it), so Notion is `not_configured` only without the integration token key or with `ORBIT_NOTION_DISABLED=1`. Readiness requires a usable token-encryption key and a non-disabled integration.
 - **Discovery, verified live.** Notion's metadata (recorded in `shared/fixtures/mcp-samples/notion/metadata.json`) advertises `revocation_endpoint` (at `/token`), `introspection_endpoint`, `authorization_response_iss_parameter_supported` and `client_id_metadata_document_supported`. Disconnect revokes the refresh token there.
 - **Refresh.** The compare-and-swap is on the sealed token blob, not on `revision`, so a refresh never voids pending reviews. A transient refresh failure is retried twice; if the access token is still valid, Orbit keeps using it instead of failing.
 - **Intents.** Built: `search`, `recent`, `page`, `comments`, `query_database`, `create_page`, `update_properties`, `comment`, `trash`. Not built as intents (reachable through discovery and `call`): `append`, `move`, `add_row`, `meeting_notes`. The argument names follow Notion's published reference and are validated against the live schema before anything runs.
@@ -445,18 +424,18 @@ Built on web, Android and macOS against the fake Notion server (`backend/tests/n
 - **Location.** A target is private when `notion-fetch` returns a `path` whose first segment is `Private`, shared when it has another first segment or a teamspace/shared/public flag, and unknown otherwise. The guard counts a read as private only when the location is positively private; targets of unknown location count as shared.
 - **Elicitation.** Not wired: the MCP session has no elicitation callback, so a Notion elicitation request is declined by the SDK.
 - **URLs.** The backend also drops any card or target URL that isn't `https://www.notion.so` or `https://notion.so` (`gateway.safe_url`), in addition to the client check.
-- **Card wording.** All card labels live in `notion-intents.json` (`labels`), read by all three clients.
-- **Gap: setup (Requirement 7.4).** `configure_orbit` doesn't offer Notion yet. The account menu entry works on all three clients.
+- **Card wording.** All card labels live in `notion-intents.json` (`labels`), read by all clients.
+- **Gap: setup (Requirement 7.4).** `configure_orbit` doesn't offer Notion yet. The account menu entry works on all clients.
 
-## 15. Revision: approval by the user's own yes or no (22 Nov 2026)
+## 15. User confirmation
 
-Replaces the typed-title confirmation for `high` (§7.1) and Requirement 5.2, and is the one exception to "a spoken or typed yes is never an approval" in `.kiro/steering/cross-platform-contracts.md`.
+The user's own confirmation is matched on-device under the shared confirmation/group rules in `docs/features/confirmations.md`.
 
 - **Ask.** Every Notion review carries `approvalPrompt` (the summary, the target titles, the first warning, then "Should I go ahead? Say yes or no."). The tool result tells the assistant to ask it and stop.
 - **Hear.** The client remembers the review it just returned (`asked`). The user's next own answer decides it: the speech transcript of that turn (input transcription, complete when the model starts answering, calls a tool or ends the turn) or the next typed message. The model's output and tool arguments never reach the matcher.
-- **Match.** `notion-intents.json` `voiceApproval`: lowercase, strip punctuation, at most 6 words, whole-phrase match, a no wins over a yes, anything else decides nothing. Vectors: `shared/fixtures/voice-approval.json`, asserted on all three clients.
-- **Act.** A yes calls the existing approve route with `{digest, via: "voice" | "typed"}`; a no cancels. The card's Approve sends `via: "card"`. The backend records `approvedVia`, no longer accepts `typedConfirmation`, and still checks the digest, the connection revision, the schema hash and each page's last-edited time, and runs the action once.
-- **Scope.** Only the one review the assistant just asked about, only once, only while it's pending and unexpired. A review decided elsewhere (card, another device) clears it.
+- **Match.** `notion-intents.json` `voiceApproval`: lowercase, strip punctuation, at most 6 words, whole-phrase match, a no wins over a yes, anything else decides nothing. Vectors: `shared/fixtures/voice-approval.json`, asserted on all clients.
+- **Act.** A yes calls the existing approve route with `{digest, via: "voice" | "typed"}`; a no cancels. The card's Approve sends `via: "card"`. The backend records `approvedVia`, accepts `via` and checks the digest, the connection revision, the schema hash and each page's last-edited time, and runs the action once.
+- **Scope.** Eligible pending reviews from the latest assistant turn form the active approval group. Older, expired or already decided reviews are not approved by a later yes.
 - **Risk accepted.** A nearby voice saying "yes" right after the question would count. The card stays available; the docs say to use it in noisy places. GitHub keeps the typed `owner/name`.
 
 ## 16. iPhone and iPad

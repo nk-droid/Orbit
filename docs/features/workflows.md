@@ -4,14 +4,14 @@
 
 Do a task once with Orbit, save it as a workflow, then run it again with one command ("run my weekly applications", "check the prices"). Workflows are generic: any mix of browser steps, reminders, cards, device steps and (when configured) Google calls.
 
-Spec: `.kiro/specs/saved-workflows/` (revision 2, decisions D1–D9 in design §15).
+Spec: `.kiro/specs/saved-workflows/` (design and implementation tasks).
 
 ## Concepts
 
 | Term | Meaning |
 | --- | --- |
 | Trace | Metadata of what you just did (last burst of activity within 24 h). No page text, message bodies, screenshots or screen-awareness content. Typed text is referenced through the browser action record. |
-| Draft | A workflow built from the trace. The assistant can improve it; only you can save it, on the draft card. Drafts last one day. |
+| Draft | A workflow built from the trace. The assistant can improve it; only you can save it through the reviewed draft card or your own supported confirmation. Drafts last one day. |
 | Step | One adapter operation (`browser.open`, `reminders.create`, …) or a control step: `collect`, `assist`, `choose`, `ask`, `foreach`, `if`. |
 | Parameter | A value that changes between runs. Public values have defaults and can be given by voice. Private values (names, emails, phone numbers and similar) are entered only on cards. Document parameters point to a stored file. |
 | Run | One execution, pinned to the workflow version it started with. Checkpointed per step, so it resumes after restarts and never repeats a step. |
@@ -21,7 +21,7 @@ Spec: `.kiro/specs/saved-workflows/` (revision 2, decisions D1–D9 in design §
 
 1. Do the task once: browse with the Orbit browser, create reminders, show cards, open Chrome.
 2. Say "save that as a workflow called …". The assistant calls `draft_from_session`, then `update_draft` to name parameters and add `collect`/`choose`/`foreach` steps.
-3. Review the **draft card**: every capability, site, Google account, input and **Needs approval** mark is listed. Enter private values if you want them stored, choose files for attach steps, then tap **Save workflow**.
+3. Review the **draft card**: every capability, site, Google account, input and **Needs approval** mark is listed. Enter private values if you want them stored, choose files for attach steps, then use **Save workflow** or answer its prepared save question with your own spoken/typed yes. Private values and choices still require the card.
 
 Rules the backend enforces on assistant edits:
 
@@ -64,7 +64,9 @@ Add a capability by implementing `orbit.workflows.adapters.base.Adapter`, regist
 
 ## Private values and files
 
-Private values are sealed with `ORBIT_DATA_KEY` (Fernet), falling back to `ORBIT_GOOGLE_TOKEN_KEY`. Without a key they are asked for on every run and never stored. Files for attach steps are uploaded on the web Workflows card (PDF, DOCX, PNG, JPEG, up to 5 MB) and stored under `ORBIT_DOCUMENTS_DIR` (default `backend/.data/documents`, mode 700/600). Uploading and choosing files is on the web client for now; Android and macOS list stored files.
+Private values are sealed with `ORBIT_DATA_KEY` (Fernet), falling back to `ORBIT_GOOGLE_TOKEN_KEY`. Without a key they are asked for on every run and never stored. Files for attach steps are uploaded on the web Workflows card (PDF, DOCX, PNG, JPEG, up to 5 MB) and stored under `ORBIT_DOCUMENTS_DIR` (default `backend/.data/documents`, mode 700/600). Uploading and choosing files is available on web; Android and both Apple clients list stored files.
+
+iOS shares the Swift workflow store, run cards, draft-save review and device-step adapter. Chrome steps use the iOS URL handoff; screen capture is excluded from every workflow. See [iOS limits](../platforms/ios/README.md).
 
 ## Limits
 

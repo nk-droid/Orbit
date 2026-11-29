@@ -1,17 +1,48 @@
 # Notion
 
-Orbit can search, read and change your Notion workspaces through Notion's hosted MCP server (`https://mcp.notion.com/mcp`). It works the same way on web, Android and macOS. Spec: `.kiro/specs/notion-integration/`.
+Orbit can search, read and change your Notion workspaces through Notion's hosted MCP server (`https://mcp.notion.com/mcp`). It works the same way on web, Android, macOS and iOS. Spec: `.kiro/specs/notion-integration/`.
 
 **Status (22 Nov 2026):** built and tested against a fake Notion server. It hasn't been run against a real Notion workspace yet; see [What hasn't been verified](#what-hasnt-been-verified).
 
 ## Set up
 
-- **Server.** Notion needs only the integration token key that Google already uses (`ORBIT_GOOGLE_TOKEN_KEY` in `backend/.env`). Orbit registers itself with Notion's server the first time someone connects and stores that registration; there is no client ID or secret to configure.
-- **Callback.** The default is `http://localhost:8000/api/notion/oauth/callback`. Set `ORBIT_NOTION_REDIRECT_URI` to change it. Changing it makes Orbit register a new client on the next connect; existing connections keep refreshing with the client they were created with.
-- **Turning it off.** `ORBIT_NOTION_DISABLED=1` makes the status `not_configured`.
-- **Connect.** Open the account menu → **Notion workspaces**, read and accept the notice, then **Add Notion workspace** and **Continue with Notion ↗**. Pick the workspace in Notion and allow Orbit. Guests of a workspace can't connect, and a workspace owner can block MCP clients in Notion's settings; Orbit shows a message for both.
-- **Several workspaces.** Each connection is one workspace. With more than one, choose a workspace on the card (or say which), otherwise Orbit asks.
-- **Read-only.** Tick **Read-only in Orbit** to stop all changes for that workspace. Pending reviews for it are cancelled.
+### Setup from a fresh checkout
+
+1. Complete [core setup](../getting-started/running.md), sign in to Orbit and verify the account. Install backend dependencies and keep FastAPI running.
+2. Generate/configure `ORBIT_GOOGLE_TOKEN_KEY` in `backend/.env`. Notion uses this integration-encryption key even if you do not connect Google; `ORBIT_DATA_KEY` alone does not configure Notion token storage.
+3. Choose a callback reachable from the browser completing consent. Desktop local development can use the default below:
+
+   ```dotenv
+   ORBIT_GOOGLE_TOKEN_KEY=YOUR_GENERATED_FERNET_KEY
+   ORBIT_NOTION_REDIRECT_URI=http://localhost:8000/api/notion/oauth/callback
+   ```
+
+4. For a phone without localhost forwarding, use a reachable HTTPS callback and set the variable to `https://YOUR_BACKEND_HOST/api/notion/oauth/callback`. Plain HTTP on a LAN address is refused by the backend's redirect validator. Restart FastAPI after editing the environment.
+5. Open the account menu → **Notion workspaces** and refresh. Read/accept the disclosure, select **Add Notion workspace**, then **Continue with Notion ↗**.
+6. In Notion, choose a workspace you can authorize and grant the intended access. Guests cannot connect through this path; a workspace owner can also block MCP clients. Return from the callback to Orbit and refresh.
+7. Choose the connected workspace if several are present. Use **Read-only in Orbit** when you want to block changes; enabling it cancels that connection's pending reviews.
+
+Orbit uses Notion's hosted MCP OAuth discovery and dynamic client registration. You do not create a Notion integration client ID/secret or paste a personal integration token into Orbit. The backend registers during connection, stores that registration and refreshes the grant. [Notion MCP connection guide](https://developers.notion.com/docs/get-started-with-mcp)
+
+Changing the redirect URI creates a registration for that callback on the next connect; existing connections keep the client registration used to create them. `ORBIT_NOTION_DISABLED=1` explicitly disables connection availability. Configuration and token files stay on the server.
+
+### Verify the connection
+
+Ask to find a page whose title you know in the selected workspace, then read it. A connection list entry is not proof of page access. Check the account/workspace and actual result link. For writes, use a test page you own: prepare a comment, inspect its target/text and cancel first; prepare and approve only if you intend the change. Wait for the actual provider outcome.
+
+The guided `configure_orbit` onboarding does not offer Notion; connect it through the account menu. iOS uses the shared Swift connection cards and system-browser consent.
+
+### Setup troubleshooting
+
+| State | Check |
+| --- | --- |
+| Not configured | Valid `ORBIT_GOOGLE_TOKEN_KEY`, valid redirect, disabled flag and backend restart |
+| Browser cannot reach callback | Correct device-local localhost/forwarding, or a reachable HTTPS callback |
+| Guest/admin restriction | Workspace role and owner policy; a different Orbit login does not grant Notion permissions |
+| Connection works but a page is absent | Correct workspace and the connected user's page access |
+| Reconnect needed | Refresh grant/consent state; reconnect instead of pasting credentials |
+| Write is blocked/read-only | Connection's read-only switch, target permissions and supported tool policy |
+| Outcome unknown | Use Check Notion/provider inspection; never automatically replay an uncertain write |
 
 ## What you can ask
 
@@ -71,7 +102,9 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 | Open in Notion | Link | `ACTION_VIEW` (Notion app or browser) | `NSWorkspace.open` |
 | Setup flow offers Notion | No (gap) | No (gap) | No (gap) |
 
-**Gap:** `configure_orbit` doesn't offer Notion yet (spec Requirement 7.4). Connect from the account menu instead. Adding a setup step changes the shared setup fixture and onboarding checks on all three clients, so it's a separate change.
+**Gap:** `configure_orbit` doesn't offer Notion yet (spec Requirement 7.4). Connect from the account menu instead. Adding a setup step changes the shared setup fixture and onboarding checks across the client implementations, so that setup support remains a pending task.
+
+iOS uses the shared Swift Notion store/cards and the same local user-answer matching. A simulator panel/connection record is distinct from acceptance of real Notion reads and writes.
 
 ## Checks
 
@@ -83,7 +116,7 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 | `npm run test:notion` | Web replay of the contract through the real store and cards, plus the shared yes/no vectors and the voice/typed answer flow |
 | `NotionContractTest.kt` | Android replay |
 | `scripts/check-notion.swift` | macOS replay |
-| `python3 scripts/check-tool-parity.py` | The `notion` declaration matches on all three clients |
+| `python3 scripts/check-tool-parity.py` | The `notion` declaration matches in web, Kotlin and shared Swift |
 
 ## What hasn't been verified
 

@@ -1,6 +1,8 @@
 # Requirements: rich text in cards (markdown and HTML)
 
-Derived from `design.md`. Cards on web, Android and macOS render markdown, Notion-flavoured markdown, Google Chat markup and email HTML as clean, safe documents, and show code, diffs, logs and JSON as readable code.
+Status: Implemented on backend and all clients; real-provider corpus and manual rendering acceptance remain in tasks.md. See [feature guide](../../../docs/features/rich-text.md).
+
+Derived from `design.md`. Cards on web, Android, macOS and iOS render markdown, Notion-flavoured markdown, Google Chat markup and email HTML as clean, safe documents, and show code, diffs, logs and JSON as readable code.
 
 ## Requirement 1: One document model
 

@@ -18,7 +18,7 @@ While Orbit is in the background, the tool posts an **Open Chrome** notification
 
 Only Chrome's stable Android package (`com.android.chrome`) is targeted. An absent or disabled Chrome installation produces an error. Website actions accept HTTP/HTTPS addresses, defaulting bare domains to HTTPS, and reject script/file/intent schemes and embedded credentials. Search queries are encoded into a Google search URL. The locked-screen notification does not reveal the URL or query.
 
-This action opens an app, site, search, or new tab. Website/search/new-tab intents now set `Browser.EXTRA_CREATE_NEW_TAB`; a new tab without a URL opens Google. Chrome chooses its current phone window. This does not grant Orbit read access to existing tabs, page contents, browser history, saved passwords, clicks, or forms. The new web handoff activity validates and confirms external browser requests, without starting listening. Existing Google MCP operations remain separate.
+This action opens an app, site, search, or new tab. Website/search/new-tab intents set `Browser.EXTRA_CREATE_NEW_TAB`; a new tab without a URL opens Google. Chrome chooses its current phone window. This does not grant Orbit read access to existing tabs, page contents, browser history, saved passwords, clicks, or forms. The new web handoff activity validates and confirms external browser requests, without starting listening. Existing Google MCP operations remain separate.
 
 Stopping/interruption cancels a queued foreground launch; account changes and Stop all listening also clear outstanding browser notifications. A new explicit browser request replaces the previous one. The existing Live function-call cache deduplicates repeated tool calls within the same session.
 

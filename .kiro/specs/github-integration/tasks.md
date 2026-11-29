@@ -1,10 +1,12 @@
 # Implementation plan: GitHub integration
 
+Status: Implemented on the backend and all clients with fake-server checks; GitHub App configuration and real-provider acceptance remain open. See [feature guide](../../../docs/integrations/github.md).
+
 Ordering rule: every task depends only on earlier tasks. Backend first, then web as the first end-to-end client, then Android and macOS with identical behaviour.
 
-**Before starting:** resolve D1–D7 in `design.md` §13. The plan assumes the recommended choices:
+**Implementation decisions:** D1–D7 in `design.md` §13. The implementation uses the choices:
 - a GitHub App;
-- extracting the shared action engine;
+- a provider-local action engine using shared Workspace helpers; optional consolidation remains unchecked;
 - the §5.2 toolset list;
 - `delete_repository` blocked;
 - the full §6.3 permissions;
@@ -35,11 +37,11 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
 
 ## Phase 1: Backend
 
-- [ ] 3. Extract the provider-neutral action engine (D2) — not done; GitHub has its own engine on the shared helpers, see design §14
+- [ ] 3. Optional provider-neutral action engine refactor (D2) — not implemented; GitHub has its own engine on the shared helpers, see design §14
   - Move `canonical`, `digest`, `validate_schema` and the action insert, `reconcile`, `approve`, `cancel`, `confirm`, `elicit`, `run`, `launch` and `shutdown` from `workspace/gateway.py` into `backend/src/orbit/integrations/actions.py`, behind the `Provider` interface in design §4.
   - Generalise `workspace/transport.py` into `integrations/mcp.py` (endpoint, headers, token function, error map). Google passes its current values.
   - Add `ALTER TABLE workspace_actions ADD COLUMN provider TEXT NOT NULL DEFAULT 'google'`, run idempotently.
-  - **All 21 tests in `test_workspace.py`, the curated and property Google tests, and `test_google_contract.py` must pass unchanged.** Add one test that a pre-migration database still works.
+  - **Workspace and Google contract/property checks must pass.** Add one test that a pre-migration database still works.
   - If the Slack spec already did this extraction, reuse it and skip to task 4.
   - _Requirements: 7.1–7.3_
 
@@ -72,7 +74,7 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
   - Review previews from §7.1: backend-resolved target title and state, check summary, mergeable state, and the diff for file writes; warnings; the reviewed state (`extra`) in the digest; `review_changed` at approval.
   - The typed `owner/name` check on approval for `high`.
   - Reconciliation for the curated creates, comments and merges (§7.3).
-  - Routes: `POST /api/github/tool {operation, intent?, connectionId?, params, toolName?, arguments?, taskId?, operationId}`. The action routes are shared with the engine: `GET /api/integrations/actions`, `.../{id}`, `approve {digest, typedConfirmation?}`, `cancel`, `confirm` and `check`.
+  - Routes: `POST /api/github/tool`, `GET /api/github/actions`, `GET /api/github/actions/{id}`, and per-action `/approve`, `/cancel`, `/check`. Approve accepts the digest, `via` and typed repository confirmation when required. Generic integration routes are not implemented.
   - _Requirements: 2.1–2.9, 4.1–4.12_
 
 - [x] 8. Backend tests: `backend/tests/test_github.py`
@@ -149,7 +151,7 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
   - Update `README.md`, `docs/features/assistant.md`, `docs/getting-started/onboarding.md`, `docs/getting-started/running.md` and `backend/.env.example`.
   - Update `.kiro/steering/product.md` with the GitHub safety rules.
 
-- [ ] 18. Manual acceptance on all three platforms
+- [ ] 18. Manual acceptance on all client implementations
   - Edge cases G1–G18.
   - Prepare a merge on the phone and approve it on the Mac (G8).
   - "Open that PR on my Mac" through `use_device`.

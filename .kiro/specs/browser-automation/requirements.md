@@ -1,6 +1,8 @@
 # Requirements: browser automation
 
-Derived from `design.md`. Slice 1 is a backend-hosted, isolated Playwright MCP browser, used through the new `browse_web` tool. The existing `open_chrome` launcher on macOS, Android and web is unchanged.
+Status: Implemented on the backend and all clients; optional real-browser and physical-device acceptance is tracked in tasks.md. See [feature guide](../../../docs/integrations/browser-automation.md).
+
+Derived from `design.md`. `browse_web` uses a backend-hosted isolated Playwright MCP browser. `open_chrome` opens a local browser or platform handoff according to its own contract.
 
 **Glossary**
 
@@ -13,9 +15,9 @@ Derived from `design.md`. Slice 1 is a backend-hosted, isolated Playwright MCP b
 
 ## Requirement 1: Keep existing browser launching
 
-**User story:** As a user, I want "open Chrome" requests to keep working exactly as before.
+**User story:** As a user, I want local Chrome launch and the separate Orbit browser to have clear, independent controls.
 
-1.1 THE system SHALL keep `open_chrome` behaviour, validation and fixtures unchanged on macOS, Android and web.
+1.1 `open_chrome` SHALL retain its validated platform-specific launch/handoff contract on web, Android, macOS and iOS.
 
 1.2 WHEN a user asks only to open a website, search or tab in their own browser, THE assistant instruction SHALL direct the model to `open_chrome`, not `browse_web`.
 
@@ -115,9 +117,9 @@ Derived from `design.md`. Slice 1 is a backend-hosted, isolated Playwright MCP b
 
 ## Requirement 8: Consistent cross-platform experience
 
-**User story:** As a user, I want the same browser card and rules on web, Android and macOS.
+**User story:** As a user, I want the same browser card and rules on web, Android, macOS and iOS.
 
-8.1 WHERE decision D1 enables all platforms, THE web, Android and macOS clients SHALL each implement the `browse_web` tool and the `browser_session` card with the same fields, buttons and status labels from `shared/config/browser-automation.json`.
+8.1 WHERE decision D1 enables all platforms, THE web, Android, macOS and iOS clients SHALL each implement the `browse_web` tool and the `browser_session` card with the same fields, buttons and status labels from `shared/config/browser-automation.json`.
 
 8.2 THE card SHALL be visible and actionable from any signed-in device of the account, regardless of which device started the session.
 

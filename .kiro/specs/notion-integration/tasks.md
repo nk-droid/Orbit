@@ -1,8 +1,10 @@
 # Implementation plan: Notion integration
 
+Status: Implemented on the backend and all clients; fake-server checks and real discovery are documented, while broader workspace acceptance remains open. See [feature guide](../../../docs/integrations/notion.md).
+
 Ordering rule: every task depends only on earlier tasks. The backend comes first, then web as the first end-to-end client, then Android and macOS with identical behaviour.
 
-**Before starting:** resolve D1–D7 in `design.md` §13. The plan assumes the recommended choices:
+**Implementation decisions:** D1–D7 in `design.md` §13. The implementation uses the choices:
 - reuse or extract the shared action engine;
 - dynamic client registration;
 - OAuth only, no bearer MCP tokens;
@@ -58,7 +60,7 @@ Ordering rule: every task depends only on earlier tasks. The backend comes first
   - Routes:
     - `/api/notion/status`, `/connections`, `/connect`, `/oauth/callback`, `/disclosure`;
     - `/api/notion/tool` (status, connections, intent, tools, call, task);
-    - `/api/notion/actions…` (approve with digest and typed confirmation, cancel, check).
+    - `/api/notion/actions…` (approve with digest and user confirmation, cancel, check).
 
     Every route depends on `current_account` and filters by `uid`. Mutating requests carry an `operationId`.
   - Preview and binding: the backend-resolved title, parent path and location; `last_edited_time` and schema binding; `review_changed`.
@@ -106,7 +108,7 @@ Ordering rule: every task depends only on earlier tasks. The backend comes first
   - Run the live acceptance on the test workspace from task 1:
     - connect;
     - search, read a page and query the database;
-    - create a page, comment, update a property, and trash a page with the typed title;
+    - create a page, comment, update a property, and trash a page with the user confirmation;
     - check that the guard fires after reading a private page;
     - check that a refresh survives 9 hours;
     - approve from a second device.

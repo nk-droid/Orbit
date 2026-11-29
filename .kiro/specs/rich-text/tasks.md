@@ -1,8 +1,10 @@
 # Implementation plan: rich text in cards
 
+Status: Implemented on backend and all clients; real-provider corpus and manual rendering acceptance remain in tasks.md. See [feature guide](../../../docs/features/rich-text.md).
+
 Ordering rule: every task depends only on earlier tasks. The backend comes first, then web end to end, then Android and macOS with the same behaviour.
 
-**Before starting:** resolve D1–D5 in `design.md` §10. The plan assumes the recommended choices:
+**Implementation decisions:** D1–D5 in `design.md` §10. The implementation uses the choices:
 - parse remote content on the backend;
 - parse model-written text on each client;
 - never load images;

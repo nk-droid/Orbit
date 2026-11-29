@@ -1,8 +1,10 @@
 # Implementation plan: parallel tool calls and group approval
 
+Status: Implemented in backend, web, Kotlin and shared Swift; live-provider batch acceptance remains open. See [feature guide](../../../docs/features/parallel-tools.md).
+
 Ordering rule: every task depends only on earlier tasks. Shared config and the backend come first, then web end to end, then Android and macOS with the same behaviour.
 
-**Before starting:** resolve D1–D6 in `design.md` §8. The plan assumes the recommended choices:
+**Implementation decisions:** D1–D6 in `design.md` §8. The implementation uses the choices:
 - an in-process asyncio limiter;
 - the default limits in design §4.1;
 - one yes or no for the voice-approvable members of a group;
@@ -30,7 +32,7 @@ Ordering rule: every task depends only on earlier tasks. Shared config and the b
   - Make the Notion and GitHub shared-location guards also check at approval time.
   - _Requirements: 3.1–3.4, 5.8_
 - [x] 4. Batch budget, list ids and Notion `pages`
-  - Accept the client field `budget: "batch"` on each parallel tool's route and cut long text fields to `batchChars`.
+  - Cut long result fields in the client model-response copy when a batch exceeds `batchReads`, using `batchChars`; cards retain the backend result. No backend batch-budget field is used.
   - Derive Notion list `id`s from URLs.
   - Audit the GitHub and Google list shapes and add any missing ids.
   - Add the Notion `pages` intent (one read action per page through the limiter; refuse more than 10 before any call).

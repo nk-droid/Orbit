@@ -1,6 +1,8 @@
 # Requirements: saved workflows
 
-Derived from `design.md` (revision 2). Workflows are generic: they combine any Orbit capability that implements a step adapter. Slice 1 adapters are browser, reminders, cards and device, with Google added when it is configured.
+Status: Implemented on backend and all clients; optional real-browser and wider workflow acceptance remains open. See [feature guide](../../../docs/features/workflows.md).
+
+Derived from `design.md`. Workflows are generic: they combine any Orbit capability that implements a step adapter. Slice 1 adapters are browser, reminders, cards and device, with Google added when it is configured.
 
 ## Requirement 1: Capabilities plug in through step adapters
 
@@ -106,7 +108,7 @@ Derived from `design.md` (revision 2). Workflows are generic: they combine any O
 
 ## Requirement 9: Consistent cross-platform behaviour
 
-9.1 THE web, Android and macOS clients SHALL each implement the `workflows` tool, the trace reporter, the device step runner, the draft and run cards and the Workflows menu with the same fields and controls.
+9.1 THE web, Android, macOS and iOS clients SHALL each implement the `workflows` tool, the trace reporter, the device step runner, the draft and run cards and the Workflows menu with the same fields and controls.
 
 9.2 A run SHALL be visible and continuable from any of the user's signed-in devices.
 

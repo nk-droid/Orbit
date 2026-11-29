@@ -7,7 +7,7 @@ Orbit can remember two things, on every device signed in to your account:
 - **This conversation (session memory).** Talk on the phone, then pick up on the Mac: "add the second hotel we discussed to a checklist". Kept for 24 hours.
 - **Facts about you (long-term memory).** "I'm vegetarian." "My manager is Priya." Kept until you delete them.
 
-Memory is **off until you turn it on**: in **Settings → Memory**, or on the one-time card Orbit shows. It needs an encryption key on the backend (`ORBIT_DATA_KEY`); without one, Settings says memory isn't set up.
+Memory is **off until you turn it on**: in **Settings → Memory**, or on the one-time card Orbit shows. It needs a backend encryption key (`ORBIT_DATA_KEY`, falling back to `ORBIT_GOOGLE_TOKEN_KEY`); without one, Settings says memory isn't set up.
 
 ## Continuing a conversation
 
@@ -17,7 +17,7 @@ Memory is **off until you turn it on**: in **Settings → Memory**, or on the on
 - **On the same device**, Orbit resumes the Gemini Live session itself, using its resumption handle (kept in memory only, never uploaded), so the model has the full context.
 - **On another device**, Orbit gives the new session the recent turns as text, up to 12,000 characters, marked as a transcript for context and not instructions. The Conversation panel shows them with their device name above a divider.
 - **Only one device records the conversation at a time.** When another device continues it, the first one stops recording and says "This conversation continued on {device}".
-- **Long conversations** on one device no longer end at about 15 minutes. Orbit turns on Live context-window compression, and when the server says it's closing the connection, Orbit reconnects with the handle.
+- **Long conversations** use Live context-window compression, and when the server says it's closing the connection, Orbit reconnects with the handle.
 
 What is recorded:
 
@@ -67,7 +67,7 @@ Orbit uses memories by including them, pinned first, in the start of each conver
 
 ## Seeing and changing everything
 
-Settings → Memory on web, Android and Mac has:
+Settings → Memory on web, Android, macOS and iOS has:
 
 - **Remember conversations and facts across my devices**: the main switch. Off stops uploads, the digest, the memory tool and learning. What was saved stays until you delete it.
 - **Learn from conversations**: its own switch. Conversations held while it's off are never learned from later.
@@ -79,11 +79,13 @@ Memories you wrote, edited or pinned are never changed automatically. Forgetting
 
 ## Where it goes
 
-- **On Orbit's server:** turns and memories are stored encrypted (Fernet, `ORBIT_DATA_KEY`) in the backend's SQLite database, with secure delete. Every request needs your Firebase sign-in and the device's credential, and only your own data is returned.
-- **To Gemini:** memories and replayed turns are sent through Firebase AI Logic at the start of each conversation. With learning on, what you said is sent once more after the conversation.
+- **On Orbit's server:** turns and memories are stored encrypted (Fernet, `ORBIT_DATA_KEY` or its configured Google-key fallback) in the backend's SQLite database, with secure delete. Every request needs your Firebase sign-in and the device's credential, and only your own data is returned.
+- **To inference:** memory digests and replayed turns go to cloud Live when continuing a conversation. Learning uses only the user's turns through the prefer-local runner; a cloud learning call requires the device's fallback setting. See [hybrid inference](hybrid-inference.md).
 - **What the backend doesn't do:** it calls no model itself.
 - **Conversation lifetime:** conversations are deleted 24 hours after their last turn.
 - **Account deletion:** this must also remove memory. That is release work, listed in [onboarding](../getting-started/onboarding.md).
+
+iOS uses the shared Apple Memory store/views and Foundation Models runner. Hybrid results carry inference-source labels; provider previews and private screen content are excluded from memory on every client.
 
 ## API
 

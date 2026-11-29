@@ -1,64 +1,22 @@
 # Design: Google Workspace and Maps
 
-Status: draft for review. No code has been written.
+Status: Implemented across backend and clients; live read, Maps and Gmail-send evidence is documented, with broader provider write acceptance open.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
 
-Orbit should handle everyday Google requests quickly and safely by voice or text on web, Android and macOS:
+Orbit should handle everyday Google requests quickly and safely by voice or text on web, Android, macOS and iOS:
 
 | Area | Examples |
 | --- | --- |
 | Maps | "Find a quiet café near me", "How long to drive to the airport at 8?", "Petrol stations on the way to Pune" |
 | Gmail | "Any new email from Priya?", "Read the latest one", "Reply that I'll join", "Email Alex the agenda" |
 | Google Chat | "What's new in the Design space?", "Tell the team space I'm running late" |
-| Calendar, later phase | "What's on today?", "Add lunch at that café on Friday" |
+| Calendar | "What's on today?", "Add lunch at that café on Friday" |
 
-## 2. Current state (verified in code and against Google docs, 19 Nov 2026)
+## 2. Implementation components
 
-### 2.1 What works today
-
-- **Gateway.** `backend/src/orbit/workspace/` is a generic remote-MCP gateway for Gmail, Chat, Calendar, Docs and Sheets (`shared/config/google-workspace.json`).
-  - It uses the official `mcp` SDK over Streamable HTTP.
-  - Each connected account is OAuth'd with PKCE, a nonce and hashed one-time state, with Fernet-encrypted tokens. Several Google accounts can be linked to one Orbit account.
-- **Model tool `google_workspace`.** It offers the operations `status`, `connections`, `tools` (discover), `call` (with `argumentsJson`) and `task`.
-  - Reads run when the tool is on `readTools`.
-  - Everything else becomes a `pending` review action. The digest binds the connection revision and tool schema, and the review expires after 10 minutes. Execution is reserved atomically, an unclear outcome becomes `unknown`, and Google form or URL elicitations are passed through.
-  - The model can't approve.
-- **Content screening.** `screening.py` applies three regexes against instruction-override and credential-extraction text.
-- **Clients.** All three have a `WorkspaceStore` that polls every 4 s, plus account and action cards. Result cards render provider output as text or JSON.
-- **Tests.** 18 backend tests cover OAuth, ownership, approval, concurrency, unknown outcomes, elicitation and screening.
-
-### 2.2 What blocks real use
-
-| # | Finding | Effect |
-| --- | --- | --- |
-| G1 | Not configured on this machine: no `backend/.env`, no `.secrets/google-oauth-client.json`, no Fernet key | Every Google request returns "not set up" |
-| G2 | Gmail, Chat, Calendar, Docs and Sheets MCP servers are **Developer Preview** and need program membership | Needs your Google account to be accepted, outside Orbit's control |
-| G3 | **The Gmail MCP server has no send tool.** Its tools are `create_draft`, `get_message`, `get_thread`, `label_*`, `unlabel_*`, `list_drafts`, `list_labels` and `search_threads` ([Gmail MCP reference](https://developers.google.com/workspace/gmail/api/reference/mcp)) | "Send an email" can only make a draft today |
-| G4 | The Chat MCP server **does** have `send_message`, plus `search_conversations`, `list_messages`, `search_messages`, `list_memberships`, `mark_as_read`/`unread` and notification settings ([Chat MCP reference](https://developers.google.com/workspace/chat/api/reference/mcp)). Writes need a configured Chat app | Chat send fits the existing review flow |
-| G5 | The generic flow makes the model discover tools, then fetch a schema, then build `argumentsJson`. That is 2–3 round trips per request, and `gateway.get_tool` lists the catalog again on every call and every approval | Slow and error-prone over voice |
-| G6 | Result cards show raw JSON | Hard to read; no email, message or place layout |
-| G7 | `readTools` includes `get_draft` and `get_profile`, which the current Gmail server doesn't list | Harmless, but out of date |
-| G8 | Google requires screening for indirect prompt injection with Model Armor *or* a documented own solution that users accept ([Gmail MCP security note](https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server)). Orbit has regexes and docs, but no user-facing disclosure or acceptance | A compliance gap before real accounts |
-| G9 | No Maps support at all | |
-| G10 | No way to resolve "Alex" to an email address | The model would guess addresses |
-
-### 2.3 Maps options (researched)
-
-| Option | Facts | Fit |
-| --- | --- | --- |
-| **A. Maps Grounding Lite MCP** (`https://mapstools.googleapis.com/mcp`) | Tools: `search_places`, `compute_routes`, `search_along_route`, `lookup_weather`, `resolve_names`, `resolve_maps_urls`. Streamable HTTP. Auth is an **API key** (`X-Goog-Api-Key`) or OAuth scope `maps-platform.mapstools`. Needs billing; a free Maps Demo Key exists for prototyping. Results include `googleMapsLinks.placeUrl` and `attribution` ([Grounding Lite](https://developers.google.com/maps/ai/grounding-lite)) | **Chosen.** No per-user Google sign-in, not in Developer Preview, includes routes, and reuses the backend's MCP client |
-| B. Firebase AI Logic "Grounding with Google Maps" | GA in the SDKs, but only for non-Live models (for example `gemini-3.8-flash` and `gemini-3.5-flash-lite`). Routing and search-along-route aren't supported yet ([Firebase docs](https://firebase.google.com/docs/ai-logic/grounding-google-maps)) | Not usable from the Live session Orbit runs. Would need a second model call per request. Kept as a fallback (decision D2) |
-
-**Attribution rules for both options.** Sources must follow the content they support and be viewable in one interaction. Voice-first apps must also:
-- show sources in a **companion UI with a verbatim record of the voice conversation**;
-- **actively disclose** at the time of the interaction that answers may include Google Maps content;
-- keep a **persistent disclosure**, for example in a settings menu.
-
-Orbit currently shows only the latest reply (§7.3 addresses this).
-
-**Also relevant.** Firebase AI Logic requires App Check enforcement from 2 November 2026. Orbit already uses App Check, so nothing changes, but debug tokens must stay registered.
+`workspace/rest.py` supplies the default Gmail/Chat/Calendar/Docs/Sheets/Drive tool catalog and REST execution. Optional `ORBIT_GOOGLE_TRANSPORT=mcp` uses preview Workspace MCP servers. The OAuth/review gateway supports multiple accounts, source cards, Gmail send/undo, recipient resolution, file previews and user-owned confirmations. `maps/` uses Maps Experience agent tools with a backend-only API key. Automated tests use fakes; feature guides record manual live acceptance.
 
 ## 3. Scope
 
@@ -66,14 +24,14 @@ Orbit currently shows only the latest reply (§7.3 addresses this).
 1. **Curated intents** on top of the existing generic gateway: Gmail check, search, read, draft and send; Chat find-space, read and send; Maps places, routes, along-route search and weather. Each intent is one model call, one backend call, and one typed card.
 2. **Gmail send.** An Orbit review card, then the Gmail REST API (`users.drafts.create` and `users.drafts.send`) under the `gmail.compose` scope Orbit already requests, with a 10-second undo window and reconciliation of uncertain sends.
 3. **Recipient resolution** from the user's own Gmail history. Every resolved address is shown in the review.
-4. **Maps** through Grounding Lite with a server-held API key, optional coarse device location, attribution-compliant place and route cards, and the voice disclosures.
+4. **Maps** through Maps Experience agent tools with a server-held API key, optional coarse device location, attribution-compliant place and route cards, and the voice disclosures.
 5. **A session transcript panel** (in memory only) on every client, to meet the Maps voice-first requirement and to make Google results reviewable.
 6. **Prompt-injection disclosure and acceptance** before the first Google account connection, and an option to add Model Armor (decision D4).
 7. Catalog caching, refreshed `readTools`, and typed result cards.
 
-**Later phases:** Calendar agenda and creating an event from a place (§10), Drive search, contacts through the People API, Classroom and Slides, and attachments.
+**Additional planned capabilities:** People API contacts, Classroom and dedicated Slides operations. Calendar, Drive search and attachment previews are implemented; their source/API details are in the integration guides.
 
-**Unchanged:**
+**Gateway contracts:**
 - the generic `google_workspace` operations (`status`, `connections`, `tools`, `call`, `task`), kept as the fallback for anything not curated;
 - OAuth, connection storage, the action state machine, elicitation handling, and the model's inability to approve.
 
@@ -83,17 +41,17 @@ Orbit currently shows only the latest reply (§7.3 addresses this).
 flowchart LR
   subgraph Client["Web, Android, macOS"]
     GW_T["google_workspace tool<br/>(+ curated intents)"]
-    MAP_T["google_maps tool (new)"]
+    MAP_T["google_maps tool"]
     LOC["Coarse location helper<br/>(explicit permission)"]
     CARDS["Typed cards: mail list, thread,<br/>email review, chat, places, route"]
     TX["Session transcript panel<br/>(in memory)"]
   end
   subgraph Backend["FastAPI"]
     INT["workspace/intents.py<br/>intent → MCP tool + argument builder"]
-    GWY["workspace/gateway.py (existing)<br/>review, approve, unknown, elicitation"]
-    CAT["catalog cache (new)<br/>per connection + service, 10 min"]
-    MAIL["workspace/gmail_send.py (new)<br/>MIME builder, REST drafts.create/send,<br/>undo window, reconciliation"]
-    MAPS["maps/ (new)<br/>Grounding Lite MCP client, API key,<br/>rate limits, result shaping"]
+    GWY["workspace/gateway.py<br/>review, approve, unknown, elicitation"]
+    CAT["catalog cache<br/>per connection + service, 10 min"]
+    MAIL["workspace/gmail_send.py<br/>MIME builder, REST drafts.create/send,<br/>undo window, reconciliation"]
+    MAPS["maps/<br/>Grounding Lite MCP client, API key,<br/>rate limits, result shaping"]
     SCR["screening.py (+ optional Model Armor)"]
   end
   GWS["Google Workspace MCP<br/>gmail, chat, calendar…"]
@@ -110,7 +68,7 @@ flowchart LR
 
 ## 5. Curated intents (`google_workspace`)
 
-The tool gains one operation, `intent`, with an `intent` name and typed parameters. The model no longer needs discovery for common requests.
+The tool exposes `intent` with a name and typed parameters for common requests; generic discovery/call remains available.
 
 | Intent | Parameters | Maps to | Class |
 | --- | --- | --- | --- |
@@ -142,7 +100,7 @@ The **exact MCP input and output schemas aren't published in full** in the refer
 
 The full provider JSON stays in the action record for "Show raw".
 
-**Account choice** is unchanged. An explicit `connectionId` or exactly one eligible account is required, otherwise the intent returns `account_selection_required`.
+**Account choice** requires an explicit connection ID or exactly one eligible match; ambiguity returns account selection rather than guessing.
 
 ## 6. Gmail send
 
@@ -188,7 +146,7 @@ sequenceDiagram
   - **No CR or LF** is allowed in any header value. No attachments, no BCC in slice 1, no custom headers.
   - Replies set `In-Reply-To`/`References` from the original message's headers, fetched by the backend rather than supplied by the model, and the same `threadId`.
 - **Digest** is the hash of the canonical `{connectionId, connectionRevision, from, to, cc, subject, body, replyTo}`.
-- **New `gmail.send` states:** `pending → sending_scheduled → sending → succeeded | failed | unknown`, plus `cancelled` (undo) and `expired`. These are added to the existing `workspace_actions` lifecycle, reusing its table, digest, expiry and reservation.
+- **Gmail send states:** `pending → sending_scheduled → sending → succeeded | failed | unknown`, plus `cancelled` (undo) and `expired`. They use `workspace_actions`, its review digest, expiry and atomic reservation.
 - **Undo.** The backend waits 10 s after approval before calling Gmail. Cancel during `sending_scheduled` moves the action to `cancelled`; nothing has been created at Google. After `sending` starts, undo is no longer offered.
 - **Reconciliation.** If `drafts.send` times out or the process restarts, the action is `unknown`. The **Check Gmail** button, and an automatic one-shot check on the next read, run `users.messages.list q="rfc822msgid:<orbit.{actionId}@…>"` (readonly scope):
   - found in Sent → `succeeded (reconciled)`;
@@ -274,18 +232,18 @@ The instruction requires the model to ask when there is more than one candidate 
   - for chat, the space or person name, resolved by the backend from `search_conversations` rather than taken from the model;
   - the full text.
 
-  A spoken "yes" is still not approval.
+  The user's own locally matched speech/typed answer or card action approves supported reviews. Gmail sends require their own confirmation; model text never approves.
 - **Prompt injection (G8).**
   - Before the **first** Google account connection on an Orbit account, the account card shows a disclosure. It says that emails, chat messages and documents can contain hidden instructions, that Orbit screens them but can't catch everything, and that Orbit never sends or posts without the user's review. The user taps **I understand**.
   - Acceptance is stored server-side with a version (`google_disclosure_v1`, timestamp). Connections are refused with `disclosure_required` until it exists.
-- **Model Armor (decision D4).** An optional `ORBIT_MODEL_ARMOR_TEMPLATE` makes `screen()` also call the Model Armor sanitize API on provider responses and outgoing write bodies. If it's unavailable, the request fails closed for writes and falls back to regex screening for reads. Off by default.
+- **Model Armor (D4):** additional sanitization is a planned optional integration. The runtime uses Orbit's screening and explicit review; there is no configured Model Armor execution path.
 - **Data handling.**
   - Mail and chat content is sent to the cloud Live model when the user asks Orbit to read or summarise it. This is the existing behaviour, now stated in the disclosure.
   - Bodies in `workspace_actions` stay Fernet-encrypted.
   - Read results are purged after 24 h, as today.
-- **Scopes** are unchanged for Gmail and Chat. Maps uses an API key, so there is no new user scope. Public release still needs Google's restricted-scope verification for `gmail.modify`/`gmail.compose`, as today.
+- **Scopes** are requested per selected service. Maps uses an API key, so there is no new user scope. Public release still needs Google's restricted-scope verification for `gmail.modify`/`gmail.compose`, as today.
 
-## 9. Client changes (same on all three platforms)
+## 9. Client changes (same on all client implementations)
 
 1. **Tool declarations.**
    - `google_workspace` gains `operation=intent` with `intent` (enum) and `paramsJson`.
@@ -355,7 +313,7 @@ The instruction requires the model to ask when there is more than one candidate 
 - **D1. Email sending.** Send through the Gmail REST API after an Orbit review with a 10 s undo (recommended), or draft only with "Open in Gmail to send".
 - **D2. Maps provider.** Grounding Lite MCP on the backend (recommended), or Firebase AI Logic Maps grounding through a second non-Live model call from the client (no routes).
 - **D3. Conversation panel.** Is an in-memory, session-only panel acceptable for the Maps "verbatim record" requirement? The alternative is persisting transcripts, which would change Orbit's privacy position.
-- **D4. Model Armor.** Optional and off (recommended for the hackathon), or required for Workspace.
+- **D4. Model Armor.** Optional and off (recommended), or required for Workspace.
 - **D5. Contacts.** Gmail-history recipient resolution only (recommended), or also the People API (new scope).
 - **D6. Build order.** Maps → Gmail → Chat → native parity → Calendar (recommended).
 

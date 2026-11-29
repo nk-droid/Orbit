@@ -1,8 +1,10 @@
 # Implementation plan: Google Workspace and Maps
 
+Status: Implemented across backend and clients; live read, Maps and Gmail-send evidence is documented, with broader provider write acceptance open. See [feature guide](../../../docs/integrations/google-workspace.md).
+
 Ordering rule: every task depends only on earlier tasks. Following decision D6, Maps comes first, because it needs only an API key. Gmail and Chat follow once preview access and OAuth are configured. Native parity follows each web slice.
 
-**Before starting:** resolve D1–D6 in `design.md` §14. The plan assumes the recommended choices: REST send with undo, Grounding Lite, a session-only conversation panel, Model Armor optional and off, recipients resolved from Gmail history, and the build order Maps → Gmail → Chat → native → Calendar.
+**Implementation decisions:** D1–D6 in `design.md` §14. The implementation uses the choices: REST send with undo, Grounding Lite, a session-only conversation panel, Model Armor optional and off, recipients resolved from Gmail history, and the build order Maps → Gmail → Chat → native → Calendar.
 
 ## Phase 0: Configuration and contracts
 
@@ -169,7 +171,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
 
 - [ ] 19. Calendar intents
   - `calendar.agenda`, `calendar.free`, and `calendar.create` (a review, with the location from a selected Maps place).
-  - Cards and tests on all three clients.
+  - Cards and tests on all clients.
   - _Requirements: design §10_
 
 ## Phase 6: Docs and acceptance
@@ -179,7 +181,7 @@ Ordering rule: every task depends only on earlier tasks. Following decision D6, 
   - Add `docs/integrations/google-maps.md`: setup, the key, limits, attribution, location, and the Conversation panel.
   - Update `docs/architecture/api.md`, `README.md` and `.kiro/steering/product.md`.
 
-- [ ] 21. Manual acceptance on all three platforms
+- [ ] 21. Manual acceptance on all client implementations
   - Edge cases W1–W14.
   - A cross-device check: prepare an email on the phone and send it from the Mac card (W5).
   - Regression of the generic `tools`/`call` path and existing review cards.
@@ -209,7 +211,7 @@ Built with decisions D1 to D6 as recommended. Open: tasks 2 (live recording), 8,
 | Maps | Hypothesis (task 4) | Location rounding, URL host validation |
 | Gateway | pytest + fake MCP servers built from recorded schemas (tasks 4, 9, 12, 15) | Intent mapping, caps, limits, screening, `unsupported` fallback, cache invalidation, disclosure gate |
 | Gmail REST | `httpx.MockTransport` (task 12) | Create, send, timeout and reconcile paths |
-| Regression | Existing 18 workspace tests | Generic gateway unchanged |
+| Regression | Workspace regression checks | Generic gateway unchanged |
 | Contract | Shared fixtures (tasks 7, 13, 17, 18) | All clients render the same cards |
 | UI | jsdom checks; native contract checks | Sources placement, disclosure, Undo countdown, model can't send |
 | Live | Manual with test accounts (tasks 8, 14, 16, 21) | Real Google behaviour, attribution, cross-device approval |

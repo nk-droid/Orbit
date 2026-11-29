@@ -1,19 +1,21 @@
 # Implementation plan: card layout and pop-open animation
 
-Each task depends only on earlier tasks. The plan assumes the recommended decisions D1–D8 in `design.md` §12 and that `card-controls` is already implemented. Run `python3 scripts/regression.py` after each task. The hooks also run it on save and when an agent run finishes.
+Status: Implemented across all clients; iPad/accessibility acceptance remains open. See [feature guide](../../../docs/features/task-cards.md).
+
+Each task depends only on earlier tasks. Implementation decisions D1–D8 are in `design.md` §12; card controls are implemented. Run `python3 scripts/regression.py` after each task. The hooks also run it on save and when an agent run finishes.
 
 ## Phase 1: Shared model
 
 - [x] 1. Layout configuration and reference model
-  - Write `shared/config/card-layout.json`: class breakpoints (XL 1280, L 900, M 600), row rules, card width clamp, gaps, offsets, peek counts (3 and 4), orb sizes, animation durations and easing.
+  - Write `shared/config/card-layout.json`: class breakpoints (XL 1280, L 900, M 600), row rules, card width clamp, gaps, cascade step, orb sizes, animation durations and easing.
   - Write `scripts/generate-card-layout-fixture.py`, the reference model for `layout(viewport, cards, assignments)`.
   - Generate `shared/fixtures/card-layout.json` with:
     - every class at several sizes;
     - fill order and slot reuse;
     - sticky slots;
     - overlap target choice, including cards that need the user;
-    - peek strips and the 3-strip limit;
-    - raising a peeking card;
+    - full-card cascade levels and generated-card guard;
+    - raising an independent card;
     - class changes that remove slots;
     - maximized;
     - the S portrait stack.
@@ -34,7 +36,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 ## Phase 2: Stage and positions
 
 - [x] 5. Web stage
-  - Replace the two-column `.orbit-workspace` grid and the `.task-card-deck` column with a stage layer. Cards are positioned from the model with CSS variables (`--x`, `--y`, `--w`, `--h`, `--z`).
+  - Use the model-driven `.orbit-workspace` stage layer. Cards are positioned from the model with CSS variables (`--x`, `--y`, `--w`, `--h`, `--z`).
   - The orb stays centered on XL and L. Its response text uses a fixed-width column. Add the M and S layouts and the S portrait stack.
   - Peek strips are buttons ("Bring {title} to front"). Recency drives Tab order.
   - Keep the shelf, undo toast and maximize from `card-controls`.
@@ -43,7 +45,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 
 - [x] 6. Android stage
   - Replace the `beside` branching in `MainActivity.kt` with a `Box` stage. Cards use `offset` and `zIndex` from `CardLayout`.
-  - Handle S portrait, rotation and the on-screen keyboard (the stage shrinks by the keyboard height). Add TalkBack labels for peek strips.
+  - Handle S portrait, rotation and the on-screen keyboard (the stage shrinks by the keyboard height). Add TalkBack labels for full-card cascades.
   - _Requirements: 2.x, 3.x, 4.x, 5.x_
 
 - [x] 7. macOS stage
@@ -53,7 +55,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 
 ## Phase 3: Animation
 
-- [x] 8. Pop-open and return animations on all three platforms
+- [x] 8. Pop-open and return animations on all client implementations
   - Publish the orb's frame as the origin (web: bounding box on mount, Android: `onGloballyPositioned`, macOS: anchor preference).
   - Implement: pop-open with the orb pulse and stagger, shrink into the orb for minimize and close, restore and Undo pop-open, raise, class-change glide, maximize.
   - Reduced motion: a 120 ms fade. Retarget running animations instead of restarting them.
@@ -71,7 +73,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
   - Update `docs/features/task-cards.md` (layout, overlap, pop-open, orb position by class), `docs/architecture/interface.md` and `.kiro/steering/product.md`. Copy `shared/config/card-layout.json` in `scripts/run-macos.sh` if macOS reads it from the bundle, and note the new fixture command in `.kiro/steering/tech.md`.
   - _Requirements: all_
 
-- [ ] 11. Manual acceptance on all three platforms
+- [ ] 11. Manual acceptance on all client implementations
   - Pop-open and return, one card and nine cards, rotation, window resize across class boundaries, a card that needs the user under a stack, TalkBack and VoiceOver on stacks, reduced motion, and the orb staying centered on a desktop window.
   - _Requirements: all_
 
@@ -84,7 +86,7 @@ Each task depends only on earlier tasks. The plan assumes the recommended decisi
 ## Phase iOS (Requirement 7)
 
 - [x] 12. Shared stage on iPhone
-  - Remove the phone column layout; `layout` always uses `regularLayout`. Android-style toolbar date, dock microphone line and 28 pt account circle (24 Nov).
+  - Use `regularLayout` for the shared Apple stage. Android-style toolbar date, dock microphone line and 28 pt account circle (24 Nov).
   - _Requirements: 7.1, 7.3, 7.5_
 - [x] 13. Docked line and touch targets
   - Reply-only docked line below 700 pt; 44 pt hit areas for plain icon buttons. Verified in the simulator (24 Nov).

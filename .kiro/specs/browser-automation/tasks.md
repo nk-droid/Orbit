@@ -1,9 +1,11 @@
 # Implementation plan: browser automation
 
+Status: Implemented on the backend and all clients; optional real-browser and physical-device acceptance is tracked in tasks.md. See [feature guide](../../../docs/integrations/browser-automation.md).
+
 Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a working web slice; phase 3 adds Android and macOS with the same behaviour (if decision D1 approves them).
 
-**Before starting:** resolve decisions D1–D6 in `design.md` §14. The plan assumes the recommended choices:
-- all three platforms go through the backend gateway;
+**Implementation decisions:** decisions D1–D6 in `design.md` §14. The implementation uses the choices:
+- all client implementations go through the backend gateway;
 - an isolated backend browser;
 - per-origin grants;
 - dialogs are auto-dismissed;
@@ -141,7 +143,7 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
   - The card renders every digest-bound field.
   - The account switch clears state.
   - The unavailable state.
-  - The existing `test:browser` (`open_chrome`) is unchanged and still passes.
+  - `test:browser` verifies the separate `open_chrome` contract.
   - _Requirements: 1.1, 4.3, 4.8, 8.4_
 
 - [x] 15. Checkpoint: web end to end
@@ -185,7 +187,7 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
   - A redirect to localhost, using a public redirector pointed at `127.0.0.1` (B1).
   - Restart the backend mid-action (B7).
   - "Open this page in my browser" on each platform (B15).
-  - `open_chrome` regression on all three platforms.
+  - `open_chrome` regression on all client implementations.
   - _Requirements: 1.1–8.4, B1–B15_
 
 ## Test plan summary
@@ -198,7 +200,7 @@ Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a 
 | Real browser | Opt-in pytest with Playwright MCP and Chrome (task 8) | Actual navigation, snapshot refs, approval-gated click, blocked redirect, clean teardown |
 | Contract | `browser-automation-contract.json` (task 10) | All clients parse the same responses identically |
 | Clients | jsdom check, Android JVM test, Swift check (tasks 14, 16, 17) | Card fields, no approval path in the model tool, account isolation |
-| Regression | Existing `test:browser`, `ChromeRequestTest`, `check-browser.swift` | `open_chrome` is unchanged |
+| Regression | Existing `test:browser`, `ChromeRequestTest`, `check-browser.swift` | Local Chrome contract is covered |
 | End to end | Manual runs (tasks 15, 19) | Real voice flow, cross-device approval, fallbacks |
 
 ## Phase iOS (Requirement 9)

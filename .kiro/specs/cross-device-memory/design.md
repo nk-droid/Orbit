@@ -1,10 +1,10 @@
 # Design: memory across devices (session and long-term)
 
-Status: **built** with the recommended decisions D1–D9 (§13). Manual acceptance on real devices is still open; see `tasks.md`.
+Status: Implemented on the backend and all clients; real-device continuation and learning acceptance remains in tasks.md.
 
 ## 1. Goal and scope
 
-Orbit forgets everything when a conversation ends. Stopping, a 60 s idle timeout, a restart or switching devices all start a fresh model session (`docs/features/assistant.md`). This spec adds two kinds of memory, both shared across the user's signed-in devices:
+Orbit offers opt-in conversation continuation and durable facts. Session turns are retained for 24 hours, continuation is offered within two hours and long-term facts remain until deletion.
 
 | Kind | What it is | How long it lasts | Example |
 | --- | --- | --- | --- |
@@ -22,23 +22,9 @@ Orbit forgets everything when a conversation ends. Stopping, a 60 s idle timeout
 
 **This reverses a product rule.** `.kiro/steering/product.md` lists "Persistent memory or conversation history" under *Not included*. The docs also say Orbit does not save conversation history (`docs/getting-started/onboarding.md`, `docs/features/assistant.md`). D1 asks you to approve the change. Every user-facing text that makes the old promise must change in the same release (task 23).
 
-## 2. What exists today (verified in the code)
+## 2. Implementation components
 
-| Component | Behaviour today | Use here |
-| --- | --- | --- |
-| Live voice (`shared/config/voice.json`, `gemini-3.1-flash-live-preview` via Firebase AI Logic, `GoogleAIBackend`) | Context lives only in the open connection. Input and output transcription are on | Transcripts are the source of session memory |
-| `ConversationLog` (web), `SessionRecord` (Android, macOS) | Verbatim transcript and card titles for the Conversation panel, in memory, cleared when the conversation ends | Becomes the client buffer that uploads turns |
-| Device registry (`backend/src/orbit/devices.py`, `X-Orbit-Device`) | Per-installation credential, online state, revoke | Every memory route requires it, as tasks and device commands do |
-| Task and device-command polling (4 s foreground) | Proven pattern on all three clients | Same transport (`TaskStore.request`) |
-| `ORBIT_DATA_KEY` (Fernet), used by saved workflows | Encrypts private values at rest | Encrypts memory and transcript text |
-| Settings screen (web panel, Android dialog, Mac sheet) | Groups settings you change once | Gains a **Memory** section |
-
-Facts from Firebase's Live API documentation ([Manage sessions](https://firebase.google.com/docs/ai-logic/live-api/sessions), checked 20 Nov 2026). Content was rephrased for compliance with licensing restrictions.
-
-- **Session resumption:** a session handle lets a client reconnect with its context intact. With the Gemini Developer API, which Orbit uses, the server keeps the session for about 2 hours after the connection ends. Web, Kotlin and Swift support it. The docs don't say a handle can move to another client, so this design does not rely on that.
-- **Incremental content:** a client can send earlier turns as text with the turn left open before the next question, to restore context in a new session.
-- **Limits:** a connection lasts about 10 minutes, with a "going away" notice 60 s before it ends. Audio-only context fills in about 15 minutes unless **context window compression** is enabled. With compression, the server slides the window and keeps the system instruction.
-- **Mid-session system instructions** are not available with Orbit's provider. So the long-term digest is set once, when a connection starts.
+`backend/src/orbit/memory/` provides encrypted conversations, device leases, evidence-checked facts, learned-source metadata and opt-in settings. Web `memory.ts`, Android `MemoryStore.kt` and shared Apple `MemoryStore.swift` handle continuation and user controls. Learning runs through each client's hybrid runner; the backend never calls a model.
 
 ## 3. Concepts
 
@@ -168,7 +154,7 @@ Bounds: 300 turns or 120,000 characters per conversation. Past that, the oldest 
 
 ### 5.7 Longer single sessions
 
-Enable context window compression on every client with the documented defaults, so a long conversation on one device no longer ends at about 15 minutes. Handle the "going away" notice by reconnecting with the handle.
+Live context-window compression is enabled with server defaults; a going-away notice reconnects using the in-memory resumption handle.
 
 ## 6. Long-term memory
 
@@ -227,7 +213,7 @@ Enable context window compression on every client with the documented defaults, 
 
 ### 6.5 Editing and visibility
 
-**Settings → Memory**, the same on all three clients:
+**Settings → Memory**, the same on all clients:
 
 - the switch;
 - the list, with search, kind, source device, date and "Used";
@@ -302,7 +288,7 @@ CREATE TABLE memory_versions (uid, memory_id, version, text_enc, changed_by, cha
 - Every query filters by `uid`.
 - A revoked device's turns stay with the conversation, labelled "(removed)".
 
-**Where the text goes:** memory and replayed turns go to Gemini through Firebase AI Logic in each conversation, like today's live conversation. Settings states this plainly.
+**Where the text goes:** memory and replayed turns go to Gemini through Firebase AI Logic in each conversation, through the cloud Live conversation. Settings states this plainly.
 
 **Account deletion:** must delete all of this. It is listed as release work in `docs/getting-started/onboarding.md`, and this spec adds to that list.
 
@@ -345,7 +331,7 @@ There is no confirm, edit or settings operation. Those exist only behind UI cont
 
 ## 10. Client changes
 
-All three clients get the same pieces:
+All clients get the same pieces:
 
 - **Conversation buffer:** turns upload through the task transport.
 - **Connect:**
@@ -371,7 +357,7 @@ Mac and Android keep the handle in memory only. Web keeps it in memory for the t
 | Extraction quality | Recorded transcripts with expected facts (`shared/fixtures/memory-extraction/`), run against the real model in `--real` mode | The instruction yields the expected facts and none of the blocked ones. Results are recorded, not asserted exactly |
 | Isolation | pytest | No cross-user reads. Revoked devices are refused. The switches block everything |
 | Encryption | pytest | Raw SQLite rows contain no plaintext. A missing key makes memory unavailable |
-| Contract | `shared/fixtures/memory-contract.json` replayed by web, Android and macOS checks | Same digest wording, replay text, cards and labels |
+| Contract | `shared/fixtures/memory-contract.json` replayed by web, Android, macOS and iOS checks | Same digest wording, replay text, cards and labels |
 | Live | `check-memory-live.mjs` (two web devices, real backend) | Talk on one device, continue on the other, and the replay contains the right turns. Forget removes them |
 | Manual | Phone and Mac with real Gemini | The model uses replayed context and memories correctly, and doesn't treat them as instructions |
 
@@ -381,7 +367,7 @@ Mac and Android keep the handle in memory only. Web keeps it in memory for the t
 - **Replay costs tokens on every continue.** Bounded to 12,000 characters (roughly 3,000 tokens).
 - **Privacy surprise.** Mitigation:
   - D1 explicit approval;
-  - a first-run notice before the first upload: "Orbit can now remember this conversation across your devices for 24 hours. Turn off in Settings → Memory.";
+  - a first-run notice before the first upload: "Orbit can remember this conversation across your devices for 24 hours. Turn off in Settings → Memory.";
   - the switch;
   - visible "Remembered" chips on cards.
 - **Injection through memory.** Mitigation: the provenance check (§6.3) and data framing in the prompt. A memory that slips through still can't approve anything, because approvals remain UI-only.
@@ -405,4 +391,4 @@ Mac and Android keep the handle in memory only. Web keeps it in memory for the t
 
 ## 14. iPhone and iPad
 
-Requirement 10. Memory is the shared Swift store and views, so iOS needs no separate code. The settings caption said "on this Mac" on iOS; it now uses `Platform.deviceNoun`. In the simulator (24 Nov 2026) turning memory on, the "Remember this?" Save card and a learned-fact card with Undo and Review all worked.
+Requirement 10 uses shared Swift stores/views and `Platform.deviceNoun` for device wording. The simulator record includes enabling memory, suggestion Save and learned-fact Undo/Review.

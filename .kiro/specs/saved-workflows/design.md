@@ -1,6 +1,6 @@
 # Design: saved workflows
 
-Status: draft for review (revision 2: generic workflows). No code has been written.
+Status: Implemented on backend and all clients; optional real-browser and wider workflow acceptance remains open.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
@@ -22,24 +22,9 @@ These illustrate the range. None of them is special-cased in the design.
 | Daily stand-up post | Slack: read #team since yesterday → assistant: draft an update → Slack: post (consequential) | After the Slack spec |
 | Morning start | device: open Chrome with three tabs → reminder list → card: today's checklist | Yes (open Chrome is a device step) |
 
-## 2. What exists today
+## 2. Implementation components
 
-| Capability (verified) | Where it runs | Side-effect class |
-| --- | --- | --- |
-| `browse_web` reads: navigate, find, snapshot, wait, tabs | Backend | read |
-| `browse_web` interactions: click, type, select, press | Backend, with card approval | write; consequential by rule (§5.3) |
-| `manage_reminders`: create, edit, complete, cancel, snooze, reopen, list, clock | Client store, synced to backend operations | write (reversible); `list` and `clock` are reads |
-| `show_task_card`: note, checklist, chart | Client | local |
-| `google_workspace`: reads, plus writes through review | Backend, when configured | read / consequential |
-| `open_chrome` | Device (native launch, or web handoff) | local device action |
-| `request_screen_awareness` | Device, local model only | **Excluded:** private by design; never recorded or replayed |
-| `configure_orbit` (setup) | Client | **Excluded** |
-| Slack | Not built (separate spec) | Will plug in as an adapter |
-
-**Constraints that hold for every workflow:**
-- The backend has no language model. All judgment happens in the client's Live session (§4).
-- The browser is signed out and, today, can't upload files (§13, D2 and D3).
-- Approval rules belong to each capability and are never weakened by being inside a workflow, except by the explicit, bounded run grants the user turns on (§8).
+`backend/src/orbit/workflows/` implements drafts, adapter/control steps, reviewed saves, durable runs, private values and resume. Browser, reminder, card, device and configured Google adapters have shared contracts. Client stores/cards provide choices, private fields and user approvals. The workflow runner records metadata, excludes screen/account/setup data and never silently replays an uncertain external effect.
 
 ## 3. Concepts
 
@@ -333,7 +318,7 @@ The capability's own rules always apply. The workflow adds only these two bounde
 - Later runs drop items with `done` or `needs_check`, and show them as already handled.
 - The user can clear an entry on the card.
 
-## 9. Clients (same on web, Android and macOS)
+## 9. Clients (same on web, Android, macOS and iOS)
 
 - **`workflows` tool.** Operations: `list`, `describe`, `draft_from_session`, `update_draft`, `run`, `status`, `step_done` (assistant output), `cancel_run`. There is no save, approve, choose, delete, rename or ledger operation.
 - **Trace reporter.** After a successful tool call, the client posts a metadata-only event for device and local capabilities. Backend capabilities record their own events.
@@ -396,7 +381,7 @@ All endpoints use `current_account`, `operationId` for mutations, and `Cache-Con
 - **Adapter contract tests.** Every adapter passes the same suite: `from_trace` → `validate` → `execute` round trip, effect classification, and scope refusal. A new adapter (Slack, Calendar) only has to pass this suite to plug in.
 - **Template and matcher properties:** host and scheme are fixed; no control characters; a unique-candidate rule.
 - **Integration tests:** W1–W17 through the API, plus the real Playwright test on local fixture sites.
-- **Clients:** `workflow-contract.json` replayed on all three clients. The model can't save, approve or choose.
+- **Clients:** `workflow-contract.json` replayed on all clients. The model can't save, approve or choose.
 
 ## 13. Later phases
 
@@ -424,13 +409,13 @@ D1 hybrid execution · D2 signed-out sites only · D3 approved attach-file step 
 ### Original options
 
 - **D1.** Hybrid execution (backend, assistant, device, user) (recommended), or a prompt-only playbook.
-- **D2.** Slice 1 limited to signed-out sites (recommended), or design sign-in now.
+- **D2.** Slice 1 limited to signed-out sites (recommended), with signed-in browser sessions outside the implemented scope.
 - **D3.** Add an approved "attach a stored file" browser step, for CVs, invoices or forms (recommended), or leave uploads out.
 - **D4.** Run grant for browser click, select and press on workflow sites (recommended), or approve every interaction.
 - **D5.** Batch form review (recommended), or per-field approvals.
 - **D6.** Private values sealed with `ORBIT_DATA_KEY`, aliasing the existing Fernet key (recommended), or a separate key.
 - **D7.** Scheduling stays out of slice 1 (recommended).
-- **D8.** No site blocklist; user responsibility documented (recommended for the hackathon), or a default blocklist.
+- **D8.** No site blocklist; user responsibility documented (recommended), or a default blocklist.
 - **D9.** Slice-1 adapters: browser, reminders, cards and device, with Google added when it's configured (recommended). Or browser only first.
 
 ## 16. iPhone and iPad

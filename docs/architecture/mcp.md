@@ -15,6 +15,8 @@ Orbit uses the Model Context Protocol in two unrelated places. They have differe
 
 Never point one at the other: the development agent must not hold Orbit users' tokens, and Orbit's backend must not use your developer login.
 
+For Kiro specs, steering and hooks alongside these servers, see [the Kiro implementation guide](../implementation.md#kiro).
+
 ## Development agent MCP (`.kiro/settings/mcp.json`)
 
 | Server | Purpose | Tools exposed |
@@ -35,7 +37,7 @@ Never point one at the other: the development agent must not hold Orbit users' t
 
 ### Firebase agent skills (`.kiro/skills/`)
 
-Three skills from [firebase/agent-skills](https://github.com/firebase/agent-skills), copied unchanged from commit `99954a30898bb5ddc8152ee10e124dc3b4106bf7` (Apache 2.0, license included in each folder):
+Three skills from [firebase/agent-skills](https://github.com/firebase/agent-skills), vendored from commit `99954a30898bb5ddc8152ee10e124dc3b4106bf7` (Apache 2.0, license included in each folder):
 
 | Skill | Use in Orbit |
 | --- | --- |
@@ -43,7 +45,7 @@ Three skills from [firebase/agent-skills](https://github.com/firebase/agent-skil
 | `firebase-auth-basics` | Email and password sign-in, verification, the Auth emulator |
 | `firebase-basics` | CLI login, project selection and downloading app config files |
 
-They are instructions and reference pages only; none contains scripts. Kiro loads a skill's full text only when a request matches its description. Orbit's own rules still win where they're stricter, for example: never use `PREFER_ON_DEVICE` for screen data ([hybrid inference](../../.kiro/steering/hybrid-inference.md)), and macOS signs in through the Auth REST API instead of the Auth SDK.
+They are instructions and reference pages only; none contains scripts. Kiro loads a skill's full text only when a request matches its description. Orbit's own rules still win where they're stricter, for example: never use `PREFER_ON_DEVICE` for screen data ([hybrid inference](../../.kiro/steering/hybrid-inference.md)), and Apple clients sign in through the Auth REST API instead of the Auth SDK.
 
 To update: clone the repository, review the diff of these three folders, copy them over and record the new commit here.
 
@@ -85,10 +87,12 @@ These serve Orbit's users. The model in a user's Live session never talks to the
 
 | Integration | MCP server | Transport and credentials | Code | Guide |
 | --- | --- | --- | --- | --- |
-| Gmail, Chat, Calendar, Docs, Sheets | Google's remote MCP servers, for example `https://gmailmcp.googleapis.com/mcp/v1` | Streamable HTTP with the user's OAuth token, sealed in SQLite | `backend/src/orbit/workspace/` | [Google Workspace](../integrations/google-workspace.md) |
-| Google Maps | `https://mapstools.googleapis.com/mcp` (Maps Grounding Lite) | Streamable HTTP with the backend's `ORBIT_MAPS_API_KEY` | `backend/src/orbit/maps/` | [Google Maps](../integrations/google-maps.md) |
+| Gmail, Chat, Calendar, Docs, Sheets (optional preview transport) | Google's remote MCP servers, for example `https://gmailmcp.googleapis.com/mcp/v1` | Streamable HTTP with the user's OAuth token, sealed in SQLite | `backend/src/orbit/workspace/` | [Google Workspace](../integrations/google-workspace.md) |
+| Google Maps | `https://mapstools.googleapis.com/mcp` (Maps Experience agent tools) | Streamable HTTP with the backend's `ORBIT_MAPS_API_KEY` | `backend/src/orbit/maps/` | [Google Maps](../integrations/google-maps.md) |
+| Notion | `https://mcp.notion.com/mcp` | Streamable HTTP, per-user rotating OAuth credentials | `backend/src/orbit/notion/` | [Notion](../integrations/notion.md) |
+| GitHub | `https://api.githubcopilot.com/mcp/` | Streamable HTTP, GitHub App user tokens | `backend/src/orbit/github/` | [GitHub](../integrations/github.md) |
 | Orbit browser | `@playwright/mcp@0.0.86`, started by the backend per session | stdio child, signed-out browser, public-address-only egress proxy | `backend/src/orbit/browser/` | [Browser automation](../integrations/browser-automation.md) |
 
-Rules that apply to all of them: tool schemas are checked against recorded fixtures in `shared/fixtures/`, results are screened and marked untrusted, writes need the user's review on a card, and the model can't approve. GitHub through its remote MCP server is specified but not built.
+Rules that apply to all of them: tool schemas are checked against recorded fixtures in `shared/fixtures/`, results are screened and marked untrusted, writes need a prepared review and the user's own allowed confirmation, and the model can't approve. The default Workspace transport is REST (`workspace/rest.py`), including Drive; MCP is enabled only by operator configuration.
 
 The development `playwright` server and the backend's Playwright MCP are separate processes with separate purposes: one lets the coding agent drive a test browser, the other is the product's browser for users.

@@ -1,20 +1,22 @@
 # Implementation plan: Prefer-on-device inference for cloud-allowed tasks
 
+Status: Implemented on web, Android, macOS and iOS; real Nano, quality and physical-device acceptance remains open. See [feature guide](../../../docs/features/hybrid-inference.md).
+
 Ordering rule: every task depends only on earlier tasks. Shared config and guards first, then slice 1 end to end on web, then macOS and Android, then slices 2 to 4.
 
-**Before starting:** resolve D1–D7 in `design.md` §12. The plan assumes the recommended choices:
-- Android stays cloud only;
+Implementation decisions D1–D7 are recorded in design §12:
+- Android uses ready AICore Nano with permitted cloud fallback/refusal;
 - fallback is on by default;
-- invalid local output is retried once in the cloud;
-- macOS parses JSON from text;
-- long learning jobs go to the cloud;
-- local learning ships after the D6 quality comparison;
+- invalid local learning output permits one cloud retry when fallback is enabled;
+- Apple JSON tasks use guided generation;
+- over-budget learning jobs use the cloud only when fallback is enabled;
+- broader learning-quality acceptance remains pending;
 - offline capture shows a draft card with Save.
 
 ## Phase 0: Measurements and contracts
 
-- [~] 1. Spike: measure the local models (no product code)
-  - **Done on this Mac:** Apple's model returned unusable free-text JSON for memory learning; guided generation (`DynamicGenerationSchema`) fixed it, 3 of 3 runs valid, about 6 s. A card summary took about 2 s. **Not done:** Gemini Nano in real Chrome, and the 10-conversation length sweep; `firebase-ios-sdk` 13.2.0 confirmed to have no hybrid model.
+- [ ] 1. Local-model measurements and quality acceptance (partially recorded)
+  - **Recorded:** guided Apple memory JSON succeeded on synthetic input, with a usable card summary. Real Chrome Nano and the length/quality sweep remain pending; the pinned Apple SDK has no hybrid wrapper used by Orbit.
   - On desktop Chrome with Nano, and on this Mac with Apple's model, run the memory learning instruction and schema on 10 synthetic conversations of increasing length.
   - Record per model: the largest input that succeeds, latency, whether JSON comes back valid, and the facts found versus the cloud model.
   - Confirm the web SDK reports `inferenceSource` for `PREFER_ON_DEVICE` with a `responseConstraint`, and what it does when the Prompt API rejects an input as too long.
@@ -49,37 +51,37 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
   - Settings → Memory labels; the memory disclosure and notice text.
   - _Requirements: 2.2, 2.4, 3.1–3.5_
 
-- [ ] 6. Quality comparison (D6)
-  - A fixture set of 20 conversations with the facts a person would expect, run through local and cloud learning, scored by the server's accepted facts.
-  - Report the results; decide D6 before enabling local learning by default.
+- [ ] 6. Quality evaluation (D6)
+  - Evaluate 20 synthetic conversations against expected user facts using local and cloud learning, scored by server-accepted facts.
+  - Record the results and remaining quality risks for acceptance.
   - _Requirements: 3.4_
 
 - [ ] 7. Checkpoint: slice 1 on web
   - In desktop Chrome with Nano: a short conversation learns locally (H1), a long one goes to the cloud (H2), and fallback off with Nano disabled sends nothing (H4).
   - `python3 scripts/regression.py --all` and `--privacy` pass.
 
-## Phase 2: Slice 1 on macOS and Android
+## Phase 2: Native hybrid runners
 
 - [x] 8. macOS runner: `Features/Hybrid/HybridTask.swift`
-  - Apple Foundation Models with a fresh session per request and no tools; Firebase cloud fallback; JSON parsed from text; source from the branch taken.
+  - Apple Foundation Models with a fresh session and guided JSON generation; Firebase cloud fallback; source from the executed branch.
   - `MemoryStore.swift` uses it. Settings toggle and labels.
-  - `scripts/check-hybrid.swift`: routing fixture replay; plus a real run of `memory_learning` on Apple's model with a synthetic conversation, recorded as a real check in `regression.py --privacy`.
+  - `scripts/check-hybrid.swift`: routing fixture replay; plus a real run of `memory_learning` on Apple's model with a synthetic conversation, recorded as a real check in the `macos` regression suite.
   - _Requirements: 1.1–1.7, 2.1–2.3, 3.1, 8.1, 8.2_
 
-- [x] 9. Android runner: `HybridTask.kt`
-  - Cloud for every task; `offline_reminder` refused; source `in_cloud`. `MemoryStore.kt` uses it. Settings toggle and labels.
+- [x] 9. Android runner: `HybridTask.kt` (card actions in `HybridUi.kt`)
+  - Nano when AICore reports ready and input fits; otherwise permitted cloud/refusal. Offline reminder capture is refused. `HybridTaskTest.kt` replays routing and source/mode decisions.
   - `HybridTaskTest.kt`: routing fixture replay (H12).
   - Run `./gradlew testDebugUnitTest assembleDebug`.
   - _Requirements: 8.1–8.3_
 
-## Phase 3: Slices 2 to 4
+## Phase 3: Card and title tasks
 
 - [x] 10. Card summaries and draft rewrites (all clients)
   - Summarize on `mail_thread` and `chat_messages`; Shorter and Friendlier on `email_review` and `chat_review`, which prepare a new review and cancel the old one as a user action.
   - Contract checks: the model can't trigger either action; the rewrite needs Approve (H7, H8).
   - _Requirements: 4.1–4.5_
 
-- [x] 11. Offline reminder capture (web and macOS)
+- [x] 11. Offline reminder capture (web, macOS and iOS)
   - Keyword check, local-only runner call, `DeviceTime` validation, draft card with Save, outbox create with a new operation ID, "will sync" message.
   - Checks: H9–H11, and nothing is sent anywhere without a local model.
   - _Requirements: 5.1–5.5_
@@ -92,7 +94,7 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
 
 - [x] 13. Documentation
   - Add `docs/features/hybrid-inference.md`: which tasks run where, the setting, source labels, limits, and the deployed-web origin trial caveat.
-  - Update `docs/features/memory.md`, `docs/integrations/google-workspace.md`, `docs/features/reminders.md` and `docs/features/workflows.md` for their new behaviour.
+  - Update `docs/features/memory.md`, `docs/integrations/google-workspace.md`, `docs/features/reminders.md` and `docs/features/workflows.md` for their implemented behavior.
   - Update `.kiro/steering/product.md`.
 
 - [ ] 14. Manual acceptance
@@ -124,10 +126,10 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
   - `iOS/OrbitiOSApp.swift`, `iOS/OrbitAudioSession.swift` with interruption and route handling, App Check provider selection.
   - _Requirements: 9.3, 9.4_
 - [x] 18. Local-only paths
-  - On-device dictation, `iOS/ScreenAwarenessIOS.swift` refusal (typed screen requests show the reason, fixed 24 Nov), Foundation Models hybrid tasks, device wording through `Platform.deviceNoun` (fixed 24 Nov).
+  - On-device dictation, `iOS/ScreenAwarenessIOS.swift` refusal (typed screen requests show the reason, fixed 24 Nov), Foundation Models hybrid tasks, device wording through `Platform.deviceNoun`.
   - _Requirements: 9.5, 9.6, 9.8, 9.9_
 - [x] 19. Firebase registration and a real typed Live check
-  - Registered `com.orbit.ios`, added the plist and debug token (`configure-firebase.py ios`), and ran a typed conversation in the simulator (24 Nov).
+  - Registered `com.orbit.ios`, added the plist and debug token (`configure-firebase.py ios`), and ran a typed conversation in the simulator.
   - _Requirements: 9.3_
 - [x] 20. Regression
   - The `ios` suite in `regression.py` (Catalyst compile, simulator build when Xcode is present).
@@ -145,7 +147,7 @@ Ordering rule: every task depends only on earlier tasks. Shared config and guard
   - Spoken input, audio routes and interruptions, Bluetooth, notification actions from a cold launch, App Attest, and the iPad stage in Split View.
   - _Requirements: 9.3, 9.4_
 
-## Revision: Gemini Nano on Android (design §14)
+## Android Gemini Nano (design §14)
 
 - [x] 25. `GeminiNano.kt` (status, download, warm-up), `NanoVision.kt` (screen, `ONLY_ON_DEVICE`, source check, FastVLM fallback), `HybridTask` local branch, Settings row, routing vectors, boundary check, docs.
 - [ ] 26. Run screen awareness and a card summary on a phone Google lists for Gemini Nano, and confirm the S23 FE still uses FastVLM and the cloud.

@@ -1,6 +1,8 @@
 # Requirements: interacting with Orbit cards
 
-Derived from `design.md`. Applies to web, Android and macOS. Assumes the recommended decisions D1–D6 (design §10).
+Status: Implemented across all clients; interactive accessibility acceptance remains in tasks.md. See [feature guide](../../../docs/features/task-cards.md).
+
+Derived from `design.md`. Applies to web, Android, macOS and iOS. Uses the implementation decisions D1–D6 (design §10).
 
 ## Requirement 1: Card views
 
@@ -36,11 +38,10 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 **User story:** As a user, I don't want a pending approval or a waiting workflow to disappear from my screen.
 
 4.1 THE system SHALL compute a needs-attention flag for each card only from trusted client state, using the rules in design §6.
-> Superseded (card-layout revision 3): no card is closed automatically. 4.2 and the eviction part of 4.4 no longer apply; the 16-card refusal of generated cards remains.
 
-4.2 WHEN adding a card would exceed 8 cards, THE system SHALL close the oldest card that neither needs attention nor is maximized, and SHALL say that older cards were closed.
+4.2 Adding a card SHALL NOT close, evict or minimize another card automatically.
 4.3 THE system SHALL NOT evict a card that needs attention.
-4.4 IF the deck holds 16 cards, THEN THE system SHALL refuse new generated note, checklist and chart cards with a tool error. It SHALL still show trusted cards by closing the oldest card that doesn't need attention.
+4.4 At 16 cards, THE system SHALL refuse additional generated note/checklist/chart cards with a tool error. Trusted results/reviews SHALL still be shown without automatically closing another card.
 
 ## Requirement 5: Voice and text control
 
@@ -63,8 +64,8 @@ Derived from `design.md`. Applies to web, Android and macOS. Assumes the recomme
 ## Requirement 7: Parity and testing
 
 7.1 Each platform SHALL implement the deck rules in a pure model (`card-deck.ts`, `CardDeck.kt`, `CardDeck.swift`) that replays `shared/fixtures/card-deck.json`.
-7.2 THE tests SHALL include a seeded random property on each platform: one maximized card at most, attention cards never evicted or model-closed, undo exact, and at most 16 cards.
-7.3 THE `manage_cards` declaration SHALL be identical in meaning on all three clients and SHALL be defined once in `shared/config/card-tool.json`.
+7.2 Tests SHALL cover at most one maximized card, attention/model-close protection, exact Undo and generated-card refusal without automatic closing.
+7.3 THE `manage_cards` declaration SHALL be identical in meaning on all clients and SHALL be defined once in `shared/config/card-tool.json`.
 
 ## Requirement 8: Card controls on iPhone and iPad
 

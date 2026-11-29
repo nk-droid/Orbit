@@ -1,7 +1,7 @@
 # Spoken and typed confirmations
 [Documentation index](../README.md)
 
-Every change Orbit prepares can be confirmed three ways: the card's button, a short spoken answer, or a short answer typed in the message box. This replaces the earlier rule that only Notion accepted a spoken yes.
+Supported review cards accept their button, a short spoken answer, or a short typed answer. The table below records exceptions, including typed repository names and actions that need their own card.
 
 ## What counts as an answer
 
@@ -25,7 +25,7 @@ Every change Orbit prepares can be confirmed three ways: the card's button, a sh
 | Gmail send | Yes or no to "Send this email to {recipients}?", only when it is the only change in its group. In a group it waits for its own card. The 10-second Undo still applies |
 | GitHub, ordinary changes | Yes or no |
 | GitHub changes that need the repository name | Typed only: the exact `owner/name` in the message box (case and surrounding spaces ignored). A spoken yes or a spoken name gets "Type {owner/name} in the message box to confirm." A no rejects |
-| Notion | Yes or no (unchanged) |
+| Notion | Yes or no |
 | Orbit browser: click, type, select, press, accepting a page dialog | Yes or no |
 | Orbit browser: let Orbit see the browser (screenshots) | Yes or no to "Can Orbit see the Orbit browser for this session?" |
 | Cross-device task plans | Yes or no |
@@ -42,7 +42,7 @@ When the whole message is one of these phrases (`confirmations.json` `phrases`) 
 - **Summarize**, **Shorter**, **Friendlier** on a mail, Chat or draft card. The usual hybrid rules apply: the cloud is used only if the device setting allows it, and a rewrite becomes a new review.
 - **Continue** or **Start fresh** on the continue-conversation card.
 
-Reminder buttons (Done, Snooze, Cancel, Reopen) and card controls (maximize, minimize, close) were already available by voice through the `manage_reminders` and `manage_cards` tools.
+Reminder actions (Done, Snooze, Cancel, Reopen) and card controls (maximize, minimize, close) are also available through `manage_reminders` and `manage_cards`. Named visible controls follow the local matching rules below.
 
 ## Still card-only
 
@@ -56,3 +56,17 @@ Reminder buttons (Done, Snooze, Cancel, Reopen) and card controls (maximize, min
 
 - `shared/fixtures/voice-approval.json`: `vectors` (the answer rule), `group` (which reviews a yes decides, typed names, email sends, older and expired reviews) and `phrases` (card commands). Replayed by `npm run test:tool-scheduler` and `test:notion`, `ToolSchedulerTest.kt`, and `check-tool-scheduler.swift`.
 - Backend tests check that every approve route accepts and records `via` and still refuses a changed digest.
+
+## Buttons and settings by voice or typing
+
+Every card button, settings row and toggle can also be used by saying or typing its name (`shared/config/settings.json` `controls`, vectors in `shared/fixtures/voice-controls.json`):
+
+- "Snooze 10 min", "tap Preview", "press the Stop browsing button", "open this page in Chrome".
+- Toggles: "turn off Learn from conversations", "turn learning on", "enable Allow voice interruptions".
+- Matched on the device from the user's own words. It acts only when exactly one visible control has that name; with two ("done" with two reminders) Orbit replies "More than one control is called “Done”. Say which card, or tap it." With none, the message just goes to the assistant.
+- Destructive controls (Delete, Disconnect, Sign out, Cancel reminder, Cancel run, Discard, Don't remember this conversation) ask "… This can't be undone. Say yes or no." and run only on the user's next own yes.
+- Controls answered with yes or no (Approve, Reject, Send, Post, Create draft, Approve all, Save workflow, screen and browser permissions) and the card-only 10-minute browser grant are never matched by name.
+
+Settings that aren't on screen go through the `orbit_settings` tool (`shared/config/settings.json`): the assistant can `list` settings, `open` a panel, and `prepare` a change. A prepared change is a review in the approval group ("Turn off Learn from conversations? Say yes or no."); only the user's own yes applies it. Settings that need an OS permission or a sign-in page start that step and report `requires_tap`. A setting a device doesn't have (Hey Orbit outside Android, Chrome profile access outside macOS), or one that needs another setting first (Learn from conversations without Memory), reports `unavailable`; a toggle already in the asked state reports `unchanged` without a review. While a "can't be undone" question is open, the user's next words answer only that question, so its yes never also approves a pending review.
+
+Implementation: web `voice-controls.ts`, `control-router.ts` (controls found in `[data-voice-scope]`), `orbit-settings.ts`; Android `VoiceControls.kt`, `SettingsControls.kt`, `RuntimeSettings.kt` (controls register from `OrbitButton`, `OrbitSwitchRow` and the other Orbit controls); Swift `VoiceControls.swift`, `VoiceControlViews.swift` (`OrbitButton`, `OrbitToggle`, `.voiceControl`), `OrbitSettingsTool.swift`, `OrbitSettingsDeclaration.swift`, `App/OrbitSettingsHost.swift`. Checks: `npm run test:voice-controls`, `VoiceControlsTest.kt`, `check-voice-controls.swift`.

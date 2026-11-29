@@ -2,6 +2,8 @@
 
 [Documentation index](../README.md)
 
+Graph cards are available on web, Android, macOS and iOS. Apple targets share `ChartCardView.swift`; iOS uses the same validation and Swift Charts renderer. Chart generation uses cloud Live; rendering is local.
+
 Ask Orbit by voice or text to generate a graph. It returns a `show_task_card` request with `kind: chart` and structured labels, numeric series, and provenance. Each frontend validates the payload and draws the graph in the existing glass task-card deck. No separate graph screen, backend plotting service, model-written JavaScript, HTML, or chart image is required.
 
 Try:

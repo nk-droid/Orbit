@@ -18,11 +18,11 @@ Every preview has **Open in Google Drive** or **Open in Gmail**. Files over 20 M
 ## How you get one
 
 - **Drive:** ask, for example "show me my resume PDF". The assistant finds the file and calls `preview_file`.
-- **Gmail:** open an email; each attachment has a **Preview** button. Only your tap opens it; the assistant can't.
+- **Gmail:** open an email; each attachment has a **Preview** button. The user's Preview action opens it, by tap or unambiguous named-control command. The model cannot open an attachment preview itself.
 
 ## Privacy
 
-Previews are card-only (decision 1). The assistant gets a file's name, type and size, never its bytes or text; it can read a Drive file's text only with `read_file` when you ask. The backend downloads with the account's own Google token for each view, so no Google token reaches a device, and nothing is stored: a preview ID expires after 30 minutes and binds one file of one of your accounts. Android writes a PDF to its cache only while it is on screen.
+Preview content stays in the card. The assistant gets a file's name, type and size, never its bytes or text; it can read a Drive file's text only with `read_file` when you ask. The backend downloads with the account's own Google token for each view, so no Google token reaches a device, and nothing is stored: a preview ID expires after 30 minutes and binds one file of one of your accounts. Android writes a PDF to its cache only while it is on screen.
 
 ## API
 

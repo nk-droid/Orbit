@@ -1,5 +1,7 @@
 # Requirements: Slack integration
 
+Status: Planned only. No Slack backend, model tool, connection UI or runtime adapter is implemented.
+
 Derived from `design.md`. Slice 1 connects user-token Slack accounts through Slack's remote MCP server. It reads channels, threads, people and search results, and posts messages, replies, reactions and scheduled messages after explicit review on any of the user's Orbit clients.
 
 ## Requirement 1: Connect Slack accounts

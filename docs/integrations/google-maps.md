@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md)
 
-Orbit answers place, route and weather questions through Google's **Maps Experience agent tools**, the Grounding Lite MCP server at `https://mapstools.googleapis.com/mcp`. The model calls `google_maps`; the Orbit backend holds the API key and makes the MCP call. The key never reaches web, Android or macOS.
+Orbit answers place, route and weather questions through Google's **Maps Experience agent tools**, the Grounding Lite MCP server at `https://mapstools.googleapis.com/mcp`. The model calls `google_maps`; the Orbit backend holds the API key and makes the MCP call. The key never reaches any client.
 
 ## What it does
 
@@ -18,9 +18,42 @@ Routes return distance and time only. Orbit does not read turn-by-turn steps alo
 
 ## Setup
 
-Set `ORBIT_MAPS_API_KEY` in `backend/.env` (an API key for a project with **Maps Experience agent tools** (`mapstools.googleapis.com`, formerly Maps Grounding Lite) enabled and billing on, restricted to that API). Without it, `/api/maps/tool` answers `not_configured` (HTTP 503) and the assistant says Maps is not set up. Override the endpoint with `ORBIT_MAPS_ENDPOINT` if Google changes it.
+### 1. Enable the Maps service
 
-Limits, from `shared/config/maps.json`: 60 requests per hour and 300 per day per account, 4 at once, at most 10 places, 5 stops, and 300 characters per text field.
+Use a Google Cloud project you administer with billing enabled. In its API Library, enable **Maps Experience agent tools** (`mapstools.googleapis.com`). This is the API used by the MCP endpoint in `shared/config/maps.json`; enabling only Maps JavaScript, Places or a client-side map widget does not configure this endpoint. Follow [Google's Maps Experience agent tools setup](https://developers.google.com/maps/ai/maps-experience-agent-tools).
+
+The Maps project may be separate from the Firebase or Workspace OAuth project. Maps requests use a server API key, not a connected Google OAuth account.
+
+### 2. Create and store a server API key
+
+Create an API key in Google Cloud Credentials and restrict its API access to the required Maps service. Since FastAPI sends the request, do not configure it as a browser HTTP-referrer key or Android/iOS app-restricted key. If applying an IP restriction, use the backend's actual public egress IP and keep it current; the phone's address is not the requester seen by Google.
+
+Set the key in the existing `backend/.env`:
+
+```dotenv
+ORBIT_MAPS_API_KEY=YOUR_MAPS_SERVER_API_KEY
+```
+
+Restart FastAPI. Leave `ORBIT_MAPS_ENDPOINT` unset for the configured official endpoint; it exists as an operator override, not a user-supplied tool argument. The key stays on the backend and never belongs in the web Firebase config, native app or a prompt.
+
+### 3. Verify a named-place request
+
+Sign in to Orbit and ask `What is the weather in Bengaluru?`, then try `Find coffee shops in Bengaluru` or a route between named addresses. A named location avoids permission questions during the first check. Expect an attributed Maps result card with facts, source links or a clear unavailable/empty result. A weather success does not automatically verify every route/place tool.
+
+For a second check, ask for a nearby place and grant approximate location if desired. Denial should lead to asking for a city/area instead. Open a returned Google Maps link to inspect it; the assistant cannot invent a result link.
+
+### Troubleshooting
+
+| State | Check |
+| --- | --- |
+| `not_configured` | `ORBIT_MAPS_API_KEY` set in the backend environment and server restarted |
+| `maps_access` / 401 / 403 | Billing, the `mapstools.googleapis.com` API and key API/application restrictions |
+| `rate_limited` | Provider quota and Orbit per-account limits; wait before another read |
+| Location denied | Supply a city/address; location is optional for named-place questions |
+| Requested weather fact absent | Regional/provider data coverage; display Google's returned explanation |
+| Unsupported/schema mismatch | Inspect the actual error and pinned tool contract; repeated requests do not repair a changed schema |
+
+Limits from `shared/config/maps.json`: 60 requests/hour and 300/day per account, four concurrent calls, at most ten places, five stops and 300 characters per text field. Configure provider quotas/billing alerts in the Cloud project according to your intended usage.
 
 ## Location
 

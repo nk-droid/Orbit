@@ -1,5 +1,9 @@
 # Rich text in cards
 
+[Documentation index](../README.md)
+
+Available on web, Android, macOS and iOS. Apple targets share the Swift parser and renderer; source content remains subject to each integration's consent and confirmation rules.
+
 Spec: `.kiro/specs/rich-text/`. Schema: `shared/schemas/rich-text.schema.json`. Config, limits and labels: `shared/config/rich-text.json`.
 
 Cards render markdown, Notion pages, GitHub text, email HTML and Google Chat markup as documents instead of raw source. That covers headings, emphasis, lists and task lists, quotes, callouts, collapsible sections, tables, code blocks, page chips and mentions.
@@ -29,16 +33,16 @@ Cards render markdown, Notion pages, GitHub text, email HTML and Google Chat mar
 - **Model-written text is parsed on each device** with a light markdown subset. This covers notes, checklists, chart notes, the reply line and Orbit's lines in the Conversation panel. The implementations are:
   - web: `lib/rich-text.ts` `parseLight`, the reference implementation;
   - Android: `RichText.kt`;
-  - macOS: `Features/Cards/RichText.swift`.
+  - Apple: `Features/Cards/RichText.swift` (shared by macOS/iOS).
 
-  All three produce exactly the trees in `shared/fixtures/rich-text-light.json`. Tables, HTML and images in model text stay plain text. Drafts you're about to send (emails, Chat messages) are shown as typed, because formatting there would misrepresent what gets sent.
+  The TypeScript, Kotlin and Swift parsers produce the trees in `shared/fixtures/rich-text-light.json`. Tables, HTML and images in model text stay plain text. Drafts you're about to send (emails, Chat messages) are shown as typed, because formatting there would misrepresent what gets sent.
 - **Renderers are native:**
 
   | Client | Renderer | Code blocks |
   | --- | --- | --- |
   | Web | `app/RichText.tsx` | `CodeBlock` |
   | Android | `RichTextUi.kt` | `CodeBlock.kt` |
-  | macOS | `RichTextView.swift` | `CodeBlockView` |
+  | macOS and iOS | `RichTextView.swift` | `CodeBlockView` |
 
   Code blocks have Copy, line numbers for files, coloured diffs and JSON, and logs with their colour codes removed. Wide code and tables scroll sideways inside their own box, with no visible scroll bar.
 

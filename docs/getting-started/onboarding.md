@@ -2,11 +2,11 @@
 
 [Documentation index](../README.md)
 
-Orbit now asks for an account before opening the assistant on web, Android, and macOS. This gives one Firebase user ID across devices and a verified identity for shared-backend APIs. An end user uses Orbit's configured Firebase project; they do not need a Firebase account, their own cloud project, API keys, the Firebase CLI, or development tokens.
+Orbit requires an account on web, Android, macOS and iOS. This gives one Firebase user ID across devices and a verified identity for shared-backend APIs. An end user uses Orbit's configured Firebase project; they do not need a Firebase account, their own cloud project, API keys, the Firebase CLI, or development tokens.
 
 ## What a new user needs
 
-| Needed now | How Orbit handles it |
+| Requirement | How Orbit handles it |
 | --- | --- |
 | Name, then email, then a manually entered password | Orbit welcomes new users and asks one question at a time. Skip name is available. Returning users choose Sign in and start at email. Passwords use a secure field and never enter dictation or AI prompts; Firebase also applies its password policy. |
 | Access to that inbox | Firebase sends a verification link. Open it, return to Orbit, and choose “I’ve verified my email.” Resend and password-reset flows are available. |
@@ -20,7 +20,7 @@ A Google or Slack connection is not required for voice. Orbit sign-in does not g
 
 ## Sign-in flow
 
-Web and Android use the Firebase Auth SDK; the Mac uses Firebase's Auth REST API with its own Keychain session storage. All three require a verified account, then resolve onboarding before rendering the main Orbit screen.
+Web and Android use the Firebase Auth SDK; the Apple clients use Firebase's Auth REST API with keychain session storage. All clients require a verified account, then resolve onboarding before rendering the main Orbit screen.
 
 ```mermaid
 flowchart TD
@@ -68,7 +68,7 @@ Use integration choices, the onboarding text box, or **Talk with Orbit**. The vo
 | Integration / step | What Orbit can do |
 | --- | --- |
 | Introduction | Briefly introduce available integrations, then continue through them one at a time. A voice/text command can still jump to a particular integration. Graphs need no separate account connection. |
-| Google apps | Select Gmail, Chat, Calendar, Docs, and/or Sheets. “Connect Gmail and Calendar” starts real backend OAuth preparation directly. “Connect Google” without app choices asks which services are wanted first. The user opens **Continue with Google**, selects an account, and grants access on Google's page. Repeat to add more accounts. Actual connection grants determine readiness. |
+| Google apps | Select Gmail, Chat, Calendar, Docs, Sheets and/or Drive. “Connect Gmail and Calendar” starts real backend OAuth preparation directly. “Connect Google” without app choices asks which services are wanted first. The user opens **Continue with Google**, selects an account, and grants access on Google's page. Repeat to add more accounts. Actual connection grants determine readiness. |
 | Reminders / notifications | Reminders need no external account. The existing real notification control requests permission for this device. Timezone already comes from the device. Skip keeps saved reminders available. |
 | Voice | Start explicitly with **Use voice** or **Talk with Orbit**. Android also offers **Enable Hey Orbit**, using its existing permission and foreground-service flow. It is not offered on desktop. |
 | Chrome | Open Chrome on the current device. Native Mac also offers profile discovery and the real profile-folder access picker. Desktop supports profiles and Guest; Android uses its current Chrome profile. Web can show its existing native handoff card. |
@@ -101,11 +101,11 @@ flowchart TD
 
 The shared contract is [`setup-tool.json`](../../shared/config/setup-tool.json). Model actions are `status`, `services`, `connect`, `navigate`, `prepare`, `next`, `skip`, `back`, `dismiss`, and `restart`. `status`/`restart` take only `action`. Other actions bind the current step; `navigate` additionally takes a supported `target`. Stale step replies and unsupported fields/actions are rejected. `connect` can receive exact service IDs from a user command at any active onboarding step. A missing selection returns `needs_details`; unavailable host setup returns `unavailable` without an external request. A valid request invokes the real WorkspaceStore connection handler and reports `awaiting_google_consent` only after a safe Google authorization link was prepared. Replayed Live call IDs reuse the existing result rather than preparing a second connection.
 
-OAuth preparation does not grant consent, select a hidden account, or prove an integration is connected. The Google account picker supplies the account identity; Orbit never asks users to type passwords, OAuth client secrets, API keys, or development tokens. Device permission controls remain explicit. Google writes retain their separate review cards and additional provider confirmations. Screen approval remains once per app initialization/account, followed by the real OS source picker. Unsupported Slack, Maps, persistent history, and workflow integrations are not offered as connectable features.
+OAuth preparation does not grant consent, select a hidden account, or prove an integration is connected. The Google account picker supplies the account identity; Orbit never asks users to type passwords, OAuth client secrets, API keys, or development tokens. Device permission controls remain explicit. Google writes retain their separate review cards and additional provider confirmations. Screen approval remains once per app initialization/account, followed by the real OS source picker. Slack is planned. Maps uses a backend key; Memory and saved workflows use their own settings/cards rather than a provider connection.
 
 Google host configuration stays with the operator. Before it is configured, Google choices remain visible with an availability explanation and a disabled Connect button. The user can continue with other integrations or **Set up later**. Refresh checks the real backend; a failed request cannot reuse an old consent link. Authorization links for a different app selection stay hidden.
 
-Progress is keyed by Firebase UID in browser localStorage, Android SharedPreferences, or macOS UserDefaults. Version 2 stores a stable step ID, selected service IDs, and active/finished state. Version 1's numeric steps migrate by their original IDs; completed/deferred users stay completed/deferred rather than being forced through onboarding again. Progress is local per device and is never treated as evidence of a grant. Real Google connections are shared backend data. Missing/corrupt storage starts the guide, and storage failure keeps the flow usable for the current session with an explanation. Setup can always be deferred.
+Progress is keyed by Firebase UID in browser localStorage, Android SharedPreferences or Apple UserDefaults. It stores stable step IDs, selected services and active/finished state per device. Completed/deferred users enter the assistant directly. Progress is not evidence of a grant; Google connections are account-owned backend data. Missing/corrupt storage starts the guide, and storage errors allow the current session to continue with an explanation. Setup can always be deferred.
 
 ## Implemented journey
 
@@ -121,7 +121,7 @@ One Orbit account is active per client session. Multiple Google accounts belong 
 
 ## Glass appearance
 
-Account screens follow the system light/dark appearance using a shared sage, sky, and sand palette. The Mac uses native Liquid Glass on macOS 26+ and native-material fallbacks on older supported systems. Web and Android use matching translucent surfaces, rounded controls, and soft backgrounds. Mac/web honor reduced-transparency settings with more opaque surfaces. Android keeps the background static and avoids live blur to limit rendering cost.
+Account screens use Orbit's dark cyan theme and bundled fonts. The Mac uses native Liquid Glass on macOS 26+ and native-material fallbacks on older supported systems. Web and Android use matching translucent surfaces, rounded controls, and soft backgrounds. Mac/web honor reduced-transparency settings with more opaque surfaces. Android keeps the background static and avoids live blur to limit rendering cost.
 
 ## Platform behavior
 
@@ -139,13 +139,17 @@ Account screens follow the system light/dark appearance using a shared sage, sky
 
 The Mac REST client uses the same Firebase project and creates the same kind of account as the SDK clients. It uses an ephemeral HTTP session and stores only its refresh token in the traditional macOS login keychain. This works with the current ad-hoc signed command-line build, whose missing Keychain Sharing entitlement prevents Firebase Auth's Apple SDK from using the Data Protection Keychain. A build/signature change may cause macOS to ask for permission to access the saved item. If storage is unavailable, the app explains that sign-in will last only for the current session. It never falls back to a plaintext token file.
 
+### iOS account behavior
+
+iOS shares the Apple account store, keychain session, on-device dictation and setup flow. OAuth links use `UIApplication`; voice stops when the app backgrounds. See [the iOS guide](../platforms/ios/README.md).
+
 ## Shared backend and data
 
 `GET /api/me` requires a Firebase ID token in `Authorization: Bearer …`. The server validates the signature using Google's public certificates, the configured project audience and issuer, expiry, subject, and authentication time. Unverified accounts receive HTTP 403; invalid or missing tokens receive HTTP 401. The returned UID and email come from verified claims, never a caller-supplied UID. Responses have `Cache-Control: no-store`.
 
 The backend uses Google's token-verification library and caches public certificates according to their cache headers. Verification needs internet access but no downloaded service-account private key. `ORBIT_FIREBASE_PROJECT_ID` overrides the repository's shared project mapping when deploying the backend independently. Certificate-service failures return HTTP 503.
 
-Firebase Auth stores account identity and optional display name. Legacy introduction flags are ignored and no longer read or written. Reminders now persist separately from conversation history in the shared FastAPI SQLite store, with an account-bound local cache and pending outbox. Google connections and action records now use the same private SQLite backend with encrypted credentials and task payloads. No Firestore database has been added. Memory (conversations for 24 hours and long-term facts) is stored encrypted in the same backend SQLite store when turned on. The clients need FastAPI for reminder sync, but not just to sign in or use voice; `/api/me` is the identity boundary for subsequent shared-backend features.
+Firebase Auth stores identity and optional display name. Private SQLite holds reminders, provider connections/actions, workflows, task/device records and opt-in encrypted Memory. Local caches/outboxes are account-bound. Firestore is not used. FastAPI supplies shared features; sign-in and Live use Firebase directly, and `/api/me` establishes backend identity.
 
 The assistant workspace requires a verified account, but this UI gate is not a per-user billing or quota system. App Check independently protects Firebase AI Logic. Web/Android SDKs can supply Firebase Auth identity to Firebase services; the Mac REST identity currently protects Orbit's app/backend access while Live inference continues through its existing App Check flow. Server-side AI entitlements and per-user limits are separate release work.
 
@@ -153,7 +157,7 @@ The current backend accepts valid ID tokens until expiry; it does not perform an
 
 ## Project configuration
 
-Email/password authentication is enabled in `my-first-firebase-projec-901d0`, and email enumeration protection is enabled. Provider configuration is recorded in `firebase.json` and was applied using:
+Email/password authentication is enabled in `my-first-firebase-projec-901d0`, and email enumeration protection is enabled. Provider configuration is recorded in `firebase.json` and can be applied by the operator with:
 
 ```sh
 DEBUG= npx -y firebase-tools@latest deploy --only auth --project my-first-firebase-projec-901d0
@@ -171,7 +175,7 @@ The following checks have passed:
 - Native Mac: signup, signin, email verification refresh, password reset, token refresh, signout, and an isolated create/read/delete check of Orbit's keychain storage.
 - Backend: cryptographic token verification, missing/forged/altered/expired tokens, another project's identity, invalid identity claims, unverified email, and certificate-service outages.
 - Real project: email/password provider and enumeration protection inspected; each platform's configuration reaches the live Auth API and correctly rejects a deliberately nonexistent account.
-- All three clients build. Android on-phone account acceptance and visual browser acceptance remain interactive checks; no browser automation connection was available during implementation.
+- The local regression report includes all four client targets. Physical iPhone/iPad account/audio acceptance remains pending; see [iOS](../platforms/ios/README.md).
 
 Tests use temporary fake accounts in the emulator and send no real emails. From `orbit/`, start it in one terminal:
 
@@ -203,7 +207,7 @@ The Mac emulator override is debug-only and only accepts `127.0.0.1:9099`. The w
 
 Use the production App Check providers and signed native builds described in [running](running.md); do not distribute the local debug tokens. Configure real deployed domains and test Firebase's verification/reset email templates and deliverability. Add published privacy/terms/support links using the actual product details.
 
-Account deletion/export, stronger session revocation, per-user usage controls, and provider-data retention remain release work. Google connection ownership checks are implemented; host configuration and real-service acceptance remain pending. Language preferences remain future work. The onboarding conversation guides existing provider and device permission controls; it does not configure cloud infrastructure. Reminder timezone is resolved from the device and notification permission is available from setup or the account menu.
+Account deletion/export, stronger session revocation, per-user usage controls, and provider-data retention remain release work. Google connection ownership checks are implemented; operator configuration is required, with live read and Gmail send evidence in the integration guide. Broader provider writes remain pending. Language preferences remain future work. The onboarding conversation guides existing provider and device permission controls; it does not configure cloud infrastructure. Reminder timezone is resolved from the device and notification permission is available from setup or the account menu.
 
 ### Setup checks
 
@@ -220,4 +224,4 @@ These verify actual readiness gates, missing-detail questions, connection prepar
 
 ## Optional local screen model
 
-Screen awareness has a separate per-device setup and one confirmation per app initialization/account. No screen permission is required for signup or normal voice/text use. Native Android needs a verified private model (download or import); macOS needs Apple Intelligence enabled and its system model ready; web needs desktop Chrome with image-capable Gemini Nano and its browser-managed model download. Images/local answers stay out of account sync and history. See [screen awareness](../features/screen-awareness.md), including the measured Gemini Nano availability result for the S23 FE.
+Screen awareness has a separate per-device setup and one confirmation per app initialization/account. No screen permission is required for signup or normal voice/text use. Android uses Nano on supported AICore devices or a verified FastVLM model (download or import); macOS needs Apple Intelligence enabled and its system model ready; web needs desktop Chrome with image-capable Gemini Nano and its browser-managed model download. Images/local answers stay out of account sync and history. See [screen awareness](../features/screen-awareness.md), including the S23 FE's unsupported AICore result. iOS screen analysis is unavailable.

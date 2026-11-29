@@ -2,7 +2,7 @@
 
 Spec: `.kiro/specs/parallel-tools/`. Config: `shared/config/parallel.json`.
 
-One instruction can cover up to 10 items in any integration: "read my recent Notion pages", "open these three PRs", "comment 'shipped' on A, B and C". Gemini Live already sends independent calls as one batch. Orbit runs them in parallel within each provider's limit, keeps order-dependent calls in order, and lets the user decide the prepared changes together.
+One instruction can cover up to 10 items in any integration: "read my recent Notion pages", "open these three PRs", "comment 'shipped' on A, B and C". Gemini Live can send independent calls as one batch. Orbit runs them in parallel within each provider's limit, keeps order-dependent calls in order, and lets the user decide the prepared changes together.
 
 ## Which calls run in parallel
 
@@ -11,13 +11,13 @@ One instruction can cover up to 10 items in any integration: "read my recent Not
 | Class | Tools | Why |
 | --- | --- | --- |
 | parallel | `notion`, `github`, `google_workspace`, `google_maps` | Every operation reads, or prepares a review that only the user can approve |
-| ordered | reminders, tasks, cards, setup, memory, workflows, device commands, Chrome, screen awareness, `browse_web` | They change local or shared state that a later call may assume |
+| ordered | reminders, tasks, cards, setup, memory, workflows, device commands, Chrome, screen awareness, `browse_web`, `orbit_settings` | They change local or shared state that a later call may assume |
 
 `scripts/check-tool-parity.py` fails if a declared tool is missing from the file, if a parallel tool has an operation outside the reviewed set, or if a parallel tool's instruction lacks the shared multi-item rule (`parallel.json` `instruction`).
 
 ## Clients: the tool scheduler
 
-Web `lib/tool-scheduler.ts`, Android `ToolScheduler.kt`, macOS `Features/Voice/ToolScheduler.swift`. For each `toolCall` message:
+Web `lib/tool-scheduler.ts`, Android `ToolScheduler.kt`, Apple `Features/Voice/ToolScheduler.swift` (shared by macOS and iOS). For each `toolCall` message:
 
 1. Ordered calls run one after another in request order.
 2. Parallel calls run alongside them, at most `clientCalls` (4) at a time.
@@ -28,7 +28,7 @@ Web `lib/tool-scheduler.ts`, Android `ToolScheduler.kt`, macOS `Features/Voice/T
 When a turn has more than `batchReads` (3) parallel calls to one tool, the model's copy of each result has long text cut to that tool's `batchChars` (3,000 characters). The cards keep what the backend returned.
 
 Platform differences:
-- **macOS:** a call cancelled before it ran gets no response, as before this change. Web answers it with "Action cancelled.". The lanes are main-actor tasks rather than a `TaskGroup`, because the toolchain rejects main-actor task-group children.
+- **Apple:** a call cancelled before it runs gets no response. Web answers it with "Action cancelled.". The lanes are main-actor tasks rather than a `TaskGroup`, because the toolchain rejects main-actor task-group children.
 - **Android:** the Live SDK has no tool-call cancellation event, so cancellation means coroutine cancellation.
 
 ## Backend: per-provider limits
@@ -50,7 +50,7 @@ The limiter is in-process asyncio (decision D1). Each MCP call still opens its o
 
 The model sends one read call per item in the same turn. Notion also has `intent=pages` (1–10 page IDs or URLs): one ordinary page read per ID, run in parallel through the limiter. The response has one `notion_pages` card item per page, with up to 3,000 characters each. A page that fails carries its code without hiding the others, and more than 10 IDs are refused before any Notion call. Each page read is its own action, so the 24-hour purge and the shared-location guard apply per page.
 
-Notion list results (search, recent, query) now carry an `id` taken from the notion.so URL when Notion leaves it out, so the model can open what it listed.
+Notion list results (search, recent, query) carry an `id` taken from the notion.so URL when Notion leaves it out, so the model can open what it listed.
 
 ## Approval groups
 

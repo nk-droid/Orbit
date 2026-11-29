@@ -1,5 +1,7 @@
 # Requirements: GitHub integration
 
+Status: Implemented on the backend and all clients with fake-server checks; GitHub App configuration and real-provider acceptance remain open. See [feature guide](../../../docs/integrations/github.md).
+
 Derived from `design.md`. Orbit connects GitHub accounts through a GitHub App and GitHub's remote MCP server. It reads repositories, issues, pull requests, code, Actions, security alerts and other GitHub data, and performs GitHub actions only after review on any of the user's Orbit clients.
 
 ## Requirement 1: Connect GitHub accounts
@@ -88,7 +90,7 @@ Derived from `design.md`. Orbit connects GitHub accounts through a GitHub App an
 
 4.9 WHEN the user taps Check GitHub on an `unknown` curated create, comment or merge, THE system SHALL look for exactly one matching result created by the user after the action started, mark the action `succeeded` with its link if found, and leave it `unknown` otherwise.
 
-4.10 THE `github` tool SHALL NOT offer approve, typed-confirmation or confirm operations, and a spoken confirmation SHALL NOT count as approval.
+4.10 The model tool SHALL not offer approve/confirm operations. Ordinary writes MAY be approved from the user's own locally matched yes/no; high-tier actions require the repository name typed by the user. Model output never counts.
 
 4.11 WHEN GitHub requests an extra confirmation, THE system SHALL show it on the card, SHALL allow URL-mode confirmations only on `https://github.com`, and SHALL NOT answer it automatically.
 
@@ -116,7 +118,7 @@ Derived from `design.md`. Orbit connects GitHub accounts through a GitHub App an
 
 6.4 THE system SHALL NOT log OAuth callback parameters, tokens or GitHub content.
 
-## Requirement 7: Shared action engine (if decision D2 is accepted)
+## Requirement 7: Optional shared-engine refactor (not implemented)
 
 **User story:** As a developer, I want one approval engine for every integration.
 
@@ -128,9 +130,9 @@ Derived from `design.md`. Orbit connects GitHub accounts through a GitHub App an
 
 ## Requirement 8: Consistent cross-platform behaviour
 
-**User story:** As a user, I want GitHub to work the same on web, Android and macOS.
+**User story:** As a user, I want GitHub to work the same on web, Android, macOS and iOS.
 
-8.1 THE web, Android and macOS clients SHALL each implement the `github` tool and the `github_accounts`, `github_list`, `github_item`, `github_code` and `github_review` cards with the same fields, warnings and buttons.
+8.1 THE web, Android, macOS and iOS clients SHALL each implement the `github` tool and the `github_accounts`, `github_list`, `github_item`, `github_code` and `github_review` cards with the same fields, warnings and buttons.
 
 8.2 WHEN the user opens something in GitHub, THE client SHALL open only an https URL on `github.com` that the backend returned.
 

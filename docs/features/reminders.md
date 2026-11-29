@@ -4,7 +4,7 @@
 
 Times are resolved in the current device timezone, saved as UTC timestamps with millisecond precision, and converted to the viewing device's local time. See [device time and UTC storage](../architecture/timekeeping.md) for examples, assistant input, migration, and daylight-saving handling.
 
-Orbit now supports one-time reminders on web, native Kotlin Android, and native SwiftUI macOS. Use the same verified Orbit account on each client and run the shared FastAPI backend for sync. No Google Calendar connection or additional Firebase database setup is needed.
+Orbit supports one-time reminders on web, Kotlin Android, macOS and iOS. Use the same verified Orbit account on each client and run the shared FastAPI backend for sync. No Google Calendar connection or additional Firebase database setup is needed.
 
 ## Use it
 
@@ -14,9 +14,9 @@ Ask “List my reminders,” “Move my parcel reminder to tomorrow at five,” 
 
 The reminder tool refuses a create, edit or snooze whose due time is more than 60 seconds in the past ("That time has already passed. Ask the user for a time in the future.") or after 9999-12-31T23:59:59Z ("That date is too far in the future."). Dates that don't exist, such as 30 February, and offsets outside Z, ±HH:MM or ±HHMM up to 14:00 are refused with plain messages. Queued outbox changes replay unchanged. The "Upcoming reminders" card lists only pending reminders; completed and cancelled ones appear in reminder history.
 
-An explicitly requested reminder saves directly. Completed/cancelled records remain stored and can be listed by asking for reminder history, or reopened through the assistant. This is reminder status history, not saved conversations. Reopening an already overdue reminder leaves it overdue: reschedule or snooze it for a future alert. New local changes are queued durably once a tool has resolved the request; an offline client cannot ask the cloud model to parse a new request. Previously queued edits still survive app restarts and sync later.
+An explicitly requested reminder saves directly. Completed/cancelled records remain stored and can be listed by asking for reminder history, or reopened through the assistant. This is reminder status history, not saved conversations. Reopening an already overdue reminder leaves it overdue: reschedule or snooze it for a future alert. New local changes are queued durably once a tool has resolved the request; web and Apple clients can also parse a typed reminder into a local-only draft when their model is ready; Android cannot parse a new request offline. Previously queued edits still survive app restarts and sync later.
 
-## How behavior differs
+## Platform behavior
 
 | Behavior | Web | Android / S23 FE | Native macOS / M5 Air |
 | --- | --- | --- | --- |
@@ -36,9 +36,11 @@ Each device with notifications enabled can alert independently. There is no “n
 
 There is no background cloud push sync yet. A cancellation on the web cannot retract an already scheduled phone notification while the phone app remains closed. Open Orbit on that device to sync the change. Browser alerts are not a closed-tab service worker or push implementation.
 
+iOS shares the Apple reminder store, durable outbox and `UNUserNotificationCenter` scheduler. The app syncs while active; notification actions include Done and Snooze. Physical-device cold-launch notification acceptance remains pending. See [iOS](../platforms/ios/README.md).
+
 ## Save, retry, and sync flow
 
-Natural-language interpretation needs the cloud Live model. Once the client has resolved a valid reminder operation, local persistence and later retries do not need that model session to stay connected.
+Normal natural-language interpretation uses cloud Live. Offline capture on web/macOS/iOS uses the local model and an explicit Save draft. Once the client has resolved a valid reminder operation, local persistence and later retries do not need that model session to stay connected.
 
 ```mermaid
 sequenceDiagram

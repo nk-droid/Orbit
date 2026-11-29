@@ -46,7 +46,7 @@ The `clock` action can perform this resolution without creating a reminder; Goog
 
 ## Assistant input and conversions
 
-All three Live clients expose `manage_reminders` with a read-only **clock** action. It reads the device at call time, without a backend request or reminder creation. Results include UTC `now`, device `timezone`, offset-bearing `localNow`, `localDate`, `weekday`, and `utcOffset`. The model is instructed to read it for current-time questions, calendar dates, today/tomorrow, and Google Calendar work, so a long-lived conversation does not rely on its connection-start clock.
+All Live clients expose `manage_reminders` with a read-only **clock** action. It reads the device at call time, without a backend request or reminder creation. Results include UTC `now`, device `timezone`, offset-bearing `localNow`, `localDate`, `weekday`, and `utcOffset`. The model is instructed to read it for current-time questions, calendar dates, today/tomorrow, and Google Calendar work, so a long-lived conversation does not rely on its connection-start clock.
 
 For a calendar-based reminder, the model supplies **dueLocal**, for example `2026-11-16T20:30:00`, without an offset or timezone suffix. The client resolves it using the device's timezone rules, then saves canonical UTC. Model-supplied `dueAt` and `timezone` are rejected at the assistant boundary. Those remain trusted storage/API fields, and older backend clients can still send aware timestamps with offsets.
 
@@ -66,9 +66,9 @@ For example, New York's `2026-11-01T01:30:00` can mean `05:30Z` with `-04:00` or
 
 The backend performs an atomic, one-time normalization of existing reminder timestamps and cached operation responses. IDs, ownership, statuses, revisions, notification versions, and receipt hashes stay intact. Canonical storage has millisecond precision; sub-millisecond precision from older clients is discarded, matching Android alarm precision. The existing scheduled instant is preserved to that precision. Formatting an equivalent instant does not re-arm notifications.
 
-Client caches normalize reminder records when read/written. Previously queued operation bodies retain their original timestamp representation until acknowledged: changing an in-flight request could invalidate its saved idempotency fingerprint. The backend accepts these legacy aware timestamps and writes/returns canonical UTC.
+Client caches normalize reminder records on read/write. A queued operation retains its exact timestamp representation until acknowledgement, preserving the idempotency fingerprint. The backend accepts offset-aware inputs and stores/returns canonical UTC.
 
-A private SQLite snapshot was saved under `.cache/timezone-backups/` before this change. Normalization does not infer what an earlier spoken request intended. A reminder whose actual saved instant was wrong must be explicitly edited; converting its display timezone alone does not reschedule it.
+Timestamp normalization preserves the stored instant and does not infer the intent of a spoken request. A reminder whose actual saved instant was wrong must be explicitly edited; converting its display timezone alone does not reschedule it.
 
 ## Verification
 
@@ -79,6 +79,6 @@ A private SQLite snapshot was saved under `.cache/timezone-backups/` before this
 - macOS: compile `DeviceTime.swift` with `scripts/check-device-time.swift` and run from `orbit/`; `./scripts/run-macos.sh --build-only` builds the complete app.
 - Backend: `uv run --extra dev pytest -q` covers legacy database/receipt migration, retry compatibility, canonical storage, equivalent timestamps, and existing reminder/Google ownership behavior.
 
-The updated Android app was installed on the S23 FE. A read-only Live question returned the phone’s actual local time and Asia/Kolkata timezone; backend health and adb forwarding were verified. All 47 backend tests and nine Android tests passed, along with the shared Swift/web fixtures, web regressions, and all three builds.
+The installed Android app was checked on the S23 FE. A read-only Live question returned the phone’s actual local time and Asia/Kolkata timezone; backend health and adb forwarding were verified. All 47 backend tests and nine Android tests passed, along with the shared Swift/web fixtures, web regressions, and all three builds.
 
 After updating, start a new Live connection. Refresh the web tab and relaunch the built Mac app to load the new schema and instructions.

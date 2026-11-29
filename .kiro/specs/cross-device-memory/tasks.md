@@ -1,6 +1,8 @@
 # Implementation plan: memory across devices
 
-Ordering rule: every task depends only on earlier tasks. The plan assumes the recommended decisions in `design.md` §13:
+Status: Implemented on the backend and all clients; real-device continuation and learning acceptance remains in tasks.md. See [feature guide](../../../docs/features/memory.md).
+
+Ordering rule: every task depends only on earlier tasks. The implementation decisions are in `design.md` §13:
 - D1 yes;
 - D2 off by default;
 - D3 2 h continue, 24 h keep;
@@ -11,22 +13,22 @@ Ordering rule: every task depends only on earlier tasks. The plan assumes the re
 - D8 extraction on the client through Firebase AI Logic;
 - D9 learning on whenever memory is on, with its own switch and the blocked categories in design §6.6.
 
-**Before starting:** confirm D1–D9. D1 changes a product rule, so nothing here starts without it.
+**Implementation decisions:** D1–D9. The implementation follows the documented privacy controls.
 
 ## Implementation notes (20 Nov 2026)
 
 Built with the recommended decisions D1–D9. Open: the manual checkpoints 9, 16 and 22, and acceptance task 25. They need a real phone and Mac talking to real Gemini.
 
 - **Same-device continue** uses the Live session resumption handle. Firebase AI Logic supports it on web, Kotlin and Swift (checked in the installed SDKs: Firebase JS 13.3.0, firebase-ai 18.2.0, firebase-ios-sdk). Other devices get a replay sent with `turnComplete: false`. Context window compression is on with the server defaults. A going-away notice reconnects with the handle.
-- **`nextSeq`** was added to the conversation response. Without it, a device continuing a conversation it had already uploaded to would reuse sequence numbers, and the server would drop those turns as duplicates.
-- **Learned-fact check** (requirement 9.5) was changed during testing. 60% overlap rejected fair paraphrases such as "I live in Pune." from "I just moved to Pune". It is now at least 50% overlap, **and** every name and number in the fact must appear in the user's quote, which is stricter where it matters (`guard.anchored`). Explicit saves keep 60%.
-- **Idempotency responses** are stored encrypted, because they contain memory text. A test caught the plaintext.
-- **The assistant's hourly write limit** counts a separate write log, because trimming old suggestions removed the rows it had been counting.
-- **Hypothesis** found a GitHub-style token with `-` that slipped past the key filter. The pattern was widened.
-- **Extraction model:** `gemini-3.8-flash`, from Firebase AI Logic's list of supported models (structured JSON, no billing required). It is set in `memory-tool.json`.
+- **`nextSeq`** in conversation responses keeps resumed uploads from reusing accepted sequence numbers.
+- **Learned-fact check** requires at least 50% word overlap and names/numbers anchored in the user's evidence; explicit saves use the configured 60% overlap.
+- **Idempotency responses** are encrypted because they can contain memory text.
+- **The assistant's hourly write limit** uses a separate write log independent of suggestion trimming.
+- **Sensitive-value checks** include GitHub-style tokens containing hyphens and are covered by generated tests.
+- **Extraction model:** `gemini-3.8-flash` for permitted cloud learning, configured in `memory-tool.json`; local learning uses the hybrid runner.
 - **"Orbit learned…" card:** shown once, on whichever device opens next, often the one that ran the extraction.
-- **Typed messages** are now in the Conversation log (they weren't before), so they are remembered too.
-- **This machine has no `ORBIT_DATA_KEY`**, so memory reports itself as unavailable here until one is set. Tests and live checks use a throwaway key.
+- **Typed messages** and final speech transcripts are included in the Conversation log when Memory is enabled.
+- **Encryption configuration:** `ORBIT_DATA_KEY` falls back to `ORBIT_GOOGLE_TOKEN_KEY`; Memory is unavailable only when neither usable key is configured.
 
 ## Phase 0: Shared contracts
 
@@ -37,13 +39,13 @@ Built with the recommended decisions D1–D9. Open: the manual checkpoints 9, 16
     - kinds, limits (§6.3), windows (D3) and the digest and replay framing text;
     - the extraction model name, instruction, output schema, blocked categories and limits (§6.6);
     - card wording and error codes (`memory_off`, `sensitive`, `conversation_moved`, `memory_unavailable`).
-  - Create `shared/schemas/memory.schema.json` and `conversation-turn.schema.json`.
+  - Create memory/conversation validation in the backend API and matching client models.
   - _Requirements: 1.2, 2.5, 3.4, 5.4, 5.5, 6.1_
 
 ## Phase 1: Backend session memory
 
 - [x] 2. Conversations and turns
-  - Add `backend/src/orbit/memory/conversations.py` with the tables in design §7.
+  - Add `backend/src/orbit/memory/api.py` and `store.py` with the tables in design §7.
   - Encrypt text with the workflows' Fernet helper.
   - Add the `/api/conversations` routes from design §8.
   - Implement the lease, `409 conversation_moved`, bounds, lazy expiry and a startup sweep.
@@ -163,7 +165,7 @@ Built with the recommended decisions D1–D9. Open: the manual checkpoints 9, 16
   - Update `.kiro/steering/product.md` (remove memory from *Not included*) and `tech.md` (checks and fixture commands).
 - [x] 24. Regression wiring
   - Add the new web checks, Swift check and live check to `scripts/regression.py`.
-- [ ] 25. Manual acceptance on all three platforms
+- [ ] 25. Manual acceptance on all client implementations
   - Consent prompt, both switches off and on, learning from a real conversation, offline turns, take-over between two devices, expiry after the keep window (with a shortened window in a test build), and delete all.
 
 ## Phase iOS (Requirement 10)

@@ -1,5 +1,7 @@
 # Implementation plan: Slack integration
 
+Status: Planned only. No Slack backend, model tool, connection UI or runtime adapter is implemented.
+
 Ordering rule: every task depends only on earlier tasks. Backend first, then web as the first end-to-end client, then Android and macOS with identical behaviour.
 
 **Before starting:** resolve D1–D5 in `design.md` §13. The plan assumes the recommended choices: extract the shared action engine, use the full slice-1 scopes, use an HTTPS tunnel if Slack needs HTTPS, a 10 s undo, and include `schedule` and `react`.
@@ -31,7 +33,7 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
   - Move the digest, schema validation, action insert, reconcile, approve, cancel, confirm, elicitation, `run` and `launch` logic from `workspace/gateway.py` into `backend/src/orbit/integrations/actions.py` behind a `Provider` interface.
   - The Google gateway becomes the first provider.
   - Add `ALTER TABLE workspace_actions ADD COLUMN provider TEXT NOT NULL DEFAULT 'google'`, run idempotently.
-  - **All 18 existing tests in `test_workspace.py` must pass unchanged.** Add one test that a pre-migration database still works.
+  - **All Workspace checks in `test_workspace.py` must pass unchanged.** Add one test that a pre-migration database still works.
   - _Requirements: 6.1–6.3_
 
 - [ ] 4. Undo window and reconciliation hooks in the engine
@@ -155,7 +157,7 @@ Ordering rule: every task depends only on earlier tasks. Backend first, then web
 
 | Layer | Tool | What it proves |
 | --- | --- | --- |
-| Refactor guard | Existing 18 workspace tests unchanged (task 3) | Extracting the engine doesn't change Google behaviour |
+| Refactor guard | Workspace regression checks unchanged (task 3) | Extracting the engine doesn't change Google behaviour |
 | Text and broadcast safety | Hypothesis (task 9) | No raw Slack markup reaches the model; every broadcast encoding is caught; only Slack permalinks open |
 | Posting | Hypothesis `RuleBasedStateMachine` (task 9) | At most one post; never after undo or cancel; no automatic re-post from `unknown` |
 | Gateway behaviour | pytest + fake Slack MCP + mock Web API (task 8) | OAuth, scopes, selection, warnings, limits, blocklist, isolation |

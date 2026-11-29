@@ -1,10 +1,12 @@
 # GitHub
 
-Orbit can catch you up on GitHub, read issues, pull requests, files, CI and logs, and make changes after you review them, through GitHub's remote MCP server (`https://api.githubcopilot.com/mcp/`). It works the same way on web, Android and macOS. Spec: `.kiro/specs/github-integration/`.
+Orbit can catch you up on GitHub, read issues, pull requests, files, CI and logs, and make changes after you review them, through GitHub's remote MCP server (`https://api.githubcopilot.com/mcp/`). It works the same way on web, Android, macOS and iOS. Spec: `.kiro/specs/github-integration/`.
 
 **Status (22 Nov 2026):** built and tested against a fake GitHub. It hasn't been run against real GitHub yet; see [What hasn't been verified](#what-hasnt-been-verified).
 
 ## Set up
+
+Complete [core setup](../getting-started/running.md), sign in with a verified Orbit account and prepare a repository you can use for connection/read checks. You need permission to create a GitHub App and install it on the repositories you intend to access. GitHub authorization and App installation are both needed; neither is supplied by Firebase sign-in.
 
 ### 1. Create a GitHub App
 
@@ -34,13 +36,40 @@ ORBIT_GITHUB_APP_CLIENT_SECRET=...         # the secret from step 1
 ORBIT_GITHUB_APP_SLUG=orbit-ada            # github.com/apps/<slug>
 ```
 
-Tokens are encrypted with `ORBIT_GOOGLE_TOKEN_KEY`, which Google and Notion already use. Restart the backend and rebuild the native apps (the GitHub config is copied in at build time).
+Add the integration key and exact callback to the same backend environment:
+
+```dotenv
+ORBIT_GOOGLE_TOKEN_KEY=YOUR_GENERATED_FERNET_KEY
+ORBIT_GITHUB_REDIRECT_URI=http://localhost:8000/api/github/oauth/callback
+```
+
+Use the generated Fernet key from [backend setup](../getting-started/running.md#shared-backend); do not paste a personal GitHub token there. The GitHub App **Client ID** is distinct from its numeric App ID. This code uses the client secret for user OAuth and does not require a GitHub App private-key PEM.
+
+Restart FastAPI after editing these values. Native clients need rebuilding only if bundled shared tool configuration or app configuration changes; backend OAuth secrets are never bundled. A phone without localhost forwarding needs a reachable HTTPS callback registered in the GitHub App and the same URI in the backend variable.
 
 ### 3. Install and connect
 
 1. Install the app on the repositories or organizations you want (`https://github.com/apps/<slug>/installations/new`, also linked from the card). An organization admin may need to approve it.
 2. In Orbit: account menu → **GitHub accounts** → read the notice → **I understand** → **Add GitHub account** → **Continue with GitHub ↗**, and authorize.
 3. Back in Orbit, **Refresh accounts and changes**. The card lists where the app is installed. You can connect several GitHub accounts and mark any of them read-only.
+
+### 4. Verify access and review behavior
+
+Read an issue or pull request you know exists in an installed repository. Confirm the result names the correct owner/repository and account. If the accounts panel is connected but the repository cannot be read, inspect App installation, selected repositories, requested permissions, organization policy/SSO and the user's own access.
+
+Use a disposable test issue for writes: prepare a comment, inspect its exact repository/text and cancel it first. Approve a fresh proposal only if you intend it, and wait for the actual outcome. Ordinary reviews accept the user's own short yes/no; high-tier operations require typed `owner/name`. There is no automatic retry of an unknown write.
+
+### Setup troubleshooting
+
+| State | Check |
+| --- | --- |
+| GitHub not configured | Nonempty App Client ID/secret, valid integration Fernet key, callback URI and server restart |
+| Wrong callback / browser cannot return | Exact URI on App/backend, reachable HTTPS or phone localhost forwarding |
+| Connected but repository missing | App installed on that repository, selected repository list and current user access |
+| Organization/SSO access error | App approval and the organization's SSO authorization requirements |
+| Permission denied on a tool | App permissions and installation acceptance; update/reapprove permission changes in GitHub |
+| High-tier action remains pending | Type the exact owner/repository on the review or supported message path; a spoken yes is insufficient |
+| Result unknown | Use Check GitHub and inspect the provider; do not submit a fresh duplicate operation |
 
 ## What you can ask
 
@@ -62,18 +91,18 @@ Tokens are encrypted with `ORBIT_GOOGLE_TOKEN_KEY`, which Google and Notion alre
 
 Anything else GitHub's server offers is reachable through discovery (`operation=tools`, then `call`), under the same rules.
 
-**Several items in one request.** Reads in one turn run in parallel, at most 3 per connection, and approved changes run one at a time (GitHub's secondary limits). Changes prepared together appear on a **Pending changes** card. **Approve all** covers the ones a tap can approve; changes that need the typed `owner/name` stay on their own card. A spoken yes never approves a GitHub change. The private-to-public guard is checked again at approval, so a public write prepared in the same turn as a private read gets the higher tier. See [parallel tool calls](../features/parallel-tools.md).
+**Several items in one request.** Reads in one turn run in parallel, at most 3 per connection, and approved changes run one at a time (GitHub's secondary limits). Changes prepared together appear on a **Pending changes** card. **Approve all** covers the ones a tap can approve; changes that need the typed `owner/name` stay on their own card. Ordinary GitHub reviews accept the user's own short yes/no; high-tier reviews require typed `owner/name`. The private-to-public guard is checked again at approval, so a public write prepared in the same turn as a private read gets the higher tier. See [parallel tool calls](../features/parallel-tools.md).
 
 ## Risk tiers
 
 Every tool, and every `method` of the multi-purpose tools, has a tier in `shared/config/github-tools.json`:
 
 - **Read** runs at once. Results are screened, marked untrusted, clipped, and purged after 24 hours.
-- **Write** shows a review card: account, repository and visibility, a plain description, kind-specific details and warnings, and the exact fields. Nothing changes until you press **Approve**, on any of your signed-in devices.
+- **Write** shows a review card: account, repository and visibility, a plain description, kind-specific details and warnings, and the exact fields. The user approves through the card or a supported spoken/typed confirmation on a signed-in device.
 - **High** also needs the repository's `owner/name` typed before **Approve** works. Merges, file deletes, workflow runs and re-runs, dismissing security alerts, creating or forking repositories, and file writes to the default or a protected branch are high.
 - **Blocked** never runs: deleting repositories, rulesets and custom properties.
 
-Unknown tools and unknown `method` values count as write. A tool GitHub marks destructive is at least high. The model can only prepare a change; approving, rejecting and typing the name are card controls.
+Unknown tools and unknown `method` values count as write. A tool GitHub marks destructive is at least high. The model can only prepare a change; approval/rejection comes only from the user's card, speech transcript or typed input. High-tier `owner/name` must be typed; see [confirmations](../features/confirmations.md).
 
 **Stale reviews.** A merge is bound to the pull request's head commit, and Orbit also sends that SHA to GitHub as `expectedHeadSha`. File writes are bound to each file's current blob, and comments and reviews to the target's last update. If any of these change before you approve, Approve returns `review_changed` and nothing runs.
 
@@ -110,6 +139,8 @@ Lockdown mode (`X-MCP-Lockdown: true`) is always on, the toolset list is explici
 | Setup flow offers GitHub | No (gap) | No (gap) | No (gap) |
 
 **Gap:** `configure_orbit` doesn't offer GitHub (or Notion) yet (spec task 13). Connect from the account menu.
+
+iOS uses the shared Swift GitHub store, cards and typed-confirmation routing. OAuth links open through the system browser. The iOS Simulator panel record does not establish a real GitHub write.
 
 ## Checks
 

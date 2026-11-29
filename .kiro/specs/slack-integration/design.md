@@ -1,11 +1,11 @@
 # Design: Slack integration
 
-Status: draft for review. No code has been written.
+Status: Planned only. No Slack backend, model tool, connection UI or runtime adapter is implemented.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
 
-By voice or text on web, Android or macOS, the user can:
+By voice or text on web, Android, macOS or iOS, the user can:
 - **check** what's happening in Slack: "What did the team say in #launch today?", "Any messages from Priya?";
 - **find** channels, people and messages;
 - **post** with explicit review: "Tell #launch I'll be 10 minutes late", "Reply in that thread: approved", "DM Sam the link".
@@ -81,7 +81,7 @@ These functions take a small `Provider` interface: `{name, catalog(uid, connecti
 - The Google gateway becomes the first provider and keeps its public routes and behaviour.
 - `workspace_actions` gains a `provider` column, defaulting to `'google'` through a lightweight migration with `ALTER TABLE … ADD COLUMN`.
 
-**Why the refactor.** Duplicating approval and `unknown` handling for a second provider would risk the two copies drifting in security-critical code. The existing 18 workspace tests must pass unchanged, and act as the guard.
+**Why the refactor.** Duplicating approval and `unknown` handling for a second provider would risk the two copies drifting in security-critical code. The Workspace regression checks must pass unchanged, and act as the guard.
 
 The alternative is to copy the gateway into `slack/` (decision D1).
 
@@ -223,7 +223,7 @@ This spec doesn't require the others to be built first. Where a shared piece doe
 
 ## 9. Clients
 
-- **Declarations.** A `slack` tool declaration and dispatch on all three clients, following the existing hand-written pattern. Enums come from `slack-tool.json`.
+- **Declarations.** A `slack` tool declaration and dispatch on all client targets, following the existing hand-written pattern. Enums come from `slack-tool.json`.
 - **`SlackStore`** follows the `WorkspaceStore` pattern: 4 s polling of status and actions while visible or voice is active, and the account-change guard.
 - **Cards:**
   - `slack_accounts`: connect, label, disconnect, select, with admin-approval guidance;
@@ -256,7 +256,7 @@ This spec doesn't require the others to be built first. Where a shared piece doe
   - **Broadcast detection.** Every encoding of `@channel`, `@here` and `@everyone`, including `<!channel>`, `<!here|here>`, `<!subteam^…>` and full-width or zero-width variants, is detected before review.
   - **Send state machine.** At most one post per action; nothing after undo or cancel; `unknown` never re-posts; reconciliation only moves `unknown` to `succeeded`.
   - **Permalink validator.** Only https Slack hosts pass.
-- **Refactor guard.** The existing 18 workspace tests must pass unchanged after the action engine is extracted (task 3).
+- **Refactor guard.** The Workspace regression checks must pass unchanged after the action engine is extracted (task 3).
 - **Contract fixtures** shared by all client tests.
 - **Live acceptance** in a test workspace with a test channel.
 
@@ -277,6 +277,6 @@ This spec doesn't require the others to be built first. Where a shared piece doe
 
 - **D1.** Extract the shared action engine (recommended), or copy the gateway logic into a separate Slack module.
 - **D2.** Scopes for slice 1: the full list in §6.2 (recommended), or public channels only (no private, DM or reaction scopes) for faster admin approval.
-- **D3.** OAuth redirect for local development, if HTTPS is required: an HTTPS tunnel to `localhost:8000` (recommended for the hackathon), or a deployed backend.
+- **D3.** OAuth redirect for local development, if HTTPS is required: an HTTPS tunnel to `localhost:8000` (recommended), or a deployed backend.
 - **D4.** Undo window: 10 s, matching Gmail (recommended), or none.
 - **D5.** Include `schedule` and `react` in slice 1 (recommended), or `send` only.

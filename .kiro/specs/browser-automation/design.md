@@ -1,26 +1,15 @@
 # Design: browser automation
 
-Status: draft for review. No code has been written.
+Status: Implemented on the backend and all clients; optional real-browser and physical-device acceptance is tracked in tasks.md.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
 
 The user asks Orbit to do something on a website, for example "Find the opening hours on example.org" or "Search the docs for rate limits and open the first result". Orbit navigates, reads and interacts with pages, and shows what it is doing. Any interaction that could change something requires the user's approval.
 
-## 2. Current behaviour (verified in code)
+## 2. Implementation components
 
-Today `open_chrome` **launches** a browser. It cannot read or control pages on any platform. `docs/integrations/browser-actions.md` lists "Read pages/history, close/reorder tabs, click forms" as unavailable everywhere.
-
-| Platform | Mechanism | Code | Capabilities |
-| --- | --- | --- | --- |
-| macOS | Runs `Google Chrome.app/Contents/MacOS/Google Chrome` through `Process` with fixed flags (`--profile-directory=`, `--guest`, `--new-window`, URL). No shell, no AppleScript, no debugging port. The launch is queued until the spoken reply drains, then the app yields activation to Chrome. | `ChromeActions.swift`, `ChromeRequest.swift` | Open, search, new tab, new window, named profile (reads only `Local State` through a user-granted file), Guest. Page loading isn't verified. |
-| Android | Explicit `ACTION_VIEW` intent to `com.android.chrome` with `Browser.EXTRA_CREATE_NEW_TAB`. In the foreground it launches after the reply drains; in the background it posts a tap-to-open notification. | `ChromeActions.kt`, `ChromeRequest.kt`, `ChromeDestination.kt` | Open, search, new tab. No profiles, Guest or windows. |
-| Web | No launch. Shows a card with an `orbit-browser://chrome?request=` handoff to the native app on the same device, or a plain link. | `browser-actions.ts` | Handoff only; no verified result. |
-| Handoff receivers | `BrowserLinkActivity.kt` and the macOS URL handler revalidate the request, require a verified account, and show a confirmation dialog. | | |
-
-Shared validation lives in `shared/config/browser-tool.json` and `shared/fixtures/browser-requests.json`: http/https only, no embedded credentials, URLs up to 2048 characters, queries up to 512.
-
-**This design keeps all of the above unchanged.** `open_chrome` remains the way to open the user's own browser. Automation is a separate capability with its own tool.
+The backend browser implementation is in `backend/src/orbit/browser/`: MCP session lifecycle, public-address egress proxy, bounded snapshots, action binding and user review. Web, Kotlin and shared Swift stores/cards expose `browse_web`. Local `open_chrome` is a separate platform launcher. The API includes screenshot-sharing consent, dialogs, scroll/hover and workflow approval batches.
 
 ## 3. Where Playwright MCP can run
 
@@ -33,7 +22,7 @@ Facts from the [Playwright MCP README](https://github.com/microsoft/playwright-m
 
 | Option | Where the browser runs | Logged-in sessions | Fit |
 | --- | --- | --- | --- |
-| **A. Backend-hosted, isolated** | Next to FastAPI (this Mac in development); headless; fresh profile per session | None | **Chosen for the first slice.** Works for web, Android and macOS through one gateway, and reuses the backend's existing `mcp` client |
+| **A. Backend-hosted, isolated** | Next to FastAPI (this Mac in development); headless; fresh profile per session | None | **Chosen for the first slice.** Works for web, Android, macOS and iOS through one gateway, and reuses the backend's existing `mcp` client |
 | B. Inside the web page | Not possible: an MCP server can't run in a browser tab | | Rejected |
 | C. `--extension` on the user's own Chrome | The user's real Chrome on the Mac, with their logins | Yes | Later, opt-in phase (§12). Much higher risk: personal pages would be sent to the cloud model, and actions run as the user |
 | D. Native automation on Android | No Playwright support for driving Chrome on the phone in this setup | | Rejected; Android uses option A |
@@ -148,7 +137,7 @@ The `screenshot` view is not a model operation. The gateway calls `browser_take_
 
 The single internal exception: the gateway calls `browser_evaluate` itself with a fixed, read-only function to inspect one element before `type` (§9).
 
-**Dialogs.** JavaScript dialogs are dismissed by the gateway. The model is told "The page showed a dialog: <text>"; it cannot accept dialogs (decision D4).
+**Dialogs.** The model can dismiss a page dialog. Accepting it requires a user-approved dialog review. Screenshot visibility requires separate session consent.
 
 **What the model receives.** A result is `{status, url, title, snapshot: <accessibility text up to 24 000 chars>, truncated, untrustedData: true, externalContent: true}`. It passes through `screening.screen()` before return. If screening rejects the content, the model gets `{status: "content_blocked", url}`, and the user's card still shows the screenshot.
 
@@ -156,11 +145,11 @@ The single internal exception: the gateway calls `browser_evaluate` itself with 
 
 Read operations run immediately. Interactions create a **browser action** that waits for the user, using the same pattern as `workspace_actions`.
 
-**Action record.** `{id, operationId, sessionId, tool, element, ref, text (masked for display if long), url, origin, snapshotHash, digest, status, expiresAt}`.
+**Action record.** `{id, operationId, sessionId, tool, element, ref, text (masked for display if long), url, origin, elementLine, digest, status, expiresAt}`.
 
-**Digest:** `sha256(canonical({sessionId, tool, ref, element, text, values, key, url, snapshotHash}))`. `snapshotHash` is the hash of the snapshot that produced `ref`. Playwright refs are only valid for that snapshot.
+**Digest:** SHA-256 of canonical session/action arguments, current URL and the target element's snapshot line. Approval takes a fresh snapshot and refuses a changed URL or element binding.
 
-**User controls** (card buttons only; the model can't call these):
+**User controls** (card actions or the user's own allowed speech/typed confirmation; the model cannot call them):
 - `POST /api/browser/actions/{id}/approve {digest}`: runs once.
 - `POST /api/browser/actions/{id}/reject`.
 - **Allow interactions on this site for 10 minutes** (`POST /api/browser/sessions/{id}/grants {origin}`). While the grant is active, `click`, `select` and `press` on exactly that origin run without a per-action prompt.
@@ -232,7 +221,7 @@ The automated browser runs on the backend host. Without controls it could reach 
   - Rows are deleted 24 h after the session closes.
   - Nothing is encrypted at rest, because no secrets are stored. The guard keeps passwords out.
 
-## 10. Client behaviour (same on all three platforms)
+## 10. Client behaviour (same on all client implementations)
 
 **`browse_web` tool handler.**
 - Forwards the operation to `POST /api/browser/tool` with a fresh `operationId`, and returns the result to the model.
@@ -300,11 +289,11 @@ All endpoints depend on `current_account`, return `Cache-Control: no-store`, and
 - **D5.** Build after the device registry from the task-continuation spec (recommended, so approvals show the device), or independently with device fields left null.
 - **D6.** Hypothesis as a test dependency, shared with the other spec.
 
-## 15. Implementation notes (19 Nov 2026)
+## 15. Runtime and verification details
 
 ### Decisions applied
 
-D1, D2, D3, D4 and D6 use the recommended options. For **D5**, the device registry from the task-continuation spec doesn't exist yet, so the browser feature was built independently. `requestedByDevice` and `decidedByDevice` are stored as `null` until the registry exists.
+Browser sessions are account-owned and do not require task-device registration. Browser action device-provenance fields can be null; the task/device registry is implemented separately.
 
 ### Spike findings (task 2, `@playwright/mcp@0.0.86`, server 1.66.0-alpha, Chrome headless on this Mac)
 
@@ -323,17 +312,17 @@ D1, D2, D3, D4 and D6 use the recommended options. For **D5**, the device regist
 
 **Teardown.** The MCP stdio client terminates the npx/node process tree on exit. The test verifies no `playwright/mcp` processes remain and the session folder is removed.
 
-### Design change: approval binding
+### Approval binding
 
-§7 originally bound approvals to a hash of the whole snapshot. Real pages with clocks, counters or ads would make every approval stale. Approvals now bind:
+Approvals bind the page URL, target reference/element line and exact arguments:
 - the page **URL**;
 - the target **ref**;
 - that element's **snapshot line** (role and accessible name, for example `button "Add to basket"`);
 - the action's arguments.
 
-Before running, the gateway takes a fresh snapshot. If the URL changed, or the ref now points at a different element line, the action is `stale` and nothing runs.
+Before running, the gateway takes a fresh snapshot. If the URL changed, or the ref points at a different element line, the action is `stale` and nothing runs.
 
-### Additional rules found during implementation
+### Runtime rules
 
 - **Enter** is excluded from site grants, because it can submit forms.
 - If the browser can't inspect a field before typing, typing is refused.
@@ -346,5 +335,5 @@ Before running, the gateway takes a fresh snapshot. If the URL changed, or the r
 Requirement 9.
 
 - The Orbit browser is the shared Swift store and card; in the simulator (24 Nov 2026) it opened example.com on the backend, read it and closed the session.
-- `iOS/ChromeActionsIOS.swift` replaces the Mac's AppleScript launcher. It checks `canOpenURL` for `googlechromes://` (declared in `LSApplicationQueriesSchemes`), opens a single URL, and refuses everything else. In the simulator, without Chrome, the assistant explained that Chrome isn't installed and offered the Orbit browser.
+- `iOS/ChromeActionsIOS.swift` supplies URL handoff in the shared Apple app. It checks `canOpenURL` for `googlechromes://` (declared in `LSApplicationQueriesSchemes`), opens a single URL, and refuses everything else. In the simulator, without Chrome, the assistant explained that Chrome isn't installed and offered the Orbit browser.
 - Workflow steps that wait for a device say "Waiting for this iPhone to open Chrome." through `Platform.deviceNoun`.

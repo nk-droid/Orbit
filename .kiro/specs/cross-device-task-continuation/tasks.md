@@ -1,8 +1,10 @@
 # Implementation plan: cross-device task continuation
 
+Status: Implemented on the backend and all clients; broader real-device acceptance remains open. See [feature guide](../../../docs/features/task-continuation.md).
+
 Ordering rule: every task depends only on earlier tasks. Phases 1–2 produce a working two-device slice: two browser profiles count as two registered devices. Phases 3–4 bring Android and macOS to the same workflow before any new task kind is added.
 
-**Before starting:** resolve decisions D1–D5 in `design.md` §12. The plan below assumes the recommended choices: reminder plan, device credential option C, 24 h expiry, backend → web → Android → macOS, and Hypothesis plus fast-check as test-only dependencies.
+**Implementation decisions:** decisions D1–D5 in `design.md` §12. The plan below assumes the recommended choices: reminder plan, device credential option C, 24 h expiry, backend → web → Android → macOS, and Hypothesis plus fast-check as test-only dependencies.
 
 ## Phase 0: Shared contracts
 

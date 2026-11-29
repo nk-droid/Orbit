@@ -1,5 +1,7 @@
 # Requirements: Notion integration
 
+Status: Implemented on the backend and all clients; fake-server checks and real discovery are documented, while broader workspace acceptance remains open. See [feature guide](../../../docs/integrations/notion.md).
+
 Derived from `design.md`. Orbit connects Notion workspaces through Notion's hosted MCP server (`https://mcp.notion.com/mcp`) with OAuth. It searches and reads pages, databases, comments and meeting notes, and writes to Notion only after review on any of the user's Orbit clients.
 
 ## Requirement 1: Connect Notion workspaces
@@ -14,7 +16,7 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 1.6 THE system SHALL store Notion tokens and registration secrets only on the backend, sealed, and SHALL NOT return them to clients or the model.
 1.7 IF Notion refuses authorization because the user is a guest or a workspace owner has blocked the client, THEN THE system SHALL report `guest_not_allowed` or `blocked_by_admin` with the next step for the user.
 1.8 WHEN the user disconnects, THE system SHALL delete the tokens, cancel that connection's pending reviews, call the revocation endpoint if one is advertised, and tell the user they can also remove Orbit in Notion's settings.
-1.9 IF the Notion redirect URI isn't configured on the backend, THEN THE system SHALL report `not_configured`, and clients SHALL show it instead of a Connect button.
+1.9 Without a usable token-encryption key or when explicitly disabled, THE integration SHALL report not configured. The callback SHALL use the configured redirect URI.
 1.10 IF more than one Notion connection could serve a request and none is selected, THEN THE system SHALL return `account_selection_required`.
 1.11 WHEN the user marks a connection read-only, THE system SHALL refuse every non-read tool for it with `read_only_connection`.
 1.12 WHEN the user chooses Check connection, THE system SHALL introspect the access token, and IF it is inactive, THEN THE system SHALL mark the connection `reconnect_required`.
@@ -57,12 +59,12 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 **User story:** As a user, I want to see exactly what Orbit will change in Notion before it happens, on any of my devices.
 
 5.1 WHEN the model prepares a `write` or `high` action, THE system SHALL create a pending review and show a review card with the workspace, the target's title, parent path and location type as resolved by the backend, a plain-language preview, the tier and the exact arguments.
-5.2 WHEN a `high` action is reviewed, THE system SHALL keep Approve disabled until the user types the target title (or the page count for a multi-page action), and the backend SHALL check the typed value.
+5.2 High-tier reviews SHALL show target titles and warnings and require the user's own explicit card/spoken/typed confirmation, without a model-supplied approval field.
 5.3 WHEN the user approves, THE system SHALL re-read each target's `last_edited_time`, or the database schema for row writes, and IF anything changed since the review, THEN THE system SHALL return `review_changed` and run nothing.
 5.4 THE system SHALL run an approved action at most once, even if several devices approve together.
 5.5 IF the outcome of a write is uncertain, THEN THE system SHALL mark it `unknown`, SHALL NOT retry it automatically, and SHALL offer Check Notion for curated writes.
 5.6 WHEN the user chooses Check Notion, THE system SHALL mark the action `succeeded (reconciled)` only on exactly one matching change made after the action started.
-5.7 THE system SHALL let the model prepare reviews only. Approve, reject, the typed confirmation and tier changes SHALL exist only as card controls and backend routes the model can't call, and a spoken or typed "yes" SHALL NOT count as approval.
+5.7 The model SHALL only prepare reviews. The client's local matcher SHALL accept only the user's own short speech/typed answer or a card action, SHALL carry the reviewed digest and SHALL record `via`.
 5.8 Pending reviews SHALL be visible and actionable on every signed-in device of the account, and SHALL never be closed automatically or by the assistant.
 
 ## Requirement 6: Untrusted content and data flow
@@ -79,9 +81,9 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 
 ## Requirement 7: Clients
 
-**User story:** As a user, I want Notion to work the same on web, Android and macOS.
+**User story:** As a user, I want Notion to work the same on web, Android, macOS and iOS.
 
-7.1 THE system SHALL declare the `notion` tool on all three clients with matching names, types, enums and required fields from `shared/config/notion-tool.json` and `notion-intents.json`, and each client SHALL refuse unknown fields and operations before any network call.
+7.1 THE system SHALL declare the `notion` tool on all clients with matching names, types, enums and required fields from `shared/config/notion-tool.json` and `notion-intents.json`, and each client SHALL refuse unknown fields and operations before any network call.
 7.2 THE clients SHALL show the `notion_accounts`, `notion_list`, `notion_page` and `notion_review` cards with the same labels, warnings and order of information.
 7.3 THE clients SHALL drop late Notion responses after sign-out or an account switch.
 7.4 WHEN the backend reports Notion configured, `configure_orbit` SHALL offer Notion as connectable and open the accounts card, but SHALL NOT complete consent.
@@ -93,7 +95,7 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 **User story:** As a user, I want to know what connecting Notion means, and as a developer I want the behaviour checked on every client.
 
 8.1 THE system SHALL require the user to accept `notion_disclosure_v1` before the first connection. It SHALL say that pages can carry hidden instructions, that content the user asks about goes to the cloud model, that Orbit never writes without review, and how to remove Orbit in Notion.
-8.2 THE backend SHALL write `shared/fixtures/notion-contract.json` from the real routes against fake Notion servers, and web, Android and macOS SHALL each replay it.
+8.2 THE backend SHALL write `shared/fixtures/notion-contract.json` from the real routes against fake Notion servers, and web, Android, macOS and iOS SHALL each replay it.
 8.3 THE tests SHALL include property tests for the tier policy, the URL validator, refresh rotation (never two in flight, never a rotated-away token, `invalid_grant` never retried) and the action state machine (at most one write, nothing on a stale page, `unknown` never re-run).
 8.4 IF this work extracts the shared action engine, THEN the existing workspace tests and the Google contract replay SHALL pass unchanged.
 8.5 `python3 scripts/check-tool-parity.py` SHALL pass with the new tool's three declarations and model-field allowlists.

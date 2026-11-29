@@ -1,5 +1,7 @@
 # Requirements: parallel tool calls and group approval
 
+Status: Implemented in backend, web, Kotlin and shared Swift; live-provider batch acceptance remains open. See [feature guide](../../../docs/features/parallel-tools.md).
+
 Derived from `design.md`. One instruction can read or change up to 10 items in any integration. Orbit runs independent calls in parallel within each provider's limit, keeps order-dependent calls in order, and lets the user approve a group of changes at once.
 
 ## Requirement 1: Every tool declares how it may run
@@ -9,7 +11,7 @@ Derived from `design.md`. One instruction can read or change up to 10 items in a
 1.1 THE file `shared/config/parallel.json` SHALL classify every model tool as `parallel` or `ordered`, and SHALL hold `clientCalls`, `batchMax`, `group.max` and the per-provider limits.
 1.2 A tool missing from `parallel.json` SHALL run `ordered`.
 1.3 A tool SHALL be `parallel` only if every one of its operations either reads or returns `review_required`. The tool parity check SHALL fail otherwise.
-1.4 THE tool parity check SHALL fail if any tool declared on web, Android or macOS is missing from `parallel.json`.
+1.4 THE tool parity check SHALL fail if any tool declared on web, Android, macOS or iOS is missing from `parallel.json`.
 
 ## Requirement 2: Clients run independent calls in parallel
 
@@ -48,7 +50,7 @@ Derived from `design.md`. One instruction can read or change up to 10 items in a
 5.1 THE pending reviews returned in one model turn, from any integration and up to `group.max` (10), SHALL form a group. WHEN the user next speaks or types, THE group SHALL take no more members, and the next review SHALL start a new group.
 5.2 WHEN a group has 2 or more reviews, THE client SHALL show a **Pending changes** card that lists every member, offers **Approve all** and **Reject all**, and keeps each member's own controls. The card SHALL never be evicted or auto-closed.
 5.3 **Approve all** SHALL leave out members that need more than a tap, such as GitHub high-tier reviews, and SHALL mark them "Needs its own confirmation".
-5.4 WHEN the user's own short answer is a yes (the shared `voiceApproval` rule), THE client SHALL approve only the members whose integration allows spoken approval. WHEN it's a no, it SHALL reject only those members. Anything else SHALL decide nothing.
+5.4 The user's own short yes/no SHALL decide eligible pending members of the active group across integrations. High-tier GitHub actions require typed owner/name, Gmail send requires its own confirmation, and expired/older reviews SHALL not be inferred from the answer.
 5.5 THE last review result in a group SHALL carry a `groupPrompt` that names the count and every target, says which members need the card, and tells the model to ask once.
 5.6 EACH member SHALL be approved with its own digest, `operationId` and `via`, and IF one member fails its checks (for example `review_changed`), THEN only that member SHALL fail.
 5.7 THE model SHALL still be unable to approve. A group SHALL be decided only by card controls or the user's own short yes or no.
@@ -61,7 +63,7 @@ Derived from `design.md`. One instruction can read or change up to 10 items in a
 
 ## Requirement 7: Verification on every client
 
-7.1 THE shared fixture `tool-scheduler.json` SHALL describe batches with expected start order, overlap and response order, and web, Android and macOS SHALL each replay it.
+7.1 THE shared fixture `tool-scheduler.json` SHALL describe batches with expected start order, overlap and response order, and web, Android, macOS and iOS SHALL each replay it.
 7.2 THE `voice-approval.json` fixture SHALL gain group vectors (mixed integrations, a high-tier member, a changed member, a new turn, an 11th review), replayed on every client.
 7.3 THE Notion and GitHub contract fixtures SHALL gain parallel-read and group-approval steps, recorded from the backend and replayed on every client. (Google's responses don't change shape, so its contract is unchanged.)
 7.4 THE backend tests SHALL cover 3.1–3.5 and SHALL include a Hypothesis property over random batches.

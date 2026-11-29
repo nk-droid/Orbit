@@ -1,12 +1,12 @@
 # Design: rich text in cards (markdown and HTML)
 
-Status: implemented (backend, web, Android, macOS) with the recommended D1–D5. Feature doc: `docs/features/rich-text.md`.
+Status: Implemented on backend and all clients; real-provider corpus and manual rendering acceptance remain in tasks.md.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
-Applies to web, Android and macOS, and to the backend shapers that produce card data.
+Applies to web, Android, macOS and iOS, and to the backend shapers that produce card data.
 
 ## 1. Goal
 
-Text inside cards should read like a document, not like source code. Today every client shows markdown and HTML as raw monospace text: `**bold**`, `## Heading`, `| a | b |` and `<callout>` tags all appear literally. After this change:
+Cards render bounded, safe document trees with headings, emphasis, lists, tables and code. Provider HTML never executes, images do not load and links show their destination.
 
 - Markdown, Notion-flavoured markdown, Google Chat markup and email HTML render as headings, paragraphs, emphasis, lists, task lists, quotes, tables, code blocks and links, with the card design system's typography.
 - Code, diffs, logs and JSON keep a monospace look, with diff and JSON colouring.
@@ -15,26 +15,13 @@ Text inside cards should read like a document, not like source code. Today every
   - nothing loads from the network;
   - links show where they go;
   - content can't imitate Orbit's own controls.
-- All three clients render the same content the same way, checked by shared vectors.
+- All clients render the same content the same way, checked by shared vectors.
 
 What the model sees doesn't change. Rendering only affects cards.
 
-## 2. Current state (verified 23 Nov 2026)
+## 2. Implementation components
 
-| Content | Source | Shown today |
-| --- | --- | --- |
-| Notion page, pages, review body | Notion MCP `notion-fetch`: Notion-flavoured markdown (markdown plus tags such as `<callout>`, `<details>`, `<columns>`, `<page>`, `<mention-user>`, `{color="…"}` attributes) | Raw in `<pre class="notion-body">` (web), monospace `Text` (macOS, Android) |
-| GitHub issue, PR, comments, review body | GitHub markdown (GFM: tables, task lists, `@mentions`, `#123`, fenced code) | Raw `<pre>` |
-| GitHub file | Any file. `.md` is markdown; everything else is code | Raw `<pre>`, no line numbers |
-| GitHub diff, job log | Unified diff; CI log, sometimes with ANSI colour codes | Raw `<pre>` |
-| Gmail thread | `plaintextBody`, else `htmlBody` flattened by `html_to_text` in `workspace/intents.py` (tags dropped, links lost) | Raw `<pre class="mail-body">` |
-| Google Chat message | Chat markup (`*bold*`, `_italic_`, `~strike~`, `` `code` ``, ```` ``` ```` blocks, `<users/…>` mentions) | Raw `<pre>` |
-| Review cards' "Exact fields", results | JSON | Pretty-printed `<pre>`, no colouring |
-| Orbit browser card | Page text and status lines | `pre-wrap` paragraph |
-| Note, checklist (model-written) | Short text; may contain markdown from the model | Plain paragraph |
-| Assistant reply, Conversation panel | Live API output transcription | Plain text |
-
-There are no markdown or HTML renderers in any client: no web or SPM dependency for it, and no Android library. The backend has one HTML-to-text helper (`workspace/intents.py` `html_to_text`).
+`backend/src/orbit/richtext/` converts provider Markdown/Notion/Chat/email HTML into a bounded document tree. Web, Kotlin and shared Swift renderers consume it without executing HTML, scripts or loading images. Lightweight model-text parsers share `rich-text-light.json`; provider trees use `rich-text.json` and the schema/config in shared.
 
 ## 3. Approach
 
@@ -53,7 +40,7 @@ flowchart LR
 ```
 
 - **One document model.** Every rich text becomes a small block tree (§4) before it reaches a renderer. Renderers never see markdown or HTML.
-- **Remote content is parsed on the backend (D1).** Notion, GitHub, Gmail, Chat and browser text already pass through backend shapers that clip, screen and mark them untrusted. They now also attach a `doc` next to the existing text field. One parser, one sanitizer and one set of tests cover every client. The existing text fields stay, so the model's input and old clients don't change.
+- **Remote content is parsed on the backend (D1).** Notion, GitHub, Gmail, Chat and browser text already pass through backend shapers that clip, screen and mark them untrusted. They attach a `doc` next to the existing text field. One parser, one sanitizer and one set of tests cover every client. Text fields supply model input; document trees are client rendering data.
 - **Model-written text is parsed on the client (D2).** Notes, checklist items, the reply line and the Conversation panel never pass through the backend. Each client has a small parser for a light markdown subset (§5.3), and shared vectors prove the three produce the same tree.
 - **Code stays code.** Code, diffs, logs and JSON use a `code` block with a `language` hint and get dedicated renderers (§6).
 

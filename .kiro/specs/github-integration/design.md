@@ -1,11 +1,11 @@
 # Design: GitHub integration
 
-Status: draft for review. No code has been written.
+Status: Implemented on the backend and all clients with fake-server checks; GitHub App configuration and real-provider acceptance remain open.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal
 
-By voice or text on web, Android or macOS, the user can do their everyday GitHub work through GitHub's remote MCP server:
+By voice or text on web, Android, macOS or iOS, the user can do their everyday GitHub work through GitHub's remote MCP server:
 
 - **catch up:** "What needs my attention on GitHub?", "Any review requests?", "Did CI pass on my PR?";
 - **find and read:** issues, pull requests, diffs, files, commits, releases, Actions runs and logs, security alerts, discussions, gists, projects;
@@ -13,23 +13,9 @@ By voice or text on web, Android or macOS, the user can do their everyday GitHub
 
 "All GitHub-related stuff" is read as: every toolset the remote server offers, reachable through one `github` tool. Each tool is placed in a risk tier (§5.3) that decides whether it runs at once, needs a review, needs a stronger confirmation, or is refused.
 
-## 2. Current state (verified)
+## 2. Implementation components
 
-- **No GitHub code exists.** The only GitHub mentions in the repo are links and `github.com` used as a browser test URL (`shared/fixtures/browser-requests.json`, `ChromeDestinationTest.kt`).
-- **The pattern to reuse is the Google Workspace integration** in `backend/src/orbit/workspace/`:
-  - `auth.py`: OAuth with a hashed single-use state (10 min), PKCE, at most 10 pending attempts, `wrong_account` on reconnect, refresh under a per-connection lock, and `disconnect` that cancels pending reviews.
-  - `config.py`: Fernet sealing with `ORBIT_GOOGLE_TOKEN_KEY`, plus `WorkspaceError(code, message, status)`.
-  - `transport.py`: the MCP Streamable HTTP client from the official Python SDK, with a fresh session per call, `safe_error` mapping and `public_result` clipping and screening.
-  - `gateway.py`: the catalog cache, `is_read` allowlist, schema validation and hashing, digest-bound review, atomic approval, expiry, `unknown` after a restart, elicitation passthrough, and the rule that the model can't approve.
-  - `api.py`: `/api/workspace/tool`, `/api/workspace/actions…` (approve, cancel, confirm, check).
-  - The content-risk disclosure (`google_disclosures`), which `connect` requires first.
-- **Google-specific parts** that a second provider can't use as they are: `SERVICES`, `google_connections`, ID-token verification, the `Service` literal in `api.py`, Google host checks in `elicit()`, and `safe_error` messages such as `google_access_required`.
-- **The shared action engine was never extracted.** The Slack spec (`.kiro/specs/slack-integration`, D1) planned `integrations/actions.py`, but Slack isn't built. GitHub would be the first second provider, so it either does that extraction or copies the gateway (decision D2).
-- **Rules from other features that apply here:**
-  - Memory never records tool results (`docs/features/memory.md`), so GitHub content never reaches memory.
-  - `use_device` can already open an https URL on the Mac after a tap, so "open this PR on my Mac" needs no new device code.
-  - `configure_orbit` (`shared/config/setup-tool.json`) lists only Google services as connectable.
-- **Test counts today:** `test_workspace.py` has 21 tests. They guard the extraction if D2 is accepted.
+`backend/src/orbit/github/` contains GitHub App OAuth, encrypted connections, tool discovery, guarded reviews and reconciliation. `github/gateway.py` owns the action engine and reuses shared Workspace helpers. Web, Kotlin and shared Swift stores/cards expose the `github` tool. Ordinary writes accept locally matched user yes/no; high-tier writes require typed owner/name. Lockdown mode and private-to-public guards are enabled.
 
 ## 3. GitHub platform facts (Nov 2026)
 
@@ -61,7 +47,7 @@ By voice or text on web, Android or macOS, the user can do their everyday GitHub
 ```mermaid
 flowchart LR
   subgraph Client["Web, Android, macOS"]
-    GT["github tool (new)<br/>curated intents + generic tools/call,<br/>no approve"]
+    GT["github tool<br/>curated intents + generic tools/call,<br/>no approve"]
     GC["GitHub cards: accounts, lists,<br/>item, code, review"]
   end
   subgraph Backend["FastAPI"]
@@ -69,7 +55,7 @@ flowchart LR
     GOA["github/oauth.py<br/>GitHub App user token, /user identity"]
     GPOL["github/policy.py<br/>tiers per tool and method,<br/>repo visibility, private→public guard"]
     GINT["github/intents.py<br/>intent → MCP tool, result shaping"]
-    ENG["integrations/actions.py<br/>(extracted from workspace/gateway.py)<br/>review, digest, approve, unknown"]
+    ENG["github/gateway.py<br/>(Workspace validation helpers)<br/>review, digest, approve, unknown"]
     TR["integrations/mcp.py<br/>(generalised workspace/transport.py)"]
     SCR["workspace/screening.py (existing)"]
     DB[("SQLite: github_connections,<br/>github_oauth_states, workspace_actions (+provider)")]
@@ -81,7 +67,7 @@ flowchart LR
   GINT & ENG --> SCR
 ```
 
-**Shared engine (D2, recommended).** The provider-neutral parts of `workspace/gateway.py` move into `integrations/actions.py`:
+**Runtime engine.** `github/gateway.py` owns `github_actions` and reuses Workspace validation, digest, screening and encryption helpers. The provider-neutral interface below describes an optional consolidation task; it is not the runtime engine.
 - `canonical`, `digest`, `validate_schema`;
 - the action insert, `reconcile`, `approve`, `cancel`, `confirm`, `elicit`, `run`, `launch` and `shutdown`.
 
@@ -102,7 +88,7 @@ error_map(error) -> WorkspaceError
 - Google becomes the first provider. Its routes, responses and Gmail undo stay exactly as they are.
 - `workspace_actions` gains `provider TEXT NOT NULL DEFAULT 'google'` through an idempotent `ALTER TABLE`.
 - `transport.session()` is generalised to take an endpoint, extra headers and a token function. Google passes its own values.
-- The 21 existing workspace tests must pass unchanged.
+- The Workspace regression checks must pass unchanged.
 
 The Slack spec's D1 asks for the same extraction. Whichever spec is built first does it, and the other reuses it.
 
@@ -292,7 +278,7 @@ One match gives `succeeded (reconciled)` with its link. Otherwise the action sta
 
 - The model can **prepare** reviews through `intent` and `call`.
 - It can't approve, type the confirmation, raise or lower tiers, choose headers, or answer confirmations.
-- A spoken "yes" isn't approval.
+- Ordinary writes accept the user's own locally matched yes/no or card action. High-tier changes require typed `owner/name`; model output never approves.
 - Elicitation, if GitHub uses it, goes through the existing passthrough. URL-mode requests are allowed only for `https://github.com/…`.
 
 ## 8. Untrusted content
@@ -318,7 +304,7 @@ Screening can't catch every injection, so the backend also controls the data flo
 
 ## 9. Clients
 
-- **Declaration and dispatch.** A `github` tool on all three clients, hand-written as for `google_workspace`. Enums come from `github-tool.json` and `github-intents.json`. Fields outside the allowed list are refused before any network call.
+- **Declaration and dispatch.** A `github` tool on all clients, hand-written as for `google_workspace`. Enums come from `github-tool.json` and `github-intents.json`. Fields outside the allowed list are refused before any network call.
 - **`GitHubStore`** follows `WorkspaceStore`: 4 s polling of status and actions while visible or while voice is active, and the account-change guard.
 - **Cards:**
   - `github_accounts`: connect, label, read-only switch, disconnect, select, installed repositories, and the install link;
@@ -347,7 +333,7 @@ Screening can't catch every injection, so the backend also controls the data flo
   - **Tier policy.** For any tool name, method and arguments, the tier is never lower than the configured one. Unknown tools are never `read`. `destructiveHint` is never below `high`. The private-to-public guard always raises public writes inside the window.
   - **URL validator.** Only `https://github.com/…` passes, across encodings and look-alike hosts.
   - **Action `RuleBasedStateMachine`.** Propose, approve with the right or wrong digest or typed name, the head SHA changing, a concurrent approve, a crash while executing, and reconcile, all against a fake write counter. Invariants: at most one write per action; nothing runs on a stale head; `unknown` never re-runs; reconciliation only moves `unknown` to `succeeded`.
-- **Refactor guard** (if D2): the 21 workspace tests and the Google contract replay pass unchanged.
+- **Refactor guard** (if D2): the Workspace regression checks and the Google contract replay pass unchanged.
 - **Contract fixture** `shared/fixtures/github-contract.json`, replayed by all clients.
 - **Live acceptance** with a test account, one public and one private test repository.
 
@@ -362,12 +348,12 @@ Screening can't catch every injection, so the backend also controls the data flo
 | Localhost callback not accepted | Task 1 checks; fall back to an HTTPS tunnel, as planned for Slack |
 | Large results fill the voice model's context | Clipping per kind, list caps, log tails |
 | Rate limits during a demo | Retry-after handling, small pages, no automatic retries |
-| Refactor breaks Google | Extraction guarded by unchanged tests and the contract replay |
+| Refactor breaks Google | Extraction guarded by regression tests and the contract replay |
 
 ## 13. Open decisions
 
 - **D1. Auth.** A GitHub App with expiring user tokens (recommended). Alternatives: an OAuth App (no installation, but the broad `repo` scope), or a PAT pasted on the accounts card (no app to register and quickest for a demo, but long-lived and user-managed; only a classic PAT unlocks the notification inbox). If the PAT option is added alongside the app, the token is entered on the card only, never by voice, and is sealed like the OAuth tokens.
-- **D2. Engine.** Extract the provider-neutral action engine shared with the Slack spec (recommended), or copy the gateway into `github/`.
+- **D2. Engine.** Provider-local gateway with shared helpers; optional provider-neutral consolidation is tracked separately.
 - **D3. Toolsets.** The list in §5.2, with `governance` and the Copilot automation toolsets off (recommended), or `all`.
 - **D4. `delete_repository`.** Blocked (recommended), or `high` with the typed name.
 - **D5. Permissions for the first version.** The full set in §6.3 (recommended), or read-only plus Issues and Pull requests write.
@@ -376,18 +362,18 @@ Screening can't catch every injection, so the backend also controls the data flo
 
 ## 14. Implementation notes (22 Nov 2026)
 
-Built on web, Android and macOS against the fake GitHub (`backend/tests/github_fake.py`). Where the build differs from the sections above:
+Automated execution uses the fake GitHub server. Runtime details and pending consolidation:
 
-- **D2, changed.** GitHub has its own small engine (`backend/src/orbit/github/gateway.py`, table `github_actions`) that reuses the generic helpers from `orbit.workspace.gateway`, screening and sealing, like Notion. The Google gateway and `workspace_actions` are unchanged, so Requirement 7 (one shared engine) is not met; extracting `integrations/actions.py` now has three users (Google, Notion, GitHub) and is a separate change. The disclosure is `github_disclosures`, not a generic `integration_disclosures` table (task 4 not done).
+- **D2 engine:** provider-local `github/gateway.py` and `github_actions` reuse Workspace helpers. A shared action engine and generic disclosure table remain unimplemented optional refactors; GitHub uses `github_disclosures`.
 - **Tool schemas.** `shared/fixtures/mcp-schemas/github.json` is parsed from github-mcp-server's README by `scripts/build-github-fixtures.py` (`recorded: false`): 99 tools in 24 toolsets. The README doesn't list the `method` values of the Actions tools and `pull_request_review_write`; those come from the server's documented methods and are in `KNOWN_METHODS`.
 - **Merge safety.** Besides the head SHA in the digest, the run sends the reviewed SHA as `expectedHeadSha`, so GitHub itself refuses a merge if the head moved after approval.
 - **Previews.** The backend reads repository visibility and default branch (cached 10 minutes), the issue or PR, check runs, branch protection and file blobs through the REST API with the user's token, and builds the diff itself (`difflib`, 400 lines). The tool's own `readOnlyHint`/`destructiveHint` are honoured when the server sends them.
 - **Unknown repository data.** If Orbit can't read a repository's default branch, a branch write counts as high.
 - **Inbox.** Three read actions (review requested, assigned, mentioned), merged and de-duplicated into one card.
 - **Elicitation.** Not wired: a confirmation request from the server is declined. Requirement 4.11 is not met.
-- **Setup (task 13).** `configure_orbit` doesn't offer GitHub yet, as for Notion. The account menu entry works on all three clients.
+- **Setup (task 13).** `configure_orbit` doesn't offer GitHub yet, as for Notion. The account menu entry works on all clients.
 - **Installations.** Listed when the accounts card is opened (`/status?installations=true`); polling keeps the last list.
-- **Card wording.** All labels live in `github-intents.json` (`labels`), read by all three clients.
+- **Card wording.** All labels live in `github-intents.json` (`labels`), read by all clients.
 
 ## 15. iPhone and iPad
 

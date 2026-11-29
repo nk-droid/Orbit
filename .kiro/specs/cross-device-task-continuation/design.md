@@ -1,6 +1,6 @@
 # Design: cross-device task continuation
 
-Status: implemented on the backend, web, Android and macOS. Manual device acceptance is still open; see tasks.md.
+Status: Implemented on the backend and all clients; broader real-device acceptance remains open.
 Workflow: design-first. `requirements.md` and `tasks.md` are derived from this document.
 
 ## 1. Goal and scope
@@ -23,22 +23,9 @@ A signed-in user starts a task on one Orbit device and continues it on another w
 - Google steps.
 - Production deployment.
 
-## 2. What already exists and is reused
+## 2. Implementation components
 
-| Existing component | Verified behaviour | Use in this design |
-| --- | --- | --- |
-| `accounts.current_account` | Verifies Firebase ID token and verified email; `uid` comes only from claims | Unchanged; every new route depends on it |
-| `reminders.py` operations | `operationId` dedupe table, `expectedRevision`, transactional record and receipt, 409 with `current` | **Reused as the execution engine**; see the refactor note below |
-| `workspace_actions` (gateway) | Digest-bound approval; `pending` → `executing` → `succeeded/failed/unknown`; expiry; restart → `unknown`; model cannot approve | **Pattern copied** for task approval; linked as a step kind in phase 2 |
-| Client reminder outboxes (`reminders.ts`, `RemindersViewModel.kt`, `ReminderStore.swift`) | Durable queue, replay with the same ID, 400/404/409/422 recorded as conflicts | Same outbox pattern for task commands |
-| Client `WorkspaceStore` polling | 4 s polling while the UI is visible or voice is active; watched IDs | Same polling model for active tasks |
-| `TaskCardStore` on all three clients | Trusted card kinds, dismissal, deduplication | New trusted card kind `task` |
-| `shared/config` and `shared/fixtures` | Tool definitions and cross-platform vectors consumed by every test suite | New `task-tool.json`, schemas and fixtures |
-| `SessionVault.swift` (login keychain) | Stores the refresh token outside the Data Protection Keychain | Same approach for the macOS device credential |
-
-**Justified change to working code (one, small).** The body of `reminders.apply_operation` becomes `apply_reminder_operation(db, uid, operation) -> dict`, which runs inside the caller's transaction. The HTTP route keeps its exact behaviour and calls it. This lets task execution apply a reminder and record step success in **one SQLite transaction**, which is what makes reminder steps exactly-once with no `unknown` window. The existing 47 backend tests must keep passing unchanged.
-
-Nothing else is replaced. Live voice, auth, reminder sync, Workspace and cards keep working as they do today.
+`devices.py`, `tasks/store.py`, `tasks/engine.py` and `tasks/api.py` implement device credentials, durable commands, task checkpoints and reminder-plan execution. `reminders.apply_reminder_operation` is reusable inside a task transaction. Web/Kotlin/shared Swift task stores replay the contract; approval is bound to reviewed steps, revision, digest and a user-originated decision.
 
 ## 3. Architecture
 
@@ -414,7 +401,7 @@ sequenceDiagram
   M->>S: focus, set_step → completed
 ```
 
-**Refinement shown in the diagram.** A checklist `set_step` while the task is `awaiting_approval` raises the revision. The server then re-computes the digest for the new `requestedRevision`, because the consequential content is unchanged, and emits no `approval.expired`. The pending approval stays valid, with a new digest. A device holding the old digest gets 409 `approval_stale` together with the current checkpoint, and the UI asks the user to confirm again on the refreshed card. This keeps I2 strict without making checklist ticks cancel approvals.
+**Approval revision behavior.** A checklist `set_step` while the task is `awaiting_approval` raises the revision. The server then re-computes the digest for the new `requestedRevision`, because the consequential content is unchanged, and emits no `approval.expired`. The pending approval stays valid, with a new digest. A device holding the old digest gets 409 `approval_stale` together with the current checkpoint, and the UI asks the user to confirm again on the refreshed card. This keeps I2 strict without making checklist ticks cancel approvals.
 
 ## 8. Device ownership and status indicators
 
@@ -490,7 +477,7 @@ Every task card on every client shows:
 ## 12. Open decisions for you
 
 - **D1. Vertical workflow.** Reminder plan (recommended: works today without Google), or a Google write as the first step kind (needs server configuration and Google MCP preview access).
-- **D2. Device credential.** Option C (recommended for the slice), or option B now.
+- **D2. Device credential.** Option C (recommended for the slice), with alternative credential schemes outside this implementation.
 - **D3. Approval expiry.** 24 h (recommended) or another value.
 - **D4. Platform order for the slice.** Backend → web → Android → macOS (recommended: web gives the fastest feedback, and web + Android is a two-device demo). Every platform gets the same workflow before any second workflow.
 - **D5. New dev dependencies.** `hypothesis` (backend) and `fast-check` (web) for property tests. Both are test-only.

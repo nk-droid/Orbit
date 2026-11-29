@@ -1,5 +1,7 @@
 # Requirements: Google Workspace and Maps
 
+Status: Implemented across backend and clients; live read, Maps and Gmail-send evidence is documented, with broader provider write acceptance open. See [feature guide](../../../docs/integrations/google-workspace.md).
+
 Derived from `design.md`. The existing Google Workspace gateway, OAuth, review flow and generic `google_workspace` operations remain. This spec adds curated intents, Gmail sending, Google Chat messaging, Google Maps, and the compliance UI they need.
 
 ## Requirement 1: Keep the existing gateway working
@@ -122,9 +124,9 @@ Derived from `design.md`. The existing Google Workspace gateway, OAuth, review f
 
 ## Requirement 9: Consistent cross-platform behaviour
 
-**User story:** As a user, I want the same Google features and cards on web, Android and macOS.
+**User story:** As a user, I want the same Google features and cards on web, Android, macOS and iOS.
 
-9.1 THE web, Android and macOS clients SHALL each implement the curated intents, the `google_maps` tool, the typed cards, the Conversation panel, the location helper and the disclosure UI.
+9.1 THE web, Android, macOS and iOS clients SHALL each implement the curated intents, the `google_maps` tool, the typed cards, the Conversation panel, the location helper and the disclosure UI.
 
 9.2 Each client's tests SHALL replay the shared contract fixtures for mail, chat and maps, and produce the same parsed cards.
 

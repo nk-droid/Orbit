@@ -2,7 +2,7 @@
 
 [Documentation index](../../README.md)
 
-The current app includes account onboarding and Firebase Live voice. Firebase Auth 25 requires Kotlin 2.4 metadata, so the project now uses the Kotlin/Compose compiler 2.4.21 with AGP’s built-in Kotlin support. Gradle, the Android SDK, and the existing memory limits are preserved.
+The app uses Kotlin/Compose compiler 2.4.21 with AGP 9.0.1 built-in Kotlin support, Firebase BoM 35.2.0 and `firebase-ai-ondevice` 16.0.0-beta08. It includes account setup, Live voice, reviewed integrations, short-task routing and local screen analysis.
 
 Use VS Code to edit, the command-line Android SDK and Gradle to build, and the physical S23 FE to run the app. Android Studio and an emulator are optional. This avoids running their processes; compilation still uses temporary memory and disk caches. [Android command-line tools](https://developer.android.com/tools), [command-line builds](https://developer.android.com/build/building-cmdline).
 
@@ -46,7 +46,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
 ```
 
-Adjust the source path if Finder extracted the directory somewhere else. The executable should now be at `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`, with no extra nested `cmdline-tools` level.
+Adjust the source path if Finder extracted the directory somewhere else. The executable should be at `$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager`, with no extra nested `cmdline-tools` level.
 
 Install only what the project uses:
 
@@ -61,7 +61,7 @@ To make the SDK commands available in future integrated terminals, add the two `
 
 ### Setup completed on this Mac
 
-Step 1 was completed on 15 November 2026. The downloaded Mac ARM ZIP matched Google's published SHA-256 checksum. The following tools are installed under `/Users/nidhishkumar/Library/Android/sdk`:
+The Android tools are installed under `$HOME/Library/Android/sdk`. Verify downloaded command-line packages against Google's published checksum when setting up another machine.
 
 | Package | Installed version |
 | --- | --- |
@@ -70,7 +70,7 @@ Step 1 was completed on 15 November 2026. The downloaded Mac ARM ZIP matched Goo
 | Android SDK Platform 36 | Revision 2 |
 | Build Tools | 36.0.0 |
 
-The required Android SDK license was accepted with your approval. `ANDROID_HOME` and the two Android tool directories were added in a marked block in `~/.zshrc`. Its previous contents are backed up at `~/.zshrc.orbit-android-20261115T092405Z.bak`. A fresh interactive zsh session resolves `sdkmanager` and `adb` correctly, and both `adb` and `aapt2` run successfully.
+The toolchain needs an accepted Android SDK license and the SDK command directories on PATH. `ANDROID_HOME` should identify the SDK; add `cmdline-tools/latest/bin` and `platform-tools` to your shell configuration if the commands are unavailable.
 
 Orbit's debug APK also built successfully with the installed SDK and the project's lower-concurrency settings. The output is `frontends/android/app/build/outputs/apk/debug/app-debug.apk`. Subsequent builds have been installed on the S23 FE, and typed and microphone-driven Live conversations have been confirmed.
 
@@ -128,7 +128,7 @@ For later sessions, enable Wireless debugging and check `adb devices`. If automa
 
 ## 3. Run from VS Code
 
-Open the **`orbit` folder** in VS Code using **File → Open Folder**. That makes `orbit/.vscode/tasks.json` available; opening only the parent hackathon folder will not load these folder tasks.
+Open the **`orbit` folder** in VS Code using **File → Open Folder**. That makes `orbit/.vscode/tasks.json` available; opening only the parent directory will not load these folder tasks.
 
 Firebase SDK configuration and a registered App Check development token are already present on this Mac. On another checkout, complete [Firebase setup](../../getting-started/running.md#firebase-setup) first. FastAPI does not need to run for Live voice.
 
@@ -170,7 +170,7 @@ Then rerun `./scripts/run-android.sh`. Its install failure handler displays the 
 
 ## Build memory and editor tradeoffs
 
-The project's `gradle.properties` now uses one worker, no parallel project builds, a 1,536 MiB Java heap maximum, and Kotlin compilation in the Gradle process. Gradle is configured not to keep a reusable daemon after the command finishes; it may still start a temporary build JVM. The heap maximum is not a cap on total machine/process memory. A complete debug APK build passed with these settings on 15 November 2026. Builds can be slower in exchange for lower concurrency. [Gradle worker options](https://docs.gradle.org/current/userguide/command_line_interface.html#sec:command_line_performance), [daemon behavior](https://docs.gradle.org/current/userguide/gradle_daemon.html), [Kotlin compiler strategy](https://kotlinlang.org/docs/gradle-compilation-and-caches.html#defining-kotlin-compiler-execution-strategy).
+The project's `gradle.properties` uses one worker, no parallel project builds, a 1,536 MiB Java heap maximum, and Kotlin compilation in the Gradle process. Gradle is configured not to keep a reusable daemon after the command finishes; it may still start a temporary build JVM. The heap maximum is not a cap on total machine/process memory. A complete debug APK build passed with these settings on 15 November 2026. Builds can be slower in exchange for lower concurrency. [Gradle worker options](https://docs.gradle.org/current/userguide/command_line_interface.html#sec:command_line_performance), [daemon behavior](https://docs.gradle.org/current/userguide/gradle_daemon.html), [Kotlin compiler strategy](https://kotlinlang.org/docs/gradle-compilation-and-caches.html#defining-kotlin-compiler-execution-strategy).
 
 The runner keeps downloaded Gradle artifacts under `frontends/android/.cache/gradle` unless you set `GRADLE_USER_HOME` yourself. Reusing this cache saves repeated downloads. If compilation reports a Java heap shortage, raise `-Xmx1536m` to `-Xmx2048m` in the project properties.
 
