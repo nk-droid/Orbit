@@ -53,7 +53,7 @@ class GitHubContractTest {
         assertEquals(listOf("operation", "connectionId", "intent", "paramsJson", "toolName", "argumentsJson", "taskId"), GitHubModel.modelFields)
         for (forbidden in listOf("approve", "digest", "typedConfirmation", "confirm", "tier", "token")) assertFalse("no $forbidden field for the model", forbidden in GitHubModel.modelFields)
         val intents = Json.parseToJsonElement(File(contractFile.parentFile.parentFile, "config/github-intents.json").readText()).jsonObject.getValue("intents").jsonObject.keys.toList()
-        assertEquals(intents, GitHubModel.intentNames); assertEquals(15, GitHubModel.intentNames.size)
+        assertEquals(intents, GitHubModel.intentNames); assertEquals(16, GitHubModel.intentNames.size)
         assertTrue(GitHubModel.name == "github" && GitHubModel.instruction.isNotBlank())
     }
     @Test fun twoChangesFromOneTurnAreApprovedByOneSpokenYesWithVia() = runBlocking {

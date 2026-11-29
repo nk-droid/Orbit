@@ -192,40 +192,49 @@
    "inputSchema": {
     "type": "object",
     "properties": {
-     "mode": {
-      "enum": [
-       "rows",
-       "view",
-       "sql"
-      ]
-     },
-     "data_source_url": {
-      "type": "string"
-     },
-     "view_url": {
-      "type": "string"
-     },
-     "query": {
-      "type": "string"
-     },
-     "filter": {
-      "type": "object"
-     },
-     "sort": {
-      "type": "array"
-     },
-     "limit": {
-      "type": "integer",
-      "minimum": 1,
-      "maximum": 100
+     "data": {
+      "type": "object",
+      "properties": {
+       "mode": {
+        "enum": [
+         "rows",
+         "view",
+         "sql"
+        ]
+       },
+       "data_source_url": {
+        "type": "string"
+       },
+       "view_url": {
+        "type": "string"
+       },
+       "query": {
+        "type": "string"
+       },
+       "filter": {
+        "type": "object"
+       },
+       "sort": {
+        "type": "array"
+       },
+       "limit": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100
+       }
+      },
+      "required": [
+       "mode"
+      ],
+      "additionalProperties": false
      }
     },
     "required": [
-     "mode"
+     "data"
     ],
     "additionalProperties": false
    },
-   "schemaHash": "083731d27d9e6255dc2ec07c030ffa21e61743985b0f6c76d3f2db0d3e2075fc"
+   "schemaHash": "2381e58288fdb41ca33670a3cba6c3887f1443aeac25d53bfa598c00b73590f8"
   },
   {
    "name": "notion-create-pages",

@@ -164,6 +164,25 @@
         }
       }
     },
+    "commits": {
+      "tool": "list_commits",
+      "card": "github_list",
+      "params": {
+        "repo": {
+          "type": "repo",
+          "required": true
+        },
+        "ref": {
+          "type": "string",
+          "max": 200
+        },
+        "max": {
+          "type": "integer",
+          "min": 1,
+          "max": 20
+        }
+      }
+    },
     "search": {
       "tool": "search_code",
       "card": "github_list",

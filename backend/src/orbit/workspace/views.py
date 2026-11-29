@@ -75,7 +75,7 @@ KNOWN = {"gmail": {"search_threads", "get_thread", "get_message", "list_labels",
          "chat": {"search_conversations", "list_messages", "search_messages"}, "docs": {"read_doc"}, "sheets": {"get_values", "get_spreadsheet"}, "drive": {"search_files", "list_folder", "get_file", "read_file", "list_permissions"}}
 EMPTY = {("gmail", "search_threads"): "No matching emails.", ("gmail", "list_labels"): "No labels.", ("gmail", "list_drafts"): "No drafts.", ("calendar", "list_events"): "No events.", ("calendar", "list_calendars"): "No calendars.",
          ("chat", "search_conversations"): "No matching chat spaces.", ("drive", "search_files"): "No matching files.", ("drive", "list_folder"): "This folder is empty.", ("drive", "list_permissions"): "Not shared with anyone."}
-def build(uid, connection_id, service, tool, data):
+def build(uid, connection_id, service, tool, data, name=None):
     # An empty result can arrive with no structured content at all. List tools still get their own view (with an empty state), never the generic accounts card.
     if data in (None, {}, []) and tool in KNOWN.get(service, ()) and tool in ("search_threads", "list_labels", "list_drafts", "list_events", "list_calendars", "search_conversations", "list_messages", "search_messages", "search_files", "list_folder", "list_permissions"): data = {}
     if not isinstance(data, dict): return None
@@ -92,6 +92,7 @@ def build(uid, connection_id, service, tool, data):
     elif service == "calendar":
         if tool == "list_events": view = rows("Events", [event_row(e) for e in data.get("events") or []])
         elif tool == "get_event": view = rows("Event", [event_row(data)])
+        elif tool in ("create_event", "update_event"): view = rows("Added to your calendar" if tool == "create_event" else "Event updated", [event_row(data)])
         elif tool == "list_calendars":
             view = rows("Calendars", [{"title": text(c.get("summary")), "detail": "Primary" if c.get("primary") else text(c.get("accessRole")), "meta": text(c.get("timeZone")), "url": None} for c in data.get("calendars") or []])
         elif tool == "query_free_busy":
@@ -107,7 +108,12 @@ def build(uid, connection_id, service, tool, data):
     elif service == "docs" and tool == "read_doc":
         view = {"kind": "text", "title": text(data.get("title")) or "Google Doc", "text": str(data.get("text") or "")[:20000], "url": link(data.get("url")), "linkLabel": "Open in Google Docs",
                 "truncated": bool(data.get("truncated")) or len(str(data.get("text") or "")) > 20000}
+    elif service == "docs" and tool in ("append_text", "replace_text"):
+        count = data.get("occurrencesChanged")
+        view = rows("Document updated", [{"title": text(name) or "Google Doc", "detail": "Text added" if tool == "append_text" else f"{count or 0} place{'' if count == 1 else 's'} changed", "meta": "", "url": link(data.get("url"))}])
     elif service == "sheets":
+        if tool in ("update_values", "append_values"):
+            view = rows("Sheet updated", [{"title": text(name) or "Google Sheet", "detail": f"{text(data.get('updatedRange'), 80)} · {data.get('updatedCells') or 0} cell{'' if data.get('updatedCells') == 1 else 's'}", "meta": "", "url": link(data.get("url"))}])
         if tool == "get_values":
             values = [[text(cell, CELL) for cell in row[:TABLE_COLUMNS]] for row in (data.get("values") or [])[:TABLE_ROWS] if isinstance(row, list)]
             view = {"kind": "table", "title": text(data.get("range")) or "Cells", "rows": values, "truncated": (data.get("rows") or 0) > TABLE_ROWS or any(len(r) > TABLE_COLUMNS for r in data.get("values") or [] if isinstance(r, list))}

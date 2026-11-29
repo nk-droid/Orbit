@@ -382,7 +382,8 @@ The backend and clients use the fake Notion server for automated execution check
 - **Calendar attendees.** Orbit doesn't store the user's email domain, so any attendee raises an event to `high`, not only external ones.
 - **Location.** A target is private when `notion-fetch` returns a `path` whose first segment is `Private`, shared when it has another first segment or a teamspace/shared/public flag, and unknown otherwise. The guard counts a read as private only when the location is positively private; targets of unknown location count as shared.
 - **Elicitation.** Not wired: the MCP session has no elicitation callback, so a Notion elicitation request is declined by the SDK.
-- **URLs.** The backend also drops any card or target URL that isn't `https://www.notion.so` or `https://notion.so` (`gateway.safe_url`), in addition to the client check.
+- **Names.** `notion/lookup.py` turns a page or database name, or a link whose ID doesn't exist, into the one page with exactly that name; several or near matches go back as `invalid_params` with their names and IDs. `intent_fields.py` accepts the field names models use (`content`, `parentPageId`) when only one meaning is possible. A review is refused when a target can't be opened.
+- **URLs.** The backend also drops any card or target URL that isn't `https://www.notion.so`, `https://notion.so` or `https://app.notion.com` (the host the live server returns since November 2026) (`gateway.safe_url`), in addition to the client check.
 - **Card wording.** All card labels live in `notion-intents.json` (`labels`), read by all clients.
 - **Gap: setup (Requirement 7.4).** `configure_orbit` doesn't offer Notion yet. The account menu entry works on all clients.
 

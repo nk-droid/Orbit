@@ -31,7 +31,7 @@
     "sharedLocationTools": ["notion-create-pages", "notion-update-page", "notion-duplicate-page", "notion-move-pages", "notion-create-comment", "notion-update-comment", "notion-create-suggested-edit", "notion-calendar-create-events", "notion-calendar-update-events"]
   },
   "limits": { "listItems": 20, "rows": 50, "pageMarkdown": 8000, "comments": 20, "propertyValue": 200, "resultText": 64000, "reviewBody": 2000 },
-  "allowedHosts": ["www.notion.so", "notion.so"],
+  "allowedHosts": ["www.notion.so", "notion.so", "app.notion.com"],
   "refreshMarginSeconds": 600,
   "discoveryTtlSeconds": 86400,
   "catalogTtlSeconds": 600

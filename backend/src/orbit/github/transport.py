@@ -121,6 +121,9 @@ def public_result(result, tail=False):
         if part.get("type") == "text":
             raw = str(part.get("text", "")); clipped |= len(raw) > limit
             text.append({"type": "text", "text": raw[-limit:] if tail else raw[:limit]})
+        elif part.get("type") == "resource" and isinstance((part.get("resource") or {}).get("text"), str):  # file contents; binary blobs stay omitted
+            raw = part["resource"]["text"]; clipped |= len(raw) > POLICY["limits"]["fileChars"]
+            text.append({"type": "resource", "text": raw[:POLICY["limits"]["fileChars"]]})
         else: omitted.add(part.get("type", "unknown"))
     value = {"content": text, "structuredContent": data.get("structuredContent"), "isError": bool(data.get("isError")), "externalContent": True, "untrustedData": True, "truncated": clipped, "omittedContentTypes": sorted(omitted)}
     screen(value)

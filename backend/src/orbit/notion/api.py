@@ -49,6 +49,10 @@ def status(uid):
     return {"status": "ok", "configured": configured, "disclosure": {**notice, "accepted": disclosure_accepted(uid, notice["version"]) if configured else False},
             "connections": connections(uid) if configured else [],
             "message": "Choose a Notion workspace for the task." if configured else "Notion isn’t set up on this Orbit server yet. Add the server configuration to connect a workspace."}
+def _about(item, one):
+    """A discovery list keeps descriptions short: the full set is too long for a Live model turn. A single tool keeps its own."""
+    text = item.description or ""
+    return text[:1500] if one else text[:200] + ("…" if len(text) > 200 else "")
 def _no_store(response): response.headers["Cache-Control"] = "no-store"
 def _require_ready():
     if not ready(): raise NotionError("not_configured", "Notion isn’t set up on this Orbit server yet.", 503)
@@ -113,7 +117,7 @@ async def tools(uid, connection_id, name=None):
     for item in selected: screen({"description": item.description, "schema": item.inputSchema})
     return {"status": "ok", "connectionId": row["id"], "workspace": row["workspace_name"], "untrustedData": True,
             "message": "Request a tool with toolName to get its exact input schema.",
-            "tools": [{"name": item.name, "description": (item.description or "")[:1500], "tier": base_tier(item), **({"inputSchema": item.inputSchema} if name else {})} for item in selected]}
+            "tools": [{"name": item.name, "description": _about(item, name), "tier": base_tier(item), **({"inputSchema": item.inputSchema} if name else {})} for item in selected]}
 @router.get("/actions")
 def actions(owner: Owner, response: Response):
     _no_store(response)

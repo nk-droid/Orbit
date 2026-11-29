@@ -187,7 +187,7 @@ export class TaskCardStore {
     }
     const card = result?.card
     if (explicit && card && ['github_list', 'github_item', 'github_code'].includes(card.kind)) {
-      const title = card.kind === 'github_list' ? (card.intent === 'inbox' ? 'GitHub · needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
+      const title = card.kind === 'github_list' ? String(card.title || '') || (card.intent === 'inbox' ? 'GitHub · needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
         : card.kind === 'github_code' ? String(card.title || 'GitHub file') : `${card.repo || 'GitHub'}${card.number ? ` #${card.number}` : ''}`
       this.upsert({ id: `github-card:${++this.githubCards}`, kind: card.kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, account: row?.account } }, true)
     }

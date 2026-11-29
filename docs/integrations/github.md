@@ -82,6 +82,7 @@ Use a disposable test issue for writes: prepare a comment, inspect its exact rep
 | "Latest CI runs in ada/site" | `actions_list` | Item |
 | "Show the log of job 123" | `get_job_logs` (last 200 lines) | Code |
 | "Read README.md in ada/site" | `get_file_contents` (16,000 characters) | Code |
+| "Show the latest commits on ada/site" | `list_commits` | List |
 | "Search code for parseConfig" | `search_code` (also issues, PRs, repos, commits, users) | List |
 | "Open an issue about the login crash" | `issue_write` (create) | Review |
 | "Comment that it's fixed" | `add_issue_comment` | Review |
@@ -157,7 +158,7 @@ iOS uses the shared Swift GitHub store, cards and typed-confirmation routing. OA
 Everything above runs against `backend/tests/github_fake.py`. Against the real server, only the unauthenticated challenge was checked (401 with `resource_metadata`). Still to confirm with a GitHub App and a test account (spec task 1):
 
 - that GitHub accepts the localhost callback;
-- the real tool schemas. `shared/fixtures/mcp-schemas/github.json` is parsed from the server's README (`scripts/build-github-fixtures.py`, `recorded: false`). The intents' argument names follow it; if a real schema differs, the intent returns `invalid_arguments` and the model can fall back to discovery;
+- the real tool schemas, in full. On 29 November 2026 `repo`, `file`, `commits`, `search`, `my_prs`, `my_issues` and `ci` ran against a real account; the other reads and all changes weren't. `shared/fixtures/mcp-schemas/github.json` is parsed from the server's README (`scripts/build-github-fixtures.py`, `recorded: false`). The intents' argument names follow it; if a real schema differs, the intent returns `invalid_arguments` and the model can fall back to discovery;
 - the `method` values of the Actions and review tools, which the README doesn't list;
 - whether errors (SSO, missing installation, rate limits) arrive as HTTP statuses or as tool results. Orbit maps both;
 - whether the server uses MCP elicitation. Orbit doesn't wire it, so a confirmation request is declined (spec Requirement 4.11 is not met yet).

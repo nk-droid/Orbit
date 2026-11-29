@@ -133,7 +133,8 @@ struct GitHubModel: @unchecked Sendable {
         let title: String
         if kind == "github_list" {
             let intent = card["intent"] as? String
-            title = intent == "inbox" ? "GitHub · needs your attention" : intent == "search" ? "GitHub search" : intent == "my_prs" ? "Your pull requests" : "Your issues"
+            let fallback = intent == "inbox" ? "GitHub · needs your attention" : intent == "search" ? "GitHub search" : intent == "my_prs" ? "Your pull requests" : "Your issues"
+            title = (card["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
         } else if kind == "github_code" {
             title = (card["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "GitHub file"
         } else {

@@ -279,11 +279,11 @@ async def read_doc(http, a):
             "url": f"https://docs.google.com/document/d/{document.get('documentId')}/edit"}
 async def append_text(http, a):
     await http.post(f"{DOCS}/{seg(a['documentId'], 'documentId')}:batchUpdate", {"requests": [{"insertText": {"endOfSegmentLocation": {}, "text": ("\n" if a.get("newParagraph", True) else "") + a["text"]}}]})
-    return {"documentId": a["documentId"], "status": "text_appended"}
+    return {"documentId": a["documentId"], "status": "text_appended", "url": f"https://docs.google.com/document/d/{a['documentId']}/edit"}
 async def replace_text(http, a):
     data = await http.post(f"{DOCS}/{seg(a['documentId'], 'documentId')}:batchUpdate", {"requests": [{"replaceAllText": {"containsText": {"text": a["find"], "matchCase": bool(a.get("matchCase"))}, "replaceText": a["replace"]}}]})
     changed = ((data.get("replies") or [{}])[0].get("replaceAllText") or {}).get("occurrencesChanged", 0)
-    return {"documentId": a["documentId"], "occurrencesChanged": changed, "status": "text_replaced"}
+    return {"documentId": a["documentId"], "occurrencesChanged": changed, "status": "text_replaced", "url": f"https://docs.google.com/document/d/{a['documentId']}/edit"}
 
 DOC_ID = S("Document ID: the part of the docs.google.com/document/d/<ID>/ link", **ID)
 DOCS_TOOLS = [
@@ -307,10 +307,10 @@ async def get_values(http, a):
     return {"range": data.get("range"), "values": values[:500], "rows": len(values), "truncated": len(values) > 500}
 async def update_values(http, a):
     data = await http.put(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}/values/{quote(a['range'], safe='')}", {"range": a["range"], "values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"))
-    return {"updatedRange": data.get("updatedRange"), "updatedCells": data.get("updatedCells"), "status": "values_updated"}
+    return {"updatedRange": data.get("updatedRange"), "updatedCells": data.get("updatedCells"), "status": "values_updated", "url": f"https://docs.google.com/spreadsheets/d/{a['spreadsheetId']}/edit"}
 async def append_values(http, a):
     data = await http.post(f"{SHEETS}/{seg(a['spreadsheetId'], 'spreadsheetId')}/values/{quote(a['range'], safe='')}:append", {"values": a["values"]}, valueInputOption=a.get("valueInputOption", "USER_ENTERED"), insertDataOption="INSERT_ROWS")
-    return {"updatedRange": (data.get("updates") or {}).get("updatedRange"), "updatedCells": (data.get("updates") or {}).get("updatedCells"), "status": "rows_appended"}
+    return {"updatedRange": (data.get("updates") or {}).get("updatedRange"), "updatedCells": (data.get("updates") or {}).get("updatedCells"), "status": "rows_appended", "url": f"https://docs.google.com/spreadsheets/d/{a['spreadsheetId']}/edit"}
 
 SHEET_ID = S("Spreadsheet ID: the part of the docs.google.com/spreadsheets/d/<ID>/ link", **ID)
 RANGE = S("A1 range such as Sheet1!A1:C10", maxLength=200)

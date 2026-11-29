@@ -12,7 +12,7 @@ from urllib.parse import urlsplit
 from jsonschema import Draft202012Validator, ValidationError, SchemaError
 from mcp.types import ElicitResult
 from orbit import confirmations, limiter
-from . import transport
+from . import transport, understand
 from .screening import screen
 from .config import SERVICES, WorkspaceError, ready, seal, unseal
 from .store import database, connection, connections, resolve_connection, action, public_action
@@ -96,13 +96,16 @@ def preview(service, arguments, account=None):
     visit(arguments)
     return result
 
-def approval_prompt(service, tool, payload):
-    """What the assistant asks aloud for a Google write; the user's own yes or no is matched on their device."""
+def change_summary(service, tool, payload):
+    """One sentence for a Google write: the question the assistant asks, its line in a group of changes, and what it is told afterwards."""
     chat, mail = payload.get("chatPreview"), payload.get("emailPreview")
     if chat: summary = f"Post this message in {chat.get('conversation') or 'Google Chat'}."
     elif mail and "draft" in tool.name: summary = f"Create a Gmail draft to {mail['to']} with the subject “{mail['subject'][:80]}”."
-    else: summary = f"Run {SERVICES[service]['label']}’s {tool.name.split('.')[-1].replace('_', ' ')}."
-    return confirmations.prompt("single", summary=summary)
+    else: summary = (understand.summary(service, tool, payload["arguments"], payload.get("fileName")) if transport.mode() == "rest" and service in understand.ALIASES else None) or f"Run {SERVICES[service]['label']}’s {tool.name.split('.')[-1].replace('_', ' ')}."
+    return summary
+def approval_prompt(service, tool, payload):
+    """What the assistant asks aloud for a Google write; the user's own yes or no is matched on their device."""
+    return confirmations.prompt("single", summary=change_summary(service, tool, payload))
 async def invoke(uid, request, extra_preview=None):
     row = resolve_connection(uid,request.service,request.connectionId)
     arguments = request.arguments
@@ -112,7 +115,11 @@ async def invoke(uid, request, extra_preview=None):
         if old["request_hash"]!=fingerprint: raise WorkspaceError("operation_reused","This request ID was already used for different arguments.",409)
         return {"status":"task","action":reconcile(old)}
     tool=await get_tool(uid,row,request.service,request.toolName)
-    validate_schema(tool.inputSchema,arguments)
+    arguments,file_name=await understand.arguments(uid,row,request.service,tool,arguments)
+    try: validate_schema(tool.inputSchema,arguments)
+    except WorkspaceError as error:
+        if error.detail["code"]!="invalid_arguments" or transport.mode()!="rest": raise
+        raise WorkspaceError("invalid_arguments",error.detail["message"]+" "+understand.fields(tool),422) from None
     screen(arguments)
     read=is_read(request.service,tool)
     payload=preview(request.service,arguments,row["email"])
@@ -120,8 +127,11 @@ async def invoke(uid, request, extra_preview=None):
         # The review card names the files a Drive change touches; part of the reviewed payload, so the digest covers it.
         try: payload["driveTargets"]=await transport.rest.describe_drive_target(uid,row["id"],arguments)
         except Exception: payload["driveTargets"]={}
+    if file_name: payload["fileName"]=file_name
     if extra_preview: payload.update(extra_preview)
-    if not read: payload["approvalPrompt"]=approval_prompt(request.service,tool,payload)
+    if not read:
+        payload["summary"]=change_summary(request.service,tool,payload)
+        payload["approvalPrompt"]=approval_prompt(request.service,tool,payload)
     screen(payload)
     identifier=str(uuid4()); now=time.time(); schema_hash=digest(tool.inputSchema)
     binding=digest({"connection":row["id"],"revision":row["revision"],"service":request.service,"tool":tool.name,"arguments":arguments,"schema":schema_hash})
@@ -242,10 +252,10 @@ async def run(uid, identifier):
             async with limiter.approved("google",uid,row["connection_id"]): result=await attempt()  # approved changes are never retried
         value=transport.public_result(result)
         status="failed" if value["isError"] else "succeeded"
-        if status=="succeeded" and row["read_only"]:
+        if status=="succeeded":
             # A display view (mail, events, chat, text, cells) so the card doesn't show raw JSON; see views.py.
             from . import views
-            try: shown=views.build(uid,row["connection_id"],row["service"],row["tool"],value.get("structuredContent"))
+            try: shown=views.build(uid,row["connection_id"],row["service"],row["tool"],value.get("structuredContent"),unseal(row["payload"]).get("fileName"))
             except WorkspaceError: shown=None  # screening refused the shaped view: the card keeps the raw data
             if shown: value={**value,"view":shown}
         if status=="failed" and row["service"]=="chat" and re.search(r"chat app|app (?:is )?not (?:configured|found)|no app|configure.{0,20}app",json.dumps(value.get("content",[])),re.I):

@@ -64,6 +64,8 @@ Anything else Notion offers is reachable through discovery (`operation=tools`, t
 
 **All pages.** Notion's search needs keywords, so "all my pages" uses the sidebar listings instead and never asks you for a query. Pages nested under a top-level private page show only if you created them; the card says when there may be more than 100. Listing the Private section counts as a private read for the shared-location guard, so a shared write in the next 30 minutes gets the closer review.
 
+**Pages by name.** You can name a page or database: "open Getting Started", "what's in my Notepad database?". Orbit looks the name up with `notion-search` and uses a page only when exactly one has that name. Otherwise it offers the real names and prepares nothing. A change is never reviewed for a page Orbit couldn't open, and a page created in a database becomes a row in its only data source.
+
 **Several pages in one request.** List results carry each page's ID (taken from its notion.so link when Notion leaves it out), so Orbit can open what it listed. Calls in one turn run in parallel, at most 3 per workspace connection, and a rate-limited read with a short wait is retried once. Changes to several pages are prepared together and asked about once ("3 changes are ready: … Should I go ahead with all 3? Say yes or no."). One yes approves each of them with its own review check, and a page that changed meanwhile fails alone. The **Pending changes** card has **Approve all** and **Reject all**. See [parallel tool calls](../features/parallel-tools.md).
 
 ## Risk tiers
@@ -92,7 +94,7 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 - Tokens and the client registration are encrypted on the backend and never sent to clients or the model.
 - Notion content you ask about goes to the cloud Live model (see `.kiro/steering/hybrid-inference.md`). Orbit adds no other model call for Notion.
 - Read results are kept for 24 hours as task data, then deleted. The private-read guard stores only the time of the last private read, never content.
-- Links open only if they are `https://www.notion.so` or `https://notion.so` URLs that the backend returned.
+- Links open only if they are `https://www.notion.so`, `https://notion.so` or `https://app.notion.com` URLs that the backend returned.
 
 ## Platforms
 
@@ -123,7 +125,7 @@ iOS uses the shared Swift Notion store/cards and the same local user-answer matc
 Everything above runs against `backend/tests/notion_fake.py`. Against the real server, only discovery was checked (`shared/fixtures/mcp-samples/notion/metadata.json`, recorded 21 Nov 2026). Still to confirm with a real workspace (spec task 1):
 
 - that Notion accepts the localhost callback for a registered client;
-- the real tool schemas. `shared/fixtures/mcp-schemas/notion.json` is built from Notion's published reference (`scripts/build-notion-fixtures.py`, `recorded: false`). The curated intents' argument names (for example `page_id`, `markdown`, `page_ids`) follow that reference; if a real schema differs, the intent returns `invalid_arguments` and the model can fall back to discovery;
+- the real tool schemas, in full. `shared/fixtures/mcp-schemas/notion.json` is built from Notion's published reference (`scripts/build-notion-fixtures.py`, `recorded: false`). On 29 November 2026 every intent was run against a real workspace: reads ran, and each change was prepared and then rejected. Approved changes weren't run that day, and no page with comments was read;
 - which `notion-fetch` fields show whether a page is private or shared. Orbit reads `path` (`Private` as the first segment means private) and treats anything it can't place as shared;
 - how guests, admin blocks and plan limits are reported.
 

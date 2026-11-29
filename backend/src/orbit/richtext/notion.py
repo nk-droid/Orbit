@@ -20,6 +20,9 @@ def _matching(text, tag, start):
 def _tone(values):
     color = (values.get("color") or "").replace("_background", "").replace("_bg", "")
     return TONES.get(color, "info")
+def _link(value):
+    """Notion wraps some links in double braces: {{https://app.notion.com/…}}."""
+    return re.sub(r"^\{\{(.*)\}\}$", r"\1", value or "")
 def segment(text):
     """Blocks for a run of Notion markdown that may contain block tags."""
     text = COLOR.sub("", text or "")
@@ -49,7 +52,7 @@ def segment(text):
             out.append({"type": "columns", "columns": columns or [segment(inner)]})
         elif tag == "column": out.extend(segment(inner))
         elif tag in ("page", "database"):
-            out.append({"type": "ref", "kind": tag, "title": html_rich.text_of(html_rich.parse(inner)).strip() or values.get("title", ""), "url": values.get("url", "")})
+            out.append({"type": "ref", "kind": tag, "title": html_rich.text_of(html_rich.parse(inner)).strip() or values.get("title", ""), "url": _link(values.get("url"))})
         elif tag == "table":
             source = f"<table>{inner}</table>"
             if values.get("header-row") == "true": source = re.sub(r"<tr\b[^>]*>(.*?)</tr>", lambda row: "<tr>" + row.group(1).replace("<td", "<th").replace("</td>", "</th>") + "</tr>", source, count=1, flags=re.S)
@@ -67,6 +70,6 @@ def to_blocks(text, title=None, url=None):
     if re.match(r"\s*(?:[^<\n]*\n)?\s*<database\b", text):
         head = re.search(r"<database\b([^>]*)>", text)
         values = markdown.attrs(head.group(1)) if head else {}
-        return [{"type": "ref", "kind": "database", "title": title or "Database", "url": values.get("url") or url or ""}]
+        return [{"type": "ref", "kind": "database", "title": title or "Database", "url": _link(values.get("url")) or url or ""}]
     text = re.sub(r"</?(?:page|ancestor-path|properties|iconMetadata)\b[^>]*>", "", re.sub(r"<(properties|iconMetadata|ancestor-path)>.*?</\1>", "", text, flags=re.S))
     return segment(text)

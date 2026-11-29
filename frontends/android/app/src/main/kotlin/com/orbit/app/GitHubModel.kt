@@ -79,7 +79,7 @@ object GitHubModel {
         if (!explicit || kind !in listOf("github_list", "github_item", "github_code")) return null
         val number = (card["number"] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.takeIf { it.isNotEmpty() && it != "0" }
         val title = when (kind) {
-            "github_list" -> when (text(card, "intent")) { "inbox" -> "GitHub · needs your attention"; "search" -> "GitHub search"; "my_prs" -> "Your pull requests"; else -> "Your issues" }
+            "github_list" -> text(card, "title")?.takeIf { it.isNotEmpty() } ?: when (text(card, "intent")) { "inbox" -> "GitHub · needs your attention"; "search" -> "GitHub search"; "my_prs" -> "Your pull requests"; else -> "Your issues" }
             "github_code" -> text(card, "title")?.takeIf { it.isNotEmpty() } ?: "GitHub file"
             else -> (text(card, "repo")?.takeIf { it.isNotEmpty() } ?: "GitHub") + (number?.let { " #$it" } ?: "")
         }

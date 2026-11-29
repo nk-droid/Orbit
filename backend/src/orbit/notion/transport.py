@@ -94,6 +94,8 @@ def tool_error(value):
     if code == "rate_limited" or "rate limit" in text:
         wait = error.get("retry_after_seconds")
         return "rate_limited", "Notion is limiting requests" + (f"; try again in {int(wait)} seconds." if isinstance(wait, (int, float)) else "; try again shortly.")
+    if "identifier must be a notion" in text:
+        return "invalid_params", "That isn’t a Notion page ID or link. Find the page with intent=search, then call the tool again now with its id."
     if code in ("page_not_found", "object_not_found", "restricted_resource") or re.search(r"page_not_found|not found|no access|don.t have access", text):
         return "no_access", "Orbit can only see pages you can see in Notion. Ask for access in Notion, or check the link."
     if re.search(r"upgrade|business or enterprise|requires .*plan|notion ai", text) or code in ("upgrade_required", "plan_required"):

@@ -76,7 +76,7 @@ Derived from `design.md`. Orbit connects Notion workspaces through Notion's host
 6.3 IF the backend can't determine a target's location, THEN THE system SHALL treat it as shared for the guard.
 6.4 THE system SHALL store only `{uid, readAt}` for the guard and SHALL purge it after the window.
 6.5 THE system SHALL NOT store Notion content in Orbit memory, saved workflows or any index, and SHALL purge read results after 24 hours.
-6.6 THE system SHALL open only `https://www.notion.so` or `https://notion.so` URLs that the backend returned, and SHALL NOT follow links from Notion content automatically.
+6.6 THE system SHALL open only `https://www.notion.so`, `https://notion.so` or `https://app.notion.com` URLs that the backend returned, and SHALL NOT follow links from Notion content automatically.
 6.7 WHEN the user says "remember", THE system SHALL use Orbit memory unless the user names Notion.
 
 ## Requirement 7: Clients

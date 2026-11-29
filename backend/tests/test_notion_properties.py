@@ -37,12 +37,12 @@ def test_run_time_tier_only_goes_up(storage, name, arguments, private):
     if private and name in POLICY["guard"]["sharedLocationTools"] and tier != "blocked": assert tier == "high", "unknown target locations count as shared inside the guard window"
 good_paths = st.text(alphabet=st.characters(min_codepoint=48, max_codepoint=122, blacklist_characters="\\"), max_size=30)
 @settings(max_examples=400, deadline=None)
-@given(scheme=st.sampled_from(["https", "http", "javascript", "HTTPS", "ftp"]), host=st.sampled_from(["www.notion.so", "notion.so", "notion.so.evil.test", "evil.test", "www.notion.so@evil.test", "xn--notion-so.test", "www.notion.site", "WWW.NOTION.SO"]),
+@given(scheme=st.sampled_from(["https", "http", "javascript", "HTTPS", "ftp"]), host=st.sampled_from(["www.notion.so", "notion.so", "app.notion.com", "app.notion.com.evil.test", "notion.com", "notion.so.evil.test", "evil.test", "www.notion.so@evil.test", "xn--notion-so.test", "www.notion.site", "WWW.NOTION.SO"]),
        port=st.sampled_from(["", ":443", ":8443"]), user=st.sampled_from(["", "a:b@"]), path=good_paths)
 def test_url_validator_allows_only_notion_https(scheme, host, port, user, path):
     url = f"{scheme}://{user}{host}{port}/{path}"
     result = gateway.safe_url(url)
-    allowed = scheme.lower() == "https" and host.lower() in ("www.notion.so", "notion.so") and port in ("", ":443") and not user
+    allowed = scheme.lower() == "https" and host.lower() in ("www.notion.so", "notion.so", "app.notion.com") and port in ("", ":443") and not user
     if result is not None: assert allowed, url
     from urllib.parse import urlsplit
     if result is not None: assert urlsplit(result).hostname in POLICY["allowedHosts"]

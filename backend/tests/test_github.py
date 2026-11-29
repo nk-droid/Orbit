@@ -122,6 +122,62 @@ def test_file_reads_are_clipped(github):
     fake.repo("ada/site"); fake.files[("ada/site", "main", "big.txt")] = "x" * 20000
     card = intent(client, "file", row["id"], repo="ada/site", path="big.txt").json()["card"]
     assert card["kind"] == "github_code" and len(card["text"]) <= 16001 and card["truncated"]
+def test_file_content_comes_from_the_embedded_resource(github):
+    """GitHub's server answers with a status line plus the file as an embedded resource; the card shows the file, also when the file is itself JSON."""
+    client, fake, _ = github
+    row = connect(client, fake); fake.repo("ada/site")
+    from mcp.types import CallToolResult, EmbeddedResource, TextContent, TextResourceContents
+    def read(text): return CallToolResult(content=[TextContent(type="text", text="successfully downloaded text file (SHA: abc)"), EmbeddedResource(type="resource", resource=TextResourceContents(uri="repo://ada/site/contents/f", mimeType="text/plain", text=text))], isError=False)
+    fake.results["get_file_contents"] = read("# Site\n\nHello")
+    card = intent(client, "file", row["id"], repo="ada/site", path="README.md").json()["card"]
+    assert card["text"] == "# Site\n\nHello" and card["doc"]["blocks"]
+    fake.results["get_file_contents"] = read('{"content": "not the file"}')
+    assert intent(client, "file", row["id"], repo="ada/site", path="package.json").json()["card"]["text"] == '{"content": "not the file"}'
+    fake.results["get_file_contents"] = read("y" * 20000)
+    card = intent(client, "file", row["id"], repo="ada/site", path="big.txt").json()["card"]
+    assert len(card["text"]) <= 16001 and card["truncated"]
+COMMIT = {"sha": "52a1b98", "html_url": "https://github.com/ada/site/commit/52a1b98", "commit": {"message": "Fix login\n\nLong body", "author": {"name": "Ada", "email": "ada@example.invalid", "date": "2026-11-28T10:00:00Z"}}, "author": {"login": "ada"}}
+def test_commits_are_listed_newest_first_with_their_titles(github):
+    client, fake, _ = github
+    row = connect(client, fake); fake.repo("ada/site")
+    from mcp.types import CallToolResult, TextContent
+    import json
+    rows = [COMMIT, {**COMMIT, "sha": "41b", "html_url": "https://github.com/ada/site/commit/41b", "commit": {"message": "Start", "committer": {"date": "2026-11-27T10:00:00Z"}}}]
+    fake.results["list_commits"] = CallToolResult(content=[TextContent(type="text", text=json.dumps(rows))], isError=False)
+    card = intent(client, "commits", row["id"], repo="ada/site", ref="main", max=5).json()["card"]
+    assert fake.calls[-1] == ("list_commits", {"owner": "ada", "repo": "site", "perPage": 5, "sha": "main"})
+    assert card["kind"] == "github_list" and card["title"] == "Commits · ada/site"
+    assert [(item["kind"], item["title"], item["author"], item["repo"], item["updatedAt"]) for item in card["items"]] == [("commit", "Fix login", "ada", "ada/site", "2026-11-28T10:00:00Z"), ("commit", "Start", "ada", "ada/site", "2026-11-27T10:00:00Z")]
+    assert "example.invalid" not in json.dumps(card)  # a list never shows commit email addresses
+    fake.results["search_commits"] = {"total_count": 1, "items": [COMMIT]}
+    assert intent(client, "search", row["id"], kind="commits", query="login repo:ada/site").json()["card"]["items"][0]["title"] == "Fix login"
+def test_the_model_is_told_every_intent_field_and_errors_name_them(github):
+    """Without the fields the model sent owner and repo separately, and the error didn't say what to send instead."""
+    from orbit.github.config import INTENTS
+    from orbit.intent_fields import ROOT, signature
+    import json
+    description = json.loads((ROOT / "shared/config/github-tool.json").read_text())["description"]
+    for name, spec in INTENTS["intents"].items(): assert signature(name, spec["params"]) in description, name
+    client, fake, _ = github
+    row = connect(client, fake); before = len(fake.calls)
+    for params in ({"repo": "ada/site", "path": "a", "depth": 1}, {"path": "a"}, {"repo": "site", "path": "a"}):
+        detail = intent(client, "file", row["id"], **params).json()["detail"]
+        assert detail["code"] == "invalid_params" and 'file {repo: "owner/name", path: text, ref?: text}' in detail["message"]
+    assert len(fake.calls) == before
+@pytest.mark.parametrize("name,given,meant", [("file", {"owner": "ada", "repo": "site", "path": "README.md", "branch": "main"}, {"owner": "ada", "repo": "site", "path": "README.md", "ref": "main"}),
+    ("commits", {"repository": "ada/site", "limit": 3}, {"owner": "ada", "repo": "site", "perPage": 3}), ("search", {"kind": "code", "q": "login"}, {"query": "login", "perPage": 20})])
+def test_the_field_names_models_use_mean_the_same_thing(github, name, given, meant):
+    client, fake, _ = github
+    row = connect(client, fake); fake.repo("ada/site")
+    assert intent(client, name, row["id"], **given).json()["action"]["arguments"] == meant
+def test_discovery_lists_short_descriptions_and_one_tool_keeps_its_own(github):
+    client, fake, _ = github
+    row = connect(client, fake)
+    fake.tools[0] = fake.tools[0].model_copy(update={"description": "word " * 250})
+    listed = tool(client, operation="tools", connectionId=row["id"]).json()["tools"]
+    assert max(len(item["description"]) for item in listed) <= 201
+    one = tool(client, operation="tools", connectionId=row["id"], toolName=fake.tools[0].name).json()["tools"][0]
+    assert len(one["description"]) == 1250 and one["inputSchema"]
 def test_g3_g4_installation_and_sso_errors_surface(github):
     client, fake, _ = github
     row = connect(client, fake)

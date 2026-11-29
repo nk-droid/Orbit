@@ -20,7 +20,7 @@ detailed = {
     "notion-list-recent-pages": (True, False, obj({"limit": {"type": "integer", "minimum": 1, "maximum": 200}, "cursor": S()})),
     "notion-list-private-pages": (True, False, obj({"limit": {"type": "integer", "minimum": 1, "maximum": 200}, "cursor": S()})),
     "notion-get-comments": (True, False, obj({"page_id": S(), "include_resolved": {"type": "boolean"}}, ["page_id"])),
-    "notion-query-data-sources": (True, False, obj({"mode": {"enum": ["rows", "view", "sql"]}, "data_source_url": S(), "view_url": S(), "query": S(), "filter": {"type": "object"}, "sort": {"type": "array"}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, ["mode"])),
+    "notion-query-data-sources": (True, False, obj({"data": obj({"mode": {"enum": ["rows", "view", "sql"]}, "data_source_url": S(), "view_url": S(), "query": S(), "filter": {"type": "object"}, "sort": {"type": "array"}, "limit": {"type": "integer", "minimum": 1, "maximum": 100}}, ["mode"])}, ["data"])),  # the `data` wrapper: live server, 29 Nov 2026
     "notion-create-pages": (False, False, obj({"pages": {"type": "array", "minItems": 1, "maxItems": 100, "items": obj({"properties": {"type": "object"}, "content": S(), "icon": S(), "cover": S(), "template_id": S()}, ["properties"], True)},
                                                "parent": {"type": "object"}, "creation_mode": {"enum": ["draft"]}, "allow_async": {"type": "boolean"}}, ["pages"])),
     "notion-update-page": (False, False, obj({"page_id": S(), "command": {"enum": ["update_properties", "update_content", "replace_content", "apply_template"]}, "properties": {"type": "object"},

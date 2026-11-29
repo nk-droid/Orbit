@@ -58,6 +58,10 @@ async def status(uid, with_installations=False):
     return {"status": "ok", "configured": configured, "installUrl": install_url() if configured else None,
             "disclosure": {**notice, "accepted": disclosure_accepted(uid, notice["version"]) if configured else False}, "connections": values,
             "message": "Choose a GitHub account for the task." if configured else "GitHub isn’t set up on this Orbit server yet. Add the GitHub App settings to connect accounts."}
+def _about(item, one):
+    """A discovery list keeps descriptions short: the full set is too long for a Live model turn. A single tool keeps its own."""
+    text = item.description or ""
+    return text[:1500] if one else text[:200] + ("…" if len(text) > 200 else "")
 def _no_store(response): response.headers["Cache-Control"] = "no-store"
 def _require_ready():
     if not ready(): raise GitHubError("not_configured", "GitHub isn’t set up on this Orbit server yet.", 503)
@@ -115,7 +119,7 @@ async def tool(body: ToolRequest, owner: Owner, response: Response):
         if body.toolName and not selected: raise GitHubError("tool_missing", "GitHub doesn’t list that tool for this account. Discover the available tools first.", 404)
         for item in selected: screen({"description": item.description, "schema": item.inputSchema})
         return {"status": "ok", "connectionId": row["id"], "account": row["login"], "untrustedData": True, "message": "Request a tool with toolName to get its exact input schema.",
-                "tools": [{"name": item.name, "description": (item.description or "")[:1500], "tier": listed_tier(item), **({"inputSchema": item.inputSchema} if body.toolName else {})} for item in selected]}
+                "tools": [{"name": item.name, "description": _about(item, body.toolName), "tier": listed_tier(item), **({"inputSchema": item.inputSchema} if body.toolName else {})} for item in selected]}
     return await gateway.invoke(owner.uid, connection_id, body.toolName, body.arguments, body.operationId)
 @router.get("/actions")
 def actions(owner: Owner, response: Response):

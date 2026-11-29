@@ -526,7 +526,7 @@
    "response": {
     "detail": {
      "code": "invalid_params",
-     "message": "pageIds must be a list of 1 to 10 page IDs or URLs."
+     "message": "pageIds must be a list of 1 to 10 page IDs or URLs. Send paramsJson as pages {pageIds: [text]} and call the tool again now."
     }
    }
   },
@@ -1089,7 +1089,9 @@
       "externalContent": true,
       "untrustedData": true,
       "truncated": false,
-      "omittedContentTypes": []
+      "omittedContentTypes": [],
+      "message": "Done in Notion.",
+      "url": "https://www.notion.so/11111111222243338444555555555555"
      }
     }
    }
@@ -1176,7 +1178,9 @@
       "externalContent": true,
       "untrustedData": true,
       "truncated": false,
-      "omittedContentTypes": []
+      "omittedContentTypes": [],
+      "message": "Done in Notion.",
+      "url": "https://www.notion.so/66666666777748889999000000000000"
      }
     }
    }
@@ -1263,7 +1267,9 @@
       "externalContent": true,
       "untrustedData": true,
       "truncated": false,
-      "omittedContentTypes": []
+      "omittedContentTypes": [],
+      "message": "Done in Notion.",
+      "url": "https://www.notion.so/33333333444445558666777777777777"
      }
     }
    }
@@ -1338,7 +1344,7 @@
    "response": {
     "detail": {
      "code": "invalid_params",
-     "message": "Unsupported fields for search: secret."
+     "message": "Unsupported fields for search: secret. Send paramsJson as search {query: text, scope?: notion|connected} and call the tool again now."
     }
    }
   },
@@ -1600,7 +1606,9 @@
       "externalContent": true,
       "untrustedData": true,
       "truncated": false,
-      "omittedContentTypes": []
+      "omittedContentTypes": [],
+      "message": "Done in Notion.",
+      "url": "https://www.notion.so/11111111222243338444555555555555"
      }
     }
    }

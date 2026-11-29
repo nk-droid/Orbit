@@ -1369,6 +1369,7 @@
        "threadId": null,
        "text": "Running ten minutes late."
       },
+      "summary": "Post this message in Design.",
       "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
      "approvedVia": null,
@@ -1415,6 +1416,7 @@
        "threadId": null,
        "text": "Running ten minutes late."
       },
+      "summary": "Post this message in Design.",
       "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
      "approvedVia": "card",
@@ -1457,6 +1459,7 @@
        "threadId": null,
        "text": "Running ten minutes late."
       },
+      "summary": "Post this message in Design.",
       "approvalPrompt": "Post this message in Design. Should I go ahead? Say yes or no."
      },
      "approvedVia": "card",

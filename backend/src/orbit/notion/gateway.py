@@ -17,6 +17,7 @@ from .screening import screen
 from .store import action, connection, database, public_action, resolve_connection
 PROCESS_ID = str(uuid4())
 _jobs = set()
+NOT_AN_ID = "Orbit can’t open “{target}” in Notion. Use a page ID or link from a result, not a title: find the page with intent=search, then call the tool again now with its id."
 KNOWN_FAILURES = ("connection_missing", "connection_changed", "reconnect_required", "no_access", "rate_limited", "plan_required", "not_configured", "read_only_connection", "content_blocked")
 def validate_schema(schema, arguments):
     try: _validate(schema, arguments)
@@ -55,7 +56,7 @@ def page_info(data, fallback_id=None):
     if isinstance(title, list): title = "".join(str(part.get("plain_text", "")) if isinstance(part, dict) else str(part) for part in title)
     path = data.get("path")
     if isinstance(path, list): path = [str(item.get("title", item)) if isinstance(item, dict) else str(item) for item in path]
-    edited = data.get("page_last_edited_at") or data.get("last_edited_time") or data.get("lastEdited") or data.get("last_edited_at")
+    edited = data.get("page_last_edited_at") or data.get("last_edited_time") or data.get("lastEdited") or data.get("last_edited_at") or data.get("timestamp")  # `timestamp`: search results
     return {"id": str(data.get("id") or fallback_id or "")[:300], "title": str(title or "Untitled")[:200], "url": safe_url(data.get("url")),
             "path": path if isinstance(path, (list, str)) else None, "lastEdited": str(edited) if edited else None,
             "teamspace": data.get("teamspace") or data.get("teamspace_id"), "shared": data.get("shared"), "public": data.get("public") or data.get("published"),
@@ -114,6 +115,9 @@ async def invoke(uid, connection_id, tool_name, arguments, operation_id, intent=
     if tier != "read":
         if row["read_only"]: raise NotionError("read_only_connection", "This Notion workspace is connected read-only in Orbit. Change it on the Notion workspaces card to allow changes.", 403)
         for target in policy.targets(arguments)[:10]: infos[target] = await fetch_info(uid, row["id"], target)
+        # A review must name a page Orbit has opened: the model sometimes sends a page's title where its ID belongs.
+        missing = [target for target, info in infos.items() if info is None] if intent else []
+        if missing: raise NotionError("invalid_params", NOT_AN_ID.format(target=missing[0][:120]), 422)
         tier, warnings = policy.resolve(uid, tool, arguments, infos)
         preview = build_preview(tool, arguments, infos, tier, warnings, extra)
         screen(preview)
@@ -182,6 +186,13 @@ def cancel(uid, identifier, via="card"):
 def _note_privacy(uid, tool, value):
     if tool == "notion-list-private-pages": policy.note_private_read(uid); return
     if tool == "notion-fetch" and policy.location(page_info(parse(value))) == "private": policy.note_private_read(uid)
+def _finished(tool, payload, value):
+    """A sentence and a link for the card and the assistant, instead of Notion's raw answer."""
+    pages = (parse(value) or {}).get("pages")
+    made = safe_url((pages[0] or {}).get("url")) if isinstance(pages, list) and pages and isinstance(pages[0], dict) else None
+    targets = (payload.get("preview") or {}).get("targets") or []
+    url = made or next((item["url"] for item in targets if isinstance(item, dict) and item.get("url")), None)
+    return {"message": "Created in Notion." if tool == "notion-create-pages" else "Moved to Notion’s Trash." if tool == "notion-delete-pages" else "Done in Notion.", **({"url": url} if url else {})}
 async def run(uid, identifier):
     row = action(uid, identifier)
     read = row["tier"] == "read"
@@ -202,6 +213,7 @@ async def run(uid, identifier):
         else:
             status = "succeeded"
             if read: _note_privacy(uid, row["tool"], value)
+            else: value = {**value, **_finished(row["tool"], unseal(row["payload"]), value)}
     except asyncio.CancelledError:
         status, value = "unknown", {"message": "The server stopped while this task was in flight. Check Notion before retrying."}
     except Exception as error:

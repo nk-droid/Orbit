@@ -435,25 +435,7 @@
      "createdAt": 1700000000.0,
      "updatedAt": 1700000000.0,
      "expiresAt": 1700000000.0,
-     "result": {
-      "content": [
-       {
-        "type": "text",
-        "text": "{\"type\": \"file\", \"encoding\": \"base64\", \"content\": \"IyBTaXRlCk9sZCBsaW5lCg==\", \"html_url\": \"https://github.com/ada/site/blob/main/README.md\"}"
-       }
-      ],
-      "structuredContent": {
-       "type": "file",
-       "encoding": "base64",
-       "content": "IyBTaXRlCk9sZCBsaW5lCg==",
-       "html_url": "https://github.com/ada/site/blob/main/README.md"
-      },
-      "isError": false,
-      "externalContent": true,
-      "untrustedData": true,
-      "truncated": false,
-      "omittedContentTypes": []
-     }
+     "result": null
     },
     "actions": [
      "id-12"
@@ -519,7 +501,7 @@
    "response": {
     "detail": {
      "code": "invalid_params",
-     "message": "repo must be owner/name."
+     "message": "repo must be owner/name. Send paramsJson as comment {repo: \"owner/name\", number: number, body: text} and call the tool again now."
     }
    }
   },

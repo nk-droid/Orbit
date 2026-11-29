@@ -43,7 +43,7 @@ def parse(value):
     if not isinstance(value, dict): return None
     if value.get("structuredContent") not in (None, {}, []): return value["structuredContent"]
     for part in value.get("content", []):
-        text = part.get("text") if isinstance(part, dict) else None
+        text = part.get("text") if isinstance(part, dict) and part.get("type") == "text" else None
         if isinstance(text, str):
             try:
                 data = json.loads(text)
@@ -51,6 +51,9 @@ def parse(value):
             except ValueError: continue
     return None
 def text_of(value): return "\n".join(part.get("text", "") for part in (value or {}).get("content", []) if isinstance(part, dict) and part.get("type") == "text")
+def resource_of(value):
+    """The text of the first embedded resource in a result (a file read), or None."""
+    return next((part.get("text", "") for part in (value or {}).get("content", []) if isinstance(part, dict) and part.get("type") == "resource"), None)
 def clip(value, limit): return value if not isinstance(value, str) or len(value) <= limit else value[:limit] + f"…and {len(value) - limit} more characters"
 # ----- backend-resolved facts for reviews (REST with the user's token; never shown unclipped to the model) -----
 async def repo_info(uid, cid, repo):

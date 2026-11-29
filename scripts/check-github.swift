@@ -33,7 +33,7 @@ import Foundation
         precondition(model.name == "github" && Set(model.modelFields) == ["operation", "connectionId", "intent", "paramsJson", "toolName", "argumentsJson", "taskId"])
         for forbidden in ["approve", "digest", "typedConfirmation", "confirm", "tier", "token"] { precondition(!model.modelFields.contains(forbidden), forbidden) }
         precondition(model.operations == ["status", "connections", "intent", "tools", "call", "task"])
-        precondition(Set(model.intentNames) == ["inbox", "my_prs", "my_issues", "repo", "issue", "pr", "ci", "job_log", "file", "search", "create_issue", "comment", "review_pr", "merge_pr", "rerun"] && model.intentNames.count == 15)
+        precondition(Set(model.intentNames) == ["inbox", "my_prs", "my_issues", "repo", "issue", "pr", "ci", "job_log", "file", "commits", "search", "create_issue", "comment", "review_pr", "merge_pr", "rerun"] && model.intentNames.count == 16)
         precondition(model.allowedHosts == ["github.com"])
         // ---- unknown fields, operations and intents are refused before any request ----
         let bad: [[String: Any]] = [["operation": "approve"], ["operation": "intent", "intent": "comment", "typedConfirmation": "ada/site"], ["operation": "intent", "intent": "merge_everything"],

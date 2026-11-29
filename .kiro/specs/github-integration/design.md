@@ -126,6 +126,7 @@ Defined in `shared/config/github-intents.json`. Each maps to a tool, an argument
 | `ci` | `repo`, `ref?` or `number?` | `actions_list`, `actions_get` | read | `github_item` |
 | `job_log` | `repo`, `jobId`, `tailLines≤200` | `get_job_logs` | read | `github_code` |
 | `file` | `repo`, `path`, `ref?` | `get_file_contents` | read | `github_code` |
+| `commits` | `repo`, `ref?`, `max≤20` | `list_commits` | read | `github_list` |
 | `search` | `kind` (code, issues, prs, repos, commits, users), `query`, `max≤20` | `search_*` | read | `github_list` |
 | `create_issue` | `repo`, `title`, `body?`, `labels?`, `assignees?` | `issue_write` (create) | write | `github_review` |
 | `comment` | `repo`, `number`, `body` | `add_issue_comment` | write | `github_review` |
