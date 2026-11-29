@@ -47,10 +47,10 @@ Every card header has **Maximize**, **Minimize** and **Close**. Spec: `.kiro/spe
 | Control | Result |
 | --- | --- |
 | Minimize | Sends the card to the **In background** shelf. Checklist state and account/task bindings are kept |
-| Shelf chip | Restores the card to the top of the deck. Each chip also has Maximize and Close |
-| Maximize | The card fills the card area (full screen below the top bar on Android) while the orb and input bar stay available. Charts show their data table, and other cards show "+N more cards". **Restore size**, Esc (web, macOS) or the back gesture (Android) returns it. Only one card is maximized at a time |
+| Shelf chip | Restores the card to the top of the deck. Maximize and Close are on the restored card |
+| Maximize | The card fills the card area (full screen below the top bar on Android) while the orb and input bar stay available. A maximized chart opens its data table on web; on Mac, iPhone and iPad use **Show data**. **Restore size**, Esc (web, macOS) or the back gesture (Android) returns it. Only one card is maximized at a time |
 | Close | Removes the card and shows **Undo** for 8 seconds. Closing a card never deletes a reminder or cancels a Google, browser or workflow action. A closed trusted card isn't brought back by background refreshes, only by an explicit request |
-| Minimize all / Restore all / Close all | Account menu on every platform, plus the **Cards** menu on macOS. Close all keeps cards that need you and says how many remain; one Undo covers the whole operation |
+| Minimize all / Restore all / Close all | Ask Orbit on any client, or use the **Cards** menu on macOS. The **In background** shelf has **Restore all** when it holds two or more cards. Close all keeps cards that need you and says how many remain; one Undo covers the whole operation |
 
 **Cards that need you.** A card needs attention when its task waits on you: a pending Google review, a browser approval, an unsaved workflow draft, a workflow run waiting for you or paused, a reminder conflict, or (web only) an unopened Chrome request. These cards are never evicted when the deck is full and are never closed by Close all or by the assistant. They show **Needs you** in the header and count on the shelf.
 

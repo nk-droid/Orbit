@@ -14,7 +14,7 @@ Start the shared backend and the client you want to use. Sign in with a verified
 4. To speak, tap the orb or microphone, allow microphone access and ask a question. The state moves through Connecting, Listening, Working and Speaking according to audio/session events.
 5. Choose **End conversation** when finished. This releases the microphone, playback and Live session. Returning to the app does not automatically restart recording.
 
-The account menu opens Settings and the contextual panels for connections, workflows, the Orbit browser and Conversation. Features appear as cards on the same workspace. A provider's missing-configuration message means the operator must finish that provider's setup; repeating the voice request does not create credentials.
+The account menu opens Settings and Conversation. **Settings → Connections** opens your Google, Notion and GitHub accounts, saved workflows and the Orbit browser. Features appear as cards on the same workspace. A provider's missing-configuration message means the operator must finish that provider's setup; repeating the voice request does not create credentials.
 
 ## Check your setup with example requests
 
@@ -76,7 +76,7 @@ With a ready local model, web and Apple clients can capture a typed reminder dra
 
 Available on desktop Chrome web, supported Android configurations and macOS. iPhone/iPad screen requests explicitly report unavailable.
 
-1. Open **See my screen** or **Watch my screen** from the menu. For a private question, type in this local panel rather than saying it during cloud conversation.
+1. Type “See my screen” for one look or “Watch my screen” to keep watching. Orbit recognizes a typed request like this on the device and opens the local panel. You can also ask by voice or use the screen step of **Set up Orbit again** in Settings. For a private question, type it in the panel rather than saying it during cloud conversation.
 2. Prepare/check the local model. Chrome and Android Nano downloads require a user gesture; other Android phones can install the verified FastVLM model. Mac needs Apple Intelligence ready.
 3. Approve Orbit's session request, then choose the screen/window/tab/app in the OS picker. Preparing a model is not permission to capture.
 4. Cloud voice stops before local analysis; Android also disarms Hey Orbit. Read the answer in the private panel. Mac uses OCR text and cannot interpret visual chart shapes or pictures.

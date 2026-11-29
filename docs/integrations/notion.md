@@ -18,8 +18,8 @@ Orbit can search, read and change your Notion workspaces through Notion's hosted
    ```
 
 4. For a phone without localhost forwarding, use a reachable HTTPS callback and set the variable to `https://YOUR_BACKEND_HOST/api/notion/oauth/callback`. Plain HTTP on a LAN address is refused by the backend's redirect validator. Restart FastAPI after editing the environment.
-5. Open the account menu → **Notion workspaces** and refresh. Read/accept the disclosure, select **Add Notion workspace**, then **Continue with Notion ↗**.
-6. In Notion, choose a workspace you can authorize and grant the intended access. Guests cannot connect through this path; a workspace owner can also block MCP clients. Return from the callback to Orbit and refresh.
+5. Open **Settings → Connections → Notion workspaces**. Read/accept the disclosure, select **Add Notion workspace**, then **Continue with Notion ↗**.
+6. In Notion, choose a workspace you can authorize and grant the intended access. Guests cannot connect through this path; a workspace owner can also block MCP clients. Return from the callback to Orbit; the card updates automatically.
 7. Choose the connected workspace if several are present. Use **Read-only in Orbit** when you want to block changes; enabling it cancels that connection's pending reviews.
 
 Orbit uses Notion's hosted MCP OAuth discovery and dynamic client registration. You do not create a Notion integration client ID/secret or paste a personal integration token into Orbit. The backend registers during connection, stores that registration and refreshes the grant. [Notion MCP connection guide](https://developers.notion.com/docs/get-started-with-mcp)
@@ -30,7 +30,7 @@ Changing the redirect URI creates a registration for that callback on the next c
 
 Ask to find a page whose title you know in the selected workspace, then read it. A connection list entry is not proof of page access. Check the account/workspace and actual result link. For writes, use a test page you own: prepare a comment, inspect its target/text and cancel first; prepare and approve only if you intend the change. Wait for the actual provider outcome.
 
-The guided `configure_orbit` onboarding does not offer Notion; connect it through the account menu. iOS uses the shared Swift connection cards and system-browser consent.
+The guided `configure_orbit` onboarding does not offer Notion; connect it from **Settings → Connections**. iOS uses the shared Swift connection cards and system-browser consent.
 
 ### Setup troubleshooting
 
@@ -102,7 +102,7 @@ Notion access tokens last about 8 hours and are refreshed when less than 10 minu
 | Open in Notion | Link | `ACTION_VIEW` (Notion app or browser) | `NSWorkspace.open` |
 | Setup flow offers Notion | No (gap) | No (gap) | No (gap) |
 
-**Gap:** `configure_orbit` doesn't offer Notion yet (spec Requirement 7.4). Connect from the account menu instead. Adding a setup step changes the shared setup fixture and onboarding checks across the client implementations, so that setup support remains a pending task.
+**Gap:** `configure_orbit` doesn't offer Notion yet (spec Requirement 7.4). Connect from **Settings → Connections** instead. Adding a setup step changes the shared setup fixture and onboarding checks across the client implementations, so that setup support remains a pending task.
 
 iOS uses the shared Swift Notion store/cards and the same local user-answer matching. A simulator panel/connection record is distinct from acceptance of real Notion reads and writes.
 

@@ -25,31 +25,35 @@ The dark theme applies to account setup and the assistant. Native controls retai
 | Input | Bottom dock; typing can start from idle | Native input/IME Send, dock above keyboard | Native text field, Return sends |
 | Small screen | Orb docks at the top while cards show (class S); header drops extra readouts | Orb docks at the top; keyboard resizes available stage | Compact toolbar; orb docks at the top while cards show |
 | Background cards | Click a shelf item to restore | Tap shelf item to restore | Click native shelf item to restore |
-| Account controls | Header account menu and a Settings panel; Google control opens a card | Native dropdown and a full-screen Settings dialog; Google control opens a card | Native menu with sections and a Settings sheet (⌘,); Google control opens a card |
+| Account controls | Header account menu and a Settings panel; **Connections** opens account cards | Native dropdown and a Settings dialog; **Connections** opens account cards | Native menu and a Settings sheet (⌘,); **Connections** opens account cards |
 | Fonts | Locally served WOFF2 | Bundled native TTF resources | App-scoped Core Text font registration |
 
 Cards sit in slots around the orb, which stays centered on big screens (see [layout and pop-open](../features/task-cards.md#layout-and-pop-open)). Card order and shelf state remain local to each account workspace. This keeps all controls reachable on phones and narrow windows. There is still one assistant screen; feature navigation and a permanent dashboard are not introduced.
 
-The account menu holds session actions, grouped the same way on every client:
+The account menu is short and nearly the same on every client:
 
 - **Settings** (⌘, on the Mac).
-- **Open**: Google accounts and tasks, Saved workflows, Orbit browser, Conversation.
-- **Screen**: See my screen, Watch my screen, and Stop screen access while it is on.
-- **Chrome**: Open Chrome. The Mac also has Open Chrome as Guest and Chrome profiles; web on a Mac has Chrome profiles.
-- **Cards**: Minimize, restore or close all. Web and Android only, shown when there are cards; the Mac keeps these in the **Cards** menu bar menu.
-- End conversation and, on Android, Stop all listening, while they apply. Then Sign out.
+- **Conversation**.
+- **End conversation** while voice is active, and on Android **Stop all listening** while a conversation or Hey Orbit is on.
+- **Stop screen access** while it is on (web, Android and Mac).
+- **Sign out**.
+
+Everything else starts from a request, a card or Settings. Ask Orbit by typing or speaking to [see the screen](../features/screen-awareness.md), [open Chrome](../integrations/browser-actions.md), or [minimize, restore or close cards](../features/task-cards.md#card-controls). Connected accounts, saved workflows and the Orbit browser are in **Settings → Connections**.
 
 **Settings** holds what you change once:
 
 - **Account**: Set up Orbit again.
+- **Connections**: Google accounts, Notion workspaces, GitHub accounts, Saved workflows and Orbit browser. Each opens its card.
 - **Memory**: remember conversations and facts across devices, Learn from conversations, the list of memories, and deletion ([memory](../features/memory.md)).
 - **Voice**: Allow voice interruptions; on Android also **Background conversation** and **Hey Orbit · local wake phrase** (see [background voice](../platforms/android/android-background-voice.md)).
-- **Notifications and sync**: Enable notifications, Sync saved changes; on Android also Notification settings and Allow precise alert timing.
+- **Notifications and sync**: Enable notifications; on Android also Notification settings and Allow precise alert timing. Saved changes sync automatically.
 - **Chrome** (Mac): Allow Chrome profile access.
-- **Screen**: whether access is on, and Stop screen access.
+- **Voice for screen answers** (Mac): the local voice that reads screen answers.
+- **Privacy**: **Use the cloud when this device can't run it**; on Android also the state of the on-device model.
+- **Screen**: whether access is on. Stop screen access is in the account menu and on the screen card.
 - **Google content**: the note on how Google content is used.
 
-On the Mac, Settings opens as a sheet in the Orbit window, because these settings belong to the signed-in account in that window. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. The toolbar's account action opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations require backend OAuth/API configuration in [Google Workspace](../integrations/google-workspace.md).
+On the Mac, Settings opens as a sheet in the Orbit window, because these settings belong to the signed-in account in that window. Reply protection defaults on, with **Listening after reply** shown while speaker feedback is suppressed. The current Firebase AI Logic runtime, microphone permission/lifecycle, reminder sync/outbox, Google account ownership, and write approval remain the source of behavior. **Settings → Connections** opens real connection status; no calendar/mail/history content is fabricated for the design. Google integrations require backend OAuth/API configuration in [Google Workspace](../integrations/google-workspace.md).
 
 iOS uses the shared Swift card stage, keyboard/safe-area adapters, sheets and 44-point controls. Local inference needs iOS 26+ and Apple Intelligence. Screen access and Hey Orbit are unavailable; voice stops on backgrounding. See [iOS](../platforms/ios/README.md).
 

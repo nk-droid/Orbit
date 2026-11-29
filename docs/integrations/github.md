@@ -50,8 +50,8 @@ Restart FastAPI after editing these values. Native clients need rebuilding only 
 ### 3. Install and connect
 
 1. Install the app on the repositories or organizations you want (`https://github.com/apps/<slug>/installations/new`, also linked from the card). An organization admin may need to approve it.
-2. In Orbit: account menu → **GitHub accounts** → read the notice → **I understand** → **Add GitHub account** → **Continue with GitHub ↗**, and authorize.
-3. Back in Orbit, **Refresh accounts and changes**. The card lists where the app is installed. You can connect several GitHub accounts and mark any of them read-only.
+2. In Orbit: **Settings → Connections → GitHub accounts** → read the notice → **I understand** → **Add GitHub account** → **Continue with GitHub ↗**, and authorize.
+3. Return to Orbit. The card updates automatically and lists where the app is installed. You can connect several GitHub accounts and mark any of them read-only.
 
 ### 4. Verify access and review behavior
 
@@ -138,7 +138,7 @@ Lockdown mode (`X-MCP-Lockdown: true`) is always on, the toolset list is explici
 | Open in GitHub | Link | `ACTION_VIEW` (GitHub app or browser) | `NSWorkspace.open` |
 | Setup flow offers GitHub | No (gap) | No (gap) | No (gap) |
 
-**Gap:** `configure_orbit` doesn't offer GitHub (or Notion) yet (spec task 13). Connect from the account menu.
+**Gap:** `configure_orbit` doesn't offer GitHub (or Notion) yet (spec task 13). Connect from **Settings → Connections**.
 
 iOS uses the shared Swift GitHub store, cards and typed-confirmation routing. OAuth links open through the system browser. The iOS Simulator panel record does not establish a real GitHub write.
 

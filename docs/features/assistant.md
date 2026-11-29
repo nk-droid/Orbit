@@ -2,7 +2,7 @@
 
 1. [Documentation index](../README.md)
 
-After onboarding is finished or deferred, all client apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu and a Google connection control. The bottom dock keeps input available; the dark cyan orb and framed cards share one design across all clients. See [the interface guide](../architecture/interface.md).
+After onboarding is finished or deferred, all client apps open one assistant surface: the Orbit mark, its state, the latest response, and a compact input bar. There are no feature tabs, reminder page, settings page, transcript wall, or permanent dashboard. Contextual task cards can appear below the mark when useful; see [task cards](task-cards.md). Type directly or tap Orbit/the microphone to talk. Tap again to stop the conversation. The compact header contains an account menu. Connected accounts are in **Settings → Connections**. The bottom dock keeps input available; the dark cyan orb and framed cards share one design across all clients. See [the interface guide](../architecture/interface.md).
 
 ## Voice and text flow
 
@@ -44,7 +44,7 @@ A speaker-only connection closes after 60 seconds without a pending response or 
 
 These states follow runtime events. Speaking persists until the audio playback queue drains, even if the server has already finished generating. Working can appear between audio chunks if the model is still responding. Listening indicates enabled capture, rather than a claim that every sample contains recognized speech. The visible microphone status is independent of the animation. A visible pending Google review turns the resting orb amber and displays Awaiting review; it does not itself authorize a write. Web/Mac honor reduced-motion settings; Android animations follow the platform animation scale. Static labels keep the state readable when motion is reduced.
 
-The latest response is ephemeral and scrolls when longer than the compact caption area. Current reminder sync feedback or a conflict can appear inline when relevant. **Use latest saved version** explicitly discards the conflicting local edit and fetches the server version. These are contextual messages on the same screen, not separate navigation destinations. Notes/checklists are session-only cards; reminder cards bind to saved reminder state and expose authenticated actions. Dismiss a card without changing its underlying reminder, or use Clear task cards in the overflow menu. Sign-out still warns about unsynced changes and clears account-private local data.
+The latest response is ephemeral and scrolls when longer than the compact caption area. Current reminder sync feedback or a conflict can appear inline when relevant. **Use latest saved version** explicitly discards the conflicting local edit and fetches the server version. These are contextual messages on the same screen, not separate navigation destinations. Notes/checklists are session-only cards; reminder cards bind to saved reminder state and expose authenticated actions. Dismiss a card without changing its underlying reminder, or ask Orbit to close all cards. Sign-out still warns about unsynced changes and clears account-private local data.
 
 ## Runtime state flow
 
@@ -69,7 +69,7 @@ Firebase reference: [Live input capabilities](https://firebase.google.com/docs/a
 
 ## Google tasks
 
-Typed and spoken requests use the same `google_workspace` tool for Gmail, Chat, Calendar, Docs, Sheets and Drive. OAuth credentials and encryption keys are backend configuration. **··· → Google accounts and tasks** opens account and pending-task cards on this screen. Every Google write needs a prepared review. Supported changes accept the user's own spoken/typed answer or card action under the [confirmation rules](confirmations.md). Reads and final outcomes are sourced to the selected account. Stopping voice leaves already approved backend work running. See [Google Workspace](../integrations/google-workspace.md) for setup, account ownership, and cross-device behavior.
+Typed and spoken requests use the same `google_workspace` tool for Gmail, Chat, Calendar, Docs, Sheets and Drive. OAuth credentials and encryption keys are backend configuration. **Settings → Connections → Google accounts** opens the accounts card on this screen. Every Google write needs a prepared review. Supported changes accept the user's own spoken/typed answer or card action under the [confirmation rules](confirmations.md). Reads and final outcomes are sourced to the selected account. Stopping voice leaves already approved backend work running. See [Google Workspace](../integrations/google-workspace.md) for setup, account ownership, and cross-device behavior.
 
 ## Android app actions
 
@@ -95,7 +95,7 @@ Reply protection is enabled by default on all clients. While Orbit has queued/pl
 
 iPhone/iPad returns an unavailable message for screen requests. The following flow applies to web, Android and macOS.
 
-The account menu offers **See my screen** and **Watch my screen**. Orbit requests user approval and OS source selection once per app initialization/account. Later requests reuse that approval/source. **Done · keep screen access** pauses analysis and clears local text; **Stop screen access** revokes access. OS-revoked sources require a new system picker, with app approval still remembered until initialization ends or the user explicitly stops access. The separate local panel owns its question/answer and stops cloud voice before analysis; Android also disarms Hey Orbit. Images and local answers remain on-device, and local analysis has no tools. See [local models, setup, and platform limits](screen-awareness.md).
+Type “See my screen” for one look or “Watch my screen” to keep watching, or ask by voice. **Set up Orbit again** in Settings also has a screen step. Orbit requests user approval and OS source selection once per app initialization/account. Later requests reuse that approval/source. **Done · keep screen access** pauses analysis and clears local text; **Stop screen access** revokes access. OS-revoked sources require a new system picker, with app approval still remembered until initialization ends or the user explicitly stops access. The separate local panel owns its question/answer and stops cloud voice before analysis; Android also disarms Hey Orbit. Images and local answers remain on-device, and local analysis has no tools. See [local models, setup, and platform limits](screen-awareness.md).
 
 ## Buttons, settings and reviews
 

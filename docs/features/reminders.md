@@ -8,7 +8,7 @@ Orbit supports one-time reminders on web, Kotlin Android, macOS and iOS. Use the
 
 ## Use it
 
-From `orbit/`, keep `./scripts/run-backend.sh` running, then launch a client with `./scripts/run-web.sh`, `./scripts/run-macos.sh`, or `./scripts/run-android.sh`. Type “Remind me to stretch in 10 minutes” into the input bar, or tap Orbit/the microphone and say it. There is one assistant screen, with no separate reminder page. Real tool results appear as reminder cards; listing reminders shows a scrollable card with pagination. Use the card’s Done, Snooze, Cancel, or Reopen controls, or continue with voice/text requests. Dismissing a card leaves the reminder saved. The overflow menu enables notifications, exposes sync, and handles sign-out.
+From `orbit/`, keep `./scripts/run-backend.sh` running, then launch a client with `./scripts/run-web.sh`, `./scripts/run-macos.sh`, or `./scripts/run-android.sh`. Type “Remind me to stretch in 10 minutes” into the input bar, or tap Orbit/the microphone and say it. There is one assistant screen, with no separate reminder page. Real tool results appear as reminder cards; listing reminders shows a scrollable card with pagination. Use the card’s Done, Snooze, Cancel, or Reopen controls, or continue with voice/text requests. Dismissing a card leaves the reminder saved. Enable notifications in **Settings → Notifications and sync**. Saved changes sync automatically, and the account menu handles sign-out.
 
 Ask “List my reminders,” “Move my parcel reminder to tomorrow at five,” “Complete the parcel reminder,” or “Snooze it by ten minutes.” A missing or ambiguous due time should prompt a clarification. Relative durations are calculated when the tool executes; calendar dates use a fresh tool clock. Orbit reads back the resolved title/time and reports whether it synced or is only queued on this device. Review the latest response if speech was misheard. Typed requests work from idle with microphone capture off. Both input methods currently use the cloud Live model; an internet connection is needed to interpret a new natural-language request.
 
@@ -23,7 +23,7 @@ An explicitly requested reminder saves directly. Completed/cancelled records rem
 | Create, view, edit, complete, cancel, snooze, reopen | Typed/spoken commands on the same assistant screen | Same | Same |
 | Persistence on device | Account-bound browser storage | App-private preferences | Private Application Support file |
 | Shared persistence | FastAPI SQLite on the backend | Same backend | Same backend |
-| Sync while open | Every 20 seconds, focus/online events, manual sync, and after changes | Every 20 seconds, resume, manual sync, and after changes | Every 20 seconds, manual sync, and after changes |
+| Sync while open | Every 20 seconds, focus/online events, and after changes | Every 20 seconds, resume, and after changes | Every 20 seconds, returning to the foreground, and after changes |
 | Offline edits | Durable pending outbox | Durable pending outbox | Durable pending outbox |
 | Notifications | Browser permission; page must remain open, and browser throttling can delay delivery | Notification permission; OS alarms can run after the app leaves the foreground | OS notifications for the earliest 60 future reminders saved on this Mac |
 | Timing control | Browser scheduling and system notification settings | Optional Alarms & reminders access enables exact scheduling; fallback alarms may be delayed | macOS scheduling, Focus, sleep, and notification settings apply |

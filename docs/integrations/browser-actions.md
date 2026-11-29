@@ -62,7 +62,7 @@ When the web app runs on the same computer as the backend (the usual `127.0.0.1:
 2. Run `./scripts/run-macos.sh`. It builds/signs Orbit and registers its `orbit-browser` URL handler. The runner restarts the application to load its bundled configuration.
 3. Sign in to Orbit. Normal/Guest browsing needs no Chrome file access. To list or choose a named profile, use **Allow Chrome profile access…** if prompted, and select `~/Library/Application Support/Google/Chrome/Local State` in the system file picker. Only this metadata file is requested.
 4. No Google OAuth configuration, Chrome extension, browser debugging port, Accessibility access, or extra backend configuration is required.
-5. Use the account menu’s **Open Chrome**, **Open Chrome as Guest**, or **Chrome profiles**, or make a voice/typed request.
+5. Make a voice or typed request, such as “Open Chrome as Guest” or “Which Chrome profiles are available?” The Chrome step of **Set up Orbit again** in Settings also has **Open Chrome** and **Choose Chrome profiles**.
 
 The Mac runner quits a running Orbit, rebuilds and reopens it. Browser actions yield activation to Chrome after spoken acknowledgement; the result distinguishes submission from page load.
 

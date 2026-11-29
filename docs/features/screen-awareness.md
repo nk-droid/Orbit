@@ -4,7 +4,7 @@
 
 Available on web, Android and macOS. iPhone/iPad screen requests return an explicit unavailable result; no screen content is routed to a cloud fallback.
 
-Orbit asks for screen access **once per app/tab initialization and signed-in account**. Later screenshot and watch requests reuse that approval and the selected OS source. Use **See my screen** or **Watch my screen** from the account menu, type “Describe my screen,” or ask by voice.
+Orbit asks for screen access **once per app/tab initialization and signed-in account**. Later screenshot and watch requests reuse that approval and the selected OS source. Type “See my screen” for one look, “Watch my screen” to keep watching, or a question such as “Describe my screen.” Typed requests like these are recognized on the device and open the local panel. You can also ask by voice, or use the screen step of **Set up Orbit again** in Settings.
 
 ## Screen access flow
 
@@ -58,7 +58,7 @@ Enable **System Settings → Apple Intelligence & Siri → Apple Intelligence** 
 ./scripts/run-macos.sh
 ```
 
-Choose **Check Apple on-device model** before approving capture. Unsupported hardware, disabled Apple Intelligence and model-preparing states have distinct messages.
+Orbit checks the Apple on-device model when the screen panel opens. If it isn't ready, reopen the panel to check again. Unsupported hardware, disabled Apple Intelligence and model-preparing states have distinct messages.
 
 The approved image stays in memory. Apple's Vision framework extracts its visible text locally; only that OCR text and the local question are passed to Apple's system model. OCR is bounded to 6,000 UTF-8 bytes, and answers to 192 generated tokens. A fresh model session is used for each frame, with no tools or cloud fallback. Dense or long screens may be truncated. This is **text-oriented screen awareness**: it cannot interpret pictures, icons, chart shapes, or visual layout, and empty/unreadable OCR produces an explicit error.
 
@@ -76,7 +76,7 @@ Use **desktop Google Chrome** on localhost or HTTPS. Firebase's on-device web AP
 
 1. Use a recent desktop Chrome (Firebase documents 139+; Chrome's current Prompt API documentation lists the current feature rollout). On this Mac Chrome 157 is installed.
 2. Follow the [Firebase web setup](https://firebase.google.com/docs/ai-logic/hybrid/web/get-started): enable `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` if required by your Chrome version, then relaunch Chrome. Orbit does not edit browser profiles or restart your browser automatically.
-3. Sign in to Orbit, open **See my screen**, and click **Prepare Gemini Nano**. This user gesture checks image-and-English-text availability and calls Firebase's `initializeDeviceModel()`. Chrome downloads/manages the model and Orbit displays progress. `chrome://on-device-internals` shows Chrome's model status.
+3. Sign in to Orbit, type “See my screen”, and click **Set up local model** in the panel. This user gesture checks image-and-English-text availability and calls Firebase's `initializeDeviceModel()`. Chrome downloads/manages the model and Orbit displays progress. `chrome://on-device-internals` shows Chrome's model status.
 4. Once ready, press **Allow screen access for this session**, then select a source in the browser picker. Preparing a model never grants screen permission. A long initial download refreshes the pending confirmation window, but still requires that explicit approval.
 
 Chrome's [current requirements](https://developer.chrome.com/docs/ai/prompt-api#hardware_requirements) include a supported desktop OS, at least 22 GB free on the Chrome-profile volume, an eligible GPU or a CPU configuration with at least 16 GB RAM and four cores, and an unmetered connection for the initial download. Orbit checks availability instead of treating hardware specifications as proof. Model size changes with Chrome updates. Unsupported, unavailable, missing-flag, or download-error states stay local and show setup guidance.
@@ -89,13 +89,13 @@ Gemini Nano does not support Orbit's Gemini Live audio transport or its tool-cal
 
 ### Android Gemini Nano
 
-On an AICore-supported phone, Orbit checks Nano availability and offers **Download Gemini Nano** when needed. `NanoVision.kt` uses Firebase AI Logic `ONLY_ON_DEVICE`, scales frames to 1024 pixels and rejects any non-local `inferenceSource`. Nano requires foreground execution. If it is unavailable or fails, an installed FastVLM model can answer locally; screen content never uses the hybrid cloud runner. Supported-phone Nano acceptance remains pending.
+On an AICore-supported phone, Orbit checks Nano availability and offers **Set up local model** in the screen panel when a download is needed. **Settings → Privacy** also has **Download Gemini Nano**. `NanoVision.kt` uses Firebase AI Logic `ONLY_ON_DEVICE`, scales frames to 1024 pixels and rejects any non-local `inferenceSource`. Nano requires foreground execution. If it is unavailable or fails, an installed FastVLM model can answer locally; screen content never uses the hybrid cloud runner. Supported-phone Nano acceptance remains pending.
 
 ### Android / Samsung S23 FE
 
-No Android Studio is required. Build/install the app using `./scripts/run-android.sh`. In Orbit, sign in and open **See my screen**. Choose **Download local vision model (1.2 GB)**. The public pinned weights download directly into Orbit’s private storage and are verified by size and SHA-256. This does not grant screen access. Download setup can take longer than the one-minute confirmation; use **Request fresh confirmation** afterward.
+No Android Studio is required. Build/install the app using `./scripts/run-android.sh`. In Orbit, sign in and type “See my screen”. Choose **Set up local model** (about 1.2 GB). The public pinned weights download directly into Orbit’s private storage and are verified by size and SHA-256. This does not grant screen access. Download setup can take longer than the one-minute confirmation; use **Request fresh confirmation** afterward.
 
-The private model needs about 1.2 GB; keep at least 3 GB free before first setup to leave room for the app and Android. If you already have the public `.litertlm` file, **Import an existing model file** is available. Android’s native runtime needs an ordinary private file and cannot reopen the system picker’s protected descriptor, so importing copies the file and temporarily requires space for both copies. The picker opens at **Internal storage → Download → Orbit**, with all file types allowed. A Recent/Images filter can hide model files.
+The private model needs about 1.2 GB; keep at least 3 GB free before first setup to leave room for the app and Android. If you already have the public `.litertlm` file, **Import a model file** is available. Android’s native runtime needs an ordinary private file and cannot reopen the system picker’s protected descriptor, so importing copies the file and temporarily requires space for both copies. The picker opens at **Internal storage → Download → Orbit**, with all file types allowed. A Recent/Images filter can hide model files.
 
 For a development phone connected by USB, download on the Mac and install directly in the debug app instead. This stores one copy on the phone and avoids browsing for a file:
 

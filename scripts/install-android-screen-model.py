@@ -42,4 +42,4 @@ try:
     shell('mv', temporary, final)
 finally:
     shell('rm', '-f', temporary)
-print('Verified local model installed in Orbit’s private storage. Open Orbit → See my screen to use it; no capture was authorized.')
+print('Verified local model installed in Orbit’s private storage. In Orbit, type “See my screen” to use it; no capture was authorized.')

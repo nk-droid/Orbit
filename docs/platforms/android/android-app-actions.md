@@ -10,7 +10,7 @@ Say or type:
 - “Open github.com in Chrome.”
 - “Search Chrome for nearby cafés.”
 
-Android's Live session advertises a local `open_chrome` function, alongside reminders, cards, and Google Workspace. No Google OAuth configuration or backend endpoint is needed. The account menu also contains **Open Chrome**, which directly launches it without a model connection.
+Android's Live session advertises a local `open_chrome` function, alongside reminders, cards, and Google Workspace. No Google OAuth configuration or backend endpoint is needed. The Chrome step of **Set up Orbit again** in Settings also has **Open Chrome**, which launches it directly without a model connection.
 
 While Orbit is visible, the voice/text command queues the launch until its short spoken acknowledgement finishes. This avoids cutting off the reply by switching apps. With background conversations enabled, the current voice session can continue in Chrome. With that option off, leaving Orbit ends the conversation as usual.
 

@@ -31,14 +31,14 @@ The default transport calls Google's REST APIs through tools defined in `backend
 ## User flow
 
 1. Sign in to Orbit with a verified email. Google service connections are separate from that sign-in.
-2. Open **··· → Google accounts and tasks**, or ask Orbit about Google connections. A glass card appears on the same assistant screen.
-3. After server setup, choose services, select **Add Google account**, then **Continue with Google**. Consent opens in a browser; Orbit stops voice before opening it. Return to Orbit and refresh.
+2. Open **Settings → Connections → Google accounts**, or ask Orbit about Google connections. A glass card appears on the same assistant screen.
+3. After server setup, choose services, select **Add Google account**, then **Continue with Google**. Consent opens in a browser; Orbit stops voice before opening it. Return to Orbit; the card updates when the app is back in the foreground.
 4. Repeat to add a personal, work, or other account. Label each connection and select the account to use. Reconnecting updates the same Google identity; it cannot silently replace it with another identity. Multiple accounts never change the Orbit login.
 5. Ask by typing or speaking. Examples: “Read today's events from my Work account,” “Find unread Gmail threads from Alex,” “Read this Google Doc: [document ID],” or “Set A1 in this spreadsheet to 42.” Ask Orbit to clarify the account when ambiguous.
 6. Reads produce a card identifying the service and Google account, plus the real provider result. The assistant can summarize that result. Provider content is rendered as plain text/JSON, including HTML strings.
 7. Writes produce a **pending review card** with the account, tool and exact arguments. The user can approve through the card or their own spoken/typed answer under the [confirmation rules](../features/confirmations.md). Gmail sends need their own confirmation and retain the undo window. Editing a proposal requires a fresh review/digest.
 8. Google can request an additional form or URL confirmation. Orbit displays it separately. A user must answer the form or finish the Google page and continue; Orbit never auto-accepts it.
-9. Ask “Check that task” to retrieve the returned task's actual state. Approving a review is not proof of success. In-flight tasks continue on the backend even if voice stops. Cards refresh their state while the app is open; **Refresh accounts and tasks** can recover pending tasks on another client.
+9. Ask “Check that task” to retrieve the returned task's actual state. Approving a review is not proof of success. In-flight tasks continue on the backend even if voice stops. Cards refresh their state while the app is open and when it returns to the foreground.
 
 Before configuration, the account card says Google services are not set up and disables **Add Google account**. Voice and reminders retain their existing behavior. A stopped backend is shown as a connection error in the account card, rather than as a successful Google connection.
 
@@ -78,7 +78,7 @@ The configured transport, enabled APIs and OAuth scopes determine available oper
 | Account ownership | Several Google accounts per Firebase UID | Same saved connections | Same saved connections |
 | Account selection | Explicit card selection, local to this workspace | Local selection for this app workspace | Local selection for this app workspace |
 | Consent | Opens a Google browser tab | Opens default browser through an Android intent | Opens default browser through NSWorkspace |
-| OAuth callback | Browser returns to backend | Browser returns to the same backend; refresh in app | Same backend callback; refresh in app |
+| OAuth callback | Browser returns to backend | Browser returns to the same backend; the app updates on return | Same backend callback; the app updates on return |
 | Credentials | Only Firebase ID token goes to Orbit API | Same | Same; existing Mac REST Firebase login remains |
 | Read presentation | Sourced Google result card | Native sourced result card | Native sourced result card |
 | Writes | Exact review, then explicit click | Exact review, then explicit tap | Exact review, then explicit click |
@@ -173,14 +173,14 @@ ORBIT_GMAIL_UNDO_SECONDS=10
 
 Replace the key placeholder with the Fernet key created in [backend setup](../getting-started/running.md#shared-backend). The relative OAuth-file path is resolved from `backend/`. Keep the same key with the same database. To restrict mail actions to drafts, set `ORBIT_GMAIL_SEND=draft_only`. Neither the secret JSON nor encryption key belongs in a frontend bundle.
 
-Restart FastAPI after changing `.env` or the OAuth client file. Refresh the Google account panel in Orbit. **Expected result:** configuration is available and account connection is enabled. That status does not prove the APIs/scopes have been accepted yet.
+Restart FastAPI after changing `.env` or the OAuth client file. Reopen **Settings → Connections → Google accounts** in Orbit. **Expected result:** configuration is available and account connection is enabled. That status does not prove the APIs/scopes have been accepted yet.
 
 ### 5. Connect the account inside Orbit
 
 1. Sign in with a verified Orbit account.
-2. Open **Google accounts and tasks**, accept the Google content notice and choose services.
+2. Open **Settings → Connections → Google accounts**, accept the Google content notice and choose services.
 3. Choose **Add Google account**, then **Continue with Google**. Use an account allowed by the OAuth audience/testing policy.
-4. Inspect the requested permissions and complete Google consent. A successful callback displays the backend completion page; return to Orbit and refresh connections.
+4. Inspect the requested permissions and complete Google consent. A successful callback displays the backend completion page; return to Orbit and the connections update.
 5. Give the connection a useful label such as Personal or Work. Repeat for another account if needed. Requests should name a connection when more than one is eligible.
 
 Connections are stored under the Orbit UID and the Google identity returned by OAuth. Reconnecting an existing connection must not silently switch it to a different Google identity. Sign-out of Orbit does not revoke Google-wide consent; Disconnect removes Orbit's local grant, and the Google Account's permissions page can revoke provider consent.

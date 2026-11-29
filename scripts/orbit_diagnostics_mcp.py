@@ -180,7 +180,7 @@ def web_checks():
     chrome = Path("/Applications/Google Chrome.app").exists()
     found.append(check("chrome_desktop", "pass" if chrome else "fail", "desktop Chrome is installed" if chrome else "desktop Chrome isn't installed; screen awareness needs it", "Install Google Chrome", "web"))
     found.append(check("gemini_nano", "unknown", "Gemini Nano availability is only visible inside Chrome; this server can't query it",
-                       "Open chrome://on-device-internals, or use Prepare Gemini Nano on Orbit's screen card (see docs/features/screen-awareness.md)", "web"))
+                       "Open chrome://on-device-internals, or type “See my screen” in Orbit and choose Set up local model (see docs/features/screen-awareness.md)", "web"))
     return found
 
 
@@ -241,7 +241,7 @@ def android_checks():
             _, size = shell("run-as", "com.orbit.app", "stat", "-c", "%s", f"no_backup/local-vision/{model_bytes['file']}")
             has_model = size.strip().isdigit() and int(size.strip()) == model_bytes["bytes"]
             device.append(check("screen_model", "pass" if has_model else "fail", "the FastVLM model is installed and the right size" if has_model else "the FastVLM screen model isn't installed",
-                                "In Orbit: See my screen → Download local vision model (1.2 GB)", "android"))
+                                "In Orbit, type “See my screen” and choose Set up local model (about 1.2 GB)", "android"))
         _, chrome = shell("pm", "list", "packages", "com.android.chrome")
         device.append(check("phone_chrome", "pass" if "com.android.chrome" in chrome else "warn", "Chrome is installed" if "com.android.chrome" in chrome else "Chrome isn't installed; Chrome actions won't open", "Install Chrome from Google Play", "android"))
         reports.append({"device": name, "checks": device})
