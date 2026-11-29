@@ -42,39 +42,7 @@ iOS shares the Apple reminder store, durable outbox and `UNUserNotificationCente
 
 Normal natural-language interpretation uses cloud Live. Offline capture on web/macOS/iOS uses the local model and an explicit Save draft. Once the client has resolved a valid reminder operation, local persistence and later retries do not need that model session to stay connected.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Client as Orbit client
-    participant Local as Account cache / durable outbox
-    participant API as FastAPI
-    participant DB as Private SQLite
-    participant OS as Device notifications
-    User->>Client: Request a reminder change
-    Client->>Client: Resolve time using the current device timezone
-    Client->>Local: Persist local view and stable operation UUID
-    Local-->>Client: Saved locally, pending sync
-    opt Future alert and notification permission available
-        Client->>OS: Schedule from the locally saved view
-    end
-    Client->>API: Send ID token, operation UUID, and expected revision
-    API->>DB: Check owner, receipt, and current revision in a transaction
-    alt Applied, or identical operation already has a receipt
-        DB-->>API: Canonical reminder and saved receipt
-        API-->>Client: Acknowledge this operation
-        Client->>Local: Remove acknowledged operation and update saved state
-        Client-->>User: Synced
-    else Connection unavailable or response lost
-        Client->>Local: Keep the operation queued
-        Note over Client,API: A later sync retries with the same UUID
-    else Revision conflict
-        API-->>Client: 409 and the current server version
-        Client->>Local: Mark conflict, block further edits to this reminder
-        Client-->>User: Needs review
-        User->>Client: Choose Use latest saved version
-        Client->>Local: Discard conflicting queued edits and use saved version
-    end
-```
+[![Save, retry and synchronize](../assets/diagrams/reminder-sync.svg)](../assets/diagrams/reminder-sync.svg)
 
 Other devices fetch the account's reminder snapshot during their own sync and schedule their own alerts. There is no background push that instantly retracts another device's notification. Reminder retries are safe through Orbit's stored operation receipts; this is different from an uncertain Google write, which must not be replayed automatically.
 

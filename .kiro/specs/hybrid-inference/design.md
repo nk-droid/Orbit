@@ -34,18 +34,7 @@ References: [Firebase hybrid inference](https://firebase.google.com/docs/ai-logi
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-    Feature[Memory or card feature] --> Runner[Client hybrid runner]
-    Config[Shared task configuration] --> Runner
-    Runner --> Route{Ready local model and within budget?}
-    Route -->|Yes| Local[Nano or Apple Foundation Models]
-    Route -->|No, cloud allowed| Cloud[Firebase AI Logic cloud model]
-    Route -->|No, cloud forbidden| Refuse[Local unavailable: send nothing]
-    Local --> Validate[Validate result and source]
-    Cloud --> Validate
-    Validate --> Result[Value, inference source, model and duration]
-```
+[![The shared hybrid task runner](../../../docs/assets/diagrams/spec-hybrid-architecture.svg)](../../../docs/assets/diagrams/spec-hybrid-architecture.svg)
 
 ### 4.1 Runner contract
 

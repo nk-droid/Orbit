@@ -37,34 +37,7 @@ Orbit should handle everyday Google requests quickly and safely by voice or text
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Web, Android, macOS"]
-    GW_T["google_workspace tool<br/>(+ curated intents)"]
-    MAP_T["google_maps tool"]
-    LOC["Coarse location helper<br/>(explicit permission)"]
-    CARDS["Typed cards: mail list, thread,<br/>email review, chat, places, route"]
-    TX["Session transcript panel<br/>(in memory)"]
-  end
-  subgraph Backend["FastAPI"]
-    INT["workspace/intents.py<br/>intent → MCP tool + argument builder"]
-    GWY["workspace/gateway.py<br/>review, approve, unknown, elicitation"]
-    CAT["catalog cache<br/>per connection + service, 10 min"]
-    MAIL["workspace/gmail_send.py<br/>MIME builder, REST drafts.create/send,<br/>undo window, reconciliation"]
-    MAPS["maps/<br/>Grounding Lite MCP client, API key,<br/>rate limits, result shaping"]
-    SCR["screening.py (+ optional Model Armor)"]
-  end
-  GWS["Google Workspace MCP<br/>gmail, chat, calendar…"]
-  GREST["Gmail REST API"]
-  MAPSMCP["mapstools.googleapis.com/mcp"]
-  GW_T --> INT --> CAT --> GWY --> GWS
-  INT --> MAIL --> GREST
-  MAP_T --> MAPS --> MAPSMCP
-  LOC --> MAP_T
-  GWY & MAIL & MAPS --> SCR
-  INT & MAPS --> CARDS
-  CARDS --> TX
-```
+[![Workspace and Maps architecture](../../../docs/assets/diagrams/spec-workspace-architecture.svg)](../../../docs/assets/diagrams/spec-workspace-architecture.svg)
 
 ## 5. Curated intents (`google_workspace`)
 
@@ -114,28 +87,7 @@ The alternative (decision D1) is draft-only: Orbit creates the draft and shows *
 
 ### 6.2 Flow
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant C as Client
-  participant B as Backend
-  participant G as Gmail REST
-  U->>C: "Email Alex the agenda for Friday"
-  C->>B: intent mail.resolve_recipient {name: "Alex"}
-  B-->>C: candidates [alex@x.com (12 threads), alex.k@y.org (1)]
-  Note over C: model asks the user if ambiguous
-  C->>B: intent mail.send {to, subject, body}
-  B->>B: build MIME, validate, digest, action pending (gmail.send)
-  B-->>C: review card: From, To, Cc, Subject, full body, "first time writing to" flags
-  U->>C: Send (card button)
-  C->>B: approve {digest}
-  B->>B: status=sending_scheduled, undoUntil=now+10 s
-  U-->>C: (optional) Undo within 10 s → cancelled, nothing created
-  B->>G: drafts.create(raw MIME with Message-ID <orbit.{actionId}@{senderDomain}>)
-  B->>G: drafts.send(draftId)
-  G-->>B: message {id, threadId}
-  B-->>C: succeeded {messageId, threadId}
-```
+[![Review and send an email](../../../docs/assets/diagrams/spec-gmail-send.svg)](../../../docs/assets/diagrams/spec-gmail-send.svg)
 
 ### 6.3 Rules
 

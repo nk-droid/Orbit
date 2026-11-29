@@ -8,21 +8,7 @@ FastAPI supplies authenticated account data and integration coordination for all
 
 This applies to account-owned routes, as well as `/api/me`. Public health and API documentation routes do not use this gate. Live audio bypasses FastAPI entirely.
 
-```mermaid
-flowchart TD
-    Request["Client calls a protected API with Firebase ID token"] --> Bearer{"Bearer token present and bounded?"}
-    Bearer -->|"No"| Unauthorized["401: sign in again"]
-    Bearer -->|"Yes"| Verify["Verify signature, project, issuer, expiry, and identity claims"]
-    Verify -->|"Certificate service unavailable"| Unavailable["503: retry when verification is available"]
-    Verify -->|"Invalid token"| Unauthorized
-    Verify -->|"Valid token"| Email{"Email verified?"}
-    Email -->|"No"| Forbidden["403: verify email first"]
-    Email -->|"Yes"| Owner["Derive acting UID from verified claims"]
-    Owner --> Route["Validate endpoint input and resource ownership"]
-    Route -->|"Resource absent or owned by someone else"| Missing["404: no access to that record"]
-    Route -->|"Allowed"| Service["Run the account-owned service"]
-    Service --> Response["Return account-scoped response with no-store caching"]
-```
+[![Protected API requests](../assets/diagrams/api-authentication.svg)](../assets/diagrams/api-authentication.svg)
 
 A request-body UID never chooses the acting account. Firebase identity verification also does not grant access to a Google account: Workspace execution separately checks its owned OAuth connection and scopes.
 

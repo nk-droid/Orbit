@@ -18,26 +18,7 @@ Try:
 
 ## How it works
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant C as Orbit client
-  participant B as FastAPI /api/browser
-  participant P as Playwright MCP (stdio child)
-  participant X as Egress proxy
-  U->>C: "Open example.org and click More information"
-  C->>B: browse_web start, navigate
-  B->>P: browser_navigate → browser_snapshot → screenshot
-  P->>X: every request (redirects included)
-  X-->>P: public addresses only
-  B-->>C: page text (untrusted) to the model, screenshot to the card
-  C->>B: browse_web click (ref from snapshot)
-  B-->>C: approval_required (bound to URL + element line)
-  U->>C: Approve on the card
-  C->>B: POST /actions/{id}/approve {digest}
-  B->>P: fresh snapshot, unchanged? → browser_click
-  B-->>C: succeeded, new page state
-```
+[![A reviewed browsing interaction](../assets/diagrams/browser-session.svg)](../assets/diagrams/browser-session.svg)
 
 ### Reads and interactions
 

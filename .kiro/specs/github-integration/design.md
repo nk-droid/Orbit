@@ -44,28 +44,7 @@ By voice or text on web, Android, macOS or iOS, the user can do their everyday G
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Web, Android, macOS"]
-    GT["github tool<br/>curated intents + generic tools/call,<br/>no approve"]
-    GC["GitHub cards: accounts, lists,<br/>item, code, review"]
-  end
-  subgraph Backend["FastAPI"]
-    GAPI["github/api.py"]
-    GOA["github/oauth.py<br/>GitHub App user token, /user identity"]
-    GPOL["github/policy.py<br/>tiers per tool and method,<br/>repo visibility, private→public guard"]
-    GINT["github/intents.py<br/>intent → MCP tool, result shaping"]
-    ENG["github/gateway.py<br/>(Workspace validation helpers)<br/>review, digest, approve, unknown"]
-    TR["integrations/mcp.py<br/>(generalised workspace/transport.py)"]
-    SCR["workspace/screening.py (existing)"]
-    DB[("SQLite: github_connections,<br/>github_oauth_states, workspace_actions (+provider)")]
-  end
-  GH["api.githubcopilot.com/mcp/"]
-  GT --> GAPI --> GINT --> GPOL --> ENG --> TR --> GH
-  GAPI --> GOA --> DB
-  ENG --> DB
-  GINT & ENG --> SCR
-```
+[![GitHub integration architecture](../../../docs/assets/diagrams/spec-github-architecture.svg)](../../../docs/assets/diagrams/spec-github-architecture.svg)
 
 **Runtime engine.** `github/gateway.py` owns `github_actions` and reuses Workspace validation, digest, screening and encryption helpers. The provider-neutral interface below describes an optional consolidation task; it is not the runtime engine.
 - `canonical`, `digest`, `validate_schema`;
@@ -172,24 +151,7 @@ github_oauth_states (digest PK, uid, payload (sealed), expires_at)
 
 ### 6.2 OAuth flow (GitHub App)
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant C as Orbit client
-  participant B as Backend
-  participant G as github.com
-  U->>C: Connect GitHub (accounts card, disclosure accepted)
-  C->>B: POST /api/github/connect {label?, readOnly?}
-  B->>B: state (hashed, 10 min), PKCE verifier, sealed payload
-  B-->>C: authorizationUrl (github.com/login/oauth/authorize, client_id, state, code_challenge, redirect_uri)
-  C->>G: open in browser; user authorizes the Orbit GitHub App
-  G->>B: GET /api/github/oauth/callback?code&state
-  B->>G: POST /login/oauth/access_token (client_id, client_secret, code, code_verifier)
-  G-->>B: access_token (8 h), refresh_token (6 months)
-  B->>G: GET /user (id, login)
-  B->>B: seal tokens; upsert (uid, github_user_id)
-  B-->>U: no-store completion page
-```
+[![Connect a GitHub account](../../../docs/assets/diagrams/spec-github-oauth.svg)](../../../docs/assets/diagrams/spec-github-oauth.svg)
 
 - **Identity** comes from `GET https://api.github.com/user`. A reconnect must return the same `id`, otherwise `wrong_account`.
 - **Refresh** happens 60 s before expiry under the per-connection lock, with a `revision`-guarded write, as for Google. GitHub rotates the refresh token on every refresh, so the new one is saved in the same write. A failed refresh marks the connection `reconnect_required`.

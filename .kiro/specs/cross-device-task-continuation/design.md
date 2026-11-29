@@ -29,34 +29,7 @@ A signed-in user starts a task on one Orbit device and continues it on another w
 
 ## 3. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Each client (web, Android, macOS)"]
-    DI["DeviceIdentity<br/>installation ID + device credential"]
-    TS["TaskStore<br/>checkpoint cache, command outbox, poller"]
-    TT["manage_tasks tool handler<br/>(no approve)"]
-    TC["Task card<br/>approve, reject, cancel, continue here"]
-    LV["Live session<br/>(existing)"]
-    RS["ReminderStore<br/>(existing)"]
-  end
-  subgraph API["FastAPI (existing process)"]
-    ACC["current_account<br/>(existing)"]
-    DEV["devices.py<br/>current_device"]
-    TAPI["tasks/api.py"]
-    ENG["tasks/engine.py<br/>transitions, digest, executor"]
-    REM["reminders.apply_reminder_operation<br/>(extracted)"]
-    DB[("SQLite<br/>devices, tasks, task_events,<br/>task_commands, reminders")]
-  end
-  LV -->|tool call| TT --> TS
-  TC --> TS
-  TS -->|"Bearer ID token + X-Orbit-Device"| TAPI
-  DI --> TS
-  TAPI --> ACC & DEV
-  TAPI --> ENG --> REM --> DB
-  ENG --> DB
-  DEV --> DB
-  RS -->|"existing sync picks up created reminders"| REM
-```
+[![Cross-device task architecture](../../../docs/assets/diagrams/spec-task-architecture.svg)](../../../docs/assets/diagrams/spec-task-architecture.svg)
 
 **Transport.** HTTP polling, matching the existing clients. There are no WebSockets and no new infrastructure.
 
@@ -217,30 +190,7 @@ The instruction states that the model:
 
 ### 6.1 Task
 
-```mermaid
-stateDiagram-v2
-  [*] --> draft: create
-  draft --> draft: revise / set_step
-  draft --> awaiting_approval: submit [has consequential steps]
-  draft --> in_progress: submit [checklist only]
-  awaiting_approval --> awaiting_approval: set_step (digest re-issued for new revision)
-  awaiting_approval --> draft: revise (digest invalidated) / reject
-  awaiting_approval --> executing: approve [digest + revision + not expired]
-  awaiting_approval --> expired: approval.expiresAt passed
-  executing --> in_progress: all consequential steps succeeded, checklist open
-  executing --> completed: all steps terminal-success
-  executing --> needs_attention: any consequential step failed
-  in_progress --> completed: last checklist step done
-  in_progress --> in_progress: set_step
-  needs_attention --> draft: revise (only failed/unapplied steps editable)
-  draft --> cancelled: cancel
-  awaiting_approval --> cancelled: cancel
-  in_progress --> cancelled: cancel
-  needs_attention --> cancelled: cancel
-  completed --> [*]
-  cancelled --> [*]
-  expired --> [*]
-```
+[![Task lifecycle](../../../docs/assets/diagrams/spec-task-states.svg)](../../../docs/assets/diagrams/spec-task-states.svg)
 
 **Invariants.** These are checked by property tests (§9).
 
@@ -255,18 +205,7 @@ stateDiagram-v2
 
 ### 6.2 Consequential step
 
-```mermaid
-stateDiagram-v2
-  [*] --> planned
-  planned --> awaiting_approval: task submit
-  awaiting_approval --> planned: revise / reject
-  awaiting_approval --> applying: approve
-  applying --> succeeded: reminder applied in same transaction
-  applying --> failed: validation or 409 conflict (deterministic)
-  failed --> planned: revise (re-approval required)
-  planned --> cancelled: task cancel
-  awaiting_approval --> cancelled: task cancel
-```
+[![Consequential step lifecycle](../../../docs/assets/diagrams/spec-task-step-states.svg)](../../../docs/assets/diagrams/spec-task-step-states.svg)
 
 A checklist step moves between `planned` and `done` through `set_step`. Checklist steps are excluded from the approval digest.
 
@@ -321,20 +260,7 @@ For each consequential step in position order, in its own `BEGIN IMMEDIATE` tran
 
 ### 7.3 Client outbox and recovery after network failure
 
-```mermaid
-sequenceDiagram
-  participant C as Client TaskStore
-  participant O as Durable outbox
-  participant S as FastAPI
-  C->>O: append command (commandId, expectedRevision)
-  C->>S: POST /api/tasks/commands
-  S->>S: commit (revision 5 → 6)
-  S--xC: response lost (network drop)
-  Note over C: shows "Sending… saved on this device"
-  C->>S: retry same body (backoff 2, 4, 8 … 60 s; on online/focus)
-  S-->>C: stored response, replayed: true
-  C->>O: remove command, store checkpoint rev 6
-```
+[![Durable command recovery](../../../docs/assets/diagrams/spec-task-recovery.svg)](../../../docs/assets/diagrams/spec-task-recovery.svg)
 
 **Outbox storage** reuses each client's reminder outbox mechanism under a new key:
 - web: `orbit:tasks:v1:<uid>`;
@@ -370,36 +296,7 @@ sequenceDiagram
 
 ### 7.5 End-to-end sequence (the demo path)
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant W as Web (origin)
-  participant S as FastAPI
-  participant A as Android (approver)
-  participant M as macOS (viewer)
-  U->>W: "Plan Friday trip: pack, and remind me Thu 8pm and Fri 7am"
-  W->>W: Live tool manage_tasks create (source=assistant)
-  W->>S: create (resolved dueAt + timezone)
-  S-->>W: task rev1 draft, origin=Web
-  W->>S: submit
-  S-->>W: rev2 awaiting_approval, digest d2
-  loop poll 4 s / 60 s
-    A->>S: GET /api/tasks?state=active
-  end
-  S-->>A: task rev2 awaiting_approval
-  A->>U: local notification "Approval needed"
-  U->>A: tick "Pack charger" (set_step) → rev3
-  Note over A: digest unaffected: checklist excluded,<br/>but revision moved, so server re-issues digest d3
-  U->>A: Approve (digest d3, expectedRevision 3)
-  A->>S: approve
-  S->>S: executing → 2 reminder steps applied once each
-  S-->>A: rev6 in_progress (1 checklist step left)
-  M->>S: poll
-  S-->>M: rev6, reminders succeeded, approved on Android
-  M->>M: ReminderStore sync shows 2 new reminders
-  U->>M: "Continue here", tick last step
-  M->>S: focus, set_step → completed
-```
+[![A plan across three devices](../../../docs/assets/diagrams/spec-task-handoff.svg)](../../../docs/assets/diagrams/spec-task-handoff.svg)
 
 **Approval revision behavior.** A checklist `set_step` while the task is `awaiting_approval` raises the revision. The server then re-computes the digest for the new `requestedRevision`, because the consequential content is unchanged, and emits no `approval.expired`. The pending approval stays valid, with a new digest. A device holding the old digest gets 409 `approval_stale` together with the current checkpoint, and the UI asks the user to confirm again on the refreshed card. This keeps I2 strict without making checklist ticks cancel approvals.
 

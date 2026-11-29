@@ -51,32 +51,7 @@ The model is **hybrid**:
 
 Pure record-and-replay breaks as soon as a page or the data changes. A pure prompt playbook is unrepeatable and would expose private values. The hybrid keeps the fixed parts deterministic and the variable parts bounded.
 
-```mermaid
-flowchart LR
-  subgraph Client["Web / Android / macOS"]
-    WT["workflows tool<br/>(no save / approve / choose)"]
-    LV["Live model<br/>(assistant steps)"]
-    DEV["Device step runner<br/>(open_chrome, notifications)"]
-    TRC["Client trace reporter<br/>(tool calls → metadata)"]
-    CARDS["Draft card · Run card · Workflows menu"]
-  end
-  subgraph Backend["FastAPI"]
-    API["workflows/api.py"]
-    REG["workflows/adapters/<br/>browser · reminders · cards · google · device · (slack)"]
-    TRACE["action trace (metadata only)"]
-    DRAFT["draft.py: trace → skeleton, validation"]
-    ENG["engine.py: run state machine, checkpoints,<br/>ledger, scope, approvals"]
-    DB[("SQLite")]
-  end
-  TRC --> TRACE
-  REG --> TRACE
-  API --> DRAFT --> REG
-  API --> ENG --> REG
-  ENG <--> LV
-  ENG <--> DEV
-  ENG & DRAFT & TRACE --> DB
-  ENG --> CARDS
-```
+[![Saved workflow architecture](../../../docs/assets/diagrams/spec-workflow-architecture.svg)](../../../docs/assets/diagrams/spec-workflow-architecture.svg)
 
 ## 5. Step adapters (the extension point)
 
@@ -194,20 +169,7 @@ The whole trace is purged 24 h after the session ends.
 
 ### 7.2 Draft from the trace
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant M as Live model
-  participant B as Backend
-  U->>M: "Save what we just did as my grocery price check"
-  M->>B: workflows draft_from_session {name}
-  B->>B: each adapter turns its trace events into steps (literal args)
-  B-->>M: skeleton + candidate parameters (literals masked as «private» when private-looking)
-  M->>B: workflows update_draft {parameters, collect / choose / foreach / assist structure}
-  B->>B: validate (§7.3)
-  B-->>U: draft card: capabilities, sites, connections, steps, consequential marks, parameters, policy
-  U->>B: edits defaults, taps Save (digest)
-```
+[![From a trace to a saved workflow](../../../docs/assets/diagrams/spec-workflow-draft.svg)](../../../docs/assets/diagrams/spec-workflow-draft.svg)
 
 **Rules:**
 - **Skeleton.** Each adapter's `from_trace` makes its steps. Literals become **candidate parameters**. Values typed into personal-looking fields (name, email, phone, address, ID numbers) are proposed as **private**.
@@ -239,30 +201,7 @@ sequenceDiagram
 
 ### 8.2 Run state machine
 
-```mermaid
-stateDiagram-v2
-  [*] --> running
-  running --> running: backend step done (checkpoint)
-  running --> waiting_assistant: collect / assist
-  running --> waiting_device: device step
-  running --> waiting_user: choose / ask / needs_guidance / private value
-  running --> waiting_approval: write or consequential step needs review
-  waiting_assistant --> running: valid output
-  waiting_device --> running: device result
-  waiting_user --> running: answered
-  waiting_approval --> running: approved & executed, or rejected (item skipped / step failed by policy)
-  waiting_assistant --> paused: 10 min without assistant
-  waiting_device --> paused: 10 min without executor device
-  waiting_user --> paused: 24 h
-  paused --> running: Continue (any device)
-  running --> completed
-  running --> failed: non-optional step failed
-  running --> cancelled
-  waiting_assistant --> cancelled
-  waiting_device --> cancelled
-  waiting_user --> cancelled
-  waiting_approval --> cancelled
-```
+[![Workflow run lifecycle](../../../docs/assets/diagrams/spec-workflow-states.svg)](../../../docs/assets/diagrams/spec-workflow-states.svg)
 
 **Checkpoints** are stored per step path (for example `s1.item[2].s1.2`): status, timing, outputs, linked capability records, and errors.
 

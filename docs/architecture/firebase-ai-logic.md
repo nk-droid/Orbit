@@ -68,29 +68,7 @@ AI Logic is provisioned in the Firebase project before clients run. A Firebase c
 
 The clients request audio responses and input/output transcriptions. Capture converts microphone audio to 16 kHz PCM; playback consumes the model's 24 kHz PCM. Orbit manages the capture/playback buffers and runtime states around the Live SDK transport. A model turn ending does not mean buffered playback has drained.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Client as Orbit client
-    participant AI as Firebase AI Logic / Gemini Live
-    participant API as FastAPI
-    User->>Client: Type or explicitly start microphone
-    Client->>AI: Connect with model, instruction and tools
-    alt Typed input
-        Client->>AI: Text turn; microphone remains off
-    else Voice input
-        Client->>AI: Stream captured PCM
-    end
-    opt Tool requested
-        AI->>Client: Function name, arguments and call ID
-        Client->>Client: Validate and route the call
-        Client->>API: Account-owned operation when needed
-        API-->>Client: Read result or prepared review
-        Client-->>AI: Bounded untrusted tool result
-    end
-    AI-->>Client: Audio, transcript and turn events
-    Client-->>User: Buffered speech, caption and cards
-```
+[![A Firebase AI Logic conversation](../assets/diagrams/firebase-live.svg)](../assets/diagrams/firebase-live.svg)
 
 Typing can start from idle and receive spoken output without requesting microphone access. Explicitly starting voice enables capture after permission. Reply protection suppresses outgoing captured samples during Orbit's playback/echo tail; **Allow voice interruptions** changes that local behavior. End conversation closes the session and releases audio. [Assistant runtime](../features/assistant.md), [Live API reference](https://firebase.google.com/docs/ai-logic/live-api)
 

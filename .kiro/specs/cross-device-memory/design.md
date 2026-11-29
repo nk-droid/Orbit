@@ -39,29 +39,7 @@ Orbit offers opt-in conversation continuation and durable facts. Session turns a
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Device["Any Orbit client"]
-    Live["Live connection (Firebase AI Logic)"]
-    Buffer["Conversation buffer (turns)"]
-    Settings["Settings → Memory"]
-  end
-  subgraph Backend["Orbit backend (FastAPI + SQLite)"]
-    Conv["/api/conversations"]
-    Mem["/api/memory"]
-    DB[("conversations, conversation_turns, memories (text encrypted)")]
-  end
-  Live -- "transcripts, card titles, tool labels" --> Buffer
-  Buffer -- "turns (idempotent, ordered)" --> Conv
-  Conv --> DB
-  Mem --> DB
-  Settings --> Mem
-  Conv -- "recent turns on continue" --> Live
-  Mem -- "digest at connect; memory tool" --> Live
-  Learn["Extraction runner (text model via Firebase AI Logic)"]
-  Conv -- "claimed job: user turns only" --> Learn
-  Learn -- "proposed facts + evidence" --> Mem
-```
+[![Conversation and memory architecture](../../../docs/assets/diagrams/spec-memory-architecture.svg)](../../../docs/assets/diagrams/spec-memory-architecture.svg)
 
 The backend stores, checks and filters. It never calls a model. Automatic learning runs a text model on a client, and the backend decides what is saved (§6.6). The model sees memory only in the following ways, all from the client's own authenticated requests:
 
@@ -85,19 +63,7 @@ The handle is kept in memory on the device only. It is never uploaded, because n
 
 ### 5.2 Lifecycle
 
-```mermaid
-stateDiagram-v2
-  [*] --> active: first turn
-  active --> active: turn (any device)
-  active --> paused: no turn for continue window or user ends
-  paused --> active: Continue (within continue window)
-  paused --> closed: continue window passes
-  active --> closed: user chooses Start fresh
-  closed --> [*]: turns deleted at keep window
-  active --> forgotten: Forget this conversation
-  paused --> forgotten: Forget this conversation
-  forgotten --> [*]: turns deleted now
-```
+[![Conversation lifecycle](../../../docs/assets/diagrams/spec-conversation-lifecycle.svg)](../../../docs/assets/diagrams/spec-conversation-lifecycle.svg)
 
 - **One writer at a time.** The device holding the Live connection owns the conversation (a lease renewed by each upload, 90 s).
 - **Taking over.** When another device starts talking within the continue window, it shows: "Continue the conversation from *Android Pixel*, 4 min ago" with **Continue** or **Start fresh**. D4 decides whether "Continue" is automatic for very recent conversations.

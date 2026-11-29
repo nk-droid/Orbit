@@ -88,17 +88,7 @@ The clients use the same [design tokens](shared/design/glass.json), bundled Chak
 
 The clients connect directly to Firebase AI Logic for conversation. FastAPI authenticates account-owned operations, persists data and coordinates provider access.
 
-```mermaid
-flowchart LR
-    User["You"] --> Clients["Orbit clients<br/>Web / Android / macOS / iOS"]
-    Clients --> Auth["Firebase Authentication<br/>Verified account identity"]
-    Clients <-->|"Voice, text and tool events"| Live["Firebase AI Logic<br/>Gemini Live + App Check"]
-    Clients <-->|"Account data and commands"| API["FastAPI"]
-    API --> Data["SQLite<br/>Reminders, tasks, workflows<br/>Encrypted memory and tokens"]
-    API --> Google["Google Workspace<br/>REST / optional preview MCP"]
-    API --> Providers["Notion / GitHub / Maps<br/>Remote MCP"]
-    API --> Browser["Isolated browser<br/>Playwright MCP"]
-```
+[![One assistant. Every device.](docs/assets/diagrams/orbit-architecture.svg)](docs/assets/diagrams/orbit-architecture.svg)
 
 A single account owns records across devices. Live audio flows directly between the client and Firebase AI Logic; FastAPI handles authenticated data, synchronization and service operations. Local models run on the client through the inference paths below. See [system flows](docs/architecture/flows.md) and the [backend API](docs/architecture/api.md).
 
@@ -106,27 +96,7 @@ A single account owns records across devices. Live audio flows directly between 
 
 Reads can return immediately. A write first becomes a review bound to its exact target, arguments and digest. The assistant prepares the review, and your approval authorizes execution.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Client as Orbit client
-    participant Model as Gemini Live
-    participant API as FastAPI
-    participant Provider as Connected service
-    User->>Client: Request a change
-    Client->>Model: Send the request
-    Model->>Client: Function call and arguments
-    Client->>API: Prepare an account-owned action
-    API-->>Client: Review, exact fields and digest
-    Client-->>User: Show the exact change for review
-    User->>Client: Approve using a supported user control
-    Client->>API: Approve the displayed digest
-    API->>API: Validate ownership, review and provider guards
-    API->>Provider: Execute the approved operation
-    Provider-->>API: Operation result
-    API-->>Client: Record and return the outcome
-    Client-->>User: Show the actual outcome on the card
-```
+[![From intent to an approved action](docs/assets/diagrams/approved-actions.svg)](docs/assets/diagrams/approved-actions.svg)
 
 Approval comes from your own card action or supported spoken/typed response. GitHub high-tier actions use a typed `owner/name` confirmation; Gmail sends have a dedicated confirmation and an undo window. OS permission dialogs, private fields and receiving-device page opening use their own direct controls. The review and execution record keep the requested change and its outcome visible. [Confirmation rules](docs/features/confirmations.md)
 
@@ -162,21 +132,7 @@ The shared task contracts apply device readiness, input limits, structured-outpu
 
 The six short-task contracts check platform support, local readiness, input budget and the device's **Use the cloud when this device can't run it** setting. Web and Android use `PREFER_ON_DEVICE` when fallback is permitted and `ONLY_ON_DEVICE` for a local-only choice. Eligible requests take a direct cloud route when input size or local model readiness calls for it.
 
-```mermaid
-flowchart TD
-    Request["Request"] --> Kind{"Workload"}
-    Kind -->|"Voice or ordinary typed conversation"| Live["Firebase AI Logic<br/>Cloud Gemini Live"]
-    Kind -->|"Supported short task"| Ready{"Local model ready<br/>and input within budget?"}
-    Ready -->|"Yes"| Local["On-device task<br/>Nano / Apple Foundation Models"]
-    Ready -->|"No"| Allowed{"Cloud fallback allowed<br/>for this task and device?"}
-    Allowed -->|"Yes"| Cloud["Firebase AI Logic<br/>Cloud task model"]
-    Allowed -->|"Local only"| Keep["Keep the request on this device<br/>Explain the local model requirement"]
-    Local --> Label["Validated result<br/>On this device / In the cloud"]
-    Cloud --> Label
-    Kind -->|"Screen: web / Android / macOS"| Consent["User approval<br/>and OS source selection"]
-    Consent --> Screen["Local model only<br/>Nano / FastVLM / Mac OCR + Foundation Models"]
-    Screen --> Private["Private local panel<br/>Screen data stays on this device"]
-```
+[![The right model path for each task](docs/assets/diagrams/hybrid-inference.svg)](docs/assets/diagrams/hybrid-inference.svg)
 
 Eligible tasks can use the configured cloud path when local execution needs it, subject to the per-device setting. Memory learning also validates structured output and permits one cloud retry when configured. Results display **On this device** or **In the cloud**. Rewrites prepare a fresh review, and summaries stay on their cards.
 
@@ -241,19 +197,7 @@ Kiro is used for spec-driven development, persistent project guidance, automated
 
 ### Development flow
 
-```mermaid
-flowchart TD
-    Requirements["Requirements"] --> Design["Design"]
-    Design --> Tasks["Implementation tasks"]
-    Tasks --> Code["Backend + TypeScript + Kotlin<br/>Shared Swift for macOS / iOS"]
-    Steering["Steering<br/>Product, contracts and privacy"] --> Code
-    MCP["MCP tools<br/>Firebase / diagnostics / Playwright"] --> Code
-    Shared["Shared config and fixtures"] --> Code
-    Code --> Hooks["Save and completion hooks"]
-    Hooks --> Checks["Static / mocked / build / real checks"]
-    Checks --> Evidence["Evidence report<br/>Results, fingerprints and skips"]
-    Evidence --> Tasks
-```
+[![From a spec to verified implementation](docs/assets/diagrams/kiro-development.svg)](docs/assets/diagrams/kiro-development.svg)
 
 A feature task follows its numbered requirements and design, then updates shared configuration, backend rules and matching client implementations. For example, the hybrid-inference spec turns a user's preference for local execution into concrete routing rules, result labels, structured-output checks and a local-only screen boundary:
 

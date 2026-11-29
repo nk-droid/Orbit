@@ -10,27 +10,7 @@ Orbit asks for screen access **once per app/tab initialization and signed-in acc
 
 App approval and OS source permission are separate. Approval is remembered only for the current app/tab initialization and account.
 
-```mermaid
-flowchart TD
-    Request["See or watch screen request"] --> Approved{"Orbit session approval already granted?"}
-    Approved -->|"No"| Prepare["Show pending card; user prepares or checks local model"]
-    Prepare --> Allow["User confirms the prepared screen-access review"]
-    Allow --> Remember["Remember approval in memory"]
-    Approved -->|"Yes"| Reuse["Reuse approval; prepare model again if needed"]
-    Remember --> Source{"Selected OS source is still available?"}
-    Reuse --> Source
-    Source -->|"No"| Picker["User chooses a source in the OS picker"]
-    Source -->|"Yes"| Pause["Wait for cloud voice to stop; Android also disarms Hey Orbit"]
-    Picker --> Pause
-    Pause --> Capture["Read a bounded frame and analyze on this device"]
-    Capture --> Answer["Show answer only in the private local panel"]
-    Answer -->|"Another question or watch sample"| Capture
-    Answer -->|"Done"| Keep["Pause analysis and clear local text; keep approval and source"]
-    Keep --> Request
-    Answer -->|"Stop screen access"| Revoke["Revoke approval; release source and local model session"]
-    Revoke --> Request
-    Reset["Sign-out or app/tab initialization ends"] --> Revoke
-```
+[![A user-approved screen session](../assets/diagrams/screen-access.svg)](../assets/diagrams/screen-access.svg)
 
 A typed message that asks for the screen goes straight to this flow instead of the assistant. Each client applies the same rule, `intentRule` in `shared/fixtures/screen-consent.json`, and replays its `intents` vectors. The text is split into sentences, and a sentence counts only when it names the screen, has a request verb such as look, read or watch, and isn't negated by words such as don't, never, stop or can't. So "do not look at my screen" goes to the assistant, and "stop. look at my screen" asks for a snapshot.
 
@@ -58,25 +38,7 @@ Frames are scaled to at most 1440 pixels on the long edge. Orbit does not create
 
 These routes only run after the approval and source-selection flow above. They are separate from ordinary cloud voice/text requests.
 
-```mermaid
-flowchart TD
-    Frame["Approved frame and private local question"] --> Device{"Capturing client"}
-    Device -->|"Desktop Chrome web"| JPEG["Create bounded JPEG inline data in memory"]
-    JPEG --> Firebase["Firebase AI Logic: ONLY_ON_DEVICE"]
-    Firebase --> Nano["Chrome Gemini Nano with image input"]
-    Device -->|"Native macOS"| OCR["Apple Vision extracts visible text locally"]
-    OCR --> Apple["Apple SystemLanguageModel receives OCR text only"]
-    Device -->|"Native Android, AICore supported"| NanoA["Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone"]
-    Device -->|"Native Android, no Gemini Nano"| LiteRT["LiteRT-LM runs FastVLM on the phone"]
-    NanoA --> Answer
-    NanoA -.->|"fails during a session"| LiteRT
-    Nano --> Answer["Private local text answer; no tools or history sync"]
-    Apple --> Answer
-    LiteRT --> Answer
-    Nano -.-> Failure["Unavailable model or inference failure: local error, no cloud fallback"]
-    Apple -.-> Failure
-    LiteRT -.-> Failure
-```
+[![Local screen model routes](../assets/diagrams/screen-local-models.svg)](../assets/diagrams/screen-local-models.svg)
 
 The Mac path reads local OCR text and uses Apple Foundation Models directly alongside Firebase AI Logic for the separate cloud conversation. Chrome manages Nano; Android Nano uses AICore and FastVLM uses verified weights in private app storage.
 

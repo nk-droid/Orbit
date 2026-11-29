@@ -1,0 +1,5644 @@
+[
+  {
+    "id": "spec-browser-architecture",
+    "title": "Browser automation architecture",
+    "subtitle": "An isolated session with reviewed interactions and filtered egress.",
+    "category": "Engineering",
+    "document": ".kiro/specs/browser-automation/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "TOOL",
+        "label": "browse_web tool handler\n(no approve)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "CARD",
+        "label": "Orbit browser card\nURL, screenshot, step log,\napprove / reject / stop",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "OPEN",
+        "label": "open_chrome\n'Open this page in my Chrome'",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "LV",
+        "label": "Live session",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "ACC",
+        "label": "current_account",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "BAPI",
+        "label": "browser/api.py",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "GW",
+        "label": "browser/gateway.py\nallowlisted tools, approval,\nsensitive-field guard, screening",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "SES",
+        "label": "browser/sessions.py\none MCP stdio child per session",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "EG",
+        "label": "browser/egress.py\nfiltering HTTP/CONNECT proxy\npublic IPs only",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "SCR",
+        "label": "workspace/screening.py",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite\nbrowser_sessions, browser_actions",
+        "group": "FastAPI process"
+      },
+      {
+        "id": "PW",
+        "label": "npx @playwright/mcp@0.0.86\n--isolated --headless\n--proxy-server=egress"
+      },
+      {
+        "id": "NET",
+        "label": "Public websites"
+      }
+    ],
+    "edges": [
+      {
+        "from": "LV",
+        "to": "TOOL",
+        "label": "tool call"
+      },
+      {
+        "from": "TOOL",
+        "to": "BAPI",
+        "label": "Bearer ID token"
+      },
+      {
+        "from": "CARD",
+        "to": "BAPI"
+      },
+      {
+        "from": "BAPI",
+        "to": "ACC"
+      },
+      {
+        "from": "BAPI",
+        "to": "GW"
+      },
+      {
+        "from": "GW",
+        "to": "SES"
+      },
+      {
+        "from": "SES",
+        "to": "PW",
+        "label": "MCP over stdio"
+      },
+      {
+        "from": "GW",
+        "to": "SCR"
+      },
+      {
+        "from": "GW",
+        "to": "DB"
+      },
+      {
+        "from": "PW",
+        "to": "EG",
+        "label": "all traffic"
+      },
+      {
+        "from": "EG",
+        "to": "NET"
+      },
+      {
+        "from": "CARD",
+        "to": "OPEN"
+      }
+    ],
+    "description": "An isolated session with reviewed interactions and filtered egress. Live session to browse_web tool handler: (no approve): tool call. browse_web tool handler: (no approve) to browser/api.py: Bearer ID token. Orbit browser card: URL, screenshot, step log,: approve / reject / stop to browser/api.py. browser/api.py to current_account. browser/api.py to browser/gateway.py: allowlisted tools, approval,: sensitive-field guard, screening. browser/gateway.py: allowlisted tools, approval,: sensitive-field guard, screening to browser/sessions.py: one MCP stdio child per session. browser/sessions.py: one MCP stdio child per session to npx @playwright/mcp@0.0.86: --isolated --headless: --proxy-server=egress: MCP over stdio. browser/gateway.py: allowlisted tools, approval,: sensitive-field guard, screening to workspace/screening.py. browser/gateway.py: allowlisted tools, approval,: sensitive-field guard, screening to SQLite: browser_sessions, browser_actions. npx @playwright/mcp@0.0.86: --isolated --headless: --proxy-server=egress to browser/egress.py: filtering HTTP/CONNECT proxy: public IPs only: all traffic. browser/egress.py: filtering HTTP/CONNECT proxy: public IPs only to Public websites. Orbit browser card: URL, screenshot, step log,: approve / reject / stop to open_chrome: 'Open this page in my Chrome'."
+  },
+  {
+    "id": "spec-browser-actions",
+    "title": "Browser action lifecycle",
+    "subtitle": "The review, execution and recorded outcome of an interaction.",
+    "category": "Engineering",
+    "document": ".kiro/specs/browser-automation/design.md",
+    "section": "7. Approval for interactions",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "pending_approval",
+        "label": "Pending approval"
+      },
+      {
+        "id": "executing",
+        "label": "Executing"
+      },
+      {
+        "id": "rejected",
+        "label": "Rejected"
+      },
+      {
+        "id": "expired",
+        "label": "Expired"
+      },
+      {
+        "id": "stale",
+        "label": "Stale"
+      },
+      {
+        "id": "succeeded",
+        "label": "Succeeded"
+      },
+      {
+        "id": "failed",
+        "label": "Failed"
+      },
+      {
+        "id": "unknown",
+        "label": "Unknown"
+      },
+      {
+        "id": "end",
+        "label": "End",
+        "point": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "pending_approval",
+        "label": "interaction proposed"
+      },
+      {
+        "from": "start",
+        "to": "executing",
+        "label": "interaction under active origin grant"
+      },
+      {
+        "from": "pending_approval",
+        "to": "executing",
+        "label": "approve [digest matches, not expired, session ready]"
+      },
+      {
+        "from": "pending_approval",
+        "to": "rejected",
+        "label": "reject"
+      },
+      {
+        "from": "pending_approval",
+        "to": "expired",
+        "label": "5 min, or session closed"
+      },
+      {
+        "from": "executing",
+        "to": "stale",
+        "label": "page snapshot changed before run"
+      },
+      {
+        "from": "executing",
+        "to": "succeeded",
+        "label": "tool returned without isError"
+      },
+      {
+        "from": "executing",
+        "to": "failed",
+        "label": "tool returned isError or validation failed"
+      },
+      {
+        "from": "executing",
+        "to": "unknown",
+        "label": "timeout, crash or disconnect during the call"
+      },
+      {
+        "from": "succeeded",
+        "to": "end"
+      },
+      {
+        "from": "failed",
+        "to": "end"
+      },
+      {
+        "from": "unknown",
+        "to": "end"
+      },
+      {
+        "from": "rejected",
+        "to": "end"
+      },
+      {
+        "from": "expired",
+        "to": "end"
+      },
+      {
+        "from": "stale",
+        "to": "end"
+      }
+    ],
+    "notes": [],
+    "description": "The review, execution and recorded outcome of an interaction. Start to Pending approval: interaction proposed. Start to Executing: interaction under active origin grant. Pending approval to Executing: approve [digest matches, not expired, session ready]. Pending approval to Rejected: reject. Pending approval to Expired: 5 min, or session closed. Executing to Stale: page snapshot changed before run. Executing to Succeeded: tool returned without isError. Executing to Failed: tool returned isError or validation failed. Executing to Unknown: timeout, crash or disconnect during the call. Succeeded to End. Failed to End. Unknown to End. Rejected to End. Expired to End. Stale to End."
+  },
+  {
+    "id": "spec-memory-architecture",
+    "title": "Conversation and memory architecture",
+    "subtitle": "Account-owned turns, encrypted facts and evidence-backed learning.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-memory/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Live",
+        "label": "Live connection (Firebase AI Logic)",
+        "group": "Any Orbit client"
+      },
+      {
+        "id": "Buffer",
+        "label": "Conversation buffer (turns)",
+        "group": "Any Orbit client"
+      },
+      {
+        "id": "Settings",
+        "label": "Settings → Memory",
+        "group": "Any Orbit client"
+      },
+      {
+        "id": "Conv",
+        "label": "/api/conversations",
+        "group": "Orbit backend (FastAPI + SQLite)"
+      },
+      {
+        "id": "Mem",
+        "label": "/api/memory",
+        "group": "Orbit backend (FastAPI + SQLite)"
+      },
+      {
+        "id": "DB",
+        "label": "conversations, conversation_turns, memories (text encrypted)",
+        "group": "Orbit backend (FastAPI + SQLite)"
+      },
+      {
+        "id": "Learn",
+        "label": "Extraction runner (text model via Firebase AI Logic)"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Live",
+        "to": "Buffer",
+        "label": "transcripts, card titles, tool labels"
+      },
+      {
+        "from": "Buffer",
+        "to": "Conv",
+        "label": "turns (idempotent, ordered)"
+      },
+      {
+        "from": "Conv",
+        "to": "DB"
+      },
+      {
+        "from": "Mem",
+        "to": "DB"
+      },
+      {
+        "from": "Settings",
+        "to": "Mem"
+      },
+      {
+        "from": "Conv",
+        "to": "Live",
+        "label": "recent turns on continue"
+      },
+      {
+        "from": "Mem",
+        "to": "Live",
+        "label": "digest at connect; memory tool"
+      },
+      {
+        "from": "Conv",
+        "to": "Learn",
+        "label": "claimed job: user turns only"
+      },
+      {
+        "from": "Learn",
+        "to": "Mem",
+        "label": "proposed facts + evidence"
+      }
+    ],
+    "description": "Account-owned turns, encrypted facts and evidence-backed learning. Live connection (Firebase AI Logic) to Conversation buffer (turns): transcripts, card titles, tool labels. Conversation buffer (turns) to /api/conversations: turns (idempotent, ordered). /api/conversations to conversations, conversation_turns, memories (text encrypted). /api/memory to conversations, conversation_turns, memories (text encrypted). Settings → Memory to /api/memory. /api/conversations to Live connection (Firebase AI Logic): recent turns on continue. /api/memory to Live connection (Firebase AI Logic): digest at connect; memory tool. /api/conversations to Extraction runner (text model via Firebase AI Logic): claimed job: user turns only. Extraction runner (text model via Firebase AI Logic) to /api/memory: proposed facts + evidence."
+  },
+  {
+    "id": "spec-conversation-lifecycle",
+    "title": "Conversation lifecycle",
+    "subtitle": "Continue a recent conversation or explicitly start fresh.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-memory/design.md",
+    "section": "5.2 Lifecycle",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "active",
+        "label": "Active"
+      },
+      {
+        "id": "paused",
+        "label": "Paused"
+      },
+      {
+        "id": "closed",
+        "label": "Closed"
+      },
+      {
+        "id": "end",
+        "label": "End",
+        "point": "end"
+      },
+      {
+        "id": "forgotten",
+        "label": "Forgotten"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "active",
+        "label": "first turn"
+      },
+      {
+        "from": "active",
+        "to": "active",
+        "label": "turn (any device)"
+      },
+      {
+        "from": "active",
+        "to": "paused",
+        "label": "no turn for continue window or user ends"
+      },
+      {
+        "from": "paused",
+        "to": "active",
+        "label": "Continue (within continue window)"
+      },
+      {
+        "from": "paused",
+        "to": "closed",
+        "label": "continue window passes"
+      },
+      {
+        "from": "active",
+        "to": "closed",
+        "label": "user chooses Start fresh"
+      },
+      {
+        "from": "closed",
+        "to": "end",
+        "label": "turns deleted at keep window"
+      },
+      {
+        "from": "active",
+        "to": "forgotten",
+        "label": "Forget this conversation"
+      },
+      {
+        "from": "paused",
+        "to": "forgotten",
+        "label": "Forget this conversation"
+      },
+      {
+        "from": "forgotten",
+        "to": "end",
+        "label": "turns deleted now"
+      }
+    ],
+    "notes": [],
+    "description": "Continue a recent conversation or explicitly start fresh. Start to Active: first turn. Active to Active: turn (any device). Active to Paused: no turn for continue window or user ends. Paused to Active: Continue (within continue window). Paused to Closed: continue window passes. Active to Closed: user chooses Start fresh. Closed to End: turns deleted at keep window. Active to Forgotten: Forget this conversation. Paused to Forgotten: Forget this conversation. Forgotten to End: turns deleted now."
+  },
+  {
+    "id": "spec-task-architecture",
+    "title": "Cross-device task architecture",
+    "subtitle": "Shared checkpoints, durable commands and one account identity.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-task-continuation/design.md",
+    "section": "3. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "DI",
+        "label": "DeviceIdentity\ninstallation ID + device credential",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "TS",
+        "label": "TaskStore\ncheckpoint cache, command outbox, poller",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "TT",
+        "label": "manage_tasks tool handler\n(no approve)",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "TC",
+        "label": "Task card\napprove, reject, cancel, continue here",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "LV",
+        "label": "Live session",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "RS",
+        "label": "ReminderStore",
+        "group": "Each client (web, Android, macOS)"
+      },
+      {
+        "id": "ACC",
+        "label": "current_account",
+        "group": "FastAPI (existing process)"
+      },
+      {
+        "id": "DEV",
+        "label": "devices.py\ncurrent_device",
+        "group": "FastAPI (existing process)"
+      },
+      {
+        "id": "TAPI",
+        "label": "tasks/api.py",
+        "group": "FastAPI (existing process)"
+      },
+      {
+        "id": "ENG",
+        "label": "tasks/engine.py\ntransitions, digest, executor",
+        "group": "FastAPI (existing process)"
+      },
+      {
+        "id": "REM",
+        "label": "reminders.apply_reminder_operation",
+        "group": "FastAPI (existing process)"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite\ndevices, tasks, task_events,\ntask_commands, reminders",
+        "group": "FastAPI (existing process)"
+      }
+    ],
+    "edges": [
+      {
+        "from": "LV",
+        "to": "TT",
+        "label": "tool call"
+      },
+      {
+        "from": "TT",
+        "to": "TS"
+      },
+      {
+        "from": "TC",
+        "to": "TS"
+      },
+      {
+        "from": "TS",
+        "to": "TAPI",
+        "label": "Bearer ID token + X-Orbit-Device"
+      },
+      {
+        "from": "DI",
+        "to": "TS"
+      },
+      {
+        "from": "TAPI",
+        "to": "ACC"
+      },
+      {
+        "from": "TAPI",
+        "to": "DEV"
+      },
+      {
+        "from": "TAPI",
+        "to": "ENG"
+      },
+      {
+        "from": "ENG",
+        "to": "REM"
+      },
+      {
+        "from": "REM",
+        "to": "DB"
+      },
+      {
+        "from": "ENG",
+        "to": "DB"
+      },
+      {
+        "from": "DEV",
+        "to": "DB"
+      },
+      {
+        "from": "RS",
+        "to": "REM",
+        "label": "Reminder sync picks up created reminders"
+      }
+    ],
+    "description": "Shared checkpoints, durable commands and one account identity. Live session: to manage_tasks tool handler: (no approve): tool call. manage_tasks tool handler: (no approve) to TaskStore: checkpoint cache, command outbox, poller. Task card: approve, reject, cancel, continue here to TaskStore: checkpoint cache, command outbox, poller. TaskStore: checkpoint cache, command outbox, poller to tasks/api.py: Bearer ID token + X-Orbit-Device. DeviceIdentity: installation ID + device credential to TaskStore: checkpoint cache, command outbox, poller. tasks/api.py to current_account:. tasks/api.py to devices.py: current_device. tasks/api.py to tasks/engine.py: transitions, digest, executor. tasks/engine.py: transitions, digest, executor to reminders.apply_reminder_operation:. reminders.apply_reminder_operation: to SQLite: devices, tasks, task_events,: task_commands, reminders. tasks/engine.py: transitions, digest, executor to SQLite: devices, tasks, task_events,: task_commands, reminders. devices.py: current_device to SQLite: devices, tasks, task_events,: task_commands, reminders. ReminderStore: to reminders.apply_reminder_operation:: Reminder sync picks up created reminders."
+  },
+  {
+    "id": "spec-task-states",
+    "title": "Task lifecycle",
+    "subtitle": "A plan moves through review, execution and completion.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-task-continuation/design.md",
+    "section": "6.1 Task",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "draft",
+        "label": "Draft"
+      },
+      {
+        "id": "awaiting_approval",
+        "label": "Awaiting approval"
+      },
+      {
+        "id": "in_progress",
+        "label": "In progress"
+      },
+      {
+        "id": "executing",
+        "label": "Executing"
+      },
+      {
+        "id": "expired",
+        "label": "Expired"
+      },
+      {
+        "id": "completed",
+        "label": "Completed"
+      },
+      {
+        "id": "needs_attention",
+        "label": "Needs attention"
+      },
+      {
+        "id": "cancelled",
+        "label": "Cancelled"
+      },
+      {
+        "id": "end",
+        "label": "End",
+        "point": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "draft",
+        "label": "create"
+      },
+      {
+        "from": "draft",
+        "to": "draft",
+        "label": "revise / set_step"
+      },
+      {
+        "from": "draft",
+        "to": "awaiting_approval",
+        "label": "submit [has consequential steps]"
+      },
+      {
+        "from": "draft",
+        "to": "in_progress",
+        "label": "submit [checklist only]"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "awaiting_approval",
+        "label": "set_step (digest re-issued for new revision)"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "draft",
+        "label": "revise (digest invalidated) / reject"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "executing",
+        "label": "approve [digest + revision + not expired]"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "expired",
+        "label": "approval.expiresAt passed"
+      },
+      {
+        "from": "executing",
+        "to": "in_progress",
+        "label": "all consequential steps succeeded, checklist open"
+      },
+      {
+        "from": "executing",
+        "to": "completed",
+        "label": "all steps terminal-success"
+      },
+      {
+        "from": "executing",
+        "to": "needs_attention",
+        "label": "any consequential step failed"
+      },
+      {
+        "from": "in_progress",
+        "to": "completed",
+        "label": "last checklist step done"
+      },
+      {
+        "from": "in_progress",
+        "to": "in_progress",
+        "label": "set_step"
+      },
+      {
+        "from": "needs_attention",
+        "to": "draft",
+        "label": "revise (only failed/unapplied steps editable)"
+      },
+      {
+        "from": "draft",
+        "to": "cancelled",
+        "label": "cancel"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "cancelled",
+        "label": "cancel"
+      },
+      {
+        "from": "in_progress",
+        "to": "cancelled",
+        "label": "cancel"
+      },
+      {
+        "from": "needs_attention",
+        "to": "cancelled",
+        "label": "cancel"
+      },
+      {
+        "from": "completed",
+        "to": "end"
+      },
+      {
+        "from": "cancelled",
+        "to": "end"
+      },
+      {
+        "from": "expired",
+        "to": "end"
+      }
+    ],
+    "notes": [],
+    "description": "A plan moves through review, execution and completion. Start to Draft: create. Draft to Draft: revise / set_step. Draft to Awaiting approval: submit [has consequential steps]. Draft to In progress: submit [checklist only]. Awaiting approval to Awaiting approval: set_step (digest re-issued for new revision). Awaiting approval to Draft: revise (digest invalidated) / reject. Awaiting approval to Executing: approve [digest + revision + not expired]. Awaiting approval to Expired: approval.expiresAt passed. Executing to In progress: all consequential steps succeeded, checklist open. Executing to Completed: all steps terminal-success. Executing to Needs attention: any consequential step failed. In progress to Completed: last checklist step done. In progress to In progress: set_step. Needs attention to Draft: revise (only failed/unapplied steps editable). Draft to Cancelled: cancel. Awaiting approval to Cancelled: cancel. In progress to Cancelled: cancel. Needs attention to Cancelled: cancel. Completed to End. Cancelled to End. Expired to End."
+  },
+  {
+    "id": "spec-task-step-states",
+    "title": "Consequential step lifecycle",
+    "subtitle": "Every consequential step follows its task's approval and revision.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-task-continuation/design.md",
+    "section": "6.2 Consequential step",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "planned",
+        "label": "Planned"
+      },
+      {
+        "id": "awaiting_approval",
+        "label": "Awaiting approval"
+      },
+      {
+        "id": "applying",
+        "label": "Applying"
+      },
+      {
+        "id": "succeeded",
+        "label": "Succeeded"
+      },
+      {
+        "id": "failed",
+        "label": "Failed"
+      },
+      {
+        "id": "cancelled",
+        "label": "Cancelled"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "planned"
+      },
+      {
+        "from": "planned",
+        "to": "awaiting_approval",
+        "label": "task submit"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "planned",
+        "label": "revise / reject"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "applying",
+        "label": "approve"
+      },
+      {
+        "from": "applying",
+        "to": "succeeded",
+        "label": "reminder applied in same transaction"
+      },
+      {
+        "from": "applying",
+        "to": "failed",
+        "label": "validation or 409 conflict (deterministic)"
+      },
+      {
+        "from": "failed",
+        "to": "planned",
+        "label": "revise (re-approval required)"
+      },
+      {
+        "from": "planned",
+        "to": "cancelled",
+        "label": "task cancel"
+      },
+      {
+        "from": "awaiting_approval",
+        "to": "cancelled",
+        "label": "task cancel"
+      }
+    ],
+    "notes": [],
+    "description": "Every consequential step follows its task's approval and revision. Start to Planned. Planned to Awaiting approval: task submit. Awaiting approval to Planned: revise / reject. Awaiting approval to Applying: approve. Applying to Succeeded: reminder applied in same transaction. Applying to Failed: validation or 409 conflict (deterministic). Failed to Planned: revise (re-approval required). Planned to Cancelled: task cancel. Awaiting approval to Cancelled: task cancel."
+  },
+  {
+    "id": "spec-task-recovery",
+    "title": "Durable command recovery",
+    "subtitle": "Stable command identity connects retries to the saved response.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-task-continuation/design.md",
+    "section": "7.3 Client outbox and recovery after network failure",
+    "kind": "sequence",
+    "actors": {
+      "C": "Client TaskStore",
+      "O": "Durable outbox",
+      "S": "FastAPI"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "O",
+        "text": "append command (commandId, expectedRevision)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "S",
+        "text": "POST /api/tasks/commands"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "S",
+        "text": "commit (revision 5 → 6)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "C",
+        "text": "response lost (network drop)",
+        "delivery": "lost"
+      },
+      {
+        "kind": "note",
+        "text": "shows \"Sending… saved on this device\""
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "S",
+        "text": "retry same body (backoff 2, 4, 8 … 60 s; on online/focus)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "C",
+        "text": "stored response, replayed: true"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "O",
+        "text": "remove command, store checkpoint rev 6"
+      }
+    ],
+    "description": "Stable command identity connects retries to the saved response. Client TaskStore to Durable outbox: append command (commandId, expectedRevision). Client TaskStore to FastAPI: POST /api/tasks/commands. FastAPI to FastAPI: commit (revision 5 → 6). FastAPI to Client TaskStore: response lost (network drop). Note: shows \"Sending… saved on this device\". Client TaskStore to FastAPI: retry same body (backoff 2, 4, 8 … 60 s; on online/focus). FastAPI to Client TaskStore: stored response, replayed: true. Client TaskStore to Durable outbox: remove command, store checkpoint rev 6."
+  },
+  {
+    "id": "spec-task-handoff",
+    "title": "A plan across three devices",
+    "subtitle": "Create on web, approve on Android and complete on a Mac.",
+    "category": "Engineering",
+    "document": ".kiro/specs/cross-device-task-continuation/design.md",
+    "section": "7.5 End-to-end sequence (the demo path)",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "W": "Web (origin)",
+      "S": "FastAPI",
+      "A": "Android (approver)",
+      "M": "macOS (viewer)"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "W",
+        "text": "\"Plan Friday trip: pack, and remind me Thu 8pm and Fri 7am\""
+      },
+      {
+        "kind": "message",
+        "from": "W",
+        "to": "W",
+        "text": "Live tool manage_tasks create (source=assistant)"
+      },
+      {
+        "kind": "message",
+        "from": "W",
+        "to": "S",
+        "text": "create (resolved dueAt + timezone)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "W",
+        "text": "task rev1 draft, origin=Web"
+      },
+      {
+        "kind": "message",
+        "from": "W",
+        "to": "S",
+        "text": "submit"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "W",
+        "text": "rev2 awaiting_approval, digest d2"
+      },
+      {
+        "kind": "message",
+        "from": "A",
+        "to": "S",
+        "text": "GET /api/tasks?state=active",
+        "context": [
+          "poll 4 s / 60 s"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "A",
+        "text": "task rev2 awaiting_approval"
+      },
+      {
+        "kind": "message",
+        "from": "A",
+        "to": "U",
+        "text": "local notification \"Approval needed\""
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "A",
+        "text": "tick \"Pack charger\" (set_step) → rev3"
+      },
+      {
+        "kind": "note",
+        "text": "digest unaffected: checklist excluded,\nbut revision moved, so server re-issues digest d3"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "A",
+        "text": "Approve (digest d3, expectedRevision 3)"
+      },
+      {
+        "kind": "message",
+        "from": "A",
+        "to": "S",
+        "text": "approve"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "S",
+        "text": "executing → 2 reminder steps applied once each"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "A",
+        "text": "rev6 in_progress (1 checklist step left)"
+      },
+      {
+        "kind": "message",
+        "from": "M",
+        "to": "S",
+        "text": "poll"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "M",
+        "text": "rev6, reminders succeeded, approved on Android"
+      },
+      {
+        "kind": "message",
+        "from": "M",
+        "to": "M",
+        "text": "ReminderStore sync shows 2 new reminders"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "M",
+        "text": "\"Continue here\", tick last step"
+      },
+      {
+        "kind": "message",
+        "from": "M",
+        "to": "S",
+        "text": "focus, set_step → completed"
+      }
+    ],
+    "description": "Create on web, approve on Android and complete on a Mac. User to Web (origin): \"Plan Friday trip: pack, and remind me Thu 8pm and Fri 7am\". Web (origin) to Web (origin): Live tool manage_tasks create (source=assistant). Web (origin) to FastAPI: create (resolved dueAt + timezone). FastAPI to Web (origin): task rev1 draft, origin=Web. Web (origin) to FastAPI: submit. FastAPI to Web (origin): rev2 awaiting_approval, digest d2. Android (approver) to FastAPI: GET /api/tasks?state=active. FastAPI to Android (approver): task rev2 awaiting_approval. Android (approver) to User: local notification \"Approval needed\". User to Android (approver): tick \"Pack charger\" (set_step) → rev3. Note: digest unaffected: checklist excluded,\nbut revision moved, so server re-issues digest d3. User to Android (approver): Approve (digest d3, expectedRevision 3). Android (approver) to FastAPI: approve. FastAPI to FastAPI: executing → 2 reminder steps applied once each. FastAPI to Android (approver): rev6 in_progress (1 checklist step left). macOS (viewer) to FastAPI: poll. FastAPI to macOS (viewer): rev6, reminders succeeded, approved on Android. macOS (viewer) to macOS (viewer): ReminderStore sync shows 2 new reminders. User to macOS (viewer): \"Continue here\", tick last step. macOS (viewer) to FastAPI: focus, set_step → completed."
+  },
+  {
+    "id": "spec-github-architecture",
+    "title": "GitHub integration architecture",
+    "subtitle": "Account identity, repository policy and reviewed provider operations.",
+    "category": "Engineering",
+    "document": ".kiro/specs/github-integration/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "GT",
+        "label": "github tool\ncurated intents + generic tools/call,\nno approve",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "GC",
+        "label": "GitHub cards: accounts, lists,\nitem, code, review",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "GAPI",
+        "label": "github/api.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GOA",
+        "label": "github/oauth.py\nGitHub App user token, /user identity",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GPOL",
+        "label": "github/policy.py\ntiers per tool and method,\nrepo visibility, private→public guard",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GINT",
+        "label": "github/intents.py\nintent → MCP tool, result shaping",
+        "group": "FastAPI"
+      },
+      {
+        "id": "ENG",
+        "label": "github/gateway.py\n(Workspace validation helpers)\nreview, digest, approve, unknown",
+        "group": "FastAPI"
+      },
+      {
+        "id": "TR",
+        "label": "integrations/mcp.py\n(generalised workspace/transport.py)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SCR",
+        "label": "workspace/screening.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite: github_connections,\ngithub_oauth_states, workspace_actions (+provider)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GH",
+        "label": "api.githubcopilot.com/mcp/"
+      }
+    ],
+    "edges": [
+      {
+        "from": "GT",
+        "to": "GAPI"
+      },
+      {
+        "from": "GAPI",
+        "to": "GINT"
+      },
+      {
+        "from": "GINT",
+        "to": "GPOL"
+      },
+      {
+        "from": "GPOL",
+        "to": "ENG"
+      },
+      {
+        "from": "ENG",
+        "to": "TR"
+      },
+      {
+        "from": "TR",
+        "to": "GH"
+      },
+      {
+        "from": "GAPI",
+        "to": "GOA"
+      },
+      {
+        "from": "GOA",
+        "to": "DB"
+      },
+      {
+        "from": "ENG",
+        "to": "DB"
+      },
+      {
+        "from": "GINT",
+        "to": "SCR"
+      },
+      {
+        "from": "ENG",
+        "to": "SCR"
+      }
+    ],
+    "description": "Account identity, repository policy and reviewed provider operations. github tool: curated intents + generic tools/call,: no approve to github/api.py. github/api.py to github/intents.py: intent → MCP tool, result shaping. github/intents.py: intent → MCP tool, result shaping to github/policy.py: tiers per tool and method,: repo visibility, private→public guard. github/policy.py: tiers per tool and method,: repo visibility, private→public guard to github/gateway.py: (Workspace validation helpers): review, digest, approve, unknown. github/gateway.py: (Workspace validation helpers): review, digest, approve, unknown to integrations/mcp.py: (generalised workspace/transport.py). integrations/mcp.py: (generalised workspace/transport.py) to api.githubcopilot.com/mcp/. github/api.py to github/oauth.py: GitHub App user token, /user identity. github/oauth.py: GitHub App user token, /user identity to SQLite: github_connections,: github_oauth_states, workspace_actions (+provider). github/gateway.py: (Workspace validation helpers): review, digest, approve, unknown to SQLite: github_connections,: github_oauth_states, workspace_actions (+provider). github/intents.py: intent → MCP tool, result shaping to workspace/screening.py. github/gateway.py: (Workspace validation helpers): review, digest, approve, unknown to workspace/screening.py."
+  },
+  {
+    "id": "spec-github-oauth",
+    "title": "Connect a GitHub account",
+    "subtitle": "GitHub App authorization with PKCE and encrypted backend tokens.",
+    "category": "Engineering",
+    "document": ".kiro/specs/github-integration/design.md",
+    "section": "6.2 OAuth flow (GitHub App)",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "C": "Orbit client",
+      "B": "Backend",
+      "G": "github.com"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "Connect GitHub (accounts card, disclosure accepted)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "POST /api/github/connect {label?, readOnly?}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "state (hashed, 10 min), PKCE verifier, sealed payload"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "authorizationUrl (github.com/login/oauth/authorize, client_id, state, code_challenge, redirect_uri)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "G",
+        "text": "open in browser; user authorizes the Orbit GitHub App"
+      },
+      {
+        "kind": "message",
+        "from": "G",
+        "to": "B",
+        "text": "GET /api/github/oauth/callback?code&state"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "G",
+        "text": "POST /login/oauth/access_token (client_id, client_secret, code, code_verifier)"
+      },
+      {
+        "kind": "message",
+        "from": "G",
+        "to": "B",
+        "text": "access_token (8 h), refresh_token (6 months)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "G",
+        "text": "GET /user (id, login)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "seal tokens; upsert (uid, github_user_id)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "U",
+        "text": "no-store completion page"
+      }
+    ],
+    "description": "GitHub App authorization with PKCE and encrypted backend tokens. User to Orbit client: Connect GitHub (accounts card, disclosure accepted). Orbit client to Backend: POST /api/github/connect {label?, readOnly?}. Backend to Backend: state (hashed, 10 min), PKCE verifier, sealed payload. Backend to Orbit client: authorizationUrl (github.com/login/oauth/authorize, client_id, state, code_challenge, redirect_uri). Orbit client to github.com: open in browser; user authorizes the Orbit GitHub App. github.com to Backend: GET /api/github/oauth/callback?code&state. Backend to github.com: POST /login/oauth/access_token (client_id, client_secret, code, code_verifier). github.com to Backend: access_token (8 h), refresh_token (6 months). Backend to github.com: GET /user (id, login). Backend to Backend: seal tokens; upsert (uid, github_user_id). Backend to User: no-store completion page."
+  },
+  {
+    "id": "spec-workspace-architecture",
+    "title": "Workspace and Maps architecture",
+    "subtitle": "Typed client tools connect to guarded service gateways.",
+    "category": "Engineering",
+    "document": ".kiro/specs/google-workspace-and-maps/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "GW_T",
+        "label": "google_workspace tool\n(+ curated intents)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "MAP_T",
+        "label": "google_maps tool",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "LOC",
+        "label": "Coarse location helper\n(explicit permission)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "CARDS",
+        "label": "Typed cards: mail list, thread,\nemail review, chat, places, route",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "TX",
+        "label": "Session transcript panel\n(in memory)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "INT",
+        "label": "workspace/intents.py\nintent → MCP tool + argument builder",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GWY",
+        "label": "workspace/gateway.py\nreview, approve, unknown, elicitation",
+        "group": "FastAPI"
+      },
+      {
+        "id": "CAT",
+        "label": "catalog cache\nper connection + service, 10 min",
+        "group": "FastAPI"
+      },
+      {
+        "id": "MAIL",
+        "label": "workspace/gmail_send.py\nMIME builder, REST drafts.create/send,\nundo window, reconciliation",
+        "group": "FastAPI"
+      },
+      {
+        "id": "MAPS",
+        "label": "maps/\nGrounding Lite MCP client, API key,\nrate limits, result shaping",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SCR",
+        "label": "screening.py (+ optional Model Armor)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GWS",
+        "label": "Google Workspace MCP\ngmail, chat, calendar…"
+      },
+      {
+        "id": "GREST",
+        "label": "Gmail REST API"
+      },
+      {
+        "id": "MAPSMCP",
+        "label": "mapstools.googleapis.com/mcp"
+      }
+    ],
+    "edges": [
+      {
+        "from": "GW_T",
+        "to": "INT"
+      },
+      {
+        "from": "INT",
+        "to": "CAT"
+      },
+      {
+        "from": "CAT",
+        "to": "GWY"
+      },
+      {
+        "from": "GWY",
+        "to": "GWS"
+      },
+      {
+        "from": "INT",
+        "to": "MAIL"
+      },
+      {
+        "from": "MAIL",
+        "to": "GREST"
+      },
+      {
+        "from": "MAP_T",
+        "to": "MAPS"
+      },
+      {
+        "from": "MAPS",
+        "to": "MAPSMCP"
+      },
+      {
+        "from": "LOC",
+        "to": "MAP_T"
+      },
+      {
+        "from": "GWY",
+        "to": "SCR"
+      },
+      {
+        "from": "MAIL",
+        "to": "SCR"
+      },
+      {
+        "from": "MAPS",
+        "to": "SCR"
+      },
+      {
+        "from": "INT",
+        "to": "CARDS"
+      },
+      {
+        "from": "MAPS",
+        "to": "CARDS"
+      },
+      {
+        "from": "CARDS",
+        "to": "TX"
+      }
+    ],
+    "description": "Typed client tools connect to guarded service gateways. google_workspace tool: (+ curated intents) to workspace/intents.py: intent → MCP tool + argument builder. workspace/intents.py: intent → MCP tool + argument builder to catalog cache: per connection + service, 10 min. catalog cache: per connection + service, 10 min to workspace/gateway.py: review, approve, unknown, elicitation. workspace/gateway.py: review, approve, unknown, elicitation to Google Workspace MCP: gmail, chat, calendar…. workspace/intents.py: intent → MCP tool + argument builder to workspace/gmail_send.py: MIME builder, REST drafts.create/send,: undo window, reconciliation. workspace/gmail_send.py: MIME builder, REST drafts.create/send,: undo window, reconciliation to Gmail REST API. google_maps tool to maps/: Grounding Lite MCP client, API key,: rate limits, result shaping. maps/: Grounding Lite MCP client, API key,: rate limits, result shaping to mapstools.googleapis.com/mcp. Coarse location helper: (explicit permission) to google_maps tool. workspace/gateway.py: review, approve, unknown, elicitation to screening.py (+ optional Model Armor). workspace/gmail_send.py: MIME builder, REST drafts.create/send,: undo window, reconciliation to screening.py (+ optional Model Armor). maps/: Grounding Lite MCP client, API key,: rate limits, result shaping to screening.py (+ optional Model Armor). workspace/intents.py: intent → MCP tool + argument builder to Typed cards: mail list, thread,: email review, chat, places, route. maps/: Grounding Lite MCP client, API key,: rate limits, result shaping to Typed cards: mail list, thread,: email review, chat, places, route. Typed cards: mail list, thread,: email review, chat, places, route to Session transcript panel: (in memory)."
+  },
+  {
+    "id": "spec-gmail-send",
+    "title": "Review and send an email",
+    "subtitle": "Resolve recipients, inspect the draft and approve the exact message.",
+    "category": "Engineering",
+    "document": ".kiro/specs/google-workspace-and-maps/design.md",
+    "section": "6.2 Flow",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "C": "Client",
+      "B": "Backend",
+      "G": "Gmail REST"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "\"Email Alex the agenda for Friday\""
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "intent mail.resolve_recipient {name: \"Alex\"}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "candidates [alex@x.com (12 threads), alex.k@y.org (1)]"
+      },
+      {
+        "kind": "note",
+        "text": "model asks the user if ambiguous"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "intent mail.send {to, subject, body}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "build MIME, validate, digest, action pending (gmail.send)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "review card: From, To, Cc, Subject, full body, \"first time writing to\" flags"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "Send (card button)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "approve {digest}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "status=sending_scheduled, undoUntil=now+10 s"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "(optional) Undo within 10 s → cancelled, nothing created"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "G",
+        "text": "drafts.create(raw MIME with Message-ID <orbit.{actionId}@{senderDomain}>)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "G",
+        "text": "drafts.send(draftId)"
+      },
+      {
+        "kind": "message",
+        "from": "G",
+        "to": "B",
+        "text": "message {id, threadId}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "succeeded {messageId, threadId}"
+      }
+    ],
+    "description": "Resolve recipients, inspect the draft and approve the exact message. User to Client: \"Email Alex the agenda for Friday\". Client to Backend: intent mail.resolve_recipient {name: \"Alex\"}. Backend to Client: candidates [alex@x.com (12 threads), alex.k@y.org (1)]. Note: model asks the user if ambiguous. Client to Backend: intent mail.send {to, subject, body}. Backend to Backend: build MIME, validate, digest, action pending (gmail.send). Backend to Client: review card: From, To, Cc, Subject, full body, \"first time writing to\" flags. User to Client: Send (card button). Client to Backend: approve {digest}. Backend to Backend: status=sending_scheduled, undoUntil=now+10 s. User to Client: (optional) Undo within 10 s → cancelled, nothing created. Backend to Gmail REST: drafts.create(raw MIME with Message-ID <orbit.{actionId}@{senderDomain}>). Backend to Gmail REST: drafts.send(draftId). Gmail REST to Backend: message {id, threadId}. Backend to Client: succeeded {messageId, threadId}."
+  },
+  {
+    "id": "spec-hybrid-architecture",
+    "title": "The shared hybrid task runner",
+    "subtitle": "Readiness, budgets, cloud permission and validated source labels.",
+    "category": "Engineering",
+    "document": ".kiro/specs/hybrid-inference/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Feature",
+        "label": "Memory or card feature"
+      },
+      {
+        "id": "Runner",
+        "label": "Client hybrid runner"
+      },
+      {
+        "id": "Config",
+        "label": "Shared task configuration"
+      },
+      {
+        "id": "Route",
+        "label": "Ready local model and within budget?",
+        "decision": true
+      },
+      {
+        "id": "Local",
+        "label": "Nano or Apple Foundation Models"
+      },
+      {
+        "id": "Cloud",
+        "label": "Firebase AI Logic cloud model"
+      },
+      {
+        "id": "Refuse",
+        "label": "Local unavailable: send nothing"
+      },
+      {
+        "id": "Validate",
+        "label": "Validate result and source"
+      },
+      {
+        "id": "Result",
+        "label": "Value, inference source, model and duration"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Feature",
+        "to": "Runner"
+      },
+      {
+        "from": "Config",
+        "to": "Runner"
+      },
+      {
+        "from": "Runner",
+        "to": "Route"
+      },
+      {
+        "from": "Route",
+        "to": "Local",
+        "label": "Yes"
+      },
+      {
+        "from": "Route",
+        "to": "Cloud",
+        "label": "No, cloud allowed"
+      },
+      {
+        "from": "Route",
+        "to": "Refuse",
+        "label": "No, cloud forbidden"
+      },
+      {
+        "from": "Local",
+        "to": "Validate"
+      },
+      {
+        "from": "Cloud",
+        "to": "Validate"
+      },
+      {
+        "from": "Validate",
+        "to": "Result"
+      }
+    ],
+    "description": "Readiness, budgets, cloud permission and validated source labels. Memory or card feature to Client hybrid runner. Shared task configuration to Client hybrid runner. Client hybrid runner to Ready local model and within budget?. Ready local model and within budget? to Nano or Apple Foundation Models: Yes. Ready local model and within budget? to Firebase AI Logic cloud model: No, cloud allowed. Ready local model and within budget? to Local unavailable: send nothing: No, cloud forbidden. Nano or Apple Foundation Models to Validate result and source. Firebase AI Logic cloud model to Validate result and source. Validate result and source to Value, inference source, model and duration."
+  },
+  {
+    "id": "spec-notion-architecture",
+    "title": "Notion integration architecture",
+    "subtitle": "Workspace identity, scoped policy and reviewed MCP operations.",
+    "category": "Engineering",
+    "document": ".kiro/specs/notion-integration/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "NT",
+        "label": "notion tool\ncurated intents + generic tools/call,\nno approve",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "NC",
+        "label": "Notion cards: accounts, list,\npage, review",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "NAPI",
+        "label": "notion/api.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "NOA",
+        "label": "notion/oauth.py\ndiscovery, DCR, PKCE + resource,\nrotating refresh",
+        "group": "FastAPI"
+      },
+      {
+        "id": "NPOL",
+        "label": "notion/policy.py\ntiers, blocked list,\nbulk and shared-location rules",
+        "group": "FastAPI"
+      },
+      {
+        "id": "NINT",
+        "label": "notion/intents.py\nintent → MCP tool, result shaping",
+        "group": "FastAPI"
+      },
+      {
+        "id": "ENG",
+        "label": "notion/gateway.py\nWorkspace validation helpers\nreview, digest, approve, unknown",
+        "group": "FastAPI"
+      },
+      {
+        "id": "TR",
+        "label": "integrations/mcp.py\n(generalised transport)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SCR",
+        "label": "workspace/screening.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite: notion_clients, notion_connections,\nnotion_oauth_states, workspace_actions (+provider)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "N",
+        "label": "mcp.notion.com/mcp"
+      }
+    ],
+    "edges": [
+      {
+        "from": "NT",
+        "to": "NAPI"
+      },
+      {
+        "from": "NAPI",
+        "to": "NINT"
+      },
+      {
+        "from": "NINT",
+        "to": "NPOL"
+      },
+      {
+        "from": "NPOL",
+        "to": "ENG"
+      },
+      {
+        "from": "ENG",
+        "to": "TR"
+      },
+      {
+        "from": "TR",
+        "to": "N"
+      },
+      {
+        "from": "NAPI",
+        "to": "NOA"
+      },
+      {
+        "from": "NOA",
+        "to": "DB"
+      },
+      {
+        "from": "ENG",
+        "to": "DB"
+      },
+      {
+        "from": "NINT",
+        "to": "SCR"
+      },
+      {
+        "from": "ENG",
+        "to": "SCR"
+      }
+    ],
+    "description": "Workspace identity, scoped policy and reviewed MCP operations. notion tool: curated intents + generic tools/call,: no approve to notion/api.py. notion/api.py to notion/intents.py: intent → MCP tool, result shaping. notion/intents.py: intent → MCP tool, result shaping to notion/policy.py: tiers, blocked list,: bulk and shared-location rules. notion/policy.py: tiers, blocked list,: bulk and shared-location rules to notion/gateway.py: Workspace validation helpers: review, digest, approve, unknown. notion/gateway.py: Workspace validation helpers: review, digest, approve, unknown to integrations/mcp.py: (generalised transport). integrations/mcp.py: (generalised transport) to mcp.notion.com/mcp. notion/api.py to notion/oauth.py: discovery, DCR, PKCE + resource,: rotating refresh. notion/oauth.py: discovery, DCR, PKCE + resource,: rotating refresh to SQLite: notion_clients, notion_connections,: notion_oauth_states, workspace_actions (+provider). notion/gateway.py: Workspace validation helpers: review, digest, approve, unknown to SQLite: notion_clients, notion_connections,: notion_oauth_states, workspace_actions (+provider). notion/intents.py: intent → MCP tool, result shaping to workspace/screening.py. notion/gateway.py: Workspace validation helpers: review, digest, approve, unknown to workspace/screening.py."
+  },
+  {
+    "id": "spec-notion-oauth",
+    "title": "Connect a Notion workspace",
+    "subtitle": "Discovery, dynamic registration, PKCE and encrypted tokens.",
+    "category": "Engineering",
+    "document": ".kiro/specs/notion-integration/design.md",
+    "section": "6.2 OAuth flow",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "C": "Orbit client",
+      "B": "Backend",
+      "N": "mcp.notion.com"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "Connect Notion (accounts card, disclosure accepted)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "POST /api/notion/connect {label?, readOnly?}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "N",
+        "text": "POST /mcp (no token) → 401, resource_metadata"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "N",
+        "text": "GET protected-resource and authorization-server metadata (cached)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "client for issuer? else POST registration_endpoint once, store sealed"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "state (hashed, 10 min), PKCE verifier, sealed payload"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "authorizationUrl (client_id, redirect_uri, state, code_challenge S256, resource)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "N",
+        "text": "open in browser; user picks a workspace and allows Orbit"
+      },
+      {
+        "kind": "message",
+        "from": "N",
+        "to": "B",
+        "text": "GET /api/notion/oauth/callback?code&state&iss"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "N",
+        "text": "POST token_endpoint (code, code_verifier, redirect_uri, client_id, resource)"
+      },
+      {
+        "kind": "message",
+        "from": "N",
+        "to": "B",
+        "text": "access_token, expires_in, refresh_token, user_id, workspace_id"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "N",
+        "text": "tools/call notion-get-self → workspace name, user name and type"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "seal tokens; upsert (uid, workspace_id, notion_user_id)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "U",
+        "text": "no-store completion page"
+      }
+    ],
+    "description": "Discovery, dynamic registration, PKCE and encrypted tokens. User to Orbit client: Connect Notion (accounts card, disclosure accepted). Orbit client to Backend: POST /api/notion/connect {label?, readOnly?}. Backend to mcp.notion.com: POST /mcp (no token) → 401, resource_metadata. Backend to mcp.notion.com: GET protected-resource and authorization-server metadata (cached). Backend to Backend: client for issuer? else POST registration_endpoint once, store sealed. Backend to Backend: state (hashed, 10 min), PKCE verifier, sealed payload. Backend to Orbit client: authorizationUrl (client_id, redirect_uri, state, code_challenge S256, resource). Orbit client to mcp.notion.com: open in browser; user picks a workspace and allows Orbit. mcp.notion.com to Backend: GET /api/notion/oauth/callback?code&state&iss. Backend to mcp.notion.com: POST token_endpoint (code, code_verifier, redirect_uri, client_id, resource). mcp.notion.com to Backend: access_token, expires_in, refresh_token, user_id, workspace_id. Backend to mcp.notion.com: tools/call notion-get-self → workspace name, user name and type. Backend to Backend: seal tokens; upsert (uid, workspace_id, notion_user_id). Backend to User: no-store completion page."
+  },
+  {
+    "id": "spec-parallel-tools",
+    "title": "Parallel tool scheduling",
+    "subtitle": "Bounded concurrency for providers and a shared approval group.",
+    "category": "Engineering",
+    "document": ".kiro/specs/parallel-tools/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "SCHED",
+        "label": "tool scheduler\nparallel lane (cap 4)\nordered lane",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "GROUP",
+        "label": "approval group\nreviews from one model turn",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "LIMIT",
+        "label": "orbit/limiter.py\nper (provider, account, connection)\nslots + bounded retry",
+        "group": "FastAPI"
+      },
+      {
+        "id": "GW",
+        "label": "notion / github / workspace / maps gateways",
+        "group": "FastAPI"
+      },
+      {
+        "id": "P",
+        "label": "Notion, GitHub, Google"
+      }
+    ],
+    "edges": [
+      {
+        "from": "SCHED",
+        "to": "GW"
+      },
+      {
+        "from": "GW",
+        "to": "LIMIT"
+      },
+      {
+        "from": "LIMIT",
+        "to": "P"
+      },
+      {
+        "from": "GW",
+        "to": "GROUP"
+      }
+    ],
+    "description": "Bounded concurrency for providers and a shared approval group. tool scheduler: parallel lane (cap 4): ordered lane to notion / github / workspace / maps gateways. notion / github / workspace / maps gateways to orbit/limiter.py: per (provider, account, connection): slots + bounded retry. orbit/limiter.py: per (provider, account, connection): slots + bounded retry to Notion, GitHub, Google. notion / github / workspace / maps gateways to approval group: reviews from one model turn."
+  },
+  {
+    "id": "spec-rich-text",
+    "title": "Rich text rendering",
+    "subtitle": "Parse structured content once, then render with native components.",
+    "category": "Engineering",
+    "document": ".kiro/specs/rich-text/design.md",
+    "section": "3. Approach",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "MD",
+        "label": "markdown, Notion markdown, Chat markup",
+        "group": "Backend"
+      },
+      {
+        "id": "P",
+        "label": "orbit/richtext: parse + sanitize",
+        "group": "Backend"
+      },
+      {
+        "id": "HT",
+        "label": "email HTML",
+        "group": "Backend"
+      },
+      {
+        "id": "DOC",
+        "label": "doc: block tree (JSON)",
+        "group": "Backend"
+      },
+      {
+        "id": "R",
+        "label": "RichText renderer (native)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "LOCAL",
+        "label": "model-written text (notes, replies)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "LP",
+        "label": "light markdown parser",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "CODE",
+        "label": "code, diff, log, JSON",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "CR",
+        "label": "CodeBlock renderer",
+        "group": "Web, Android, macOS"
+      }
+    ],
+    "edges": [
+      {
+        "from": "MD",
+        "to": "P"
+      },
+      {
+        "from": "HT",
+        "to": "P"
+      },
+      {
+        "from": "P",
+        "to": "DOC"
+      },
+      {
+        "from": "DOC",
+        "to": "R"
+      },
+      {
+        "from": "LOCAL",
+        "to": "LP"
+      },
+      {
+        "from": "LP",
+        "to": "R"
+      },
+      {
+        "from": "CODE",
+        "to": "CR"
+      }
+    ],
+    "description": "Parse structured content once, then render with native components. markdown, Notion markdown, Chat markup to orbit/richtext: parse + sanitize. email HTML to orbit/richtext: parse + sanitize. orbit/richtext: parse + sanitize to doc: block tree (JSON). doc: block tree (JSON) to RichText renderer (native). model-written text (notes, replies) to light markdown parser. light markdown parser to RichText renderer (native). code, diff, log, JSON to CodeBlock renderer."
+  },
+  {
+    "id": "spec-workflow-architecture",
+    "title": "Saved workflow architecture",
+    "subtitle": "Trace metadata becomes a reviewed draft and a checkpointed run.",
+    "category": "Engineering",
+    "document": ".kiro/specs/saved-workflows/design.md",
+    "section": "4. Execution model (decision D1)",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "WT",
+        "label": "workflows tool\n(no save / approve / choose)",
+        "group": "Web / Android / macOS"
+      },
+      {
+        "id": "LV",
+        "label": "Live model\n(assistant steps)",
+        "group": "Web / Android / macOS"
+      },
+      {
+        "id": "DEV",
+        "label": "Device step runner\n(open_chrome, notifications)",
+        "group": "Web / Android / macOS"
+      },
+      {
+        "id": "TRC",
+        "label": "Client trace reporter\n(tool calls → metadata)",
+        "group": "Web / Android / macOS"
+      },
+      {
+        "id": "CARDS",
+        "label": "Draft card · Run card · Workflows menu",
+        "group": "Web / Android / macOS"
+      },
+      {
+        "id": "API",
+        "label": "workflows/api.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "REG",
+        "label": "workflows/adapters/\nbrowser · reminders · cards · google · device · (slack)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "TRACE",
+        "label": "action trace (metadata only)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "DRAFT",
+        "label": "draft.py: trace → skeleton, validation",
+        "group": "FastAPI"
+      },
+      {
+        "id": "ENG",
+        "label": "engine.py: run state machine, checkpoints,\nledger, scope, approvals",
+        "group": "FastAPI"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite",
+        "group": "FastAPI"
+      }
+    ],
+    "edges": [
+      {
+        "from": "TRC",
+        "to": "TRACE"
+      },
+      {
+        "from": "REG",
+        "to": "TRACE"
+      },
+      {
+        "from": "API",
+        "to": "DRAFT"
+      },
+      {
+        "from": "DRAFT",
+        "to": "REG"
+      },
+      {
+        "from": "API",
+        "to": "ENG"
+      },
+      {
+        "from": "ENG",
+        "to": "REG"
+      },
+      {
+        "from": "ENG",
+        "to": "LV",
+        "bidirectional": true
+      },
+      {
+        "from": "ENG",
+        "to": "DEV",
+        "bidirectional": true
+      },
+      {
+        "from": "ENG",
+        "to": "DB"
+      },
+      {
+        "from": "DRAFT",
+        "to": "DB"
+      },
+      {
+        "from": "TRACE",
+        "to": "DB"
+      },
+      {
+        "from": "ENG",
+        "to": "CARDS"
+      }
+    ],
+    "description": "Trace metadata becomes a reviewed draft and a checkpointed run. Client trace reporter: (tool calls → metadata) to action trace (metadata only). workflows/adapters/: browser · reminders · cards · google · device · (slack) to action trace (metadata only). workflows/api.py to draft.py: trace → skeleton, validation. draft.py: trace → skeleton, validation to workflows/adapters/: browser · reminders · cards · google · device · (slack). workflows/api.py to engine.py: run state machine, checkpoints,: ledger, scope, approvals. engine.py: run state machine, checkpoints,: ledger, scope, approvals to workflows/adapters/: browser · reminders · cards · google · device · (slack). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Live model: (assistant steps). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Device step runner: (open_chrome, notifications). engine.py: run state machine, checkpoints,: ledger, scope, approvals to SQLite. draft.py: trace → skeleton, validation to SQLite. action trace (metadata only) to SQLite. engine.py: run state machine, checkpoints,: ledger, scope, approvals to Draft card · Run card · Workflows menu."
+  },
+  {
+    "id": "spec-workflow-draft",
+    "title": "From a trace to a saved workflow",
+    "subtitle": "The user reviews capabilities, parameters and consequential steps.",
+    "category": "Engineering",
+    "document": ".kiro/specs/saved-workflows/design.md",
+    "section": "7.2 Draft from the trace",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "M": "Live model",
+      "B": "Backend"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "M",
+        "text": "\"Save what we just did as my grocery price check\""
+      },
+      {
+        "kind": "message",
+        "from": "M",
+        "to": "B",
+        "text": "workflows draft_from_session {name}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "each adapter turns its trace events into steps (literal args)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "M",
+        "text": "skeleton + candidate parameters (literals masked as «private» when private-looking)"
+      },
+      {
+        "kind": "message",
+        "from": "M",
+        "to": "B",
+        "text": "workflows update_draft {parameters, collect / choose / foreach / assist structure}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "validate (§7.3)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "U",
+        "text": "draft card: capabilities, sites, connections, steps, consequential marks, parameters, policy"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "B",
+        "text": "edits defaults, taps Save (digest)"
+      }
+    ],
+    "description": "The user reviews capabilities, parameters and consequential steps. User to Live model: \"Save what we just did as my grocery price check\". Live model to Backend: workflows draft_from_session {name}. Backend to Backend: each adapter turns its trace events into steps (literal args). Backend to Live model: skeleton + candidate parameters (literals masked as «private» when private-looking). Live model to Backend: workflows update_draft {parameters, collect / choose / foreach / assist structure}. Backend to Backend: validate (§7.3). Backend to User: draft card: capabilities, sites, connections, steps, consequential marks, parameters, policy. User to Backend: edits defaults, taps Save (digest)."
+  },
+  {
+    "id": "spec-workflow-states",
+    "title": "Workflow run lifecycle",
+    "subtitle": "Checkpointed progress with explicit waits, approvals and continuation.",
+    "category": "Engineering",
+    "document": ".kiro/specs/saved-workflows/design.md",
+    "section": "8.2 Run state machine",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "running",
+        "label": "Running"
+      },
+      {
+        "id": "waiting_assistant",
+        "label": "Waiting assistant"
+      },
+      {
+        "id": "waiting_device",
+        "label": "Waiting device"
+      },
+      {
+        "id": "waiting_user",
+        "label": "Waiting user"
+      },
+      {
+        "id": "waiting_approval",
+        "label": "Waiting approval"
+      },
+      {
+        "id": "paused",
+        "label": "Paused"
+      },
+      {
+        "id": "completed",
+        "label": "Completed"
+      },
+      {
+        "id": "failed",
+        "label": "Failed"
+      },
+      {
+        "id": "cancelled",
+        "label": "Cancelled"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "running"
+      },
+      {
+        "from": "running",
+        "to": "running",
+        "label": "backend step done (checkpoint)"
+      },
+      {
+        "from": "running",
+        "to": "waiting_assistant",
+        "label": "collect / assist"
+      },
+      {
+        "from": "running",
+        "to": "waiting_device",
+        "label": "device step"
+      },
+      {
+        "from": "running",
+        "to": "waiting_user",
+        "label": "choose / ask / needs_guidance / private value"
+      },
+      {
+        "from": "running",
+        "to": "waiting_approval",
+        "label": "write or consequential step needs review"
+      },
+      {
+        "from": "waiting_assistant",
+        "to": "running",
+        "label": "valid output"
+      },
+      {
+        "from": "waiting_device",
+        "to": "running",
+        "label": "device result"
+      },
+      {
+        "from": "waiting_user",
+        "to": "running",
+        "label": "answered"
+      },
+      {
+        "from": "waiting_approval",
+        "to": "running",
+        "label": "approved & executed, or rejected (item skipped / step failed by policy)"
+      },
+      {
+        "from": "waiting_assistant",
+        "to": "paused",
+        "label": "10 min without assistant"
+      },
+      {
+        "from": "waiting_device",
+        "to": "paused",
+        "label": "10 min without executor device"
+      },
+      {
+        "from": "waiting_user",
+        "to": "paused",
+        "label": "24 h"
+      },
+      {
+        "from": "paused",
+        "to": "running",
+        "label": "Continue (any device)"
+      },
+      {
+        "from": "running",
+        "to": "completed"
+      },
+      {
+        "from": "running",
+        "to": "failed",
+        "label": "non-optional step failed"
+      },
+      {
+        "from": "running",
+        "to": "cancelled"
+      },
+      {
+        "from": "waiting_assistant",
+        "to": "cancelled"
+      },
+      {
+        "from": "waiting_device",
+        "to": "cancelled"
+      },
+      {
+        "from": "waiting_user",
+        "to": "cancelled"
+      },
+      {
+        "from": "waiting_approval",
+        "to": "cancelled"
+      }
+    ],
+    "notes": [],
+    "description": "Checkpointed progress with explicit waits, approvals and continuation. Start to Running. Running to Running: backend step done (checkpoint). Running to Waiting assistant: collect / assist. Running to Waiting device: device step. Running to Waiting user: choose / ask / needs_guidance / private value. Running to Waiting approval: write or consequential step needs review. Waiting assistant to Running: valid output. Waiting device to Running: device result. Waiting user to Running: answered. Waiting approval to Running: approved & executed, or rejected (item skipped / step failed by policy). Waiting assistant to Paused: 10 min without assistant. Waiting device to Paused: 10 min without executor device. Waiting user to Paused: 24 h. Paused to Running: Continue (any device). Running to Completed. Running to Failed: non-optional step failed. Running to Cancelled. Waiting assistant to Cancelled. Waiting device to Cancelled. Waiting user to Cancelled. Waiting approval to Cancelled."
+  },
+  {
+    "id": "spec-slack-architecture",
+    "title": "Slack integration design",
+    "subtitle": "Planned architecture for workspace identity and reviewed operations.",
+    "category": "Engineering",
+    "document": ".kiro/specs/slack-integration/design.md",
+    "section": "4. Architecture",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "ST",
+        "label": "slack tool\ncurated intents + generic fallback,\nno approve",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "SC",
+        "label": "Slack cards: accounts, messages,\nsearch, message review",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "CP",
+        "label": "Conversation panel\n(from Google spec, if built)",
+        "group": "Web, Android, macOS"
+      },
+      {
+        "id": "SAPI",
+        "label": "slack/api.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SOA",
+        "label": "slack/oauth.py\nuser-token OAuth, team + user identity",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SINT",
+        "label": "slack/intents.py\nintent → MCP tool, result shaping,\nmention and channel resolution",
+        "group": "FastAPI"
+      },
+      {
+        "id": "ENG",
+        "label": "integrations/actions.py\n(extracted from workspace/gateway.py)\nreview, digest, approve, undo, unknown",
+        "group": "FastAPI"
+      },
+      {
+        "id": "TR",
+        "label": "workspace/transport.py\nMCP Streamable HTTP",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SCR",
+        "label": "screening.py",
+        "group": "FastAPI"
+      },
+      {
+        "id": "DB",
+        "label": "SQLite: slack_connections,\nworkspace_actions (+provider)",
+        "group": "FastAPI"
+      },
+      {
+        "id": "SLK",
+        "label": "mcp.slack.com/mcp"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ST",
+        "to": "SAPI"
+      },
+      {
+        "from": "SAPI",
+        "to": "SINT"
+      },
+      {
+        "from": "SINT",
+        "to": "ENG"
+      },
+      {
+        "from": "ENG",
+        "to": "TR"
+      },
+      {
+        "from": "TR",
+        "to": "SLK"
+      },
+      {
+        "from": "SAPI",
+        "to": "SOA"
+      },
+      {
+        "from": "SOA",
+        "to": "DB"
+      },
+      {
+        "from": "ENG",
+        "to": "DB"
+      },
+      {
+        "from": "SINT",
+        "to": "SCR"
+      },
+      {
+        "from": "ENG",
+        "to": "SCR"
+      },
+      {
+        "from": "SINT",
+        "to": "SC"
+      }
+    ],
+    "description": "Planned architecture for workspace identity and reviewed operations. slack tool: curated intents + generic fallback,: no approve to slack/api.py. slack/api.py to slack/intents.py: intent → MCP tool, result shaping,: mention and channel resolution. slack/intents.py: intent → MCP tool, result shaping,: mention and channel resolution to integrations/actions.py: (extracted from workspace/gateway.py): review, digest, approve, undo, unknown. integrations/actions.py: (extracted from workspace/gateway.py): review, digest, approve, undo, unknown to workspace/transport.py: MCP Streamable HTTP. workspace/transport.py: MCP Streamable HTTP to mcp.slack.com/mcp. slack/api.py to slack/oauth.py: user-token OAuth, team + user identity. slack/oauth.py: user-token OAuth, team + user identity to SQLite: slack_connections,: workspace_actions (+provider). integrations/actions.py: (extracted from workspace/gateway.py): review, digest, approve, undo, unknown to SQLite: slack_connections,: workspace_actions (+provider). slack/intents.py: intent → MCP tool, result shaping,: mention and channel resolution to screening.py. integrations/actions.py: (extracted from workspace/gateway.py): review, digest, approve, undo, unknown to screening.py. slack/intents.py: intent → MCP tool, result shaping,: mention and channel resolution to Slack cards: accounts, messages,: search, message review."
+  },
+  {
+    "id": "spec-slack-oauth",
+    "title": "Slack connection design",
+    "subtitle": "Planned user-token authorization and encrypted account binding.",
+    "category": "Engineering",
+    "document": ".kiro/specs/slack-integration/design.md",
+    "section": "6.2 OAuth flow",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "C": "Orbit client",
+      "B": "Backend",
+      "S": "Slack"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "Connect Slack (accounts card; disclosure accepted)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "POST /api/slack/connect {label?}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "state (hashed, 10 min), PKCE verifier, sealed payload"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "authorizationUrl (slack.com/oauth/v2_user/authorize, user_scope=…, state, code_challenge)"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "S",
+        "text": "open in browser; user picks workspace and approves (admin approval may be needed)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "B",
+        "text": "GET /api/slack/oauth/callback?code&state"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "S",
+        "text": "oauth.v2.user.access (client_id, client_secret, code, code_verifier, redirect_uri)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "B",
+        "text": "authed_user {id, access_token, scope, refresh_token?, expires_in?}, team {id, name}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "S",
+        "text": "auth.test with the user token (verifies team and user)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "B",
+        "text": "seal tokens; upsert (uid, team_id, slack_user_id)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "U",
+        "text": "no-store completion page"
+      }
+    ],
+    "description": "Planned user-token authorization and encrypted account binding. User to Orbit client: Connect Slack (accounts card; disclosure accepted). Orbit client to Backend: POST /api/slack/connect {label?}. Backend to Backend: state (hashed, 10 min), PKCE verifier, sealed payload. Backend to Orbit client: authorizationUrl (slack.com/oauth/v2_user/authorize, user_scope=…, state, code_challenge). Orbit client to Slack: open in browser; user picks workspace and approves (admin approval may be needed). Slack to Backend: GET /api/slack/oauth/callback?code&state. Backend to Slack: oauth.v2.user.access (client_id, client_secret, code, code_verifier, redirect_uri). Slack to Backend: authed_user {id, access_token, scope, refresh_token?, expires_in?}, team {id, name}. Backend to Slack: auth.test with the user token (verifies team and user). Backend to Backend: seal tokens; upsert (uid, team_id, slack_user_id). Backend to User: no-store completion page."
+  },
+  {
+    "id": "orbit-architecture",
+    "title": "One assistant. Every device.",
+    "subtitle": "Voice, context and approved actions share one coherent workspace.",
+    "category": "Overview",
+    "document": "README.md",
+    "section": "How Orbit works",
+    "kind": "architecture-poster",
+    "nodes": [
+      {
+        "id": "User",
+        "label": "You"
+      },
+      {
+        "id": "Clients",
+        "label": "Orbit clients\nWeb / Android / macOS / iOS"
+      },
+      {
+        "id": "Auth",
+        "label": "Firebase Authentication\nVerified account identity"
+      },
+      {
+        "id": "Live",
+        "label": "Firebase AI Logic\nGemini Live + App Check"
+      },
+      {
+        "id": "API",
+        "label": "FastAPI"
+      },
+      {
+        "id": "Data",
+        "label": "SQLite\nReminders, tasks, workflows\nEncrypted memory and tokens"
+      },
+      {
+        "id": "Google",
+        "label": "Google Workspace\nREST / optional preview MCP"
+      },
+      {
+        "id": "Providers",
+        "label": "Notion / GitHub / Maps\nRemote MCP"
+      },
+      {
+        "id": "Browser",
+        "label": "Isolated browser\nPlaywright MCP"
+      }
+    ],
+    "edges": [
+      {
+        "from": "User",
+        "to": "Clients"
+      },
+      {
+        "from": "Clients",
+        "to": "Auth"
+      },
+      {
+        "from": "Clients",
+        "to": "Live",
+        "label": "Voice, text and tool events",
+        "bidirectional": true
+      },
+      {
+        "from": "Clients",
+        "to": "API",
+        "label": "Account data and commands",
+        "bidirectional": true
+      },
+      {
+        "from": "API",
+        "to": "Data"
+      },
+      {
+        "from": "API",
+        "to": "Google"
+      },
+      {
+        "from": "API",
+        "to": "Providers"
+      },
+      {
+        "from": "API",
+        "to": "Browser"
+      }
+    ],
+    "description": "Voice, context and approved actions share one coherent workspace. You to Orbit clients: Web / Android / macOS / iOS. Orbit clients: Web / Android / macOS / iOS to Firebase Authentication: Verified account identity. Orbit clients: Web / Android / macOS / iOS to Firebase AI Logic: Gemini Live + App Check: Voice, text and tool events. Orbit clients: Web / Android / macOS / iOS to FastAPI: Account data and commands. FastAPI to SQLite: Reminders, tasks, workflows: Encrypted memory and tokens. FastAPI to Google Workspace: REST / optional preview MCP. FastAPI to Notion / GitHub / Maps: Remote MCP. FastAPI to Isolated browser: Playwright MCP."
+  },
+  {
+    "id": "approved-actions",
+    "title": "From intent to an approved action",
+    "subtitle": "You review the exact change. Orbit records the actual result.",
+    "category": "Overview",
+    "document": "README.md",
+    "section": "From a request to an approved action",
+    "kind": "steps",
+    "actors": {
+      "User": "User",
+      "Client": "Orbit client",
+      "Model": "Gemini Live",
+      "API": "FastAPI",
+      "Provider": "Connected service"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Request a change"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Model",
+        "text": "Send the request"
+      },
+      {
+        "kind": "message",
+        "from": "Model",
+        "to": "Client",
+        "text": "Function call and arguments"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "Prepare an account-owned action"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Review, exact fields and digest"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Show the exact change for review"
+      },
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Approve using a supported user control"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "Approve the displayed digest"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "API",
+        "text": "Validate ownership, review and provider guards"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Provider",
+        "text": "Execute the approved operation"
+      },
+      {
+        "kind": "message",
+        "from": "Provider",
+        "to": "API",
+        "text": "Operation result"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Record and return the outcome"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Show the actual outcome on the card"
+      }
+    ],
+    "description": "You review the exact change. Orbit records the actual result. User to Orbit client: Request a change. Orbit client to Gemini Live: Send the request. Gemini Live to Orbit client: Function call and arguments. Orbit client to FastAPI: Prepare an account-owned action. FastAPI to Orbit client: Review, exact fields and digest. Orbit client to User: Show the exact change for review. User to Orbit client: Approve using a supported user control. Orbit client to FastAPI: Approve the displayed digest. FastAPI to FastAPI: Validate ownership, review and provider guards. FastAPI to Connected service: Execute the approved operation. Connected service to FastAPI: Operation result. FastAPI to Orbit client: Record and return the outcome. Orbit client to User: Show the actual outcome on the card.",
+    "steps": [
+      {
+        "title": "Ask naturally",
+        "role": "You + Gemini Live",
+        "icon": "user",
+        "color": "cyan",
+        "body": "Ask for a change. Gemini Live returns a function call and its arguments to the Orbit client."
+      },
+      {
+        "title": "Prepare the review",
+        "role": "Orbit client + FastAPI",
+        "icon": "layers",
+        "color": "purple",
+        "body": "Prepare an account-owned action with its exact target, fields and review digest."
+      },
+      {
+        "title": "Inspect the exact change",
+        "role": "Your review card",
+        "icon": "shield",
+        "color": "amber",
+        "body": "Read the recipients, content and proposed action before deciding whether to continue."
+      },
+      {
+        "title": "Approve as yourself",
+        "role": "Your own input",
+        "icon": "check",
+        "color": "amber",
+        "body": "Use a card control or supported spoken/typed answer. Sensitive actions keep their dedicated confirmation."
+      },
+      {
+        "title": "Validate and execute",
+        "role": "FastAPI + connected service",
+        "icon": "code",
+        "color": "green",
+        "body": "Recheck ownership, the displayed digest and provider guards, then execute the approved operation."
+      },
+      {
+        "title": "See the actual result",
+        "role": "Provider → Orbit card",
+        "icon": "data",
+        "color": "green",
+        "body": "Record the service outcome and display it on the card, tied to the reviewed action."
+      }
+    ]
+  },
+  {
+    "id": "hybrid-inference",
+    "title": "The right model path for each task",
+    "subtitle": "Local execution, permitted cloud inference and a private screen panel.",
+    "category": "Overview",
+    "document": "README.md",
+    "section": "How inference is routed",
+    "kind": "inference-poster",
+    "nodes": [
+      {
+        "id": "Request",
+        "label": "Request"
+      },
+      {
+        "id": "Kind",
+        "label": "Workload",
+        "decision": true
+      },
+      {
+        "id": "Live",
+        "label": "Firebase AI Logic\nCloud Gemini Live"
+      },
+      {
+        "id": "Ready",
+        "label": "Local model ready\nand input within budget?",
+        "decision": true
+      },
+      {
+        "id": "Local",
+        "label": "On-device task\nNano / Apple Foundation Models"
+      },
+      {
+        "id": "Allowed",
+        "label": "Cloud fallback allowed\nfor this task and device?",
+        "decision": true
+      },
+      {
+        "id": "Cloud",
+        "label": "Firebase AI Logic\nCloud task model"
+      },
+      {
+        "id": "Keep",
+        "label": "Keep the request on this device\nExplain the local model requirement"
+      },
+      {
+        "id": "Label",
+        "label": "Validated result\nOn this device / In the cloud"
+      },
+      {
+        "id": "Consent",
+        "label": "User approval\nand OS source selection"
+      },
+      {
+        "id": "Screen",
+        "label": "Local model only\nNano / FastVLM / Mac OCR + Foundation Models"
+      },
+      {
+        "id": "Private",
+        "label": "Private local panel\nScreen data stays on this device"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Request",
+        "to": "Kind"
+      },
+      {
+        "from": "Kind",
+        "to": "Live",
+        "label": "Voice or ordinary typed conversation"
+      },
+      {
+        "from": "Kind",
+        "to": "Ready",
+        "label": "Supported short task"
+      },
+      {
+        "from": "Ready",
+        "to": "Local",
+        "label": "Yes"
+      },
+      {
+        "from": "Ready",
+        "to": "Allowed",
+        "label": "No"
+      },
+      {
+        "from": "Allowed",
+        "to": "Cloud",
+        "label": "Yes"
+      },
+      {
+        "from": "Allowed",
+        "to": "Keep",
+        "label": "Local only"
+      },
+      {
+        "from": "Local",
+        "to": "Label"
+      },
+      {
+        "from": "Cloud",
+        "to": "Label"
+      },
+      {
+        "from": "Kind",
+        "to": "Consent",
+        "label": "Screen: web / Android / macOS"
+      },
+      {
+        "from": "Consent",
+        "to": "Screen"
+      },
+      {
+        "from": "Screen",
+        "to": "Private"
+      }
+    ],
+    "description": "Local execution, permitted cloud inference and a private screen panel. Request to Workload. Workload to Firebase AI Logic: Cloud Gemini Live: Voice or ordinary typed conversation. Workload to Local model ready: and input within budget?: Supported short task. Local model ready: and input within budget? to On-device task: Nano / Apple Foundation Models: Yes. Local model ready: and input within budget? to Cloud fallback allowed: for this task and device?: No. Cloud fallback allowed: for this task and device? to Firebase AI Logic: Cloud task model: Yes. Cloud fallback allowed: for this task and device? to Keep the request on this device: Explain the local model requirement: Local only. On-device task: Nano / Apple Foundation Models to Validated result: On this device / In the cloud. Firebase AI Logic: Cloud task model to Validated result: On this device / In the cloud. Workload to User approval: and OS source selection: Screen: web / Android / macOS. User approval: and OS source selection to Local model only: Nano / FastVLM / Mac OCR + Foundation Models. Local model only: Nano / FastVLM / Mac OCR + Foundation Models to Private local panel: Screen data stays on this device."
+  },
+  {
+    "id": "kiro-development",
+    "title": "From a spec to verified implementation",
+    "subtitle": "Kiro connects product intent, shared contracts and repeatable checks.",
+    "category": "Overview",
+    "document": "README.md",
+    "section": "Development flow",
+    "kind": "kiro-poster",
+    "nodes": [
+      {
+        "id": "Requirements",
+        "label": "Requirements"
+      },
+      {
+        "id": "Design",
+        "label": "Design"
+      },
+      {
+        "id": "Tasks",
+        "label": "Implementation tasks"
+      },
+      {
+        "id": "Code",
+        "label": "Backend + TypeScript + Kotlin\nShared Swift for macOS / iOS"
+      },
+      {
+        "id": "Steering",
+        "label": "Steering\nProduct, contracts and privacy"
+      },
+      {
+        "id": "MCP",
+        "label": "MCP tools\nFirebase / diagnostics / Playwright"
+      },
+      {
+        "id": "Shared",
+        "label": "Shared config and fixtures"
+      },
+      {
+        "id": "Hooks",
+        "label": "Save and completion hooks"
+      },
+      {
+        "id": "Checks",
+        "label": "Static / mocked / build / real checks"
+      },
+      {
+        "id": "Evidence",
+        "label": "Evidence report\nResults, fingerprints and skips"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Requirements",
+        "to": "Design"
+      },
+      {
+        "from": "Design",
+        "to": "Tasks"
+      },
+      {
+        "from": "Tasks",
+        "to": "Code"
+      },
+      {
+        "from": "Steering",
+        "to": "Code"
+      },
+      {
+        "from": "MCP",
+        "to": "Code"
+      },
+      {
+        "from": "Shared",
+        "to": "Code"
+      },
+      {
+        "from": "Code",
+        "to": "Hooks"
+      },
+      {
+        "from": "Hooks",
+        "to": "Checks"
+      },
+      {
+        "from": "Checks",
+        "to": "Evidence"
+      },
+      {
+        "from": "Evidence",
+        "to": "Tasks"
+      }
+    ],
+    "description": "Kiro connects product intent, shared contracts and repeatable checks. Requirements to Design. Design to Implementation tasks. Implementation tasks to Backend + TypeScript + Kotlin: Shared Swift for macOS / iOS. Steering: Product, contracts and privacy to Backend + TypeScript + Kotlin: Shared Swift for macOS / iOS. MCP tools: Firebase / diagnostics / Playwright to Backend + TypeScript + Kotlin: Shared Swift for macOS / iOS. Shared config and fixtures to Backend + TypeScript + Kotlin: Shared Swift for macOS / iOS. Backend + TypeScript + Kotlin: Shared Swift for macOS / iOS to Save and completion hooks. Save and completion hooks to Static / mocked / build / real checks. Static / mocked / build / real checks to Evidence report: Results, fingerprints and skips. Evidence report: Results, fingerprints and skips to Implementation tasks."
+  },
+  {
+    "id": "api-authentication",
+    "title": "Protected API requests",
+    "subtitle": "Verified identity and resource ownership scope every operation.",
+    "category": "Architecture",
+    "document": "docs/architecture/api.md",
+    "section": "Protected request flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Request",
+        "label": "Client calls a protected API with Firebase ID token"
+      },
+      {
+        "id": "Bearer",
+        "label": "Bearer token present and bounded?",
+        "decision": true
+      },
+      {
+        "id": "Unauthorized",
+        "label": "401: sign in again"
+      },
+      {
+        "id": "Verify",
+        "label": "Verify signature, project, issuer, expiry, and identity claims"
+      },
+      {
+        "id": "Unavailable",
+        "label": "503: retry when verification is available"
+      },
+      {
+        "id": "Email",
+        "label": "Email verified?",
+        "decision": true
+      },
+      {
+        "id": "Forbidden",
+        "label": "403: verify email first"
+      },
+      {
+        "id": "Owner",
+        "label": "Derive acting UID from verified claims"
+      },
+      {
+        "id": "Route",
+        "label": "Validate endpoint input and resource ownership"
+      },
+      {
+        "id": "Missing",
+        "label": "404: no access to that record"
+      },
+      {
+        "id": "Service",
+        "label": "Run the account-owned service"
+      },
+      {
+        "id": "Response",
+        "label": "Return account-scoped response with no-store caching"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Request",
+        "to": "Bearer"
+      },
+      {
+        "from": "Bearer",
+        "to": "Unauthorized",
+        "label": "No"
+      },
+      {
+        "from": "Bearer",
+        "to": "Verify",
+        "label": "Yes"
+      },
+      {
+        "from": "Verify",
+        "to": "Unavailable",
+        "label": "Certificate service unavailable"
+      },
+      {
+        "from": "Verify",
+        "to": "Unauthorized",
+        "label": "Invalid token"
+      },
+      {
+        "from": "Verify",
+        "to": "Email",
+        "label": "Valid token"
+      },
+      {
+        "from": "Email",
+        "to": "Forbidden",
+        "label": "No"
+      },
+      {
+        "from": "Email",
+        "to": "Owner",
+        "label": "Yes"
+      },
+      {
+        "from": "Owner",
+        "to": "Route"
+      },
+      {
+        "from": "Route",
+        "to": "Missing",
+        "label": "Resource absent or owned by someone else"
+      },
+      {
+        "from": "Route",
+        "to": "Service",
+        "label": "Allowed"
+      },
+      {
+        "from": "Service",
+        "to": "Response"
+      }
+    ],
+    "description": "Verified identity and resource ownership scope every operation. Client calls a protected API with Firebase ID token to Bearer token present and bounded?. Bearer token present and bounded? to 401: sign in again: No. Bearer token present and bounded? to Verify signature, project, issuer, expiry, and identity claims: Yes. Verify signature, project, issuer, expiry, and identity claims to 503: retry when verification is available: Certificate service unavailable. Verify signature, project, issuer, expiry, and identity claims to 401: sign in again: Invalid token. Verify signature, project, issuer, expiry, and identity claims to Email verified?: Valid token. Email verified? to 403: verify email first: No. Email verified? to Derive acting UID from verified claims: Yes. Derive acting UID from verified claims to Validate endpoint input and resource ownership. Validate endpoint input and resource ownership to 404: no access to that record: Resource absent or owned by someone else. Validate endpoint input and resource ownership to Run the account-owned service: Allowed. Run the account-owned service to Return account-scoped response with no-store caching."
+  },
+  {
+    "id": "firebase-live",
+    "title": "A Firebase AI Logic conversation",
+    "subtitle": "Client SDK transport, bounded tool results and buffered replies.",
+    "category": "Architecture",
+    "document": "docs/architecture/firebase-ai-logic.md",
+    "section": "Model and session settings",
+    "kind": "sequence",
+    "actors": {
+      "User": "User",
+      "Client": "Orbit client",
+      "AI": "Firebase AI Logic / Gemini Live",
+      "API": "FastAPI"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Type or explicitly start microphone"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "AI",
+        "text": "Connect with model, instruction and tools"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "AI",
+        "text": "Text turn; microphone remains off",
+        "context": [
+          "Typed input"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "AI",
+        "text": "Stream captured PCM",
+        "context": [
+          "Voice input"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "AI",
+        "to": "Client",
+        "text": "Function name, arguments and call ID",
+        "context": [
+          "Tool requested"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Client",
+        "text": "Validate and route the call",
+        "context": [
+          "Tool requested"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "Account-owned operation when needed",
+        "context": [
+          "Tool requested"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Read result or prepared review",
+        "context": [
+          "Tool requested"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "AI",
+        "text": "Bounded untrusted tool result",
+        "context": [
+          "Tool requested"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "AI",
+        "to": "Client",
+        "text": "Audio, transcript and turn events"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Buffered speech, caption and cards"
+      }
+    ],
+    "description": "Client SDK transport, bounded tool results and buffered replies. User to Orbit client: Type or explicitly start microphone. Orbit client to Firebase AI Logic / Gemini Live: Connect with model, instruction and tools. Orbit client to Firebase AI Logic / Gemini Live: Text turn; microphone remains off. Orbit client to Firebase AI Logic / Gemini Live: Stream captured PCM. Firebase AI Logic / Gemini Live to Orbit client: Function name, arguments and call ID. Orbit client to Orbit client: Validate and route the call. Orbit client to FastAPI: Account-owned operation when needed. FastAPI to Orbit client: Read result or prepared review. Orbit client to Firebase AI Logic / Gemini Live: Bounded untrusted tool result. Firebase AI Logic / Gemini Live to Orbit client: Audio, transcript and turn events. Orbit client to User: Buffered speech, caption and cards."
+  },
+  {
+    "id": "system-overview",
+    "title": "Orbit system architecture",
+    "subtitle": "Direct model connections, shared account data and local privacy.",
+    "category": "Architecture",
+    "document": "docs/architecture/flows.md",
+    "section": "System overview",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "User",
+        "label": "User"
+      },
+      {
+        "id": "Client",
+        "label": "Orbit web, Android, macOS or iOS"
+      },
+      {
+        "id": "Auth",
+        "label": "Firebase Authentication"
+      },
+      {
+        "id": "Live",
+        "label": "Firebase AI Logic / cloud Gemini Live"
+      },
+      {
+        "id": "API",
+        "label": "One shared FastAPI backend"
+      },
+      {
+        "id": "DB",
+        "label": "Private SQLite: reminders, memory, tasks, workflows, connections and receipts"
+      },
+      {
+        "id": "Google",
+        "label": "Gmail, Chat, Calendar, Docs, Sheets, Drive"
+      },
+      {
+        "id": "Services",
+        "label": "Notion, GitHub, Maps"
+      },
+      {
+        "id": "Automation",
+        "label": "Separate signed-out browser"
+      },
+      {
+        "id": "Hybrid",
+        "label": "Short tasks: local model or permitted Firebase cloud fallback"
+      },
+      {
+        "id": "Screen",
+        "label": "User-approved local screen panel: web, Android, macOS"
+      },
+      {
+        "id": "Local",
+        "label": "Gemini Nano / Apple OCR and system model / Android FastVLM"
+      },
+      {
+        "id": "PrivateAnswer",
+        "label": "Private answer on the capturing device"
+      },
+      {
+        "id": "Browser",
+        "label": "Local browser action or explicit native handoff"
+      }
+    ],
+    "edges": [
+      {
+        "from": "User",
+        "to": "Client"
+      },
+      {
+        "from": "Client",
+        "to": "Auth"
+      },
+      {
+        "from": "Client",
+        "to": "Live",
+        "label": "Normal voice/text and tool events",
+        "bidirectional": true
+      },
+      {
+        "from": "Client",
+        "to": "API",
+        "label": "Firebase ID token; account-owned data and commands",
+        "bidirectional": true
+      },
+      {
+        "from": "API",
+        "to": "DB"
+      },
+      {
+        "from": "API",
+        "to": "Google",
+        "label": "OAuth: REST or optional preview MCP",
+        "bidirectional": true
+      },
+      {
+        "from": "API",
+        "to": "Services",
+        "label": "Provider MCP",
+        "bidirectional": true
+      },
+      {
+        "from": "API",
+        "to": "Automation",
+        "label": "Playwright MCP",
+        "bidirectional": true
+      },
+      {
+        "from": "Client",
+        "to": "Hybrid"
+      },
+      {
+        "from": "Client",
+        "to": "Screen"
+      },
+      {
+        "from": "Screen",
+        "to": "Local"
+      },
+      {
+        "from": "Local",
+        "to": "PrivateAnswer"
+      },
+      {
+        "from": "Client",
+        "to": "Browser"
+      }
+    ],
+    "description": "Direct model connections, shared account data and local privacy. User to Orbit web, Android, macOS or iOS. Orbit web, Android, macOS or iOS to Firebase Authentication. Orbit web, Android, macOS or iOS to Firebase AI Logic / cloud Gemini Live: Normal voice/text and tool events. Orbit web, Android, macOS or iOS to One shared FastAPI backend: Firebase ID token; account-owned data and commands. One shared FastAPI backend to Private SQLite: reminders, memory, tasks, workflows, connections and receipts. One shared FastAPI backend to Gmail, Chat, Calendar, Docs, Sheets, Drive: OAuth: REST or optional preview MCP. One shared FastAPI backend to Notion, GitHub, Maps: Provider MCP. One shared FastAPI backend to Separate signed-out browser: Playwright MCP. Orbit web, Android, macOS or iOS to Short tasks: local model or permitted Firebase cloud fallback. Orbit web, Android, macOS or iOS to User-approved local screen panel: web, Android, macOS. User-approved local screen panel: web, Android, macOS to Gemini Nano / Apple OCR and system model / Android FastVLM. Gemini Nano / Apple OCR and system model / Android FastVLM to Private answer on the capturing device. Orbit web, Android, macOS or iOS to Local browser action or explicit native handoff."
+  },
+  {
+    "id": "timekeeping",
+    "title": "From local intent to a UTC instant",
+    "subtitle": "Device timezone rules resolve when a reminder should fire.",
+    "category": "Architecture",
+    "document": "docs/architecture/timekeeping.md",
+    "section": "Scheduling and conversion flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Request",
+        "label": "Resolved reminder request"
+      },
+      {
+        "id": "Clock",
+        "label": "Read device clock and IANA timezone"
+      },
+      {
+        "id": "Kind",
+        "label": "Elapsed duration or calendar time?",
+        "decision": true
+      },
+      {
+        "id": "Duration",
+        "label": "Add elapsed minutes to the device's current instant"
+      },
+      {
+        "id": "Rules",
+        "label": "Resolve the wall-clock time using device zone rules"
+      },
+      {
+        "id": "Valid",
+        "label": "Valid occurrence?",
+        "decision": true
+      },
+      {
+        "id": "Clarify",
+        "label": "Ask for a valid time; do not save"
+      },
+      {
+        "id": "Offset",
+        "label": "Ask which valid UTC offset is intended"
+      },
+      {
+        "id": "Instant",
+        "label": "Canonical UTC instant"
+      },
+      {
+        "id": "Store",
+        "label": "Save UTC RFC 3339 milliseconds and scheduling timezone"
+      },
+      {
+        "id": "DeviceA",
+        "label": "Device A converts UTC using its current timezone"
+      },
+      {
+        "id": "DeviceB",
+        "label": "Device B converts the same UTC using its current timezone"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Request",
+        "to": "Clock"
+      },
+      {
+        "from": "Clock",
+        "to": "Kind"
+      },
+      {
+        "from": "Kind",
+        "to": "Duration",
+        "label": "delayMinutes"
+      },
+      {
+        "from": "Kind",
+        "to": "Rules",
+        "label": "dueLocal"
+      },
+      {
+        "from": "Rules",
+        "to": "Valid"
+      },
+      {
+        "from": "Valid",
+        "to": "Clarify",
+        "label": "DST gap or invalid date"
+      },
+      {
+        "from": "Valid",
+        "to": "Offset",
+        "label": "Repeated time without a confirmed offset"
+      },
+      {
+        "from": "Offset",
+        "to": "Rules"
+      },
+      {
+        "from": "Valid",
+        "to": "Instant",
+        "label": "Unique or explicitly disambiguated"
+      },
+      {
+        "from": "Duration",
+        "to": "Instant"
+      },
+      {
+        "from": "Instant",
+        "to": "Store"
+      },
+      {
+        "from": "Store",
+        "to": "DeviceA"
+      },
+      {
+        "from": "Store",
+        "to": "DeviceB"
+      }
+    ],
+    "description": "Device timezone rules resolve when a reminder should fire. Resolved reminder request to Read device clock and IANA timezone. Read device clock and IANA timezone to Elapsed duration or calendar time?. Elapsed duration or calendar time? to Add elapsed minutes to the device's current instant: delayMinutes. Elapsed duration or calendar time? to Resolve the wall-clock time using device zone rules: dueLocal. Resolve the wall-clock time using device zone rules to Valid occurrence?. Valid occurrence? to Ask for a valid time; do not save: DST gap or invalid date. Valid occurrence? to Ask which valid UTC offset is intended: Repeated time without a confirmed offset. Ask which valid UTC offset is intended to Resolve the wall-clock time using device zone rules. Valid occurrence? to Canonical UTC instant: Unique or explicitly disambiguated. Add elapsed minutes to the device's current instant to Canonical UTC instant. Canonical UTC instant to Save UTC RFC 3339 milliseconds and scheduling timezone. Save UTC RFC 3339 milliseconds and scheduling timezone to Device A converts UTC using its current timezone. Save UTC RFC 3339 milliseconds and scheduling timezone to Device B converts the same UTC using its current timezone."
+  },
+  {
+    "id": "voice-and-text",
+    "title": "Voice and typed conversation",
+    "subtitle": "One Live connection supports deliberate microphone control.",
+    "category": "Features",
+    "document": "docs/features/assistant.md",
+    "section": "Voice and text flow",
+    "kind": "sequence",
+    "actors": {
+      "User": "User",
+      "Client": "Orbit client",
+      "Audio": "Device audio",
+      "Live": "Firebase AI Logic / Gemini Live"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Type a message or tap the microphone"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Live",
+        "text": "Connect or reuse the current Live session"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Live",
+        "text": "Send text and complete the input turn",
+        "context": [
+          "Typed input"
+        ]
+      },
+      {
+        "kind": "note",
+        "text": "Typing does not start microphone capture"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Audio",
+        "text": "Request permission and start capture",
+        "context": [
+          "Voice input"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Audio",
+        "to": "Live",
+        "text": "Stream 16 kHz PCM through the client SDK",
+        "context": [
+          "Voice input",
+          "Permission granted"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Explain the error, typing remains available",
+        "context": [
+          "Voice input",
+          "Permission denied"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Live",
+        "to": "Client",
+        "text": "Function name, arguments, and call ID",
+        "context": [
+          "A typed message or microphone input was actually sent",
+          "Model requests a tool"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Client",
+        "text": "Validate and dispatch to the tool handler",
+        "context": [
+          "A typed message or microphone input was actually sent",
+          "Model requests a tool"
+        ]
+      },
+      {
+        "kind": "note",
+        "text": "Reminder, Google, browser, card, and screen handlers have different boundaries"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Live",
+        "text": "Return tool result or screen-session metadata",
+        "context": [
+          "A typed message or microphone input was actually sent",
+          "Model requests a tool"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Live",
+        "to": "Client",
+        "text": "Spoken PCM, output transcript, and turn events",
+        "context": [
+          "A typed message or microphone input was actually sent"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Audio",
+        "text": "Buffer and play response audio",
+        "context": [
+          "A typed message or microphone input was actually sent"
+        ]
+      },
+      {
+        "kind": "note",
+        "text": "Reply protection discards captured samples during playback and the echo tail"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Spoken response and latest caption",
+        "context": [
+          "A typed message or microphone input was actually sent"
+        ]
+      }
+    ],
+    "description": "One Live connection supports deliberate microphone control. User to Orbit client: Type a message or tap the microphone. Orbit client to Firebase AI Logic / Gemini Live: Connect or reuse the current Live session. Orbit client to Firebase AI Logic / Gemini Live: Send text and complete the input turn. Note: Typing does not start microphone capture. Orbit client to Device audio: Request permission and start capture. Device audio to Firebase AI Logic / Gemini Live: Stream 16 kHz PCM through the client SDK. Orbit client to User: Explain the error, typing remains available. Firebase AI Logic / Gemini Live to Orbit client: Function name, arguments, and call ID. Orbit client to Orbit client: Validate and dispatch to the tool handler. Note: Reminder, Google, browser, card, and screen handlers have different boundaries. Orbit client to Firebase AI Logic / Gemini Live: Return tool result or screen-session metadata. Firebase AI Logic / Gemini Live to Orbit client: Spoken PCM, output transcript, and turn events. Orbit client to Device audio: Buffer and play response audio. Note: Reply protection discards captured samples during playback and the echo tail. Orbit client to User: Spoken response and latest caption."
+  },
+  {
+    "id": "assistant-states",
+    "title": "Assistant runtime states",
+    "subtitle": "Capture, model work and playback determine the visible state.",
+    "category": "Features",
+    "document": "docs/features/assistant.md",
+    "section": "Runtime state flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "Idle",
+        "label": "Idle"
+      },
+      {
+        "id": "Connecting",
+        "label": "Connecting"
+      },
+      {
+        "id": "Standby",
+        "label": "Standby"
+      },
+      {
+        "id": "Listening",
+        "label": "Listening"
+      },
+      {
+        "id": "Working",
+        "label": "Working"
+      },
+      {
+        "id": "NeedsAttention",
+        "label": "Needs attention"
+      },
+      {
+        "id": "Speaking",
+        "label": "Speaking"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "Idle"
+      },
+      {
+        "from": "Idle",
+        "to": "Connecting",
+        "label": "Explicit text or microphone input"
+      },
+      {
+        "from": "Standby",
+        "to": "Connecting",
+        "label": "Explicit input needs a new connection"
+      },
+      {
+        "from": "Connecting",
+        "to": "Listening",
+        "label": "Microphone is ready"
+      },
+      {
+        "from": "Connecting",
+        "to": "Working",
+        "label": "Typed request is sent"
+      },
+      {
+        "from": "Connecting",
+        "to": "NeedsAttention",
+        "label": "Connection or audio failure"
+      },
+      {
+        "from": "Listening",
+        "to": "Working",
+        "label": "Input or a tool is pending"
+      },
+      {
+        "from": "Working",
+        "to": "Speaking",
+        "label": "Response audio is queued"
+      },
+      {
+        "from": "Speaking",
+        "to": "Listening",
+        "label": "Playback and echo tail finish; microphone on"
+      },
+      {
+        "from": "Speaking",
+        "to": "Standby",
+        "label": "Playback finishes; microphone off"
+      },
+      {
+        "from": "Speaking",
+        "to": "Working",
+        "label": "Typed input interrupts the reply"
+      },
+      {
+        "from": "Working",
+        "to": "Listening",
+        "label": "Turn ends without queued audio; microphone on"
+      },
+      {
+        "from": "Working",
+        "to": "Standby",
+        "label": "Turn ends without queued audio; microphone off"
+      },
+      {
+        "from": "Standby",
+        "to": "Working",
+        "label": "Text reuses the open session"
+      },
+      {
+        "from": "Listening",
+        "to": "Idle",
+        "label": "Stop; no caption to retain"
+      },
+      {
+        "from": "Speaking",
+        "to": "Standby",
+        "label": "Stop; retain latest caption"
+      },
+      {
+        "from": "Standby",
+        "to": "Standby",
+        "label": "Speaker-only idle timeout closes connection"
+      },
+      {
+        "from": "NeedsAttention",
+        "to": "Connecting",
+        "label": "User retries explicitly"
+      }
+    ],
+    "notes": [
+      "Speaking follows the playback queue,",
+      "not just server generation events."
+    ],
+    "description": "Capture, model work and playback determine the visible state. Start to Idle. Idle to Connecting: Explicit text or microphone input. Standby to Connecting: Explicit input needs a new connection. Connecting to Listening: Microphone is ready. Connecting to Working: Typed request is sent. Connecting to Needs attention: Connection or audio failure. Listening to Working: Input or a tool is pending. Working to Speaking: Response audio is queued. Speaking to Listening: Playback and echo tail finish; microphone on. Speaking to Standby: Playback finishes; microphone off. Speaking to Working: Typed input interrupts the reply. Working to Listening: Turn ends without queued audio; microphone on. Working to Standby: Turn ends without queued audio; microphone off. Standby to Working: Text reuses the open session. Listening to Idle: Stop; no caption to retain. Speaking to Standby: Stop; retain latest caption. Standby to Standby: Speaker-only idle timeout closes connection. Needs attention to Connecting: User retries explicitly."
+  },
+  {
+    "id": "chart-generation",
+    "title": "From a request to a chart",
+    "subtitle": "Validated data is rendered by each client's native chart library.",
+    "category": "Features",
+    "document": "docs/features/graphs.md",
+    "section": "Graph generation flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "User",
+        "label": "Voice or typed graph request"
+      },
+      {
+        "id": "Live",
+        "label": "Cloud Gemini Live generates labels, numeric series, and data origin"
+      },
+      {
+        "id": "Tool",
+        "label": "show_task_card with kind chart"
+      },
+      {
+        "id": "Validate",
+        "label": "Bounded chart payload is valid?",
+        "decision": true
+      },
+      {
+        "id": "Reject",
+        "label": "Return an error; do not render model code"
+      },
+      {
+        "id": "Card",
+        "label": "Session-only graph card"
+      },
+      {
+        "id": "Web",
+        "label": "Web: Recharts SVG"
+      },
+      {
+        "id": "Android",
+        "label": "Android: Vico Compose chart"
+      },
+      {
+        "id": "Mac",
+        "label": "macOS: Swift Charts"
+      },
+      {
+        "id": "View",
+        "label": "Graph, origin label, legend, and Show data table"
+      }
+    ],
+    "edges": [
+      {
+        "from": "User",
+        "to": "Live"
+      },
+      {
+        "from": "Live",
+        "to": "Tool"
+      },
+      {
+        "from": "Tool",
+        "to": "Validate"
+      },
+      {
+        "from": "Validate",
+        "to": "Reject",
+        "label": "No"
+      },
+      {
+        "from": "Validate",
+        "to": "Card",
+        "label": "Yes"
+      },
+      {
+        "from": "Card",
+        "to": "Web"
+      },
+      {
+        "from": "Card",
+        "to": "Android"
+      },
+      {
+        "from": "Card",
+        "to": "Mac"
+      },
+      {
+        "from": "Web",
+        "to": "View"
+      },
+      {
+        "from": "Android",
+        "to": "View"
+      },
+      {
+        "from": "Mac",
+        "to": "View"
+      }
+    ],
+    "description": "Validated data is rendered by each client's native chart library. Voice or typed graph request to Cloud Gemini Live generates labels, numeric series, and data origin. Cloud Gemini Live generates labels, numeric series, and data origin to show_task_card with kind chart. show_task_card with kind chart to Bounded chart payload is valid?. Bounded chart payload is valid? to Return an error; do not render model code: No. Bounded chart payload is valid? to Session-only graph card: Yes. Session-only graph card to Web: Recharts SVG. Session-only graph card to Android: Vico Compose chart. Session-only graph card to macOS: Swift Charts. Web: Recharts SVG to Graph, origin label, legend, and Show data table. Android: Vico Compose chart to Graph, origin label, legend, and Show data table. macOS: Swift Charts to Graph, origin label, legend, and Show data table."
+  },
+  {
+    "id": "reminder-sync",
+    "title": "Save, retry and synchronize",
+    "subtitle": "The local view and stable operation identity survive a lost response.",
+    "category": "Features",
+    "document": "docs/features/reminders.md",
+    "section": "Save, retry, and sync flow",
+    "kind": "sequence",
+    "actors": {
+      "User": "User",
+      "Client": "Orbit client",
+      "Local": "Account cache / durable outbox",
+      "API": "FastAPI",
+      "DB": "Private SQLite",
+      "OS": "Device notifications"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Request a reminder change"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Client",
+        "text": "Resolve time using the current device timezone"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Local",
+        "text": "Persist local view and stable operation UUID"
+      },
+      {
+        "kind": "message",
+        "from": "Local",
+        "to": "Client",
+        "text": "Saved locally, pending sync"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "OS",
+        "text": "Schedule from the locally saved view",
+        "context": [
+          "Future alert and notification permission available"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "Send ID token, operation UUID, and expected revision"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "DB",
+        "text": "Check owner, receipt, and current revision in a transaction"
+      },
+      {
+        "kind": "message",
+        "from": "DB",
+        "to": "API",
+        "text": "Canonical reminder and saved receipt",
+        "context": [
+          "Applied, or identical operation already has a receipt"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Acknowledge this operation",
+        "context": [
+          "Applied, or identical operation already has a receipt"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Local",
+        "text": "Remove acknowledged operation and update saved state",
+        "context": [
+          "Applied, or identical operation already has a receipt"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Synced",
+        "context": [
+          "Applied, or identical operation already has a receipt"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Local",
+        "text": "Keep the operation queued",
+        "context": [
+          "Connection unavailable or response lost"
+        ]
+      },
+      {
+        "kind": "note",
+        "text": "A later sync retries with the same UUID"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "409 and the current server version",
+        "context": [
+          "Revision conflict"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Local",
+        "text": "Mark conflict, block further edits to this reminder",
+        "context": [
+          "Revision conflict"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "User",
+        "text": "Needs review",
+        "context": [
+          "Revision conflict"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Choose Use latest saved version",
+        "context": [
+          "Revision conflict"
+        ]
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Local",
+        "text": "Discard conflicting queued edits and use saved version",
+        "context": [
+          "Revision conflict"
+        ]
+      }
+    ],
+    "description": "The local view and stable operation identity survive a lost response. User to Orbit client: Request a reminder change. Orbit client to Orbit client: Resolve time using the current device timezone. Orbit client to Account cache / durable outbox: Persist local view and stable operation UUID. Account cache / durable outbox to Orbit client: Saved locally, pending sync. Orbit client to Device notifications: Schedule from the locally saved view. Orbit client to FastAPI: Send ID token, operation UUID, and expected revision. FastAPI to Private SQLite: Check owner, receipt, and current revision in a transaction. Private SQLite to FastAPI: Canonical reminder and saved receipt. FastAPI to Orbit client: Acknowledge this operation. Orbit client to Account cache / durable outbox: Remove acknowledged operation and update saved state. Orbit client to User: Synced. Orbit client to Account cache / durable outbox: Keep the operation queued. Note: A later sync retries with the same UUID. FastAPI to Orbit client: 409 and the current server version. Orbit client to Account cache / durable outbox: Mark conflict, block further edits to this reminder. Orbit client to User: Needs review. User to Orbit client: Choose Use latest saved version. Orbit client to Account cache / durable outbox: Discard conflicting queued edits and use saved version."
+  },
+  {
+    "id": "screen-access",
+    "title": "A user-approved screen session",
+    "subtitle": "Local analysis follows session approval and OS source selection.",
+    "category": "Features",
+    "document": "docs/features/screen-awareness.md",
+    "section": "Screen access flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Request",
+        "label": "See or watch screen request"
+      },
+      {
+        "id": "Approved",
+        "label": "Orbit session approval already granted?",
+        "decision": true
+      },
+      {
+        "id": "Prepare",
+        "label": "Show pending card; user prepares or checks local model"
+      },
+      {
+        "id": "Allow",
+        "label": "User confirms the prepared screen-access review"
+      },
+      {
+        "id": "Remember",
+        "label": "Remember approval in memory"
+      },
+      {
+        "id": "Reuse",
+        "label": "Reuse approval; prepare model again if needed"
+      },
+      {
+        "id": "Source",
+        "label": "Selected OS source is still available?",
+        "decision": true
+      },
+      {
+        "id": "Picker",
+        "label": "User chooses a source in the OS picker"
+      },
+      {
+        "id": "Pause",
+        "label": "Wait for cloud voice to stop; Android also disarms Hey Orbit"
+      },
+      {
+        "id": "Capture",
+        "label": "Read a bounded frame and analyze on this device"
+      },
+      {
+        "id": "Answer",
+        "label": "Show answer only in the private local panel"
+      },
+      {
+        "id": "Keep",
+        "label": "Pause analysis and clear local text; keep approval and source"
+      },
+      {
+        "id": "Revoke",
+        "label": "Revoke approval; release source and local model session"
+      },
+      {
+        "id": "Reset",
+        "label": "Sign-out or app/tab initialization ends"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Request",
+        "to": "Approved"
+      },
+      {
+        "from": "Approved",
+        "to": "Prepare",
+        "label": "No"
+      },
+      {
+        "from": "Prepare",
+        "to": "Allow"
+      },
+      {
+        "from": "Allow",
+        "to": "Remember"
+      },
+      {
+        "from": "Approved",
+        "to": "Reuse",
+        "label": "Yes"
+      },
+      {
+        "from": "Remember",
+        "to": "Source"
+      },
+      {
+        "from": "Reuse",
+        "to": "Source"
+      },
+      {
+        "from": "Source",
+        "to": "Picker",
+        "label": "No"
+      },
+      {
+        "from": "Source",
+        "to": "Pause",
+        "label": "Yes"
+      },
+      {
+        "from": "Picker",
+        "to": "Pause"
+      },
+      {
+        "from": "Pause",
+        "to": "Capture"
+      },
+      {
+        "from": "Capture",
+        "to": "Answer"
+      },
+      {
+        "from": "Answer",
+        "to": "Capture",
+        "label": "Another question or watch sample"
+      },
+      {
+        "from": "Answer",
+        "to": "Keep",
+        "label": "Done"
+      },
+      {
+        "from": "Keep",
+        "to": "Request"
+      },
+      {
+        "from": "Answer",
+        "to": "Revoke",
+        "label": "Stop screen access"
+      },
+      {
+        "from": "Revoke",
+        "to": "Request"
+      },
+      {
+        "from": "Reset",
+        "to": "Revoke"
+      }
+    ],
+    "description": "Local analysis follows session approval and OS source selection. See or watch screen request to Orbit session approval already granted?. Orbit session approval already granted? to Show pending card; user prepares or checks local model: No. Show pending card; user prepares or checks local model to User confirms the prepared screen-access review. User confirms the prepared screen-access review to Remember approval in memory. Orbit session approval already granted? to Reuse approval; prepare model again if needed: Yes. Remember approval in memory to Selected OS source is still available?. Reuse approval; prepare model again if needed to Selected OS source is still available?. Selected OS source is still available? to User chooses a source in the OS picker: No. Selected OS source is still available? to Wait for cloud voice to stop; Android also disarms Hey Orbit: Yes. User chooses a source in the OS picker to Wait for cloud voice to stop; Android also disarms Hey Orbit. Wait for cloud voice to stop; Android also disarms Hey Orbit to Read a bounded frame and analyze on this device. Read a bounded frame and analyze on this device to Show answer only in the private local panel. Show answer only in the private local panel to Read a bounded frame and analyze on this device: Another question or watch sample. Show answer only in the private local panel to Pause analysis and clear local text; keep approval and source: Done. Pause analysis and clear local text; keep approval and source to See or watch screen request. Show answer only in the private local panel to Revoke approval; release source and local model session: Stop screen access. Revoke approval; release source and local model session to See or watch screen request. Sign-out or app/tab initialization ends to Revoke approval; release source and local model session."
+  },
+  {
+    "id": "screen-local-models",
+    "title": "Local screen model routes",
+    "subtitle": "Screen frames and private questions remain on the capturing device.",
+    "category": "Features",
+    "document": "docs/features/screen-awareness.md",
+    "section": "Local model routes",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Frame",
+        "label": "Approved frame and private local question"
+      },
+      {
+        "id": "Device",
+        "label": "Capturing client",
+        "decision": true
+      },
+      {
+        "id": "JPEG",
+        "label": "Create bounded JPEG inline data in memory"
+      },
+      {
+        "id": "Firebase",
+        "label": "Firebase AI Logic: ONLY_ON_DEVICE"
+      },
+      {
+        "id": "Nano",
+        "label": "Chrome Gemini Nano\nImage input"
+      },
+      {
+        "id": "OCR",
+        "label": "Apple Vision extracts visible text locally"
+      },
+      {
+        "id": "Apple",
+        "label": "Apple SystemLanguageModel receives OCR text only"
+      },
+      {
+        "id": "NanoA",
+        "label": "Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone"
+      },
+      {
+        "id": "LiteRT",
+        "label": "LiteRT-LM runs FastVLM on the phone"
+      },
+      {
+        "id": "Answer",
+        "label": "Private local text answer; no tools or history sync"
+      },
+      {
+        "id": "Failure",
+        "label": "Unavailable model or inference failure: local error, no cloud fallback"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Frame",
+        "to": "Device"
+      },
+      {
+        "from": "Device",
+        "to": "JPEG",
+        "label": "Desktop Chrome web"
+      },
+      {
+        "from": "JPEG",
+        "to": "Firebase"
+      },
+      {
+        "from": "Firebase",
+        "to": "Nano"
+      },
+      {
+        "from": "Device",
+        "to": "OCR",
+        "label": "Native macOS"
+      },
+      {
+        "from": "OCR",
+        "to": "Apple"
+      },
+      {
+        "from": "Device",
+        "to": "NanoA",
+        "label": "Native Android, AICore supported"
+      },
+      {
+        "from": "Device",
+        "to": "LiteRT",
+        "label": "Native Android, no Gemini Nano"
+      },
+      {
+        "from": "NanoA",
+        "to": "Answer"
+      },
+      {
+        "from": "NanoA",
+        "to": "LiteRT",
+        "label": "fails during a session",
+        "dashed": true
+      },
+      {
+        "from": "Nano",
+        "to": "Answer"
+      },
+      {
+        "from": "Apple",
+        "to": "Answer"
+      },
+      {
+        "from": "LiteRT",
+        "to": "Answer"
+      },
+      {
+        "from": "Nano",
+        "to": "Failure",
+        "dashed": true
+      },
+      {
+        "from": "Apple",
+        "to": "Failure",
+        "dashed": true
+      },
+      {
+        "from": "LiteRT",
+        "to": "Failure",
+        "dashed": true
+      }
+    ],
+    "description": "Screen frames and private questions remain on the capturing device. Approved frame and private local question to Capturing client. Capturing client to Create bounded JPEG inline data in memory: Desktop Chrome web. Create bounded JPEG inline data in memory to Firebase AI Logic: ONLY_ON_DEVICE. Firebase AI Logic: ONLY_ON_DEVICE to Chrome Gemini Nano with image input. Capturing client to Apple Vision extracts visible text locally: Native macOS. Apple Vision extracts visible text locally to Apple SystemLanguageModel receives OCR text only. Capturing client to Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone: Native Android, AICore supported. Capturing client to LiteRT-LM runs FastVLM on the phone: Native Android, no Gemini Nano. Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone to Private local text answer; no tools or history sync. Firebase AI Logic ONLY_ON_DEVICE: Gemini Nano on the phone to LiteRT-LM runs FastVLM on the phone: fails during a session. Chrome Gemini Nano with image input to Private local text answer; no tools or history sync. Apple SystemLanguageModel receives OCR text only to Private local text answer; no tools or history sync. LiteRT-LM runs FastVLM on the phone to Private local text answer; no tools or history sync. Chrome Gemini Nano with image input to Unavailable model or inference failure: local error, no cloud fallback. Apple SystemLanguageModel receives OCR text only to Unavailable model or inference failure: local error, no cloud fallback. LiteRT-LM runs FastVLM on the phone to Unavailable model or inference failure: local error, no cloud fallback."
+  },
+  {
+    "id": "card-lifecycle",
+    "title": "Where a card comes from",
+    "subtitle": "Generated presentation and trusted account data share one stage.",
+    "category": "Features",
+    "document": "docs/features/task-cards.md",
+    "section": "Card data flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Generated",
+        "label": "show_task_card from Gemini Live"
+      },
+      {
+        "id": "Validate",
+        "label": "Validate note, checklist, or chart presentation schema"
+      },
+      {
+        "id": "Presentation",
+        "label": "Create a presentation-only card"
+      },
+      {
+        "id": "Reject",
+        "label": "Reject the payload"
+      },
+      {
+        "id": "Reminders",
+        "label": "Authenticated reminder result and local saved reminder"
+      },
+      {
+        "id": "ReminderCard",
+        "label": "Project a trusted reminder card with owned ID and revision"
+      },
+      {
+        "id": "Google",
+        "label": "Authenticated Google connection or action result"
+      },
+      {
+        "id": "GoogleCard",
+        "label": "Project a trusted account/task card and registered UI controls"
+      },
+      {
+        "id": "Deck",
+        "label": "Current workspace deck; no automatic closing"
+      },
+      {
+        "id": "Visible",
+        "label": "Visible cards"
+      },
+      {
+        "id": "Shelf",
+        "label": "In background shelf"
+      },
+      {
+        "id": "Max",
+        "label": "Maximized card"
+      },
+      {
+        "id": "Undo",
+        "label": "Removed, Undo for 8 s"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Generated",
+        "to": "Validate"
+      },
+      {
+        "from": "Validate",
+        "to": "Presentation",
+        "label": "Valid"
+      },
+      {
+        "from": "Validate",
+        "to": "Reject",
+        "label": "Invalid or forged fields"
+      },
+      {
+        "from": "Reminders",
+        "to": "ReminderCard"
+      },
+      {
+        "from": "Google",
+        "to": "GoogleCard"
+      },
+      {
+        "from": "Presentation",
+        "to": "Deck"
+      },
+      {
+        "from": "ReminderCard",
+        "to": "Deck"
+      },
+      {
+        "from": "GoogleCard",
+        "to": "Deck"
+      },
+      {
+        "from": "Deck",
+        "to": "Visible"
+      },
+      {
+        "from": "Visible",
+        "to": "Shelf",
+        "label": "Minimize"
+      },
+      {
+        "from": "Shelf",
+        "to": "Visible",
+        "label": "Restore"
+      },
+      {
+        "from": "Visible",
+        "to": "Max",
+        "label": "Maximize"
+      },
+      {
+        "from": "Max",
+        "to": "Visible",
+        "label": "Restore size or Esc"
+      },
+      {
+        "from": "Visible",
+        "to": "Undo",
+        "label": "Close"
+      }
+    ],
+    "description": "Generated presentation and trusted account data share one stage. show_task_card from Gemini Live to Validate note, checklist, or chart presentation schema. Validate note, checklist, or chart presentation schema to Create a presentation-only card: Valid. Validate note, checklist, or chart presentation schema to Reject the payload: Invalid or forged fields. Authenticated reminder result and local saved reminder to Project a trusted reminder card with owned ID and revision. Authenticated Google connection or action result to Project a trusted account/task card and registered UI controls. Create a presentation-only card to Current workspace deck; no automatic closing. Project a trusted reminder card with owned ID and revision to Current workspace deck; no automatic closing. Project a trusted account/task card and registered UI controls to Current workspace deck; no automatic closing. Current workspace deck; no automatic closing to Visible cards. Visible cards to In background shelf: Minimize. In background shelf to Visible cards: Restore. Visible cards to Maximized card: Maximize. Maximized card to Visible cards: Restore size or Esc. Visible cards to Removed, Undo for 8 s: Close."
+  },
+  {
+    "id": "task-handoff",
+    "title": "Continue a task on another device",
+    "subtitle": "One shared plan keeps its review, revision and execution history.",
+    "category": "Features",
+    "document": "docs/features/task-continuation.md",
+    "section": "How it works",
+    "kind": "sequence",
+    "actors": {
+      "U": "You",
+      "W": "Web (origin)",
+      "S": "Orbit server",
+      "A": "Android (approver)"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "W",
+        "text": "\"Plan Friday's trip…\""
+      },
+      {
+        "kind": "message",
+        "from": "W",
+        "to": "S",
+        "text": "create, submit (source: assistant)"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "W",
+        "text": "awaiting approval"
+      },
+      {
+        "kind": "message",
+        "from": "A",
+        "to": "S",
+        "text": "poll"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "A",
+        "text": "awaiting approval (notification)"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "A",
+        "text": "Approve (digest + revision of the card on screen)"
+      },
+      {
+        "kind": "message",
+        "from": "A",
+        "to": "S",
+        "text": "approve"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "S",
+        "text": "create each reminder once"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "A",
+        "text": "in progress, steps succeeded"
+      },
+      {
+        "kind": "message",
+        "from": "W",
+        "to": "S",
+        "text": "poll"
+      },
+      {
+        "kind": "message",
+        "from": "S",
+        "to": "W",
+        "text": "\"Approved on Android phone\""
+      }
+    ],
+    "description": "One shared plan keeps its review, revision and execution history. You to Web (origin): \"Plan Friday's trip…\". Web (origin) to Orbit server: create, submit (source: assistant). Orbit server to Web (origin): awaiting approval. Android (approver) to Orbit server: poll. Orbit server to Android (approver): awaiting approval (notification). You to Android (approver): Approve (digest + revision of the card on screen). Android (approver) to Orbit server: approve. Orbit server to Orbit server: create each reminder once. Orbit server to Android (approver): in progress, steps succeeded. Web (origin) to Orbit server: poll. Orbit server to Web (origin): \"Approved on Android phone\"."
+  },
+  {
+    "id": "account-sign-in",
+    "title": "From launch to your workspace",
+    "subtitle": "Firebase identity, verified email and per-device onboarding.",
+    "category": "Getting Started",
+    "document": "docs/getting-started/onboarding.md",
+    "section": "Sign-in flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Launch",
+        "label": "Open Orbit"
+      },
+      {
+        "id": "Restore",
+        "label": "Restore a saved Firebase session"
+      },
+      {
+        "id": "Account",
+        "label": "Signed in?",
+        "decision": true
+      },
+      {
+        "id": "WelcomeAccount",
+        "label": "Orbit on the left; one question on the right"
+      },
+      {
+        "id": "Name",
+        "label": "Ask name, or allow Skip name"
+      },
+      {
+        "id": "Email",
+        "label": "Ask email; type or explicitly dictate"
+      },
+      {
+        "id": "Password",
+        "label": "Stop dictation; enter password manually in secure field"
+      },
+      {
+        "id": "Auth",
+        "label": "Firebase Authentication; no password sent to AI"
+      },
+      {
+        "id": "Verified",
+        "label": "Email verified?",
+        "decision": true
+      },
+      {
+        "id": "Verify",
+        "label": "Open email verification link and refresh"
+      },
+      {
+        "id": "Saved",
+        "label": "Onboarding finished or deferred on this device?",
+        "decision": true
+      },
+      {
+        "id": "Welcome",
+        "label": "Welcome user and introduce supported integrations"
+      },
+      {
+        "id": "Guide",
+        "label": "Guided onboarding: choices, text, or explicit voice"
+      },
+      {
+        "id": "Assistant",
+        "label": "Show the main Orbit screen"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Launch",
+        "to": "Restore"
+      },
+      {
+        "from": "Restore",
+        "to": "Account"
+      },
+      {
+        "from": "Account",
+        "to": "WelcomeAccount",
+        "label": "No"
+      },
+      {
+        "from": "WelcomeAccount",
+        "to": "Name"
+      },
+      {
+        "from": "WelcomeAccount",
+        "to": "Email",
+        "label": "Returning user: Sign in"
+      },
+      {
+        "from": "Name",
+        "to": "Email"
+      },
+      {
+        "from": "Email",
+        "to": "Password"
+      },
+      {
+        "from": "Password",
+        "to": "Auth"
+      },
+      {
+        "from": "Auth",
+        "to": "Password",
+        "label": "Failure; clear password"
+      },
+      {
+        "from": "Auth",
+        "to": "Verified",
+        "label": "Success"
+      },
+      {
+        "from": "Account",
+        "to": "Verified",
+        "label": "Yes"
+      },
+      {
+        "from": "Verified",
+        "to": "Verify",
+        "label": "No"
+      },
+      {
+        "from": "Verify",
+        "to": "Verified"
+      },
+      {
+        "from": "Verified",
+        "to": "Saved",
+        "label": "Yes"
+      },
+      {
+        "from": "Saved",
+        "to": "Welcome",
+        "label": "No"
+      },
+      {
+        "from": "Welcome",
+        "to": "Guide"
+      },
+      {
+        "from": "Guide",
+        "to": "Assistant",
+        "label": "Start using Orbit or Set up later"
+      },
+      {
+        "from": "Saved",
+        "to": "Assistant",
+        "label": "Yes"
+      },
+      {
+        "from": "Assistant",
+        "to": "Guide",
+        "label": "Settings: Set up Orbit again"
+      }
+    ],
+    "description": "Firebase identity, verified email and per-device onboarding. Open Orbit to Restore a saved Firebase session. Restore a saved Firebase session to Signed in?. Signed in? to Orbit on the left; one question on the right: No. Orbit on the left; one question on the right to Ask name, or allow Skip name. Orbit on the left; one question on the right to Ask email; type or explicitly dictate: Returning user: Sign in. Ask name, or allow Skip name to Ask email; type or explicitly dictate. Ask email; type or explicitly dictate to Stop dictation; enter password manually in secure field. Stop dictation; enter password manually in secure field to Firebase Authentication; no password sent to AI. Firebase Authentication; no password sent to AI to Stop dictation; enter password manually in secure field: Failure; clear password. Firebase Authentication; no password sent to AI to Email verified?: Success. Signed in? to Email verified?: Yes. Email verified? to Open email verification link and refresh: No. Open email verification link and refresh to Email verified?. Email verified? to Onboarding finished or deferred on this device?: Yes. Onboarding finished or deferred on this device? to Welcome user and introduce supported integrations: No. Welcome user and introduce supported integrations to Guided onboarding: choices, text, or explicit voice. Guided onboarding: choices, text, or explicit voice to Show the main Orbit screen: Start using Orbit or Set up later. Onboarding finished or deferred on this device? to Show the main Orbit screen: Yes. Show the main Orbit screen to Guided onboarding: choices, text, or explicit voice: Settings: Set up Orbit again."
+  },
+  {
+    "id": "guided-setup",
+    "title": "Guided setup with real consent",
+    "subtitle": "Choices, service grants and device permissions follow actual state.",
+    "category": "Getting Started",
+    "document": "docs/getting-started/onboarding.md",
+    "section": "Guided setup flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Start",
+        "label": "Verified account; onboarding not finished"
+      },
+      {
+        "id": "Welcome",
+        "label": "Welcome and supported integration choices"
+      },
+      {
+        "id": "Input",
+        "label": "Choice, typed reply, or explicit voice",
+        "decision": true
+      },
+      {
+        "id": "Live",
+        "label": "Gemini Live reads configure_orbit status"
+      },
+      {
+        "id": "Local",
+        "label": "Validate current step and choices"
+      },
+      {
+        "id": "Clarify",
+        "label": "Ask which Google apps the user wants"
+      },
+      {
+        "id": "Config",
+        "label": "Host Google configuration available?",
+        "decision": true
+      },
+      {
+        "id": "Other",
+        "label": "Explain availability; choose another integration or skip"
+      },
+      {
+        "id": "Prepare",
+        "label": "Call the real Google connection preparation endpoint"
+      },
+      {
+        "id": "Consent",
+        "label": "User opens Google consent and chooses an account"
+      },
+      {
+        "id": "Status",
+        "label": "Read actual connected accounts and granted services"
+      },
+      {
+        "id": "Device",
+        "label": "User uses the real OS / screen permission control"
+      },
+      {
+        "id": "Save",
+        "label": "Save account-bound device progress"
+      },
+      {
+        "id": "Main",
+        "label": "Render the main Orbit screen"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Start",
+        "to": "Welcome"
+      },
+      {
+        "from": "Welcome",
+        "to": "Input"
+      },
+      {
+        "from": "Input",
+        "to": "Live",
+        "label": "Text or voice"
+      },
+      {
+        "from": "Input",
+        "to": "Local",
+        "label": "Selection"
+      },
+      {
+        "from": "Live",
+        "to": "Local"
+      },
+      {
+        "from": "Local",
+        "to": "Clarify",
+        "label": "Connect: missing services"
+      },
+      {
+        "from": "Clarify",
+        "to": "Input"
+      },
+      {
+        "from": "Local",
+        "to": "Config",
+        "label": "Connect: explicit services"
+      },
+      {
+        "from": "Config",
+        "to": "Other",
+        "label": "No"
+      },
+      {
+        "from": "Other",
+        "to": "Input"
+      },
+      {
+        "from": "Config",
+        "to": "Prepare",
+        "label": "Yes"
+      },
+      {
+        "from": "Prepare",
+        "to": "Consent",
+        "label": "Prepared"
+      },
+      {
+        "from": "Prepare",
+        "to": "Other",
+        "label": "Failure"
+      },
+      {
+        "from": "Consent",
+        "to": "Status"
+      },
+      {
+        "from": "Local",
+        "to": "Device",
+        "label": "Device permission"
+      },
+      {
+        "from": "Device",
+        "to": "Status"
+      },
+      {
+        "from": "Local",
+        "to": "Save",
+        "label": "Navigate, Back, or Skip"
+      },
+      {
+        "from": "Status",
+        "to": "Save"
+      },
+      {
+        "from": "Save",
+        "to": "Input",
+        "label": "More integrations"
+      },
+      {
+        "from": "Local",
+        "to": "Main",
+        "label": "Start using Orbit or Set up later"
+      }
+    ],
+    "description": "Choices, service grants and device permissions follow actual state. Verified account; onboarding not finished to Welcome and supported integration choices. Welcome and supported integration choices to Choice, typed reply, or explicit voice. Choice, typed reply, or explicit voice to Gemini Live reads configure_orbit status: Text or voice. Choice, typed reply, or explicit voice to Validate current step and choices: Selection. Gemini Live reads configure_orbit status to Validate current step and choices. Validate current step and choices to Ask which Google apps the user wants: Connect: missing services. Ask which Google apps the user wants to Choice, typed reply, or explicit voice. Validate current step and choices to Host Google configuration available?: Connect: explicit services. Host Google configuration available? to Explain availability; choose another integration or skip: No. Explain availability; choose another integration or skip to Choice, typed reply, or explicit voice. Host Google configuration available? to Call the real Google connection preparation endpoint: Yes. Call the real Google connection preparation endpoint to User opens Google consent and chooses an account: Prepared. Call the real Google connection preparation endpoint to Explain availability; choose another integration or skip: Failure. User opens Google consent and chooses an account to Read actual connected accounts and granted services. Validate current step and choices to User uses the real OS / screen permission control: Device permission. User uses the real OS / screen permission control to Read actual connected accounts and granted services. Validate current step and choices to Save account-bound device progress: Navigate, Back, or Skip. Read actual connected accounts and granted services to Save account-bound device progress. Save account-bound device progress to Choice, typed reply, or explicit voice: More integrations. Validate current step and choices to Render the main Orbit screen: Start using Orbit or Set up later."
+  },
+  {
+    "id": "chrome-actions",
+    "title": "Open a page in Chrome",
+    "subtitle": "Capabilities and user controls select the intended browser target.",
+    "category": "Integrations",
+    "document": "docs/integrations/browser-actions.md",
+    "section": "Browser request flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Request",
+        "label": "Explicit Chrome, website, search, tab, or window request"
+      },
+      {
+        "id": "Validate",
+        "label": "Validate action, URL, mode, and device capabilities"
+      },
+      {
+        "id": "Error",
+        "label": "Explain limitation; do not substitute another target"
+      },
+      {
+        "id": "Client",
+        "label": "Orbit web or native app?",
+        "decision": true
+      },
+      {
+        "id": "Card",
+        "label": "Show browser handoff card"
+      },
+      {
+        "id": "Tap",
+        "label": "User taps Open Chrome"
+      },
+      {
+        "id": "NativeReview",
+        "label": "Same-device native Orbit validates and asks for confirmation"
+      },
+      {
+        "id": "Platform",
+        "label": "Native platform",
+        "decision": true
+      },
+      {
+        "id": "Queue",
+        "label": "Queue launch until spoken acknowledgement drains"
+      },
+      {
+        "id": "Target",
+        "label": "Resolve normal, exact profile, retained target, or Guest"
+      },
+      {
+        "id": "MacLaunch",
+        "label": "Launch Chrome with tab or window arguments; request focus"
+      },
+      {
+        "id": "Foreground",
+        "label": "Orbit is visible?",
+        "decision": true
+      },
+      {
+        "id": "Intent",
+        "label": "Send explicit Chrome intent requesting a new tab"
+      },
+      {
+        "id": "Notification",
+        "label": "Show Open Chrome notification"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Request",
+        "to": "Validate"
+      },
+      {
+        "from": "Validate",
+        "to": "Error",
+        "label": "Unsupported or invalid"
+      },
+      {
+        "from": "Validate",
+        "to": "Client",
+        "label": "Supported"
+      },
+      {
+        "from": "Client",
+        "to": "Card",
+        "label": "Web"
+      },
+      {
+        "from": "Card",
+        "to": "Tap"
+      },
+      {
+        "from": "Tap",
+        "to": "NativeReview"
+      },
+      {
+        "from": "NativeReview",
+        "to": "Platform",
+        "label": "User continues"
+      },
+      {
+        "from": "Client",
+        "to": "Queue",
+        "label": "Native model tool"
+      },
+      {
+        "from": "Queue",
+        "to": "Platform"
+      },
+      {
+        "from": "Platform",
+        "to": "Target",
+        "label": "macOS"
+      },
+      {
+        "from": "Target",
+        "to": "MacLaunch"
+      },
+      {
+        "from": "Platform",
+        "to": "Foreground",
+        "label": "Android"
+      },
+      {
+        "from": "Foreground",
+        "to": "Intent",
+        "label": "Yes"
+      },
+      {
+        "from": "Foreground",
+        "to": "Notification",
+        "label": "No"
+      },
+      {
+        "from": "Notification",
+        "to": "Intent",
+        "label": "User taps"
+      }
+    ],
+    "description": "Capabilities and user controls select the intended browser target. Explicit Chrome, website, search, tab, or window request to Validate action, URL, mode, and device capabilities. Validate action, URL, mode, and device capabilities to Explain limitation; do not substitute another target: Unsupported or invalid. Validate action, URL, mode, and device capabilities to Orbit web or native app?: Supported. Orbit web or native app? to Show browser handoff card: Web. Show browser handoff card to User taps Open Chrome. User taps Open Chrome to Same-device native Orbit validates and asks for confirmation. Same-device native Orbit validates and asks for confirmation to Native platform: User continues. Orbit web or native app? to Queue launch until spoken acknowledgement drains: Native model tool. Queue launch until spoken acknowledgement drains to Native platform. Native platform to Resolve normal, exact profile, retained target, or Guest: macOS. Resolve normal, exact profile, retained target, or Guest to Launch Chrome with tab or window arguments; request focus. Native platform to Orbit is visible?: Android. Orbit is visible? to Send explicit Chrome intent requesting a new tab: Yes. Orbit is visible? to Show Open Chrome notification: No. Show Open Chrome notification to Send explicit Chrome intent requesting a new tab: User taps."
+  },
+  {
+    "id": "browser-session",
+    "title": "A reviewed browsing interaction",
+    "subtitle": "Page snapshots, public-network egress and approval-bound actions.",
+    "category": "Integrations",
+    "document": "docs/integrations/browser-automation.md",
+    "section": "How it works",
+    "kind": "sequence",
+    "actors": {
+      "U": "User",
+      "C": "Orbit client",
+      "B": "FastAPI /api/browser",
+      "P": "Playwright MCP (stdio child)",
+      "X": "Egress proxy"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "\"Open example.org and click More information\""
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "browse_web start, navigate"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "P",
+        "text": "browser_navigate → browser_snapshot → screenshot"
+      },
+      {
+        "kind": "message",
+        "from": "P",
+        "to": "X",
+        "text": "every request (redirects included)"
+      },
+      {
+        "kind": "message",
+        "from": "X",
+        "to": "P",
+        "text": "public addresses only"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "page text (untrusted) to the model, screenshot to the card"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "browse_web click (ref from snapshot)"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "approval_required (bound to URL + element line)"
+      },
+      {
+        "kind": "message",
+        "from": "U",
+        "to": "C",
+        "text": "Approve on the card"
+      },
+      {
+        "kind": "message",
+        "from": "C",
+        "to": "B",
+        "text": "POST /actions/{id}/approve {digest}"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "P",
+        "text": "fresh snapshot, unchanged? → browser_click"
+      },
+      {
+        "kind": "message",
+        "from": "B",
+        "to": "C",
+        "text": "succeeded, new page state"
+      }
+    ],
+    "description": "Page snapshots, public-network egress and approval-bound actions. User to Orbit client: \"Open example.org and click More information\". Orbit client to FastAPI /api/browser: browse_web start, navigate. FastAPI /api/browser to Playwright MCP (stdio child): browser_navigate → browser_snapshot → screenshot. Playwright MCP (stdio child) to Egress proxy: every request (redirects included). Egress proxy to Playwright MCP (stdio child): public addresses only. FastAPI /api/browser to Orbit client: page text (untrusted) to the model, screenshot to the card. Orbit client to FastAPI /api/browser: browse_web click (ref from snapshot). FastAPI /api/browser to Orbit client: approval_required (bound to URL + element line). User to Orbit client: Approve on the card. Orbit client to FastAPI /api/browser: POST /actions/{id}/approve {digest}. FastAPI /api/browser to Playwright MCP (stdio child): fresh snapshot, unchanged? → browser_click. FastAPI /api/browser to Orbit client: succeeded, new page state."
+  },
+  {
+    "id": "google-connection",
+    "title": "Connect a Google account",
+    "subtitle": "Requested services, user consent and encrypted account-owned grants.",
+    "category": "Integrations",
+    "document": "docs/integrations/google-workspace.md",
+    "section": "Account connection flow",
+    "kind": "sequence",
+    "actors": {
+      "User": "User",
+      "Client": "Orbit connection card",
+      "API": "FastAPI OAuth service",
+      "Google": "Google OAuth in browser",
+      "DB": "Private SQLite"
+    },
+    "events": [
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Client",
+        "text": "Add or reconnect a Google account, choose services"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "POST connect with Firebase ID token"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "DB",
+        "text": "Store expiring single-use state, PKCE, nonce, and owner binding"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Return authorization URL"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "Client",
+        "text": "Stop cloud voice before opening consent"
+      },
+      {
+        "kind": "message",
+        "from": "User",
+        "to": "Google",
+        "text": "Choose account and grant requested access"
+      },
+      {
+        "kind": "message",
+        "from": "Google",
+        "to": "API",
+        "text": "Browser callback with state and authorization code"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Google",
+        "text": "Exchange code and validate Google identity and nonce"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "DB",
+        "text": "Encrypt tokens, save connection under Firebase UID and Google subject"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "User",
+        "text": "No-store completion page, no tokens returned to the browser"
+      },
+      {
+        "kind": "message",
+        "from": "Client",
+        "to": "API",
+        "text": "Refresh owned connections"
+      },
+      {
+        "kind": "message",
+        "from": "API",
+        "to": "Client",
+        "text": "Safe connection IDs, labels, services, and status"
+      }
+    ],
+    "description": "Requested services, user consent and encrypted account-owned grants. User to Orbit connection card: Add or reconnect a Google account, choose services. Orbit connection card to FastAPI OAuth service: POST connect with Firebase ID token. FastAPI OAuth service to Private SQLite: Store expiring single-use state, PKCE, nonce, and owner binding. FastAPI OAuth service to Orbit connection card: Return authorization URL. Orbit connection card to Orbit connection card: Stop cloud voice before opening consent. User to Google OAuth in browser: Choose account and grant requested access. Google OAuth in browser to FastAPI OAuth service: Browser callback with state and authorization code. FastAPI OAuth service to Google OAuth in browser: Exchange code and validate Google identity and nonce. FastAPI OAuth service to Private SQLite: Encrypt tokens, save connection under Firebase UID and Google subject. FastAPI OAuth service to User: No-store completion page, no tokens returned to the browser. Orbit connection card to FastAPI OAuth service: Refresh owned connections. FastAPI OAuth service to Orbit connection card: Safe connection IDs, labels, services, and status."
+  },
+  {
+    "id": "google-tools",
+    "title": "Execute a Workspace tool",
+    "subtitle": "Reads and prepared writes follow the configured account and policy.",
+    "category": "Integrations",
+    "document": "docs/integrations/google-workspace.md",
+    "section": "Tool execution flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Tool",
+        "label": "google_workspace call from the client"
+      },
+      {
+        "id": "Auth",
+        "label": "Verify Firebase UID and backend configuration"
+      },
+      {
+        "id": "Account",
+        "label": "Owned Google account is unambiguous?",
+        "decision": true
+      },
+      {
+        "id": "Choose",
+        "label": "Ask user to select or connect an account"
+      },
+      {
+        "id": "Validate",
+        "label": "Discover actual tool schema; validate arguments and screen untrusted data"
+      },
+      {
+        "id": "Read",
+        "label": "Tool is on the conservative read allowlist?",
+        "decision": true
+      },
+      {
+        "id": "Execute",
+        "label": "Execute through the configured REST or MCP transport"
+      },
+      {
+        "id": "Pending",
+        "label": "Save pending review with exact account, tool, arguments, digest, and expiry"
+      },
+      {
+        "id": "Review",
+        "label": "Human review card action",
+        "decision": true
+      },
+      {
+        "id": "NoWrite",
+        "label": "Do not execute the prepared write"
+      },
+      {
+        "id": "Binding",
+        "label": "Recheck digest, connection revision, schema, and expiry"
+      },
+      {
+        "id": "NewReview",
+        "label": "Reject approval; prepare a fresh review"
+      },
+      {
+        "id": "Reserve",
+        "label": "Atomically reserve execution"
+      },
+      {
+        "id": "Confirmation",
+        "label": "Google requests additional human confirmation?",
+        "decision": true
+      },
+      {
+        "id": "Human",
+        "label": "Display provider form or allowed Google URL"
+      },
+      {
+        "id": "Result",
+        "label": "Save actual task outcome; clients poll and show result cards"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Tool",
+        "to": "Auth"
+      },
+      {
+        "from": "Auth",
+        "to": "Account"
+      },
+      {
+        "from": "Account",
+        "to": "Choose",
+        "label": "No"
+      },
+      {
+        "from": "Account",
+        "to": "Validate",
+        "label": "Yes"
+      },
+      {
+        "from": "Validate",
+        "to": "Read"
+      },
+      {
+        "from": "Read",
+        "to": "Execute",
+        "label": "Yes"
+      },
+      {
+        "from": "Read",
+        "to": "Pending",
+        "label": "No"
+      },
+      {
+        "from": "Pending",
+        "to": "Review"
+      },
+      {
+        "from": "Review",
+        "to": "NoWrite",
+        "label": "Cancel or expire"
+      },
+      {
+        "from": "Review",
+        "to": "Binding",
+        "label": "Approve change"
+      },
+      {
+        "from": "Binding",
+        "to": "NewReview",
+        "label": "Stale or changed"
+      },
+      {
+        "from": "Binding",
+        "to": "Reserve",
+        "label": "Valid"
+      },
+      {
+        "from": "Reserve",
+        "to": "Execute"
+      },
+      {
+        "from": "Execute",
+        "to": "Confirmation"
+      },
+      {
+        "from": "Confirmation",
+        "to": "Human",
+        "label": "Yes"
+      },
+      {
+        "from": "Human",
+        "to": "Execute",
+        "label": "User answers the current challenge"
+      },
+      {
+        "from": "Confirmation",
+        "to": "Result",
+        "label": "No or confirmation completed"
+      }
+    ],
+    "description": "Reads and prepared writes follow the configured account and policy. google_workspace call from the client to Verify Firebase UID and backend configuration. Verify Firebase UID and backend configuration to Owned Google account is unambiguous?. Owned Google account is unambiguous? to Ask user to select or connect an account: No. Owned Google account is unambiguous? to Discover actual tool schema; validate arguments and screen untrusted data: Yes. Discover actual tool schema; validate arguments and screen untrusted data to Tool is on the conservative read allowlist?. Tool is on the conservative read allowlist? to Execute through the configured REST or MCP transport: Yes. Tool is on the conservative read allowlist? to Save pending review with exact account, tool, arguments, digest, and expiry: No. Save pending review with exact account, tool, arguments, digest, and expiry to Human review card action. Human review card action to Do not execute the prepared write: Cancel or expire. Human review card action to Recheck digest, connection revision, schema, and expiry: Approve change. Recheck digest, connection revision, schema, and expiry to Reject approval; prepare a fresh review: Stale or changed. Recheck digest, connection revision, schema, and expiry to Atomically reserve execution: Valid. Atomically reserve execution to Execute through the configured REST or MCP transport. Execute through the configured REST or MCP transport to Google requests additional human confirmation?. Google requests additional human confirmation? to Display provider form or allowed Google URL: Yes. Display provider form or allowed Google URL to Execute through the configured REST or MCP transport: User answers the current challenge. Google requests additional human confirmation? to Save actual task outcome; clients poll and show result cards: No or confirmation completed."
+  },
+  {
+    "id": "google-task-states",
+    "title": "Google operation lifecycle",
+    "subtitle": "Review, provider confirmation and the recorded execution outcome.",
+    "category": "Integrations",
+    "document": "docs/integrations/google-workspace.md",
+    "section": "Google task lifecycle",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "Pending",
+        "label": "Pending"
+      },
+      {
+        "id": "Executing",
+        "label": "Executing"
+      },
+      {
+        "id": "Cancelled",
+        "label": "Cancelled"
+      },
+      {
+        "id": "Expired",
+        "label": "Expired"
+      },
+      {
+        "id": "ConfirmationRequired",
+        "label": "Confirmation required"
+      },
+      {
+        "id": "Succeeded",
+        "label": "Succeeded"
+      },
+      {
+        "id": "Failed",
+        "label": "Failed"
+      },
+      {
+        "id": "Unknown",
+        "label": "Unknown"
+      },
+      {
+        "id": "end",
+        "label": "End",
+        "point": "end"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "Pending",
+        "label": "A write needs review"
+      },
+      {
+        "from": "start",
+        "to": "Executing",
+        "label": "An allowlisted read starts"
+      },
+      {
+        "from": "Pending",
+        "to": "Executing",
+        "label": "Valid user approval reserves execution"
+      },
+      {
+        "from": "Pending",
+        "to": "Cancelled",
+        "label": "User cancels before execution"
+      },
+      {
+        "from": "Pending",
+        "to": "Expired",
+        "label": "Review expires"
+      },
+      {
+        "from": "Executing",
+        "to": "ConfirmationRequired",
+        "label": "Google requests human input"
+      },
+      {
+        "from": "ConfirmationRequired",
+        "to": "Executing",
+        "label": "User answers the bound challenge"
+      },
+      {
+        "from": "Executing",
+        "to": "Succeeded",
+        "label": "Provider transport returns a successful result"
+      },
+      {
+        "from": "Executing",
+        "to": "Failed",
+        "label": "Known rejection or read failure"
+      },
+      {
+        "from": "Executing",
+        "to": "Unknown",
+        "label": "Ambiguous write outcome or process loss"
+      },
+      {
+        "from": "ConfirmationRequired",
+        "to": "Unknown",
+        "label": "Backend restarts; live session is lost"
+      },
+      {
+        "from": "Succeeded",
+        "to": "end"
+      },
+      {
+        "from": "Failed",
+        "to": "end"
+      },
+      {
+        "from": "Cancelled",
+        "to": "end"
+      },
+      {
+        "from": "Expired",
+        "to": "end"
+      },
+      {
+        "from": "Unknown",
+        "to": "end"
+      }
+    ],
+    "notes": [],
+    "description": "Review, provider confirmation and the recorded execution outcome. Start to Pending: A write needs review. Start to Executing: An allowlisted read starts. Pending to Executing: Valid user approval reserves execution. Pending to Cancelled: User cancels before execution. Pending to Expired: Review expires. Executing to Confirmation required: Google requests human input. Confirmation required to Executing: User answers the bound challenge. Executing to Succeeded: Provider transport returns a successful result. Executing to Failed: Known rejection or read failure. Executing to Unknown: Ambiguous write outcome or process loss. Confirmation required to Unknown: Backend restarts; live session is lost. Succeeded to End. Failed to End. Cancelled to End. Expired to End. Unknown to End."
+  },
+  {
+    "id": "android-wake",
+    "title": "Android wake and recovery",
+    "subtitle": "Local standby and deliberate activation govern the listening session.",
+    "category": "Platforms",
+    "document": "docs/platforms/android/android-background-voice.md",
+    "section": "Wake and recovery flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "start",
+        "label": "Start",
+        "point": "start"
+      },
+      {
+        "id": "Off",
+        "label": "Off"
+      },
+      {
+        "id": "Armed",
+        "label": "Armed"
+      },
+      {
+        "id": "start-Armed",
+        "label": "Start-armed",
+        "point": "start",
+        "group": "Armed"
+      },
+      {
+        "id": "LocalStandby",
+        "label": "Local standby",
+        "group": "Armed"
+      },
+      {
+        "id": "Connecting",
+        "label": "Connecting",
+        "group": "Armed"
+      },
+      {
+        "id": "LiveListening",
+        "label": "Live listening",
+        "group": "Armed"
+      },
+      {
+        "id": "Working",
+        "label": "Working",
+        "group": "Armed"
+      },
+      {
+        "id": "Speaking",
+        "label": "Speaking",
+        "group": "Armed"
+      },
+      {
+        "id": "TypedReply",
+        "label": "Typed reply",
+        "group": "Armed"
+      },
+      {
+        "id": "Recovering",
+        "label": "Recovering"
+      }
+    ],
+    "edges": [
+      {
+        "from": "start",
+        "to": "Off"
+      },
+      {
+        "from": "Off",
+        "to": "Armed",
+        "label": "User enables Hey Orbit while visible; permissions granted"
+      },
+      {
+        "from": "start-Armed",
+        "to": "LocalStandby"
+      },
+      {
+        "from": "LocalStandby",
+        "to": "Connecting",
+        "label": "Wake phrase accepted; release local microphone"
+      },
+      {
+        "from": "Connecting",
+        "to": "LiveListening",
+        "label": "Live microphone ready; play ready tone"
+      },
+      {
+        "from": "LiveListening",
+        "to": "Working",
+        "label": "User gives a request"
+      },
+      {
+        "from": "Working",
+        "to": "Speaking",
+        "label": "Response audio queued"
+      },
+      {
+        "from": "Speaking",
+        "to": "LiveListening",
+        "label": "Playback and echo tail finish"
+      },
+      {
+        "from": "LiveListening",
+        "to": "LocalStandby",
+        "label": "30 idle seconds; close Live"
+      },
+      {
+        "from": "LocalStandby",
+        "to": "TypedReply",
+        "label": "Typed input pauses wake detector; microphone stays off"
+      },
+      {
+        "from": "TypedReply",
+        "to": "LocalStandby",
+        "label": "Typed reply finishes"
+      },
+      {
+        "from": "Working",
+        "to": "LocalStandby",
+        "label": "End conversation"
+      },
+      {
+        "from": "Speaking",
+        "to": "LocalStandby",
+        "label": "End conversation"
+      },
+      {
+        "from": "Armed",
+        "to": "Recovering",
+        "label": "Android reclaims the process"
+      },
+      {
+        "from": "Recovering",
+        "to": "Armed",
+        "label": "System service restart; same boot, account, and permissions valid"
+      },
+      {
+        "from": "Recovering",
+        "to": "Off",
+        "label": "Recovery checks fail or restart is not supplied"
+      },
+      {
+        "from": "Armed",
+        "to": "Off",
+        "label": "Stop, force-stop, reboot, account change, or permission/audio-focus loss"
+      },
+      {
+        "from": "Armed",
+        "to": "start-Armed",
+        "label": "Enter the armed session",
+        "dashed": true
+      }
+    ],
+    "notes": [
+      "Opening Orbit alone never arms listening.",
+      "Force-stop and reboot require explicit re-enabling."
+    ],
+    "description": "Local standby and deliberate activation govern the listening session. Start to Off. Off to Armed: User enables Hey Orbit while visible; permissions granted. Start-armed to Local standby. Local standby to Connecting: Wake phrase accepted; release local microphone. Connecting to Live listening: Live microphone ready; play ready tone. Live listening to Working: User gives a request. Working to Speaking: Response audio queued. Speaking to Live listening: Playback and echo tail finish. Live listening to Local standby: 30 idle seconds; close Live. Local standby to Typed reply: Typed input pauses wake detector; microphone stays off. Typed reply to Local standby: Typed reply finishes. Working to Local standby: End conversation. Speaking to Local standby: End conversation. Armed to Recovering: Android reclaims the process. Recovering to Armed: System service restart; same boot, account, and permissions valid. Recovering to Off: Recovery checks fail or restart is not supplied. Armed to Off: Stop, force-stop, reboot, account change, or permission/audio-focus loss."
+  },
+  {
+    "id": "android-build",
+    "title": "Build and launch on Android",
+    "subtitle": "Validate tools, assemble the APK, install and connect the backend.",
+    "category": "Platforms",
+    "document": "docs/platforms/android/android-vscode.md",
+    "section": "Build and install flow",
+    "kind": "graph",
+    "nodes": [
+      {
+        "id": "Start",
+        "label": "Run scripts/run-android.sh"
+      },
+      {
+        "id": "Tools",
+        "label": "JDK, SDK platform, and build tools available?",
+        "decision": true
+      },
+      {
+        "id": "Setup",
+        "label": "Complete SDK setup below; rerun the script"
+      },
+      {
+        "id": "Mode",
+        "label": "Build only or run?",
+        "decision": true
+      },
+      {
+        "id": "Gradle",
+        "label": "Gradle wrapper assembles debug APK"
+      },
+      {
+        "id": "Device",
+        "label": "Check one authorized USB or wireless ADB device; use ANDROID_SERIAL if needed"
+      },
+      {
+        "id": "FixDevice",
+        "label": "Fix connection or select a device; nothing is installed"
+      },
+      {
+        "id": "APK",
+        "label": "app/build/outputs/apk/debug/app-debug.apk"
+      },
+      {
+        "id": "FixBuild",
+        "label": "Read build error; nothing is installed"
+      },
+      {
+        "id": "InstallMode",
+        "label": "Run mode?",
+        "decision": true
+      },
+      {
+        "id": "Ready",
+        "label": "APK is ready; phone unchanged"
+      },
+      {
+        "id": "Install",
+        "label": "ADB installs or updates Orbit"
+      },
+      {
+        "id": "FixInstall",
+        "label": "Keep built APK; fix phone storage or install issue"
+      },
+      {
+        "id": "Reverse",
+        "label": "Forward device port 8000 to Mac backend using adb reverse"
+      },
+      {
+        "id": "Launch",
+        "label": "Launch Orbit MainActivity"
+      }
+    ],
+    "edges": [
+      {
+        "from": "Start",
+        "to": "Tools"
+      },
+      {
+        "from": "Tools",
+        "to": "Setup",
+        "label": "No"
+      },
+      {
+        "from": "Tools",
+        "to": "Mode",
+        "label": "Yes"
+      },
+      {
+        "from": "Mode",
+        "to": "Gradle",
+        "label": "--build-only"
+      },
+      {
+        "from": "Mode",
+        "to": "Device",
+        "label": "Run"
+      },
+      {
+        "from": "Device",
+        "to": "Gradle",
+        "label": "Ready"
+      },
+      {
+        "from": "Device",
+        "to": "FixDevice",
+        "label": "Missing, unauthorized, or ambiguous"
+      },
+      {
+        "from": "Gradle",
+        "to": "APK",
+        "label": "Success"
+      },
+      {
+        "from": "Gradle",
+        "to": "FixBuild",
+        "label": "Build failure"
+      },
+      {
+        "from": "APK",
+        "to": "InstallMode"
+      },
+      {
+        "from": "InstallMode",
+        "to": "Ready",
+        "label": "No"
+      },
+      {
+        "from": "InstallMode",
+        "to": "Install",
+        "label": "Yes"
+      },
+      {
+        "from": "Install",
+        "to": "FixInstall",
+        "label": "Storage or installation error"
+      },
+      {
+        "from": "Install",
+        "to": "Reverse",
+        "label": "Success"
+      },
+      {
+        "from": "Reverse",
+        "to": "Launch"
+      }
+    ],
+    "description": "Validate tools, assemble the APK, install and connect the backend. Run scripts/run-android.sh to JDK, SDK platform, and build tools available?. JDK, SDK platform, and build tools available? to Complete SDK setup below; rerun the script: No. JDK, SDK platform, and build tools available? to Build only or run?: Yes. Build only or run? to Gradle wrapper assembles debug APK: --build-only. Build only or run? to Check one authorized USB or wireless ADB device; use ANDROID_SERIAL if needed: Run. Check one authorized USB or wireless ADB device; use ANDROID_SERIAL if needed to Gradle wrapper assembles debug APK: Ready. Check one authorized USB or wireless ADB device; use ANDROID_SERIAL if needed to Fix connection or select a device; nothing is installed: Missing, unauthorized, or ambiguous. Gradle wrapper assembles debug APK to app/build/outputs/apk/debug/app-debug.apk: Success. Gradle wrapper assembles debug APK to Read build error; nothing is installed: Build failure. app/build/outputs/apk/debug/app-debug.apk to Run mode?. Run mode? to APK is ready; phone unchanged: No. Run mode? to ADB installs or updates Orbit: Yes. ADB installs or updates Orbit to Keep built APK; fix phone storage or install issue: Storage or installation error. ADB installs or updates Orbit to Forward device port 8000 to Mac backend using adb reverse: Success. Forward device port 8000 to Mac backend using adb reverse to Launch Orbit MainActivity."
+  }
+]

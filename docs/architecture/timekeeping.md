@@ -25,22 +25,7 @@ For example, a reminder requested for 8:30 pm on 16 November 2026 on an India-co
 
 The device clock is read at tool execution time. A saved reminder keeps one instant even when devices display it in different zones.
 
-```mermaid
-flowchart TD
-    Request["Resolved reminder request"] --> Clock["Read device clock and IANA timezone"]
-    Clock --> Kind{"Elapsed duration or calendar time?"}
-    Kind -->|"delayMinutes"| Duration["Add elapsed minutes to the device's current instant"]
-    Kind -->|"dueLocal"| Rules["Resolve the wall-clock time using device zone rules"]
-    Rules --> Valid{"Valid occurrence?"}
-    Valid -->|"DST gap or invalid date"| Clarify["Ask for a valid time; do not save"]
-    Valid -->|"Repeated time without a confirmed offset"| Offset["Ask which valid UTC offset is intended"]
-    Offset --> Rules
-    Valid -->|"Unique or explicitly disambiguated"| Instant["Canonical UTC instant"]
-    Duration --> Instant
-    Instant --> Store["Save UTC RFC 3339 milliseconds and scheduling timezone"]
-    Store --> DeviceA["Device A converts UTC using its current timezone"]
-    Store --> DeviceB["Device B converts the same UTC using its current timezone"]
-```
+[![From local intent to a UTC instant](../assets/diagrams/timekeeping.svg)](../assets/diagrams/timekeeping.svg)
 
 The `clock` action can perform this resolution without creating a reminder; Google Calendar tools can reuse its converted values. The model cannot override the device zone by supplying storage-level `dueAt` or `timezone` fields at the reminder-tool boundary.
 

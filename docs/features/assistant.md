@@ -12,38 +12,7 @@ New verified users first see a separate [guided onboarding conversation](../gett
 
 Both inputs share the current cloud Live session. The local screen panel has a separate path described in [screen awareness](screen-awareness.md#screen-access-flow).
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Client as Orbit client
-    participant Audio as Device audio
-    participant Live as Firebase AI Logic / Gemini Live
-    User->>Client: Type a message or tap the microphone
-    Client->>Live: Connect or reuse the current Live session
-    alt Typed input
-        Client->>Live: Send text and complete the input turn
-        Note over Client,Audio: Typing does not start microphone capture
-    else Voice input
-        Client->>Audio: Request permission and start capture
-        alt Permission granted
-            Audio->>Live: Stream 16 kHz PCM through the client SDK
-        else Permission denied
-            Client-->>User: Explain the error, typing remains available
-        end
-    end
-    opt A typed message or microphone input was actually sent
-        opt Model requests a tool
-            Live->>Client: Function name, arguments, and call ID
-            Client->>Client: Validate and dispatch to the tool handler
-            Note over Client: Reminder, Google, browser, card, and screen handlers have different boundaries
-            Client-->>Live: Return tool result or screen-session metadata
-        end
-        Live-->>Client: Spoken PCM, output transcript, and turn events
-        Client->>Audio: Buffer and play response audio
-        Note over Audio: Reply protection discards captured samples during playback and the echo tail
-        Client-->>User: Spoken response and latest caption
-    end
-```
+[![Voice and typed conversation](../assets/diagrams/voice-and-text.svg)](../assets/diagrams/voice-and-text.svg)
 
 A model turn ending does not mean playback has drained. Explicit Stop releases the microphone, queued playback, and Live connection. A speaker-only connection also closes after 60 idle seconds; its latest caption can remain visible.
 
@@ -81,31 +50,7 @@ The latest response is ephemeral and scrolls when longer than the compact captio
 
 These are UI states rather than a promise that a network connection exists in every state. In particular, **Standby** can retain a caption after the connection has closed.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Idle
-    Idle --> Connecting: Explicit text or microphone input
-    Standby --> Connecting: Explicit input needs a new connection
-    Connecting --> Listening: Microphone is ready
-    Connecting --> Working: Typed request is sent
-    Connecting --> NeedsAttention: Connection or audio failure
-    Listening --> Working: Input or a tool is pending
-    Working --> Speaking: Response audio is queued
-    Speaking --> Listening: Playback and echo tail finish; microphone on
-    Speaking --> Standby: Playback finishes; microphone off
-    Speaking --> Working: Typed input interrupts the reply
-    Working --> Listening: Turn ends without queued audio; microphone on
-    Working --> Standby: Turn ends without queued audio; microphone off
-    Standby --> Working: Text reuses the open session
-    Listening --> Idle: Stop; no caption to retain
-    Speaking --> Standby: Stop; retain latest caption
-    Standby --> Standby: Speaker-only idle timeout closes connection
-    NeedsAttention --> Connecting: User retries explicitly
-    note right of Speaking
-        Speaking follows the playback queue,
-        not just server generation events.
-    end note
-```
+[![Assistant runtime states](../assets/diagrams/assistant-states.svg)](../assets/diagrams/assistant-states.svg)
 
 Stopping with an existing caption can leave Standby instead of Idle. Android's armed local wake listener can also show Standby; [its service lifecycle](../platforms/android/android-background-voice.md#wake-and-recovery-flow) is separate from the Live connection. A pending Google write review temporarily shows **Awaiting review** without authorizing execution.
 

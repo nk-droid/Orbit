@@ -22,28 +22,7 @@ A Google or Slack connection is not required for voice. Orbit sign-in does not g
 
 Web and Android use the Firebase Auth SDK; the Apple clients use Firebase's Auth REST API with keychain session storage. All clients require a verified account, then resolve onboarding before rendering the main Orbit screen.
 
-```mermaid
-flowchart TD
-    Launch["Open Orbit"] --> Restore["Restore a saved Firebase session"]
-    Restore --> Account{"Signed in?"}
-    Account -->|"No"| WelcomeAccount["Orbit on the left; one question on the right"]
-    WelcomeAccount --> Name["Ask name, or allow Skip name"]
-    WelcomeAccount -->|"Returning user: Sign in"| Email["Ask email; type or explicitly dictate"]
-    Name --> Email
-    Email --> Password["Stop dictation; enter password manually in secure field"]
-    Password --> Auth["Firebase Authentication; no password sent to AI"]
-    Auth -->|"Failure; clear password"| Password
-    Auth -->|"Success"| Verified{"Email verified?"}
-    Account -->|"Yes"| Verified
-    Verified -->|"No"| Verify["Open email verification link and refresh"]
-    Verify --> Verified
-    Verified -->|"Yes"| Saved{"Onboarding finished or deferred on this device?"}
-    Saved -->|"No"| Welcome["Welcome user and introduce supported integrations"]
-    Welcome --> Guide["Guided onboarding: choices, text, or explicit voice"]
-    Guide -->|"Start using Orbit or Set up later"| Assistant["Show the main Orbit screen"]
-    Saved -->|"Yes"| Assistant
-    Assistant -->|"Settings: Set up Orbit again"| Guide
-```
+[![From launch to your workspace](../assets/diagrams/account-sign-in.svg)](../assets/diagrams/account-sign-in.svg)
 
 The welcome is a useful onboarding step rather than an acknowledgement of a voice introduction. Integrations are optional: **Set up later** enters the main screen, and **Start using Orbit** finishes the guide. Opening onboarding does not start the microphone, request notifications, open Google consent, or capture the screen.
 
@@ -75,29 +54,7 @@ Use integration choices, the onboarding text box, or **Talk with Orbit**. The vo
 | Private screen awareness | Open the separate local panel, prepare its device-specific model, approve first access, and choose a source. Return using **Done · keep screen access**. Screen images, OCR, private questions, and local answers never enter cloud onboarding. |
 | Ready | Review the connected-account count, then **Start using Orbit**. Skipped features remain available from the main screen, the account menu and Settings. |
 
-```mermaid
-flowchart TD
-    Start["Verified account; onboarding not finished"] --> Welcome["Welcome and supported integration choices"]
-    Welcome --> Input{"Choice, typed reply, or explicit voice"}
-    Input -->|"Text or voice"| Live["Gemini Live reads configure_orbit status"]
-    Input -->|"Selection"| Local["Validate current step and choices"]
-    Live --> Local
-    Local -->|"Connect: missing services"| Clarify["Ask which Google apps the user wants"]
-    Clarify --> Input
-    Local -->|"Connect: explicit services"| Config{"Host Google configuration available?"}
-    Config -->|"No"| Other["Explain availability; choose another integration or skip"]
-    Other --> Input
-    Config -->|"Yes"| Prepare["Call the real Google connection preparation endpoint"]
-    Prepare -->|"Prepared"| Consent["User opens Google consent and chooses an account"]
-    Prepare -->|"Failure"| Other
-    Consent --> Status["Read actual connected accounts and granted services"]
-    Local -->|"Device permission"| Device["User uses the real OS / screen permission control"]
-    Device --> Status
-    Local -->|"Navigate, Back, or Skip"| Save["Save account-bound device progress"]
-    Status --> Save
-    Save -->|"More integrations"| Input
-    Local -->|"Start using Orbit or Set up later"| Main["Render the main Orbit screen"]
-```
+[![Guided setup with real consent](../assets/diagrams/guided-setup.svg)](../assets/diagrams/guided-setup.svg)
 
 The shared contract is [`setup-tool.json`](../../shared/config/setup-tool.json). Model actions are `status`, `services`, `connect`, `navigate`, `prepare`, `next`, `skip`, `back`, `dismiss`, and `restart`. `status`/`restart` take only `action`. Other actions bind the current step; `navigate` additionally takes a supported `target`. Stale step replies and unsupported fields/actions are rejected. `connect` can receive exact service IDs from a user command at any active onboarding step. A missing selection returns `needs_details`; unavailable host setup returns `unavailable` without an external request. A valid request invokes the real WorkspaceStore connection handler and reports `awaiting_google_consent` only after a safe Google authorization link was prepared. Replayed Live call IDs reuse the existing result rather than preparing a second connection.
 

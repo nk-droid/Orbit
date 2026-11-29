@@ -25,19 +25,7 @@ What the model sees doesn't change. Rendering only affects cards.
 
 ## 3. Approach
 
-```mermaid
-flowchart LR
-  subgraph Backend
-    MD["markdown, Notion markdown, Chat markup"] --> P["orbit/richtext: parse + sanitize"]
-    HT["email HTML"] --> P
-    P --> DOC["doc: block tree (JSON)"]
-  end
-  subgraph Client["Web, Android, macOS"]
-    DOC --> R["RichText renderer (native)"]
-    LOCAL["model-written text (notes, replies)"] --> LP["light markdown parser"] --> R
-    CODE["code, diff, log, JSON"] --> CR["CodeBlock renderer"]
-  end
-```
+[![Rich text rendering](../../../docs/assets/diagrams/spec-rich-text.svg)](../../../docs/assets/diagrams/spec-rich-text.svg)
 
 - **One document model.** Every rich text becomes a small block tree (§4) before it reaches a renderer. Renderers never see markdown or HTML.
 - **Remote content is parsed on the backend (D1).** Notion, GitHub, Gmail, Chat and browser text already pass through backend shapers that clip, screen and mark them untrusted. They attach a `doc` next to the existing text field. One parser, one sanitizer and one set of tests cover every client. Text fields supply model input; document trees are client rendering data.

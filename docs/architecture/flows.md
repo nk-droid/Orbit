@@ -4,26 +4,11 @@
 
 Start with the overview, then follow the links for individual request flows. These diagrams describe the current implementation, including permission, failure, and retry boundaries. They are not a roadmap or a claim that every service is already configured.
 
-Mermaid blocks render directly on GitHub. In VS Code, open Markdown Preview with Mermaid support enabled; the fenced source stays readable without a renderer.
+The diagrams are SVG images. Open an image at full size to explore its labels and connections. See the [diagram artwork guide](../diagrams/README.md) for sources and regeneration commands.
 
 ## System overview
 
-```mermaid
-flowchart LR
-    User["User"] --> Client["Orbit web, Android, macOS or iOS"]
-    Client --> Auth["Firebase Authentication"]
-    Client <-->|"Normal voice/text and tool events"| Live["Firebase AI Logic / cloud Gemini Live"]
-    Client <-->|"Firebase ID token; account-owned data and commands"| API["One shared FastAPI backend"]
-    API --> DB["Private SQLite: reminders, memory, tasks, workflows, connections and receipts"]
-    API <-->|"OAuth: REST or optional preview MCP"| Google["Gmail, Chat, Calendar, Docs, Sheets, Drive"]
-    API <-->|"Provider MCP"| Services["Notion, GitHub, Maps"]
-    API <-->|"Playwright MCP"| Automation["Separate signed-out browser"]
-    Client --> Hybrid["Short tasks: local model or permitted Firebase cloud fallback"]
-    Client --> Screen["User-approved local screen panel: web, Android, macOS"]
-    Screen --> Local["Gemini Nano / Apple OCR and system model / Android FastVLM"]
-    Local --> PrivateAnswer["Private answer on the capturing device"]
-    Client --> Browser["Local browser action or explicit native handoff"]
-```
+[![Orbit system architecture](../assets/diagrams/system-overview.svg)](../assets/diagrams/system-overview.svg)
 
 Live audio goes directly from the client to Firebase/Gemini, rather than through FastAPI. Private screen images, OCR, local questions, and local answers never enter that cloud conversation or the backend. Browser launches do not require a Google OAuth connection. FastAPI is needed for shared reminder data and Google integrations, but not just to sign in or use normal voice.
 

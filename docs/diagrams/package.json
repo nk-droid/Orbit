@@ -1,0 +1,12 @@
+{
+  "name": "orbit-documentation-diagrams",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "check": "node render.mjs --check"
+  },
+  "devDependencies": {
+    "elkjs": "0.12.1"
+  }
+}

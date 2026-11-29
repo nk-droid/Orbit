@@ -19,23 +19,7 @@ Graphs are available as session-only cards. Ask “Generate an illustrative bar 
 
 Generated presentation and authenticated task state enter the deck through different handlers. A model cannot forge a reminder or Google approval by drawing a card.
 
-```mermaid
-flowchart TD
-    Generated["show_task_card from Gemini Live"] --> Validate["Validate note, checklist, or chart presentation schema"]
-    Validate -->|"Valid"| Presentation["Create a presentation-only card"]
-    Validate -->|"Invalid or forged fields"| Reject["Reject the payload"]
-    Reminders["Authenticated reminder result and local saved reminder"] --> ReminderCard["Project a trusted reminder card with owned ID and revision"]
-    Google["Authenticated Google connection or action result"] --> GoogleCard["Project a trusted account/task card and registered UI controls"]
-    Presentation --> Deck["Current workspace deck; no automatic closing"]
-    ReminderCard --> Deck
-    GoogleCard --> Deck
-    Deck --> Visible["Visible cards"]
-    Visible -->|"Minimize"| Shelf["In background shelf"]
-    Shelf -->|"Restore"| Visible
-    Visible -->|"Maximize"| Max["Maximized card"]
-    Max -->|"Restore size or Esc"| Visible
-    Visible -->|"Close"| Undo["Removed, Undo for 8 s"]
-```
+[![Where a card comes from](../assets/diagrams/card-lifecycle.svg)](../assets/diagrams/card-lifecycle.svg)
 
 Closing a card does not delete a reminder or cancel an already executing Google action. Presentation/checklist state is not saved conversation history or cross-device card sync. Reconnecting voice keeps the deck; signing out or recreating the workspace clears it.
 

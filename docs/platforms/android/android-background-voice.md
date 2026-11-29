@@ -14,32 +14,7 @@ Android also supports voice/text requests to [open Chrome or a website](android-
 
 This diagram covers an explicitly armed **Hey Orbit** listener. A plain background conversation can continue without enabling the wake phrase.
 
-```mermaid
-stateDiagram-v2
-    [*] --> Off
-    Off --> Armed: User enables Hey Orbit while visible; permissions granted
-    state Armed {
-        [*] --> LocalStandby
-        LocalStandby --> Connecting: Wake phrase accepted; release local microphone
-        Connecting --> LiveListening: Live microphone ready; play ready tone
-        LiveListening --> Working: User gives a request
-        Working --> Speaking: Response audio queued
-        Speaking --> LiveListening: Playback and echo tail finish
-        LiveListening --> LocalStandby: 30 idle seconds; close Live
-        LocalStandby --> TypedReply: Typed input pauses wake detector; microphone stays off
-        TypedReply --> LocalStandby: Typed reply finishes
-        Working --> LocalStandby: End conversation
-        Speaking --> LocalStandby: End conversation
-    }
-    Armed --> Recovering: Android reclaims the process
-    Recovering --> Armed: System service restart; same boot, account, and permissions valid
-    Recovering --> Off: Recovery checks fail or restart is not supplied
-    Armed --> Off: Stop, force-stop, reboot, account change, or permission/audio-focus loss
-    note right of Off
-        Opening Orbit alone never arms listening.
-        Force-stop and reboot require explicit re-enabling.
-    end note
-```
+[![Android wake and recovery](../../assets/diagrams/android-wake.svg)](../../assets/diagrams/android-wake.svg)
 
 Standby audio uses Vosk on the phone and is not uploaded. Activated Live microphone audio uses cloud Firebase AI Logic. Recovery only restores local wake detection; it does not replay a command or restore the old Live conversation. Home, another app, or dismissing Recents can leave the armed service running with its visible Stop notification.
 

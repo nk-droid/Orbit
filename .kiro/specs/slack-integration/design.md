@@ -48,29 +48,7 @@ Summarised from the [Slack MCP server overview](https://docs.slack.dev/ai/slack-
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Web, Android, macOS"]
-    ST["slack tool (new)<br/>curated intents + generic fallback,<br/>no approve"]
-    SC["Slack cards: accounts, messages,<br/>search, message review"]
-    CP["Conversation panel<br/>(from Google spec, if built)"]
-  end
-  subgraph Backend["FastAPI"]
-    SAPI["slack/api.py"]
-    SOA["slack/oauth.py<br/>user-token OAuth, team + user identity"]
-    SINT["slack/intents.py<br/>intent → MCP tool, result shaping,<br/>mention and channel resolution"]
-    ENG["integrations/actions.py<br/>(extracted from workspace/gateway.py)<br/>review, digest, approve, undo, unknown"]
-    TR["workspace/transport.py (existing)<br/>MCP Streamable HTTP"]
-    SCR["screening.py (existing)"]
-    DB[("SQLite: slack_connections,<br/>workspace_actions (+provider)")]
-  end
-  SLK["mcp.slack.com/mcp"]
-  ST --> SAPI --> SINT --> ENG --> TR --> SLK
-  SAPI --> SOA --> DB
-  ENG --> DB
-  SINT & ENG --> SCR
-  SINT --> SC
-```
+[![Slack integration design](../../../docs/assets/diagrams/spec-slack-architecture.svg)](../../../docs/assets/diagrams/spec-slack-architecture.svg)
 
 **One justified refactor.** The provider-neutral parts of `workspace/gateway.py` move into `integrations/actions.py`:
 - digest, `validate_schema`;
@@ -131,24 +109,7 @@ Several Slack workspaces per Orbit account are supported, with the same patterns
 
 ### 6.2 OAuth flow
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant C as Orbit client
-  participant B as Backend
-  participant S as Slack
-  U->>C: Connect Slack (accounts card; disclosure accepted)
-  C->>B: POST /api/slack/connect {label?}
-  B->>B: state (hashed, 10 min), PKCE verifier, sealed payload
-  B-->>C: authorizationUrl (slack.com/oauth/v2_user/authorize, user_scope=…, state, code_challenge)
-  C->>S: open in browser; user picks workspace and approves (admin approval may be needed)
-  S->>B: GET /api/slack/oauth/callback?code&state
-  B->>S: oauth.v2.user.access (client_id, client_secret, code, code_verifier, redirect_uri)
-  S-->>B: authed_user {id, access_token, scope, refresh_token?, expires_in?}, team {id, name}
-  B->>S: auth.test with the user token (verifies team and user)
-  B->>B: seal tokens; upsert (uid, team_id, slack_user_id)
-  B-->>U: no-store completion page
-```
+[![Slack connection design](../../../docs/assets/diagrams/spec-slack-oauth.svg)](../../../docs/assets/diagrams/spec-slack-oauth.svg)
 
 - **Scopes requested** (user scopes only, slice 1): `search:read.public`, `search:read.private`, `search:read.mpim`, `search:read.im`, `search:read.users`, `channels:read`, `groups:read`, `im:read`, `mpim:read`, `channels:history`, `groups:history`, `mpim:history`, `im:history`, `users:read`, `chat:write`, `reactions:read` and `reactions:write`.
   - No `files:*`, `canvases:write` or `lists:write`.

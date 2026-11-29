@@ -59,28 +59,7 @@ Sources:
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Web, Android, macOS"]
-    NT["notion tool<br/>curated intents + generic tools/call,<br/>no approve"]
-    NC["Notion cards: accounts, list,<br/>page, review"]
-  end
-  subgraph Backend["FastAPI"]
-    NAPI["notion/api.py"]
-    NOA["notion/oauth.py<br/>discovery, DCR, PKCE + resource,<br/>rotating refresh"]
-    NPOL["notion/policy.py<br/>tiers, blocked list,<br/>bulk and shared-location rules"]
-    NINT["notion/intents.py<br/>intent → MCP tool, result shaping"]
-    ENG["notion/gateway.py<br/>Workspace validation helpers<br/>review, digest, approve, unknown"]
-    TR["integrations/mcp.py<br/>(generalised transport)"]
-    SCR["workspace/screening.py (existing)"]
-    DB[("SQLite: notion_clients, notion_connections,<br/>notion_oauth_states, workspace_actions (+provider)")]
-  end
-  N["mcp.notion.com/mcp"]
-  NT --> NAPI --> NINT --> NPOL --> ENG --> TR --> N
-  NAPI --> NOA --> DB
-  ENG --> DB
-  NINT & ENG --> SCR
-```
+[![Notion integration architecture](../../../docs/assets/diagrams/spec-notion-architecture.svg)](../../../docs/assets/diagrams/spec-notion-architecture.svg)
 
 **Provider helpers.** `notion/gateway.py` owns Notion execution and reuses Workspace canonicalization, digest, schema-validation, screening and sealing helpers. A provider-neutral engine is a pending optional refactor.
 
@@ -188,27 +167,7 @@ notion_oauth_states (digest PK, uid, payload (sealed), expires_at)
 
 ### 6.2 OAuth flow
 
-```mermaid
-sequenceDiagram
-  actor U as User
-  participant C as Orbit client
-  participant B as Backend
-  participant N as mcp.notion.com
-  U->>C: Connect Notion (accounts card, disclosure accepted)
-  C->>B: POST /api/notion/connect {label?, readOnly?}
-  B->>N: POST /mcp (no token) → 401, resource_metadata
-  B->>N: GET protected-resource and authorization-server metadata (cached)
-  B->>B: client for issuer? else POST registration_endpoint once, store sealed
-  B->>B: state (hashed, 10 min), PKCE verifier, sealed payload
-  B-->>C: authorizationUrl (client_id, redirect_uri, state, code_challenge S256, resource)
-  C->>N: open in browser; user picks a workspace and allows Orbit
-  N->>B: GET /api/notion/oauth/callback?code&state&iss
-  B->>N: POST token_endpoint (code, code_verifier, redirect_uri, client_id, resource)
-  N-->>B: access_token, expires_in, refresh_token, user_id, workspace_id
-  B->>N: tools/call notion-get-self → workspace name, user name and type
-  B->>B: seal tokens; upsert (uid, workspace_id, notion_user_id)
-  B-->>U: no-store completion page
-```
+[![Connect a Notion workspace](../../../docs/assets/diagrams/spec-notion-oauth.svg)](../../../docs/assets/diagrams/spec-notion-oauth.svg)
 
 - **Registration** happens once per issuer and is stored sealed. Orbit never registers again while a stored registration exists, because re-registering orphans earlier grants (§3). If the registration is rejected later (`invalid_client`), every connection for that issuer becomes `reconnect_required`, and a new registration is made on the next Connect.
 - **Discovery results** are cached for 24 hours. The issuer must match the metadata origin. If `S256` isn't advertised, Connect fails with `oauth_unsupported`.

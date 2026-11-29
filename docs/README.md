@@ -19,7 +19,7 @@ All shell commands in these guides run from the repository root unless a guide s
 
 | Guide | Covers |
 | --- | --- |
-| [How Orbit works](architecture/flows.md) | Mermaid system overview, request flows, privacy boundaries, and source-code entry points |
+| [How Orbit works](architecture/flows.md) | System overview images, request flows, privacy boundaries, and source-code entry points |
 | [Backend API](architecture/api.md) | Authentication, endpoints, ownership, and request/response contracts |
 | [MCP roles](architecture/mcp.md) | Development-agent MCP servers (Firebase, Orbit diagnostics, Playwright) versus the backend's application MCP integrations |
 | [Shared interface](architecture/interface.md) | Visual language, layout, fonts, and differences across web, Android, and macOS |
@@ -32,6 +32,7 @@ All shell commands in these guides run from the repository root unless a guide s
 | --- | --- |
 | [Develop with Kiro](development/kiro.md) | Editor prerequisites, steering/specs, Firebase skills, MCP setup, event hooks, diagnostics and verification evidence |
 | [Kiro and Firebase AI Logic](implementation.md) | How the development workflow and inference layer connect to source and checks |
+| [Diagram artwork](diagrams/README.md) | Image sources, visual conventions and regeneration commands |
 
 ## Features
 

@@ -46,26 +46,7 @@ Before configuration, the account card says Google services are not set up and d
 
 This flow is available after backend OAuth configuration and required Google access are supplied. Repeating it adds multiple Google accounts under the same Firebase UID.
 
-```mermaid
-sequenceDiagram
-    actor User
-    participant Client as Orbit connection card
-    participant API as FastAPI OAuth service
-    participant Google as Google OAuth in browser
-    participant DB as Private SQLite
-    User->>Client: Add or reconnect a Google account, choose services
-    Client->>API: POST connect with Firebase ID token
-    API->>DB: Store expiring single-use state, PKCE, nonce, and owner binding
-    API-->>Client: Return authorization URL
-    Client->>Client: Stop cloud voice before opening consent
-    User->>Google: Choose account and grant requested access
-    Google->>API: Browser callback with state and authorization code
-    API->>Google: Exchange code and validate Google identity and nonce
-    API->>DB: Encrypt tokens, save connection under Firebase UID and Google subject
-    API-->>User: No-store completion page, no tokens returned to the browser
-    Client->>API: Refresh owned connections
-    API-->>Client: Safe connection IDs, labels, services, and status
-```
+[![Connect a Google account](../assets/diagrams/google-connection.svg)](../assets/diagrams/google-connection.svg)
 
 An existing Google subject is reconnected rather than duplicated. Explicit reconnect cannot silently switch to another Google identity. Connection selection is local to each Orbit workspace; saved connection ownership is shared through the backend.
 
@@ -73,50 +54,13 @@ An existing Google subject is reconnected rather than duplicated. Explicit recon
 
 A Firebase Live function call can discover tools, request a read, prepare a write, or query a returned task. It cannot approve a write or answer a Google confirmation.
 
-```mermaid
-flowchart TD
-    Tool["google_workspace call from the client"] --> Auth["Verify Firebase UID and backend configuration"]
-    Auth --> Account{"Owned Google account is unambiguous?"}
-    Account -->|"No"| Choose["Ask user to select or connect an account"]
-    Account -->|"Yes"| Validate["Discover actual tool schema; validate arguments and screen untrusted data"]
-    Validate --> Read{"Tool is on the conservative read allowlist?"}
-    Read -->|"Yes"| Execute["Execute through the configured REST or MCP transport"]
-    Read -->|"No"| Pending["Save pending review with exact account, tool, arguments, digest, and expiry"]
-    Pending --> Review{"Human review card action"}
-    Review -->|"Cancel or expire"| NoWrite["Do not execute the prepared write"]
-    Review -->|"Approve change"| Binding["Recheck digest, connection revision, schema, and expiry"]
-    Binding -->|"Stale or changed"| NewReview["Reject approval; prepare a fresh review"]
-    Binding -->|"Valid"| Reserve["Atomically reserve execution"]
-    Reserve --> Execute
-    Execute --> Confirmation{"Google requests additional human confirmation?"}
-    Confirmation -->|"Yes"| Human["Display provider form or allowed Google URL"]
-    Human -->|"User answers the current challenge"| Execute
-    Confirmation -->|"No or confirmation completed"| Result["Save actual task outcome; clients poll and show result cards"]
-```
+[![Execute a Workspace tool](../assets/diagrams/google-tools.svg)](../assets/diagrams/google-tools.svg)
 
 The configured transport, enabled APIs and OAuth scopes determine available operations. Missing configuration produces an unavailable state. Voice can stop while approved backend work continues.
 
 ## Google task lifecycle
 
-```mermaid
-stateDiagram-v2
-    [*] --> Pending: A write needs review
-    [*] --> Executing: An allowlisted read starts
-    Pending --> Executing: Valid user approval reserves execution
-    Pending --> Cancelled: User cancels before execution
-    Pending --> Expired: Review expires
-    Executing --> ConfirmationRequired: Google requests human input
-    ConfirmationRequired --> Executing: User answers the bound challenge
-    Executing --> Succeeded: Provider transport returns a successful result
-    Executing --> Failed: Known rejection or read failure
-    Executing --> Unknown: Ambiguous write outcome or process loss
-    ConfirmationRequired --> Unknown: Backend restarts; live session is lost
-    Succeeded --> [*]
-    Failed --> [*]
-    Cancelled --> [*]
-    Expired --> [*]
-    Unknown --> [*]
-```
+[![Google operation lifecycle](../assets/diagrams/google-task-states.svg)](../assets/diagrams/google-task-states.svg)
 
 `Succeeded` means the configured transport returned a successful result; inspect that result to establish what Google did. `Unknown` is not permission to retry a write with a new operation ID. Check Google first. A provider confirmation is separate from Orbit's review, and declining one does not undo an earlier external change.
 

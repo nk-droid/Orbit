@@ -10,24 +10,7 @@ Use VS Code to edit, the command-line Android SDK and Gradle to build, and the p
 
 The same runner supports a build without a phone and an install/run on one selected authorized device. Android Studio is not part of either path.
 
-```mermaid
-flowchart TD
-    Start["Run scripts/run-android.sh"] --> Tools{"JDK, SDK platform, and build tools available?"}
-    Tools -->|"No"| Setup["Complete SDK setup below; rerun the script"]
-    Tools -->|"Yes"| Mode{"Build only or run?"}
-    Mode -->|"--build-only"| Gradle["Gradle wrapper assembles debug APK"]
-    Mode -->|"Run"| Device["Check one authorized USB or wireless ADB device; use ANDROID_SERIAL if needed"]
-    Device -->|"Ready"| Gradle
-    Device -->|"Missing, unauthorized, or ambiguous"| FixDevice["Fix connection or select a device; nothing is installed"]
-    Gradle -->|"Success"| APK["app/build/outputs/apk/debug/app-debug.apk"]
-    Gradle -->|"Build failure"| FixBuild["Read build error; nothing is installed"]
-    APK --> InstallMode{"Run mode?"}
-    InstallMode -->|"No"| Ready["APK is ready; phone unchanged"]
-    InstallMode -->|"Yes"| Install["ADB installs or updates Orbit"]
-    Install -->|"Storage or installation error"| FixInstall["Keep built APK; fix phone storage or install issue"]
-    Install -->|"Success"| Reverse["Forward device port 8000 to Mac backend using adb reverse"]
-    Reverse --> Launch["Launch Orbit MainActivity"]
-```
+[![Build and launch on Android](../../assets/diagrams/android-build.svg)](../../assets/diagrams/android-build.svg)
 
 Port forwarding allows native reminder/Google requests to reach FastAPI running on the Mac. It does not start FastAPI and does not relay Gemini Live audio. See [the system overview](../../architecture/flows.md#system-overview) and [backend routes](../../architecture/api.md#protected-request-flow).
 

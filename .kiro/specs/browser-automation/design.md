@@ -31,34 +31,7 @@ Facts from the [Playwright MCP README](https://github.com/microsoft/playwright-m
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Clients["Web, Android, macOS"]
-    TOOL["browse_web tool handler<br/>(no approve)"]
-    CARD["Orbit browser card<br/>URL, screenshot, step log,<br/>approve / reject / stop"]
-    OPEN["open_chrome (existing)<br/>'Open this page in my Chrome'"]
-    LV["Live session (existing)"]
-  end
-  subgraph Backend["FastAPI process"]
-    ACC["current_account (existing)"]
-    BAPI["browser/api.py"]
-    GW["browser/gateway.py<br/>allowlisted tools, approval,<br/>sensitive-field guard, screening"]
-    SES["browser/sessions.py<br/>one MCP stdio child per session"]
-    EG["browser/egress.py<br/>filtering HTTP/CONNECT proxy<br/>public IPs only"]
-    SCR["workspace/screening.py (existing)"]
-    DB[("SQLite<br/>browser_sessions, browser_actions")]
-  end
-  PW["npx @playwright/mcp@0.0.86<br/>--isolated --headless<br/>--proxy-server=egress"]
-  NET["Public websites"]
-  LV -->|tool call| TOOL -->|"Bearer ID token"| BAPI
-  CARD --> BAPI
-  BAPI --> ACC
-  BAPI --> GW --> SES -->|"MCP over stdio"| PW
-  GW --> SCR
-  GW --> DB
-  PW -->|all traffic| EG --> NET
-  CARD --> OPEN
-```
+[![Browser automation architecture](../../../docs/assets/diagrams/spec-browser-architecture.svg)](../../../docs/assets/diagrams/spec-browser-architecture.svg)
 
 **Reused components:**
 - The `mcp` Python client already in `pyproject.toml` (`ClientSession`; `stdio_client` instead of `streamable_http_client`).
@@ -161,24 +134,7 @@ Read operations run immediately. Interactions create a **browser action** that w
 
 **Action states.**
 
-```mermaid
-stateDiagram-v2
-  [*] --> pending_approval: interaction proposed
-  [*] --> executing: interaction under active origin grant
-  pending_approval --> executing: approve [digest matches, not expired, session ready]
-  pending_approval --> rejected: reject
-  pending_approval --> expired: 5 min, or session closed
-  executing --> stale: page snapshot changed before run
-  executing --> succeeded: tool returned without isError
-  executing --> failed: tool returned isError or validation failed
-  executing --> unknown: timeout, crash or disconnect during the call
-  succeeded --> [*]
-  failed --> [*]
-  unknown --> [*]
-  rejected --> [*]
-  expired --> [*]
-  stale --> [*]
-```
+[![Browser action lifecycle](../../../docs/assets/diagrams/spec-browser-actions.svg)](../../../docs/assets/diagrams/spec-browser-actions.svg)
 
 **Idempotency.**
 - Model-facing calls carry an `operationId`. A retry with the same ID and body returns the stored action. Reusing the ID with a different body gets 409. Reads are not stored after 24 h.

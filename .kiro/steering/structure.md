@@ -60,7 +60,7 @@ shared/fixtures/     Cross-platform test vectors
 shared/schemas/      Task, device, workflow, task-card and rich-text schemas
 shared/design/       glass.json theme, fonts, macOS icon
 scripts/             run-*.sh launchers, Swift check scripts, Firebase/model setup helpers
-docs/                Feature docs and Mermaid flows (docs/architecture/flows.md)
+docs/                Feature docs and SVG flow diagrams (docs/architecture/flows.md)
 ```
 
 ## Conventions

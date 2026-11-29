@@ -14,24 +14,7 @@ iOS uses the shared Swift task store, device identity and card implementation. S
 4. The server creates each reminder exactly once, in the same transaction that records the step result. Every device then shows the real result of each step ("Reminder created", or why it failed). The existing reminder sync shows the new reminders.
 5. **Continue here** marks this device as the one you are using. It is informational and never blocks the others. Tick checklist steps on any device. The task completes when every step is done.
 
-```mermaid
-sequenceDiagram
-  actor U as You
-  participant W as Web (origin)
-  participant S as Orbit server
-  participant A as Android (approver)
-  U->>W: "Plan Friday's trip…"
-  W->>S: create, submit (source: assistant)
-  S-->>W: awaiting approval
-  A->>S: poll
-  S-->>A: awaiting approval (notification)
-  U->>A: Approve (digest + revision of the card on screen)
-  A->>S: approve
-  S->>S: create each reminder once
-  S-->>A: in progress, steps succeeded
-  W->>S: poll
-  S-->>W: "Approved on Android phone"
-```
+[![Continue a task on another device](../assets/diagrams/task-handoff.svg)](../assets/diagrams/task-handoff.svg)
 
 ## What every card shows
 | Line | Source |

@@ -42,20 +42,7 @@ The mechanism is generic: one client scheduler, one backend limiter and one appr
 
 ## 4. Architecture
 
-```mermaid
-flowchart LR
-  subgraph Client["Web, Android, macOS"]
-    SCHED["tool scheduler<br/>parallel lane (cap 4)<br/>ordered lane"]
-    GROUP["approval group<br/>reviews from one model turn"]
-  end
-  subgraph Backend["FastAPI"]
-    LIMIT["orbit/limiter.py<br/>per (provider, account, connection)<br/>slots + bounded retry"]
-    GW["notion / github / workspace / maps gateways (existing)"]
-  end
-  P["Notion, GitHub, Google"]
-  SCHED --> GW --> LIMIT --> P
-  GW --> GROUP
-```
+[![Parallel tool scheduling](../../../docs/assets/diagrams/spec-parallel-tools.svg)](../../../docs/assets/diagrams/spec-parallel-tools.svg)
 
 ### 4.1 Shared configuration: `shared/config/parallel.json`
 
