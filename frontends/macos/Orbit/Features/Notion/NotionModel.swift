@@ -154,8 +154,8 @@ struct NotionModel: @unchecked Sendable {
 }
 /// The user's own short yes or no (spec: notion-integration §7.5). Same rule as frontends/web/src/lib/voice-approval.ts and shared/fixtures/voice-approval.json.
 struct VoiceApproval {
-    let maxWords: Int, yes: [String], no: [String]
-    init(_ config: [String: Any]) { maxWords = config["maxWords"] as? Int ?? 6; yes = config["yes"] as? [String] ?? []; no = config["no"] as? [String] ?? [] }
+    let maxWords: Int, yes: [String], no: [String], filler: [String]
+    init(_ config: [String: Any]) { maxWords = config["maxWords"] as? Int ?? 6; yes = config["yes"] as? [String] ?? []; no = config["no"] as? [String] ?? []; filler = config["filler"] as? [String] ?? [] }
     /// Lowercase, ’ to ', anything but a-z, 0-9 and ' becomes a space, spaces collapse.
     static func normalize(_ raw: String) -> String {
         var out = ""
@@ -165,14 +165,27 @@ struct VoiceApproval {
         }
         return out.split(separator: " ").joined(separator: " ")
     }
-    /// "yes", "no" or nil. Empty or too long decides nothing; phrases match whole words; negation wins.
+    /// "yes", "no" or nil. Empty or too long decides nothing; phrases match whole words; negation wins; a yes must be the whole message.
     func decide(_ raw: String) -> String? {
         let text = Self.normalize(raw)
         if text.isEmpty || text.split(separator: " ").count > maxWords { return nil }
         let padded = " \(text) "
         if no.contains(where: { padded.contains(" \($0) ") }) { return "no" }
-        if yes.contains(where: { padded.contains(" \($0) ") }) { return "yes" }
-        return nil
+        return wholeYes(text.split(separator: " ").map(String.init)) ? "yes" : nil
+    }
+    /// Yes phrases and fillers only, with at least one yes. "yes but change the time" decides nothing.
+    private func wholeYes(_ words: [String]) -> Bool {
+        var reached: [Int: Bool] = [0: false] // position → whether a yes phrase was used to get there
+        for at in words.indices {
+            guard let before = reached[at] else { continue }
+            for (phrases, isYes) in [(yes, true), (filler, false)] {
+                for phrase in phrases {
+                    let parts = phrase.split(separator: " ").map(String.init), end = at + parts.count
+                    if end <= words.count && Array(words[at..<end]) == parts { reached[end] = (reached[end] ?? false) || isYes || before }
+                }
+            }
+        }
+        return reached[words.count] == true
     }
 }
 extension VoiceApproval {

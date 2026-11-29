@@ -26,8 +26,19 @@ export function decideApproval(raw: unknown): 'yes' | 'no' | null {
   if (!text || text.split(' ').length > rules.maxWords) return null
   const padded = ` ${text} `
   if (rules.no.some(phrase => padded.includes(` ${phrase} `))) return 'no' // negation wins
-  if (rules.yes.some(phrase => padded.includes(` ${phrase} `))) return 'yes'
-  return null
+  return wholeYes(text.split(' ')) ? 'yes' : null
+}
+/** A yes must be the whole message: yes phrases and fillers only, with at least one yes. "yes but change the time" decides nothing. */
+function wholeYes(words: string[]) {
+  const reached = new Map<number, boolean>([[0, false]]) // position → whether a yes phrase was used to get there
+  for (let at = 0; at < words.length; at++) {
+    if (!reached.has(at)) continue
+    for (const [phrases, isYes] of [[rules.yes, true], [rules.filler, false]] as const) for (const phrase of phrases) {
+      const parts = phrase.split(' '), end = at + parts.length
+      if (parts.every((part, index) => words[at + index] === part)) reached.set(end, reached.get(end) || isYes || !!reached.get(at))
+    }
+  }
+  return reached.get(words.length) === true
 }
 /**
  * Collects the user's own speech transcript for one turn and hands it over once the turn's words are complete (the model

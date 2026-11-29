@@ -7,7 +7,7 @@ Supported review cards accept their button, a short spoken answer, or a short ty
 ## What counts as an answer
 
 - Only the user's own words: the speech transcript of their turn, or their typed message. The model's replies, tool results, email text, web pages and screen text never count, so an email that says "yes, approve" can't approve anything.
-- The answer is matched on the device with the shared rule in `shared/config/notion-intents.json` `voiceApproval`: at most 6 words, whole-word phrases, and a "no" wins over a "yes". "Okay, do it!" approves; "yes but change the time" decides nothing.
+- The answer is matched on the device with the shared rule in `shared/config/notion-intents.json` `voiceApproval`: at most 6 words, whole-word phrases, and a "no" wins over a "yes". A yes must be the whole message, apart from a few fillers such as "please" or "thank you". "Okay, do it!" approves; "yes but change the time" decides nothing.
 - The assistant can only prepare a change and ask its question (`approvalPrompt`, or `groupPrompt` for several). It has no approve operation and its own words never count.
 - Each approval still carries the digest of what the card showed. If the change was edited since, the backend refuses it (`review_changed`) and the card says so.
 - The backend records how each approval arrived: `via` is `card`, `voice` or `typed`.

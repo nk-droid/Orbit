@@ -203,7 +203,7 @@
     }
   },
   "voiceApproval": {
-    "description": "The user's own short answer to the assistant's approval question (spec §7.5). Matched on the device against the user's speech transcript or typed message only, never the model's words or tool output. Negation wins; an answer with both, or longer than maxWords, decides nothing.",
+    "description": "The user's own short answer to the assistant's approval question (spec §7.5). Matched on the device against the user's speech transcript or typed message only, never the model's words or tool output. Any no phrase means no. A yes must be the whole message: yes phrases and fillers only, with at least one yes phrase. Anything else, or longer than maxWords, decides nothing.",
     "maxWords": 6,
     "yes": [
       "yes",
@@ -246,6 +246,20 @@
       "wait",
       "hold on",
       "not yet"
+    ],
+    "filler": [
+      "please",
+      "thanks",
+      "thank you",
+      "orbit",
+      "it",
+      "that",
+      "this",
+      "them",
+      "send it",
+      "save it",
+      "run it",
+      "for me"
     ]
   },
   "allPages": {

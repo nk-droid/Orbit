@@ -10,6 +10,7 @@ object VoiceApproval {
     val maxWords: Int = rules.getValue("maxWords").jsonPrimitive.int
     private val yes: List<String> = rules.getValue("yes").jsonArray.map { it.jsonPrimitive.content }
     private val no: List<String> = rules.getValue("no").jsonArray.map { it.jsonPrimitive.content }
+    private val filler: List<String> = rules.getValue("filler").jsonArray.map { it.jsonPrimitive.content }
     /** "yes", "no", or null when the text decides nothing. Negation wins. */
     fun decide(raw: String?): String? {
         if (raw == null) return null
@@ -17,8 +18,20 @@ object VoiceApproval {
         if (words.isEmpty() || words.size > maxWords) return null
         val padded = " " + words.joinToString(" ") + " "
         if (no.any { padded.contains(" $it ") }) return "no"
-        if (yes.any { padded.contains(" $it ") }) return "yes"
-        return null
+        return if (wholeYes(words)) "yes" else null
+    }
+    /** A yes must be the whole message: yes phrases and fillers only, with at least one yes. "yes but change the time" decides nothing. */
+    private fun wholeYes(words: List<String>): Boolean {
+        val reached = arrayOfNulls<Boolean>(words.size + 1) // position → whether a yes phrase was used to get there
+        reached[0] = false
+        for (at in words.indices) {
+            val before = reached[at] ?: continue
+            for ((phrases, isYes) in listOf(yes to true, filler to false)) for (phrase in phrases) {
+                val parts = phrase.split(' '); val end = at + parts.size
+                if (end <= words.size && words.subList(at, end) == parts) reached[end] = reached[end] == true || isYes || before
+            }
+        }
+        return reached[words.size] == true
     }
 }
 /** Card commands (confirmations.json `phrases`): the whole message, normalised like the voiceApproval rule, with one leading or trailing "please" ignored. */

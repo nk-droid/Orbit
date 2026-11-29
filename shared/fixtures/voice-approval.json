@@ -100,9 +100,53 @@
   {
    "text": "okay so what's next on my list",
    "expect": null
+  },
+  {
+   "text": "yes but change the time",
+   "expect": null
+  },
+  {
+   "text": "yes but not that one",
+   "expect": null
+  },
+  {
+   "text": "yes, only the first one",
+   "expect": null
+  },
+  {
+   "text": "okay so what's next",
+   "expect": null
+  },
+  {
+   "text": "sure, what does it do?",
+   "expect": null
+  },
+  {
+   "text": "approve the first one",
+   "expect": null
+  },
+  {
+   "text": "thanks",
+   "expect": null
+  },
+  {
+   "text": "please send it",
+   "expect": null
+  },
+  {
+   "text": "yes send it",
+   "expect": "yes"
+  },
+  {
+   "text": "yes please do it",
+   "expect": "yes"
+  },
+  {
+   "text": "Okay Orbit, thank you.",
+   "expect": "yes"
   }
  ],
- "rule": "Lowercase, turn ’ into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins); otherwise any yes phrase means yes; otherwise nothing.",
+ "rule": "Lowercase, turn ’ into ', replace anything but a-z, 0-9 and ' with a space, collapse spaces. Empty or more than maxWords words decides nothing. A phrase matches as whole words. Any no phrase means no (negation wins). Otherwise, if the whole text splits into yes and filler phrases with at least one yes phrase, it means yes. Otherwise nothing.",
  "group": {
   "description": "Approval groups (spec: .kiro/specs/parallel-tools §4.5). Each case runs steps against a fresh group whose fake member actions succeed unless the member id is in `fails`. Steps: add (a member), turn (the user spoke or typed: seal), hear (the user's own words, with via), approveAll, rejectAll. expect lists member keys (source:id) by final state, plus the prompt the group gives the model after the adds (null for fewer than two). Members may carry confirmText (only a typed message equal to it, ignoring case and surrounding spaces, approves; a spoken or other yes returns typed_needed; a no rejects) and ownQuestion (decided by a yes or no only when it is the only member of its group; otherwise it waits like a tap-only member). hear returns yes, no, typed_needed, clarify (no pending member in the current group but an older group's review is still pending; nothing is decided), expired (the only pending members expired) or null. older lists the pending members of earlier groups.",
   "max": 10,
