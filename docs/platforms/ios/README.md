@@ -56,7 +56,7 @@ python3 scripts/regression.py --suite ios
 
 ## Verification and remaining acceptance
 
-The existing 26 November 2026 regression report records successful Catalyst compilation and an iOS Simulator build. Shared Swift logic is covered by standalone contract checks and tool parity.
+The [29 November 2026 regression run](../../implementation.md#verification-limits) included successful Catalyst compilation and an iOS Simulator build. Shared Swift logic is covered by standalone contract checks and tool parity.
 
 Manual records from 24–25 November describe simulator sign-in restore, typed Live input, reminder notifications, charts/checklists, card controls, the Orbit browser, memory, device commands to the Mac, integration panels, microphone permission and an approved Gmail send with undo. These checks do not validate physical-device microphone quality or App Attest.
 
