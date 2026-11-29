@@ -44,7 +44,7 @@ object DeviceCommandModel {
         require(keys.all { it in argFields } && operation in operations) { "Unsupported device operation or field." }
     }
     /** The web address for an open_url command, checked by the shared URL rule; throws a plain message when it can't be opened. */
-    fun checkedUrl(raw: String?): String = requireNotNull(UrlRules.safe(raw)) { "Use a full web address starting with http:// or https://." }
+    fun checkedUrl(raw: String?): String = requireNotNull(UrlRules.safe(UrlRules.withHttps(raw))) { "Use a full web address starting with http:// or https://." }
     /** The card fields a remote show_card command may carry; the local present() validates them fully. */
     fun cardArgs(args: JsonObject): JsonObject = JsonObject(args.filterKeys { it in cardFields })
 }

@@ -17,6 +17,12 @@ object UrlRules {
         if (authority.isEmpty() || authority.contains('@')) return null
         return if (hostAndPortOk(authority)) value else null
     }
+    /** Adds https:// to a plain dotted host ("example.com", "example.com:8080/a"). Anything else, such as "javascript:1", is left for [safe] to refuse. */
+    fun withHttps(raw: String?): String? {
+        val value = raw?.trim() ?: return null
+        return if (plainHost.matches(value.takeWhile { it != '/' && it != '?' && it != '#' })) "https://$value" else value
+    }
+    private val plainHost = Regex("[^:/?#@]+\\.[^:/?#@]+(:\\d+)?")
     private fun hostAndPortOk(authority: String): Boolean {
         val host: String; val port: String?
         if (authority.startsWith("[")) {

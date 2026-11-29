@@ -19,4 +19,8 @@ export function webUrl(raw: unknown): string | null {
     return url.href
   } catch { return null }
 }
+/** Adds https:// to a plain dotted host ("example.com", "example.com:8080/a"). Anything else, such as "javascript:1", is left for webUrl to refuse. */
+export function withHttps(raw: unknown): unknown {
+  return typeof raw === 'string' && /^[^:/?#@]+\.[^:/?#@]+(?::\d+)?$/.test(raw.split(/[/?#]/, 1)[0]) ? `https://${raw}` : raw
+}
 export const isWebUrl = (raw: unknown) => webUrl(raw) !== null

@@ -134,7 +134,9 @@ class StressFixesTest {
     }
     @Test fun deviceCommandUrlsUseTheSameRule() {
         assertEquals("https://example.com/a", DeviceCommandModel.checkedUrl("https://example.com/a"))
-        for (bad in listOf("https:evil.com", "javascript:1", "https://example.com:99999", "")) assertThrows(bad, IllegalArgumentException::class.java) { DeviceCommandModel.checkedUrl(bad) }
+        assertEquals("https://example.com", DeviceCommandModel.checkedUrl("example.com"))
+        assertEquals("https://example.com:8080/a?b=https://x.example#c", DeviceCommandModel.checkedUrl("example.com:8080/a?b=https://x.example#c"))
+        for (bad in listOf("https:evil.com", "https:/evil.com", "javascript:1", "javascript:alert(1.5)", "mailto:a@b.example", "tel:123", "data:text/html,a.b", "example", "user@example.com", ".com", "example.com:99999", "https://example.com:99999", "")) assertThrows(bad, IllegalArgumentException::class.java) { DeviceCommandModel.checkedUrl(bad) }
     }
     // ---- R8
     @Test fun composerCounterLimitAndRestore() {

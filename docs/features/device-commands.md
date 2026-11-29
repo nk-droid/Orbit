@@ -7,7 +7,7 @@ When you're signed in to Orbit with the same account on more than one device, yo
 | Action | Targets | What happens on the target |
 | --- | --- | --- |
 | `show_card` (note, checklist or chart) | web, Android, macOS, iOS | The card appears straight away, with the same validation as a card Orbit shows locally |
-| `open_url` | macOS only | A card asks "Open on this Mac?" with **Open in Chrome** and **Dismiss**. Nothing opens until you tap Open on the Mac |
+| `open_url` | macOS only | A card asks "Open on this Mac?" with **Open in Chrome** and **Dismiss**. Nothing opens until you tap Open on the Mac. An address without a scheme, such as `example.com`, opens as https |
 
 The sending device doesn't draw the card itself. It shows a short note with the real outcome: "Shown on Mac (Studio).", "Waiting for you to tap Open on Mac (Studio).", "Mac (Studio) isn't open right now…", or the error. The assistant says the same.
 

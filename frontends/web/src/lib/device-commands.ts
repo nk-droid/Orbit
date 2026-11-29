@@ -1,7 +1,7 @@
 import settings from '../../../../shared/config/device-tool.json'
 import type { TaskCardStore } from './task-cards'
 import { isBlank, truncate } from './text'
-import { webUrl } from './url'
+import { webUrl, withHttps } from './url'
 import { plainMessage } from './text'
 
 /** Same shape as the task store's authenticated transport: Firebase token plus this device's credential. */
@@ -106,8 +106,9 @@ export class DeviceCommandStore {
       const action = typeof args.action === 'string' ? args.action : ''
       if (!Object.hasOwn(settings.actions, action)) throw new Error('Choose show_card or open_url.')
       if (typeof args.device !== 'string' || isBlank(args.device)) throw new Error('Say which device, for example mac or phone.')
-      if (action === 'open_url' && !webUrl(args.url)) throw new Error('Use a valid HTTP/HTTPS address.')
-      const payload = action === 'open_url' ? { url: args.url } : Object.fromEntries(CARD_FIELDS.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
+      const url = withHttps(args.url)
+      if (action === 'open_url' && !webUrl(url)) throw new Error('Use a valid HTTP/HTTPS address.')
+      const payload = action === 'open_url' ? { url } : Object.fromEntries(CARD_FIELDS.filter(key => args[key] !== undefined).map(key => [key, args[key]]))
       const reply = await this.request('POST', '/device-commands', { operationId: (this.options.random ?? (() => crypto.randomUUID()))(), device: args.device, action, args: payload })
       if (reply.status !== 200) {
         const detail = reply.json?.detail
