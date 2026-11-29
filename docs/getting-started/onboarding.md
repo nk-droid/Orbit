@@ -114,10 +114,10 @@ The current backend accepts valid ID tokens until expiry; it does not perform an
 
 ## Project configuration
 
-Email/password authentication is enabled in `my-first-firebase-projec-901d0`, and email enumeration protection is enabled. Provider configuration is recorded in `firebase.json` and can be applied by the operator with:
+Enable Email/Password and email enumeration protection in your own Firebase project ([Firebase setup](firebase.md#3-enable-authentication)). Provider configuration is recorded in `firebase.json`. With `ORBIT_SETUP_PROJECT` set to your project ID, the operator can apply it with:
 
 ```sh
-DEBUG= npx -y firebase-tools@latest deploy --only auth --project my-first-firebase-projec-901d0
+DEBUG= npx -y firebase-tools@latest deploy --only auth --project "$ORBIT_SETUP_PROJECT"
 ```
 
 This only enables email/password; no Google OAuth scopes or Workspace consent settings are changed. Google one-click sign-in can be added later as another identity provider, with account linking to preserve the existing UID. It should request identity scopes during sign-in and service scopes only when a user connects a service.
@@ -137,7 +137,7 @@ The following checks have passed:
 Tests use temporary fake accounts in the emulator and send no real emails. From `orbit/`, start it in one terminal:
 
 ```sh
-DEBUG= npm_config_cache="$PWD/.cache/npm" npx -y firebase-tools@latest emulators:start --only auth --project my-first-firebase-projec-901d0
+DEBUG= npm_config_cache="$PWD/.cache/npm" npx -y firebase-tools@latest emulators:start --only auth --project "$ORBIT_SETUP_PROJECT"
 ```
 
 Then run the web check from `frontends/web/`:
@@ -173,7 +173,8 @@ Run `npm run test:account-journey`, `npm run test:setup`, `npm run test:onboardi
 From `frontends/android/`, run `GRADLE_USER_HOME="$PWD/.cache/gradle" ./gradlew --no-daemon --max-workers=1 :app:testDebugUnitTest`. From `orbit/`, run the pure native setup check:
 
 ```sh
-swiftc -module-cache-path .cache/setup-swift-modules -parse-as-library frontends/macos/Orbit/Features/Account/SetupStore.swift scripts/check-setup.swift -o .cache/check-setup
+mkdir -p .cache
+swiftc -module-cache-path .cache/setup-swift-modules -parse-as-library frontends/macos/Orbit/Features/Core/OrbitSafety.swift frontends/macos/Orbit/Features/Account/SetupStore.swift scripts/check-setup.swift -o .cache/check-setup
 .cache/check-setup
 ```
 

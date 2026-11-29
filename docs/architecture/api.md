@@ -75,7 +75,7 @@ All endpoints below require the same verified Firebase bearer token. Responses c
 | `POST /api/google/connect` | `{services: [gmail/chat/calendar/docs/sheets/drive], connectionId?: existing ID, label?: string}` → short-lived `authorizationUrl`; UI opens it explicitly |
 | `POST /api/google/connections/{id}/label` | `{label}`; updates label and connection revision |
 | `POST /api/google/connections/{id}/disconnect` | `{}`; removes local grant, cancels unapproved reviews |
-| `POST /api/workspace/tool` | `operation`, optional `service`, `connectionId`, `toolName`, `taskId`, `arguments` object, `operationId` UUID |
+| `POST /api/workspace/tool` | `operation`, optional `intent`, `params` object, `service`, `connectionId`, `toolName`, `taskId`, `arguments` object, `operationId` UUID |
 | `GET /api/workspace/actions` | Up to 30 own pending/executing/confirmation/unknown actions for handoff |
 | `GET /api/workspace/actions/{id}` | `{status: task, action}`; reconciles expiry/restart state |
 | `POST /api/workspace/actions/{id}/approve` | `{digest, via?: card|voice|typed}` from the displayed review; user action only |
@@ -87,7 +87,7 @@ All endpoints below require the same verified Firebase bearer token. Responses c
 
 The public browser callback is `GET /api/google/oauth/callback?state=…&code=…` (or `error`). It is bound to the initiating account through expiring single-use state, PKCE, and nonce validation. It returns a small no-store HTML completion/error page with no tokens or redirect to a caller-supplied URL. Do not log its query parameters.
 
-For `/workspace/tool`, operations are `status`, `connections`, `tools`, `call`, `task`, and `intent` (a named intent from `shared/config/workspace-intents.json` with a `paramsJson` object). `tools` requires `service`; an exact `toolName` returns that tool's live `inputSchema`, while catalog discovery returns names, descriptions, and read/review classification. `call` requires `service`, a discovered `toolName`, schema-valid `arguments`, and an unambiguous owned Google connection. `task` requires a previously returned action UUID in `taskId` and only reads it. Model-facing clients translate `argumentsJson` into the backend's object `arguments`. The tool has no approval or OAuth operation. Gmail sends add the action statuses `sending_scheduled` (undo window) and `sending`.
+For `/workspace/tool`, operations are `status`, `connections`, `tools`, `call`, `task`, and `intent` (a named intent from `shared/config/workspace-intents.json` with a `params` object). `tools` requires `service`; an exact `toolName` returns that tool's live `inputSchema`, while catalog discovery returns names, descriptions, and read/review classification. `call` requires `service`, a discovered `toolName`, schema-valid `arguments`, and an unambiguous owned Google connection. `task` requires a previously returned action UUID in `taskId` and only reads it. Model-facing clients translate `argumentsJson` and `paramsJson` into the backend's objects `arguments` and `params`. The tool has no approval or OAuth operation. Gmail sends add the action statuses `sending_scheduled` (undo window) and `sending`.
 
 Example **preparation**, using a tool/schema that the selected server actually exposes:
 

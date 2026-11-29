@@ -94,7 +94,7 @@ Browser handoffs use a bounded, validated `orbit-browser://chrome?request=…` l
 - Web: `npm run test:browser` and `npm run test:assistant`, plus the production build. Covers the actual Live dispatch, function-call deduplication/cancellation, contextual handoff cards, mode preservation, platform limits, and absence of a Guest-to-normal fallback.
 - Android: `ChromeRequestTest` and `ChromeDestinationTest`, alongside the existing wake/time tests; debug APK and release Kotlin compilation.
 - Device checks: the S23 FE resolved and confirmed an external handoff, opened Chrome, and passed a real typed request → Firebase Live tool → acknowledgement → Chrome launch with capture off. The native Mac configuration check discovered installed profiles and verified the registered URL handler without exposing profile names or opening the microphone.
-- Mac: compile `ChromeRequest.swift` with `scripts/check-browser.swift`, run the resulting executable from the repo root, then build the full native app. Covers exact and duplicate profile names, retained Guest/profile tabs, explicit normal reset, new-window flags, deleted/unsafe profile selection, and malformed handoffs.
+- Mac: compile `OrbitSafety.swift` and `ChromeRequest.swift` with `scripts/check-browser.swift`, run the resulting executable from the repo root, then build the full native app. Covers exact and duplicate profile names, retained Guest/profile tabs, explicit normal reset, new-window flags, deleted/unsafe profile selection, and malformed handoffs.
 
 ## Platform references
 

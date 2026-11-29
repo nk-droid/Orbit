@@ -1,5 +1,5 @@
-// Compile with frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift and run from the repo root:
-// swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session
+// Run from the repo root:
+// swiftc -parse-as-library frontends/macos/Orbit/Features/Core/OrbitSafety.swift frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session
 import Foundation
 
 @main struct CheckBrowserSession {

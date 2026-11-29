@@ -34,7 +34,7 @@ Settings come from environment variables, loaded from `backend/.env` at startup.
 
 | Variable | Needed for | Without it |
 | --- | --- | --- |
-| `ORBIT_FIREBASE_PROJECT_ID` | Verifying Firebase ID tokens | Defaults to the project in `shared/config/apps.json` |
+| `ORBIT_FIREBASE_PROJECT_ID` | Verifying Firebase ID tokens. Must match the clients' Firebase project | Defaults to the project in `shared/config/apps.json` |
 | `ORBIT_DATA_KEY` | Encrypting memory and private workflow values (Fernet key) | Falls back to `ORBIT_GOOGLE_TOKEN_KEY`; with neither, memory is unavailable and private workflow values are never stored |
 | `ORBIT_GOOGLE_OAUTH_CLIENT_FILE`, `ORBIT_GOOGLE_TOKEN_KEY`, `ORBIT_GOOGLE_REDIRECT_URI` | Google Workspace (Gmail, Chat, Calendar, Docs, Sheets, Drive) | Google status is `not_configured` |
 | `ORBIT_GOOGLE_TRANSPORT` | Workspace transport | `rest`; `mcp` selects Google's preview servers |
@@ -48,7 +48,7 @@ Settings come from environment variables, loaded from `backend/.env` at startup.
 | `ORBIT_GMAIL_SEND`, `ORBIT_GMAIL_UNDO_SECONDS` | Gmail send mode (`send` or `draft_only`) and the undo window (default 10 s) | Send with a 10 s undo |
 | `ORBIT_DB_PATH` | SQLite location | `backend/.data/orbit.sqlite3` |
 | `ORBIT_DOCUMENTS_DIR` | Files for workflow attach steps | `backend/.data/documents` |
-| `ORBIT_BROWSER_CHANNEL`, `ORBIT_BROWSER_DIR` | Orbit browser channel and per-session folders | `chrome`, `backend/.data/browser-sessions` |
+| `ORBIT_BROWSER_CHANNEL`, `ORBIT_BROWSER_DIR` | Orbit browser channel and per-session folders. The folder's contents are deleted at every backend start, so never point it at a shared folder | `chrome`, `backend/.data/browser-sessions` |
 
 Generate a Fernet key with:
 

@@ -30,7 +30,7 @@ xcodebuild -version >/dev/null 2>&1 || fail "Xcode is required to build for iOS.
   sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept
 (The Command Line Tools alone can only run scripts/check-ios-compile.sh.)"
 command -v xcodegen >/dev/null || fail "XcodeGen is required: brew install xcodegen"
-[[ -f "$IOS_DIR/Support/GoogleService-Info.plist" || "$BUILD_ONLY" == 1 ]] || fail "Missing frontends/ios/Support/GoogleService-Info.plist. Register an Apple app with bundle ID $ORBIT_IOS_BUNDLE_ID in Firebase project my-first-firebase-projec-901d0 and download its config (docs/platforms/ios/README.md)."
+[[ -f "$IOS_DIR/Support/GoogleService-Info.plist" || "$BUILD_ONLY" == 1 ]] || fail "Missing frontends/ios/Support/GoogleService-Info.plist. Register an Apple app with bundle ID $ORBIT_IOS_BUNDLE_ID in your Firebase project and download its config (docs/platforms/ios/README.md)."
 [[ "$MODE" != device || -n "$ORBIT_IOS_TEAM" ]] || fail "Set ORBIT_IOS_TEAM to your Apple developer team ID to sign for a device."
 
 # ---- bundle resources: the same shared config, tokens and fonts as the Mac app, plus the iOS Firebase plists and icon

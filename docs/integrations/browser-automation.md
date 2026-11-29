@@ -88,7 +88,7 @@ The backend host needs Node.js 20+ and Google Chrome. On Linux, use `ORBIT_BROWS
 | Setting | Purpose |
 | --- | --- |
 | `ORBIT_BROWSER_CHANNEL` | Browser channel, `chrome` by default |
-| `ORBIT_BROWSER_DIR` | Per-session working folders (mode 700), default `backend/.data/browser-sessions` |
+| `ORBIT_BROWSER_DIR` | Per-session working folders (mode 700), default `backend/.data/browser-sessions`. Use a folder only Orbit uses: **everything inside it is deleted each time the backend starts or reloads** |
 | `ORBIT_ENV=test` + `ORBIT_BROWSER_TEST_ALLOW=host:port` | Tests only: allow one local fixture site. Refused outside `ORBIT_ENV=test` |
 
 Supported action reviews, screenshot-sharing consent and accepting page dialogs can use the user's own spoken/typed yes/no under the [confirmation rules](../features/confirmations.md). The same-site 10-minute grant stays card-only. iOS uses shared Swift browser cards and URL-only local Chrome handoff; screen access remains unavailable.
@@ -114,5 +114,5 @@ A pending approval can be approved from any of your signed-in devices. It runs o
 | Contract fixture shared by all clients | `tests/test_browser_contract.py`; regenerate with `ORBIT_UPDATE_FIXTURES=1` after an intended API change |
 | Web | `npm run test:browser-session` |
 | Android | `./gradlew testDebugUnitTest` (`BrowserSessionContractTest`) |
-| macOS | `swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session && .cache/check-browser-session` |
+| macOS | `mkdir -p .cache && swiftc -parse-as-library frontends/macos/Orbit/Features/Core/OrbitSafety.swift frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session && .cache/check-browser-session` |
 | Everything affected by your changes | `python3 scripts/regression.py` (see [running](../getting-started/running.md#regression-checks)) |

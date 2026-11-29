@@ -23,7 +23,7 @@ A Mac is required to build both Apple apps. An Android phone is required for the
 | Backend and helpers | Python 3.11+ and uv | `python3 --version`, `uv --version` |
 | Product browser | Installed Google Chrome; desktop Chrome also supplies supported web Nano inference | Open Chrome and check its version/settings |
 | Android | JDK 17, Android SDK Platform 36, Build Tools 36.0.0, Platform Tools | `java -version`, `adb version` |
-| macOS | Swift 6-compatible Apple toolchain; app runtime macOS 14+ | `swift --version`, `xcode-select -p` |
+| macOS | Swift 6 with the macOS 26 SDK or later (Xcode 26+ or its Command Line Tools); app runtime macOS 14+ | `swift --version`, `xcrun --sdk macosx --show-sdk-version` |
 | iOS | Xcode 26.2+ with an iOS Simulator runtime, XcodeGen; app runtime iOS 17+ | `xcodebuild -version`, `xcodegen --version` |
 | Apple local AI | macOS/iOS 26+, eligible Apple Intelligence hardware, enabled/downloaded system model | Orbit's local-model availability check |
 

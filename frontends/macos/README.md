@@ -8,7 +8,7 @@ For a fresh checkout, follow [Firebase setup](../../docs/getting-started/firebas
 
 ## Requirements
 
-- macOS 14 or later, Swift 6 and Apple's command-line tools. Xcode is optional.
+- To run: macOS 14 or later. To build: Swift 6 with the macOS 26 SDK or later (Xcode 26+ or its Command Line Tools), because the sources import Foundation Models. Check with `xcrun --sdk macosx --show-sdk-version`. The full Xcode app is optional.
 - Screen awareness needs macOS 26 with Apple Intelligence turned on.
 - Local Firebase configuration (see below)
 
@@ -67,7 +67,8 @@ Short tasks prefer Apple Foundation Models on macOS 26+ and use Firebase AI Logi
 There is no XCTest target. Feature logic is checked by standalone scripts compiled with the model file they test, for example:
 
 ```sh
-swiftc -parse-as-library frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session
+mkdir -p .cache
+swiftc -parse-as-library frontends/macos/Orbit/Features/Core/OrbitSafety.swift frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift scripts/check-browser-session.swift -o .cache/check-browser-session
 .cache/check-browser-session
 ```
 

@@ -100,4 +100,4 @@ The web render check uses a simulated DOM to verify all five SVG renderers, data
 
 On the Samsung S23 FE, the installed app was also checked through its normal typed-input UI: Firebase Live generated an illustrative bar chart, the native chart appeared, and expanding “Show data” displayed all three requested values (3,200, 4,800, 4,100). This check used no microphone or screen capture.
 
-For an offline native layout render, compile/run `scripts/render-chart-preview.swift` with `ChartData.swift`, `ChartCardView.swift`, and `OrbitGlass.swift`. It draws the fixture views directly to `.cache/chart-preview.png`, without capturing any screen/window. The pure Swift validator can be checked by compiling `scripts/check-chart-data.swift` with `ChartData.swift`.
+The pure Swift validator can be checked by compiling `scripts/check-chart-data.swift` with `OrbitSafety.swift` and `ChartData.swift`, or with `python3 scripts/regression.py --suite macos`.

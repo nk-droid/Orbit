@@ -256,7 +256,7 @@ Start with web and the backend, then add native clients and integrations. The st
 | --- | --- |
 | Web and backend | Git, Node/npm compatible with the web package (Node 22.12+ is supported), Python 3.11+, uv and a browser |
 | Android | JDK 17, SDK Platform 36, Build Tools 36.0.0 and an authorized arm64 phone for installation |
-| macOS | Swift 6-compatible Apple toolchain; app runtime macOS 14+ |
+| macOS | Swift 6 with the macOS 26 SDK or later (Xcode 26+ or its Command Line Tools); app runtime macOS 14+ |
 | iPhone/iPad | Xcode 26.2+, iOS Simulator runtime and XcodeGen; app runtime iOS 17+ |
 
 Clone the repository, then install the backend and web dependencies. If you already have a checkout, start with `cd backend` from its root:
