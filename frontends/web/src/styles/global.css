@@ -17,16 +17,15 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
 .orbit-menu[open]>div { position:absolute; right:0; top:44px; width:252px; padding:9px; border-radius:8px; background:#0c141ef5; border:1px solid var(--glass-edge); box-shadow:0 14px 45px #0008; backdrop-filter:blur(24px); } .orbit-menu p { font-size:11px; padding:7px 10px; margin:0 0 8px; overflow-wrap:anywhere; border-bottom:1px solid var(--glass-edge); } .orbit-menu button { display:flex; width:100%; justify-content:flex-start; text-align:left; margin-top:6px; font-size:12px; }
 .orbit-content { display:flex; flex-direction:column; min-height:0; overflow:auto; } .orbit-workspace { flex:1; display:grid; grid-template-columns:minmax(0,1fr); min-height:0; padding:30px; gap:36px; }
 .orbit-presence { display:flex; flex-direction:column; align-items:center; justify-content:center; width:100%; min-width:0; padding:24px 20px; gap:0; text-align:center; } .orbit-coordinate { margin:0 0 36px; font:9px/1 var(--mono); letter-spacing:.25em; color:var(--subtle); }
-.orbit-state { margin:35px 0 0; font:500 13px/1.4 var(--display); letter-spacing:.32em; text-indent:.32em; text-transform:uppercase; color:var(--glass-accent); }
+.orbit-state { transition:color .6s ease; margin:35px 0 0; font:500 13px/1.4 var(--display); letter-spacing:.32em; text-indent:.32em; text-transform:uppercase; color:var(--glass-accent); }
 .orbit-response { max-width:46ch; max-height:160px; overflow:auto; margin-top:19px; font:500 17px/1.6 var(--display); color:var(--glass-ink); } .orbit-response p { margin:0; overflow-wrap:anywhere; } .orbit-response.is-reply { padding-left:14px; border-left:1px solid #5fdcff88; text-align:left; } .orbit-hint { color:var(--glass-muted); font:14px/1.7 'IBM Plex Sans',sans-serif; } .orbit-error { color:var(--alert); font-size:13px; line-height:1.6; overflow-wrap:anywhere; }
 .orbit-feedback { max-width:430px; font-size:11px; color:var(--glass-muted); line-height:1.6; margin:16px 0 0; }  .orbit-conflict { color:var(--alert); }
-/* The same 120 ticks, two rotating arcs, 48 bars, and radiant core as Personal/orbit. */
-.orbit-orb { --energy:#5fdcff; position:relative; width:256px; height:256px; flex:none; color:var(--energy); padding:0; border:0; border-radius:50%; background:none; } .orbit-orb[data-phase=approval] { --energy:#ffb454; } .orbit-orb[data-phase=error] { --energy:#ff6a5c; }
-.orbit-orb svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; } .orbit-orb circle { fill:none; stroke:currentColor; stroke-width:.8; } .orb-halo { position:absolute; inset:-14%; border-radius:50%; background:radial-gradient(circle,color-mix(in srgb,var(--energy) 18%,transparent),transparent 66%); pointer-events:none; } .orb-center { position:absolute; inset:31%; border-radius:50%; background:radial-gradient(circle,#fff 0,var(--energy) 17%,color-mix(in srgb,var(--energy) 40%,transparent) 44%,transparent 70%); animation:orb-breathe 4.6s ease-in-out infinite; }
-.orb-ticks { opacity:.5; } .orb-ring { opacity:.22; } .orb-dots { opacity:.45; } .orb-arc { stroke-linecap:round; transform-origin:100px 100px; animation:orb-spin 26s linear infinite; } .orb-arc-b { opacity:.55; animation-duration:38s; animation-direction:reverse; } .orb-bar { fill:currentColor; opacity:.3; transform-box:fill-box; transform-origin:50% 100%; transform:scaleY(.14); animation-timing-function:ease-in-out; animation-iteration-count:infinite; animation-direction:alternate; }
-.orbit-orb[data-phase=listening] .orb-bar { animation-name:orb-bar-soft; opacity:.7; } .orbit-orb[data-phase=speaking] .orb-bar { animation-name:orb-bar; opacity:.95; } .orbit-orb[data-phase=speaking] .orb-center { animation-duration:1.1s; } .orbit-orb[data-phase=working] .orb-arc-a,.orbit-orb[data-phase=connecting] .orb-arc-a { animation-duration:2.4s; } .orbit-orb[data-phase=working] .orb-arc-b,.orbit-orb[data-phase=connecting] .orb-arc-b { animation-duration:3.6s; opacity:.8; } .orbit-orb[data-phase=idle] .orb-center,.orbit-orb[data-phase=standby] .orb-center { opacity:.7; animation-duration:6.5s; } .orbit-orb[data-phase=approval] .orb-ring { opacity:.7; } .orbit-orb[data-phase=approval] .orb-center { animation-duration:2.2s; }
+/* 120 ticks, two turning arcs, 48 bars and a radiant core. Colour, turning, bars, comet and core are written every frame by
+   OrbitOrb.tsx from lib/orb-motion.ts, so a change of state morphs; nothing here animates them. */
+.orbit-orb { --energy:#5fdcff; position:relative; width:256px; height:256px; flex:none; color:var(--energy); padding:0; border:0; border-radius:50%; background:none; }
+.orbit-orb svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; } .orbit-orb circle { fill:none; stroke:currentColor; stroke-width:.8; } .orb-halo { position:absolute; inset:-14%; border-radius:50%; background:radial-gradient(circle,color-mix(in srgb,var(--energy) var(--halo,18%),transparent),transparent 66%); pointer-events:none; } .orb-center { position:absolute; inset:31%; border-radius:50%; background:radial-gradient(circle,#fff 0,var(--energy) 17%,color-mix(in srgb,var(--energy) 40%,transparent) 44%,transparent 70%); will-change:transform; }
+.orb-ticks { opacity:.5; } .orb-ring { opacity:.22; } .orb-dots { opacity:.45; } .orb-arc { stroke-linecap:round; transform-origin:100px 100px; will-change:transform; } .orb-arc-b { opacity:.55; } .orb-bar { fill:currentColor; }
 .orb-small { width:46px; height:46px; } .orb-small circle { stroke-width:2.6; } .orb-small .orb-bars,.orb-small .orb-dots,.orb-small .orb-ticks { display:none; }
-@keyframes orb-spin { to { transform:rotate(360deg); } } @keyframes orb-breathe { 0%,100% { transform:scale(.9); } 50% { transform:scale(1.06); } } @keyframes orb-bar { from { transform:scaleY(.14); } to { transform:scaleY(1); } } @keyframes orb-bar-soft { from { transform:scaleY(.1); } to { transform:scaleY(.46); } }
 .state-approval .orbit-state,.state-approval .orbit-dock-state b { color:var(--warm); } .state-approval .orbit-system i { background:var(--warm); box-shadow:0 0 8px #ffb45477; } .state-error .orbit-state { color:var(--alert); }
 /* Bottom command dock remains usable before a voice connection exists. */
 .orbit-dock { display:flex; align-items:center; gap:17px; padding:13px 22px; border-top:1px solid var(--glass-edge); background:linear-gradient(#070c134d,#070c13eb); } .orbit-dock-state { width:148px; flex:none; display:grid; gap:5px; } .orbit-dock-state b { font:500 11px/1.4 var(--display); letter-spacing:.18em; text-transform:uppercase; color:var(--glass-accent); } .orbit-dock-state span { font-size:11px; color:var(--subtle); }
@@ -127,14 +126,16 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
 .orbit-workspace.is-stage { display:block; position:relative; padding:0; gap:0; overflow:auto; overflow-x:hidden; }
 .orbit-stage-inner { position:relative; width:100%; min-height:100%; }
 .orbit-stage-inner>.orbit-presence { position:static; padding:0; display:block; }
-.orbit-orb-anchor { position:absolute; left:var(--orb-x); top:var(--orb-y); width:var(--orb-size); height:var(--orb-size); transform:translate(-50%,-50%); z-index:60; transition:left 240ms ease,top 240ms ease,width 240ms ease,height 240ms ease; }
+.orbit-orb-anchor { position:absolute; left:var(--orb-x); top:var(--orb-y); width:var(--orb-size); height:var(--orb-size); transform:translate(-50%,-50%); z-index:60; transition-property:left,top,width,height; transition-duration:var(--orb-move,760ms); transition-timing-function:var(--orb-ease,ease); will-change:left,top,width,height; }
 .orbit-orb-anchor .orbit-orb { width:100%; height:100%; }
-.orbit-orb-anchor.is-pulsing .orbit-orb { animation:orb-pulse 180ms ease-out; }
+.orbit-orb-anchor.is-pulsing .orbit-orb { animation:orb-pulse 420ms ease-in-out; }
 @keyframes orb-pulse { 50% { transform:scale(1.04); } }
-.orbit-presence-text { position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--orb-y) + var(--orb-size)/2 + 20px); width:var(--zone-w); text-align:center; z-index:2; }
+/* The words under the orb fade in at their new place when it docks or comes back (one name per mode, so a change restarts it). */
+@keyframes orb-text-centre { from { opacity:0; } } @keyframes orb-text-docked { from { opacity:0; } }
+.orbit-presence-text { position:absolute; left:50%; transform:translateX(-50%); top:calc(var(--orb-y) + var(--orb-size)/2 + 20px); width:var(--zone-w); text-align:center; z-index:2; transition:top var(--orb-move,760ms) var(--orb-ease,ease); animation:orb-text-centre var(--orb-move,760ms) ease; }
 .orbit-presence-text .orbit-state { margin-top:0; }
 .orbit-presence-text .orbit-response { max-width:none; max-height:min(160px,calc(100vh - var(--orb-y) - var(--orb-size)/2 - 220px)); }
-.orbit-presence-text[data-mode=docked] { top:18px; left:calc(50% + 56px); transform:none; width:min(calc(50% - 72px),420px); text-align:left; }
+.orbit-presence-text[data-mode=docked] { animation-name:orb-text-docked; top:18px; left:calc(50% + 56px); transform:none; width:min(calc(50% - 72px),420px); text-align:left; }
 .orbit-presence-text[data-mode=docked] .orbit-state,.orbit-presence-text[data-mode=docked] .orbit-feedback { display:none; }
 .orbit-presence-text[data-mode=docked] .orbit-response { margin:0; max-height:44px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-size:13px; border:0; padding:0; }
 .orbit-presence-text[data-mode=docked] .orbit-response p { overflow:hidden; text-overflow:ellipsis; }
@@ -170,7 +171,7 @@ body { margin:0; min-width:320px; } button,input,textarea,select { font:inherit;
 @media (prefers-reduced-motion:reduce) {
   .task-card-slot { transition:opacity 120ms linear !important; transition-delay:0ms !important; }
   .task-card-ghost { animation:card-fade 120ms both linear; }
-  .orbit-orb-anchor { transition:none; } .orbit-orb-anchor.is-pulsing .orbit-orb { animation:none; }
+  .orbit-orb-anchor,.orbit-presence-text { transition:none; animation:none; } .orbit-orb-anchor.is-pulsing .orbit-orb { animation:none; }
 }
 @keyframes card-fade { to { opacity:0; } }
 /* Cross-device task card */
@@ -384,18 +385,9 @@ button.quiet { background:transparent; border-color:transparent; color:var(--oc-
 }
 
 /* Working (a typed or spoken request is being handled): unmistakably different from idle and standby. A comet circles the
-   ring once every 1.6 s, a bright sweep runs through the bars behind it, the ring brightens and the core pulses faster.
-   Same animation on macOS (OrbitPresence.swift) and Android (OrbitPresence.kt). */
-.orb-comet { display:none; transform-origin:100px 100px; }
-.orb-comet circle { stroke-width:2; stroke-linecap:round; } .orb-comet .orb-comet-head { fill:currentColor; stroke:none; filter:drop-shadow(0 0 3px var(--energy)); }
-.orbit-orb[data-phase=working] .orb-comet { display:block; animation:orb-spin 1.6s linear infinite; }
-.orbit-orb[data-phase=working] .orb-ring { opacity:.34; }
-.orbit-orb[data-phase=working] .orb-bar { animation:orb-scan 1.6s linear infinite; animation-delay:var(--scan-delay); }
-.orbit-orb[data-phase=working] .orb-center { opacity:1; animation-duration:1.6s; }
-.orbit-orb[data-phase=working] .orb-halo { background:radial-gradient(circle,color-mix(in srgb,var(--energy) 26%,transparent),transparent 66%); }
+   ring once every 1.6 s, a bright sweep runs through the bars with it, the ring and halo brighten and the core pulses faster. */
+.orb-comet { transform-origin:100px 100px; will-change:transform,opacity; } .orb-comet circle { stroke-width:2; stroke-linecap:round; } .orb-comet .orb-comet-head { fill:currentColor; stroke:none; filter:drop-shadow(0 0 3px var(--energy)); }
 .orb-small .orb-comet .orb-comet-head { r:4; } .orb-small .orb-comet circle { stroke-width:3; }
-@keyframes orb-scan { 0% { opacity:.95; transform:scaleY(.62); } 30% { opacity:.3; transform:scaleY(.14); } 100% { opacity:.3; transform:scaleY(.14); } }
-@media (prefers-reduced-motion:reduce) { .orbit-orb[data-phase=working] .orb-comet { display:block; } .orbit-orb[data-phase=working] .orb-bar { opacity:.55; } }
 
 .google-view { display:grid; gap:8px; min-width:0; max-width:100%; } .google-rows { list-style:none; margin:0; padding:0; } .google-rows li { display:flex; align-items:center; gap:8px; padding:9px 0; border-top:1px solid var(--glass-edge); } .google-rows li:first-child { border-top:0; }
 .google-row-text { display:grid; gap:2px; min-width:0; flex:1; overflow-wrap:anywhere; } .google-row-title { font-weight:500; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .google-row-meta { font-size:11px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }

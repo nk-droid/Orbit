@@ -17,8 +17,14 @@ enum OrbitGlassDesign {
     static func color(_ role: String, scheme: ColorScheme = .dark) -> Color {
         let fallback = role == "canvas" ? "#04070C" : role == "ink" ? "#D9E8F2" : "#5FDCFF"
         let hex = tokens?.palette["dark"]?[role] ?? fallback
+        let part = components(hex: hex)
+        return Color(red: part[0], green: part[1], blue: part[2])
+    }
+    /// Red, green and blue from 0 to 1, for colours that are mixed.
+    static func components(_ role: String) -> [Double] { components(hex: tokens?.palette["dark"]?[role] ?? (role == "warm" ? "#FFB454" : role == "alert" ? "#FF6A5C" : "#5FDCFF")) }
+    private static func components(hex: String) -> [Double] {
         let value = UInt(hex.dropFirst(), radix: 16) ?? 0
-        return Color(red: Double((value >> 16) & 255) / 255, green: Double((value >> 8) & 255) / 255, blue: Double(value & 255) / 255)
+        return [Double((value >> 16) & 255) / 255, Double((value >> 8) & 255) / 255, Double(value & 255) / 255]
     }
 }
 enum OrbitTypography {
@@ -39,12 +45,6 @@ struct OrbitGlassBackdrop: View {
                 OrbitGlassDesign.color("canvas")
                 if !reduced {
                     RadialGradient(colors: [OrbitGlassDesign.color("accent").opacity(0.07), .clear], center: UnitPoint(x: 0.5, y: 0.36), startRadius: 0, endRadius: max(size.width, size.height) * 0.6)
-                    Canvas { context, size in
-                        var grid = Path()
-                        for x in stride(from: CGFloat(0), to: size.width, by: 56) { grid.move(to: CGPoint(x: x, y: 0)); grid.addLine(to: CGPoint(x: x, y: size.height)) }
-                        for y in stride(from: CGFloat(0), to: size.height, by: 56) { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)) }
-                        context.stroke(grid, with: .color(OrbitGlassDesign.color("accent").opacity(0.045)), lineWidth: 0.6)
-                    }.mask(RadialGradient(colors: [.white, .clear], center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: max(size.width, size.height) * 0.6))
                 }
             }
         }.ignoresSafeArea().accessibilityHidden(true).allowsHitTesting(false)

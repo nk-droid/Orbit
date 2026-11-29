@@ -20,6 +20,7 @@ import SwiftUI
     @ObservedObject var reminders: ReminderStore
     @ObservedObject var browser: ChromeActions
     @ObservedObject var screen: ScreenAwareness
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject var model = WorkspaceModel()
     @StateObject var voice = VoiceSession()
     @StateObject var cards = TaskCardStore()
@@ -209,6 +210,11 @@ import SwiftUI
             commandDock(wide: geometry.size.width >= 700)
         }
     }
+    /// One curve for the orb's place and size, so it morphs between centre and dock (card-layout.json; the same on every client).
+    private var orbMove: Animation {
+        let settings = LayoutSettings.shared, point = { (name: String) in settings.num("animation", "orbMoveCurve", name) }
+        return .timingCurve(point("x1"), point("y1"), point("x2"), point("y2"), duration: settings.num("animation", "orbMoveMs") / 1000)
+    }
     /// The orb and the cards share one stage: cards pop out of the logo into their slots (spec: card-layout).
     var stageView: some View {
         GeometryReader { geometry in
@@ -224,7 +230,7 @@ import SwiftUI
                     cardsView(stage: true).zIndex(1)
                 }.frame(width: geometry.size.width)
             }
-            .animation(.easeInOut(duration: 0.3), value: orb)
+            .animation(reduceMotion ? nil : orbMove, value: orb)
             .onChange(of: geometry.size, initial: true) { cards.setStage(width: Int(geometry.size.width.rounded()), height: Int(geometry.size.height.rounded())) }
         }
     }

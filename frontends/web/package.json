@@ -33,6 +33,7 @@
     "test:tool-scheduler": "node scripts/check-tool-scheduler.mjs",
     "test:rich-text": "node scripts/check-rich-text.mjs",
     "test:github": "node scripts/check-github.mjs",
+    "test:orb-motion": "node scripts/check-orb-motion.mjs",
     "test:card-layout": "node scripts/check-card-layout.mjs",
     "test:tasks": "node scripts/check-tasks.mjs",
     "test:tasks-properties": "node scripts/check-tasks-properties.mjs",

@@ -57,11 +57,6 @@ fun OrbitGlassBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize().background(palette.canvas)) {
         val glowCenter = Offset(size.width * 0.5f, size.height * 0.36f)
         drawCircle(Brush.radialGradient(listOf(palette.accent.copy(alpha = 0.065f), Color.Transparent), glowCenter, size.maxDimension * 0.6f), size.maxDimension * 0.6f, glowCenter)
-        val step = 56.dp.toPx()
-        var x = 0f
-        while (x < size.width) { drawLine(palette.accent.copy(alpha = 0.035f), Offset(x, 0f), Offset(x, size.height), 0.6.dp.toPx()); x += step }
-        var y = 0f
-        while (y < size.height) { drawLine(palette.accent.copy(alpha = 0.035f), Offset(0f, y), Offset(size.width, y), 0.6.dp.toPx()); y += step }
     }
 }
 

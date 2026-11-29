@@ -17,7 +17,7 @@
   },
   "animation": {
     "popMs": 320, "staggerMs": 60, "staggerMax": 5, "startScale": 0.2, "easing": "cubic-bezier(.2,.9,.25,1)",
-    "belowOrbMs": 100, "orbPulseScale": 1.04, "orbPulseMs": 180,
+    "belowOrbMs": 100, "orbPulseScale": 1.04, "orbPulseMs": 420, "orbMoveMs": 760, "orbMoveCurve": { "x1": 0.4, "y1": 0, "x2": 0.2, "y2": 1 },
     "shiftMs": 200, "minimizeMs": 240, "closeMs": 200, "raiseMs": 160, "dragThreshold": 4, "maximizeMs": 240, "classChangeMs": 240, "reducedMs": 120
   }
 }

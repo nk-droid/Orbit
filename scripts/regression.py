@@ -67,6 +67,7 @@ SWIFT_CHECKS = [
     ("browser-session", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Browser/BrowserSessionModel.swift", "scripts/check-browser-session.swift"]),
     ("account-prompts", ["frontends/macos/Orbit/Features/Account/AccountJourney.swift", "scripts/check-account-prompts.swift"]),
     ("card-layout", ["frontends/macos/Orbit/Features/Cards/CardLayout.swift", "scripts/check-card-layout.swift"]),
+    ("orb-motion", ["frontends/macos/Orbit/Design/OrbitMotion.swift", "scripts/check-orb-motion.swift"]),
     ("card-deck", ["frontends/macos/Orbit/Features/Cards/CardDeck.swift", "scripts/check-card-deck.swift"]),
     ("rich-text", ["frontends/macos/Orbit/Features/Core/OrbitSafety.swift", "frontends/macos/Orbit/Features/Cards/RichText.swift", "scripts/check-rich-text.swift"]),
     ("keychain", ["frontends/macos/Orbit/Features/Account/OrbitKeychain.swift", "scripts/check-keychain.swift"]),
@@ -339,6 +340,10 @@ def backend_suite(real=False, changed=()):
 def contracts_suite():
     ok = run("contracts · tool declaration parity", [sys.executable, "scripts/check-tool-parity.py"], ROOT, kind="static", suite="contracts",
              note="web, Kotlin and Swift declarations parsed and compared, enums resolved from shared/config")
+    ok = run("contracts · logo", [sys.executable, "scripts/check-logo.py"], ROOT, kind="static", suite="contracts",
+             note="every drawing of the logo has the numbers in favicon.svg; the Mac and iPhone icons are compared by pixel") and ok
+    ok = run("contracts · orb motion fixture", [sys.executable, "scripts/generate-orb-motion-fixture.py", "--check"], ROOT, kind="static", suite="contracts",
+             note="the fixture every client replays matches its reference model") and ok
     return run("contracts · screen privacy boundary", [sys.executable, "scripts/check-screen-boundary.py"], ROOT, kind="static", suite="contracts",
                note="no network, logging, cloud or memory client, or private storage in screen code on any client") and ok
 

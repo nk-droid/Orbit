@@ -9,6 +9,7 @@ import { BrowserActions } from '../lib/browser-actions'
 import { signOutAccount, accountError } from '../lib/account'
 import type { User } from 'firebase/auth'
 import { glassVariables } from '../styles/glass-theme'
+import cardLayout from '../../../../shared/config/card-layout.json'
 import { ReminderStore } from '../lib/reminders'
 import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
@@ -118,7 +119,7 @@ function OrbitWorkspace({ user }: { user: User }) {
     const open = shownCards.filter(card => !card.minimized)
     const fresh = open.filter(card => !seenCards.current.has(card.id)); open.forEach(card => seenCards.current.add(card.id))
     if (!fresh.length) return
-    setPulse(true); const timer = setTimeout(() => setPulse(false), 220)
+    setPulse(true); const timer = setTimeout(() => setPulse(false), cardLayout.animation.orbPulseMs + 40)
     return () => clearTimeout(timer)
   }, [shownCards.filter(card => !card.minimized).map(card => card.id).join()])
   const [input, setInput] = useState(''), [notice, setNotice] = useState('')
@@ -190,7 +191,7 @@ function OrbitWorkspace({ user }: { user: User }) {
     </header>
     <div className="orbit-content">
       <div className="orbit-workspace is-stage" ref={stageRef}>
-      <div className="orbit-stage-inner" style={{ height: stageLayout.contentHeight, '--orb-x': `${stageLayout.orb.x}px`, '--orb-y': `${stageLayout.orb.y}px`, '--orb-size': `${stageLayout.orb.size}px`, '--zone-w': `${stageLayout.zone.w}px` } as CSSProperties}>
+      <div className="orbit-stage-inner" style={{ height: stageLayout.contentHeight, '--orb-x': `${stageLayout.orb.x}px`, '--orb-y': `${stageLayout.orb.y}px`, '--orb-size': `${stageLayout.orb.size}px`, '--zone-w': `${stageLayout.zone.w}px`, '--orb-move': `${cardLayout.animation.orbMoveMs}ms`, '--orb-ease': `cubic-bezier(${Object.values(cardLayout.animation.orbMoveCurve).join(',')})` } as CSSProperties}>
         <section className="orbit-presence" aria-label="Orbit assistant">
           <div className={`orbit-orb-anchor${pulse ? ' is-pulsing' : ''}`} data-mode={stageLayout.orb.mode}>
             <OrbitOrb phase={displayPhase} onClick={() => { if (!localMode) void (running ? voice.stop() : voice.start()) }} label={running ? 'Stop Orbit and turn off microphone' : 'Talk to Orbit'} />

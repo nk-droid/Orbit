@@ -40,20 +40,25 @@ fun OrbitStage(cards: TaskCardStore, reminders: RemindersViewModel, workspace: W
         val scrolls = layout.contentHeight > stageH
         Box(Modifier.fillMaxSize().then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             Box(Modifier.fillMaxWidth().height(layout.contentHeight.dp)) {
-                val size by animateDpAsState(orb.size.dp, tween(240), label = "orb size")
-                val cx by animateDpAsState(orb.x.dp, tween(240), label = "orb x")
-                val cy by animateDpAsState(orb.y.dp, tween(240), label = "orb y")
+                // One curve for place and size, so the orb morphs between centre and dock instead of sliding and resizing apart.
+                fun curve(point: String) = LayoutConfig.num("animation", "orbMoveCurve", point).toFloat()
+                val move = remember { tween<androidx.compose.ui.unit.Dp>(LayoutConfig.num("animation", "orbMoveMs").toInt(), easing = CubicBezierEasing(curve("x1"), curve("y1"), curve("x2"), curve("y2"))) }
+                val size by animateDpAsState(orb.size.dp, move, label = "orb size")
+                val cx by animateDpAsState(orb.x.dp, move, label = "orb x")
+                val cy by animateDpAsState(orb.y.dp, move, label = "orb y")
                 // The orb pulses once as a card opens.
                 val pulse = remember { Animatable(1f) }
                 val openIds = cards.visible.map { it.id }
                 val seen = remember { mutableSetOf<String>() }
-                LaunchedEffect(openIds) { if (openIds.any { seen.add(it) }) { pulse.animateTo(LayoutConfig.num("animation", "orbPulseScale").toFloat(), tween(90)); pulse.animateTo(1f, tween(90)) } }
+                val half = remember { tween<Float>(LayoutConfig.num("animation", "orbPulseMs").toInt() / 2, easing = FastOutSlowInEasing) }
+                LaunchedEffect(openIds) { if (openIds.any { seen.add(it) }) { pulse.animateTo(LayoutConfig.num("animation", "orbPulseScale").toFloat(), half); pulse.animateTo(1f, half) } }
                 Box(Modifier.offset(cx - size / 2, cy - size / 2).size(size).zIndex(100f).graphicsLayer { scaleX = pulse.value; scaleY = pulse.value }) {
                     FilledTonalIconButton(onClick = toggle, modifier = Modifier.fillMaxSize().semantics { contentDescription = if (running) "End Orbit conversation" else "Talk to Orbit" }, colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Color.Transparent)) { OrbitPresence(phase, Modifier.fillMaxSize()) }
                 }
                 val docked = orb.mode == "docked"
-                val textModifier = if (docked) Modifier.offset((orb.x + 56).dp, 18.dp).width(minOf(stageW / 2 - 72, 420).dp)
-                    else Modifier.offset((orb.x - layout.zone.w / 2).dp, (orb.y + orb.size / 2 + 20).dp).width(layout.zone.w.dp)
+                val textY by animateDpAsState((if (docked) 18 else orb.y + orb.size / 2 + 20).dp, move, label = "orb text")
+                val textModifier = if (docked) Modifier.offset((orb.x + 56).dp, textY).width(minOf(stageW / 2 - 72, 420).dp)
+                    else Modifier.offset((orb.x - layout.zone.w / 2).dp, textY).width(layout.zone.w.dp)
                 // The reply gets only the room that is left under the orb, so it scrolls inside the stage instead of running under the composer.
                 val replyTop = if (docked) 18 else orb.y + orb.size / 2 + 20
                 val replyRoom = (layout.contentHeight.coerceAtLeast(stageH) - replyTop - (if (docked) 0 else 40) - 8).coerceAtLeast(0)
