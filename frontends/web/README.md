@@ -20,7 +20,7 @@ npm run dev        # http://127.0.0.1:5173
 
 Or run `./scripts/run-web.sh` from the repository root. Start the backend too (`./scripts/run-backend.sh`) for anything past voice. Vite proxies `/api` to `http://127.0.0.1:8000`.
 
-The microphone needs localhost or HTTPS. Opening the dev server from another device over plain HTTP on the LAN allows typing but not the microphone.
+The dev server listens on `127.0.0.1` only, so other devices on your network can't open it. The microphone needs localhost or HTTPS.
 
 ## Firebase configuration
 
