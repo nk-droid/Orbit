@@ -263,8 +263,8 @@ function ReminderDraftCard({ card, store, reminders }: { card: TaskCard; store: 
   }).finally(() => setBusy(false)) }
   return <div className="reminder-draft">
     <p>Orbit can’t connect, so this device’s own model read your request. Check it before saving.</p>
-    <label>Remind me to <input value={title} maxLength={80} onChange={event => setTitle(event.target.value)} /></label>
-    <p><strong>{when}</strong> <SourceBadge source={draft.source} /></p>
+    <label className="reminder-draft-title"><span>Remind me to</span><input value={title} maxLength={80} onChange={event => setTitle(event.target.value)} /></label>
+    <p className="reminder-draft-when"><strong>{when}</strong> <SourceBadge source={draft.source} /></p>
     <div className="task-card-actions"><button disabled={busy || !title.trim()} onClick={save}>Save</button><button disabled={busy} onClick={() => store.settleReminderDraft(card.id, 'discarded')}>Discard</button></div>
     {error && <p className="orbit-error" role="alert">{error}</p>}
   </div>
