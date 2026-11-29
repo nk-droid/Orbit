@@ -117,6 +117,13 @@ struct NotionReviewCardView: View {
                     OrbitButton(L("reject")) { store.cancel(row) }.disabled(store.busy)
                 }.controlSize(.small)
             }
+            if let done = row["result"] as? [String: Any], let message = done["message"] as? String, !message.isEmpty {
+                if status == "succeeded" {
+                    Text(message).font(OrbitTypography.body(13)).textSelection(.enabled)
+                    OpenInNotionButton(url: done["url"], stopVoice: stopVoice)
+                }
+                if status == "failed" { Text(message).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
+            }
             if status != "pending", let via = row["approvedVia"] as? String, !via.isEmpty { Text(notionModel?.approvedViaLabel(via) ?? via).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if status == "unknown" {
                 Text(L("unknownNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))

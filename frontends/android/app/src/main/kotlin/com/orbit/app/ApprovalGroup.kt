@@ -61,6 +61,8 @@ class ApprovalGroup(private val actions: Map<String, MemberActions?>) {
     private var sealed = false
     private var older: List<GroupEntry> = emptyList()
     private var counter = 0
+    /** Where the outcomes of its members are told (Outcomes.kt), set by the runtime. */
+    var outcomes: Outcomes? = null
     private val listeners = LinkedHashSet<() -> Unit>()
     /** Observable by Compose; every change replaces it. */
     var view by mutableStateOf(GroupView(0, emptyList(), false, emptyList())); private set

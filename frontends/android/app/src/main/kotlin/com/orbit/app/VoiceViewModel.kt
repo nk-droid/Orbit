@@ -44,11 +44,22 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var notionTool: (suspend (JSONObject) -> JSONObject)? = null
     var notionAvailable: () -> Boolean = { false }
     /** The user's own yes or no after the assistant asked about a Notion review: (text, "voice" | "typed"). Set by the runtime. */
-    var notionHear: (suspend (String, String) -> Unit)? = null
+    var notionHear: (suspend (String, String) -> String?)? = null
     /** The shared approval group across Notion, GitHub and Google (set by the runtime). */
     var approvalGroup: () -> ApprovalGroup? = { null }
     private class ToolRun(val call: FunctionCallPart, val args: JSONObject?, val result: JSONObject?, val cached: FunctionResponsePart?)
     private val answer = UserAnswer { text, via -> notionHear?.invoke(text, via) }
+    /** A message typed while Orbit was working, sent when it finishes; and what Orbit still has to be told (Outcomes.kt). */
+    private var queued: String? = null
+    private val notes = mutableListOf<OutcomeNote>()
+    private var missed: List<String> = emptyList()
+    private var stopOutcomes: (() -> Unit)? = null
+    /** Tells the model what happened to a change it prepared. */
+    var outcomes: Outcomes? = null
+        set(value) {
+            field = value; stopOutcomes?.invoke(); notes.clear(); missed = emptyList()
+            stopOutcomes = value?.subscribe { note -> viewModelScope.launch { if (outcomes === value) { if (session != null) notes.add(note) else missed = (missed + note.text).takeLast(Outcomes.MAX_MISSED) } } }
+        }
     /** GitHub: offered to the model only while an account is signed in (the runtime sets both). */
     var githubTool: (suspend (JSONObject) -> JSONObject)? = null
     var githubAvailable: () -> Boolean = { false }
@@ -87,6 +98,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     var reply by mutableStateOf(""); private set
     val active get() = session != null || phase == "connecting"
     val busy get() = phase == "connecting" || phase == "working"
+    /** Connecting takes no message; a message typed while Orbit is working is kept (see [sendText]). */
+    val connecting get() = phase == "connecting"
+    val canQueue get() = session != null && waiting
     private var generation = 0
     private var opening: Job? = null
     private var receiver: Job? = null
@@ -113,6 +127,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         if (waiting && SystemClock.elapsedRealtime() - lastProgressAt > 75_000) {
             fail("Orbit stopped receiving a response. Type or tap Orbit to reconnect. Check any Google task’s status before repeating a change.", generation); return
         }
+        if (!waiting && audio?.playing != true && !(micOn && audio?.replyProtected == true) && sendQueued()) return
         phase = when {
             audio?.playing == true || (micOn && audio?.replyProtected == true) -> { idleAt = SystemClock.elapsedRealtime(); lastInteractionAt = idleAt; "speaking" }
             waiting -> { idleAt = SystemClock.elapsedRealtime(); lastInteractionAt = idleAt; "working" }
@@ -224,6 +239,9 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         io.protectReplies = !allowVoiceInterruptions
         session = live; audio = io; idleAt = SystemClock.elapsedRealtime(); lastProgressAt = idleAt; lastInteractionAt = idleAt
         plan?.takeIf { it.replay.isNotBlank() }?.let { replayed -> withTimeout(10_000) { live.send(replayed.replay, false) }; onReplay(replayed) }
+        // Outcomes decided while no session was open reach this one only if it continues that conversation.
+        val told = missed; missed = emptyList()
+        if (told.isNotEmpty() && (plan?.replay?.isNotBlank() == true || plan?.handle != null)) withTimeout(10_000) { live.send(told.joinToString("\n"), false) }
         Log.d("OrbitVoice", "Live connected")
         receiver = viewModelScope.launch {
             val handled = mutableMapOf<String, FunctionResponsePart>()
@@ -362,6 +380,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         val text = TextRules.trim(text)
         if (text.isEmpty()) { failed(""); return }
         if (Composer.overLimit(text)) { error = Composer.TOO_LONG; failed(Composer.TOO_LONG); return }
+        if (canQueue) { sendLater(text); accepted(); return }
         if (busy) { failed(Composer.BUSY); return }
         val current = generation
         endedMessage = null
@@ -380,6 +399,24 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
             catch (cause: Exception) { val message = Plain.of(cause, "Could not send your message."); fail(message, current); failed(message) }
         }
     }
+    /**
+     * Orbit is still working or talking. A yes or no to the question it just asked counts at once; anything else is sent when it
+     * finishes. (It used to be refused as busy, so a typed yes was lost.)
+     */
+    private fun sendLater(text: String) {
+        val current = generation; error = null; onTypedText(text)
+        viewModelScope.launch { val outcome = answer.typed(text); if (current == generation && outcome != "yes" && outcome != "no") queued = text }
+    }
+    /** Sends what waited for Orbit to finish: the user's own message first, then outcomes. True when something was sent that Orbit answers. */
+    private fun sendQueued(): Boolean {
+        val live = session ?: return false
+        val text = queued; val told = notes.toList(); queued = null; notes.clear()
+        if (text == null && told.isEmpty()) return false
+        val all = told.joinToString("\n") { it.text }; val answered = text != null || told.any { it.speak }
+        if (answered) { waiting = true; newReply = true; reply = ""; error = null; phase = "working"; idleAt = SystemClock.elapsedRealtime(); lastProgressAt = idleAt }
+        viewModelScope.launch { runCatching { withTimeout(10_000) { if (all.isNotEmpty()) live.send(all, answered && text == null); if (text != null) live.send(text, true) } } }
+        return answered
+    }
     private fun fail(message: String, expected: Int) { if (expected == generation) { stop(); phase = "error"; error = message } }
     /** The user chose Continue on the card: give the open session the earlier turns as context. */
     fun applyReplay(plan: MemoryPlan?) {
@@ -396,6 +433,7 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
     }
     fun stop(reconnecting: Boolean = false) {
         answer.reset(); pendingEnd = false; endHeard.clear()
+        queued = null; missed = (missed + notes.map { it.text }).takeLast(Outcomes.MAX_MISSED); notes.clear()
         if (!reconnecting) onSessionEnd()
         ++generation; opening?.cancel(); opening = null; receiver?.cancel(); receiver = null; monitor?.cancel(); monitor = null
         audio?.close(); audio = null
@@ -404,6 +442,6 @@ class VoiceViewModel(application: Application) : AndroidViewModel(application) {
         phase = if (reply.isBlank()) "idle" else "standby"
         if (previous != null) viewModelScope.launch(NonCancellable) { previous.close() }
     }
-    fun reset() { stop(); setVoiceInterruptions(!BuildConfig.VOICE_PROTECT_REPLIES); heard = ""; reply = ""; error = null; endedMessage = null; phase = "idle" }
+    fun reset() { stop(); missed = emptyList(); setVoiceInterruptions(!BuildConfig.VOICE_PROTECT_REPLIES); heard = ""; reply = ""; error = null; endedMessage = null; phase = "idle" }
     override fun onCleared() { stop(); super.onCleared() }
 }

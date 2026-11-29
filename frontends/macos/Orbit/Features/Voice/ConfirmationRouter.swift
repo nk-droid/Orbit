@@ -51,21 +51,23 @@ extension View {
     init(group: ApprovalGroup, cards: TaskCardStore, voice: VoiceSession, registry: CardCommandRegistry = .shared, controls: VoiceControlRegistry = .shared, session: VoiceControlSession = VoiceControlSession()) {
         self.group = group; self.cards = cards; self.voice = voice; self.registry = registry; self.controls = controls; self.session = session
     }
-    func heard(_ text: String, via: String) async {
+    /// Returns what the words decided ("yes", "no", …), or nil.
+    @discardableResult func heard(_ text: String, via: String) async -> String? {
         voice?.setNote(nil)
         // The answer to a destructive control's question (Delete all memories, Sign out) belongs to that question, not to a pending review.
-        if session.asking { runControls(text); return }
+        if session.asking { runControls(text); return nil }
         let decision = await group.hear(text, via: via)
         if let line = group.reply(for: decision) { voice?.setNote(line) }
         if let command = VoiceApproval.cardCommand(text) {
             switch command {
-            case "approveAll": if singlePendingChangesCard() { await group.approveAll(via: via) }; return
-            case "rejectAll": if singlePendingChangesCard() { await group.rejectAll(via: via) }; return
-            case "undo": if let cards, cards.notice.undoCount > 0 { cards.undo() }; return
-            default: if registry.run(command) { return } // card commands win; with none or several offers the words may still name a control
+            case "approveAll": if singlePendingChangesCard() { await group.approveAll(via: via) }; return decision
+            case "rejectAll": if singlePendingChangesCard() { await group.rejectAll(via: via) }; return decision
+            case "undo": if let cards, cards.notice.undoCount > 0 { cards.undo() }; return decision
+            default: if registry.run(command) { return decision } // card commands win; with none or several offers the words may still name a control
             }
         }
         if decision == nil { runControls(text) }
+        return decision
     }
     private func runControls(_ text: String) {
         if let line = session.hear(text, controls: controls.controls(), run: { [controls] control, action in controls.run(control, action) }) { voice?.setNote(line) }

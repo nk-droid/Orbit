@@ -47,10 +47,11 @@ fun cardCommand(raw: String?): String? {
  * Collects the user's own speech transcript for one turn and hands it over once the turn's words are complete (the model
  * starts answering, calls a tool, or the turn ends). Only input transcription and typed messages go in; model output never does.
  */
-class UserAnswer(private val hear: suspend (text: String, via: String) -> Unit) {
+class UserAnswer(private val hear: suspend (text: String, via: String) -> String?) {
     private var heard = ""
     fun speech(chunk: String) { heard += chunk }
     suspend fun boundary() { val text = heard.trim(); heard = ""; if (text.isNotEmpty()) runCatching { hear(text, "voice") } }
-    suspend fun typed(text: String) { heard = ""; runCatching { hear(text, "typed") } }
+    /** "yes" or "no" when the typed message decided a review, otherwise another [ApprovalGroup.hear] result or null. */
+    suspend fun typed(text: String): String? { heard = ""; return runCatching { hear(text, "typed") }.getOrNull() }
     fun reset() { heard = "" }
 }

@@ -110,8 +110,8 @@ class NotionStore(
     /** Quiet refresh when the card appears or the app returns to the foreground. */
     fun refreshStatus() { scope.launch { refresh(false) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
-        NotionModel.obj(result, "action")?.let { row -> NotionModel.text(row, "id")?.let { id -> if (NotionModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
-        NotionModel.obj(result, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group.settle("notion", id, NotionModel.text(row, "status") ?: "") } } // decided elsewhere (card, another device, expiry)
+        NotionModel.obj(result, "action")?.let { row -> NotionModel.text(row, "id")?.let { id -> if (NotionModel.text(row, "status") == "executing" || NotionModel.text(row, "status") == "pending" && reviews.containsKey(id)) watched.add(id) else watched.remove(id) } }
+        NotionModel.obj(result, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group.settle("notion", id, NotionModel.text(row, "status") ?: ""); group.outcomes?.update("notion", id, NotionModel.text(row, "status") ?: "", NotionModel.member(row).summary, NotionModel.text(row["result"], "message")) } } // decided elsewhere (card, another device, expiry)
         cards.recordNotion(result, explicit)
         return result
     }
@@ -127,7 +127,7 @@ class NotionStore(
         var value = request("/tool", body)
         if (value.containsKey("connections")) { status = value; value = JsonObject(value + ("selectedConnectionId" to JsonPrimitive(selected))) }
         receive(value)
-        NotionModel.obj(value, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly") && NotionModel.text(row, "status") == "pending") { reviews[id] = row; group.add(NotionModel.member(row)) } }
+        NotionModel.obj(value, "action")?.let { row -> val id = NotionModel.text(row, "id"); if (id != null && !NotionModel.flag(row, "readOnly") && NotionModel.text(row, "status") == "pending") { reviews[id] = row; watched.add(id); group.outcomes?.track("notion", id); group.add(NotionModel.member(row)) } }
         // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
         NotionModel.modelView(value)
     } catch (cancelled: CancellationException) { throw cancelled }

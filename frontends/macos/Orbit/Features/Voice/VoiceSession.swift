@@ -28,6 +28,8 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     func setNote(_ text: String?) { note = text }
     var active: Bool { session != nil || phase == "connecting" }
     var busy: Bool { phase == "connecting" || phase == "working" }
+    /// Connecting takes no message; a message typed while Orbit is working is kept (see `sendText`).
+    var connecting: Bool { phase == "connecting" }
     private var generation = 0
     private var startTask: Task<Void, Never>?
     private var sender: Task<Void, Never>?
@@ -52,11 +54,24 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     var deviceTool: (@MainActor ([String: Any]) async -> [String: Any])?
     var notionTool: (@MainActor ([String: Any]) async -> [String: Any])?
     /// The user's own words (speech transcript at a turn boundary, or a typed message) with "voice" or "typed"; the Notion store decides if it answers a pending review.
-    var userAnswer: (@MainActor (String, String) async -> Void)?
-    private lazy var answer = UserAnswer { [weak self] text, via in await self?.userAnswer?(text, via) }
+    var userAnswer: (@MainActor (String, String) async -> String?)?
+    private lazy var answer = UserAnswer { [weak self] text, via in await self?.userAnswer?(text, via) ?? nil }
     var githubTool: (@MainActor ([String: Any]) async -> [String: Any])?
     /// The approval group shared by Notion, GitHub and Google: it is annotated with the batch's reviews and hears the user's own words.
-    var group: ApprovalGroup?
+    var group: ApprovalGroup? {
+        didSet {
+            oldValue?.outcomes.onNote = nil; notes = []; missed = []
+            // Tells the model what happened to a change it prepared.
+            group?.outcomes.onNote = { [weak self] note in
+                guard let self else { return }
+                if self.session != nil { self.notes.append(note) } else { self.missed = Array((self.missed + [note.text]).suffix(10)) }
+            }
+        }
+    }
+    /// A message typed while Orbit was working, sent when it finishes; and what Orbit still has to be told (`Outcomes`).
+    private var queued: String?
+    private var notes: [OutcomeNote] = []
+    private var missed: [String] = []
     /// Memory: plan the connection (digest, replay, handle), the memory tool, and events the app records.
     var memoryPrepare: (@MainActor () async -> MemoryPlan)?
     var memoryOn: (@MainActor () -> Bool)?
@@ -76,6 +91,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         let next: String
         if audio?.isPlaying == true || (micOn && audio?.replyProtected == true) { next = "speaking"; idleAt = Date() }
         else if waiting { next = "working"; idleAt = Date() }
+        else if sendQueued() { return }
         else if micOn { next = "listening" }
         else { next = "standby"; if Date().timeIntervalSince(idleAt) > 60 { stop(); return } }
         if phase != next { phase = next }
@@ -108,6 +124,9 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         do { try io.startPlayback() } catch { await live.close(); throw error }
         session = live; audio = io; idleAt = Date()
         if let replayed = plan, !replayed.replay.isEmpty { await live.sendContent(replayed.replay, turnComplete: false); onReplay?(replayed) }
+        // Outcomes decided while no session was open reach this one only if it continues that conversation.
+        let told = missed; missed = []
+        if !told.isEmpty, plan?.replay.isEmpty == false || plan?.handle != nil { await live.sendContent(told.joined(separator: "\n"), turnComplete: false) }
         receiver = Task { [weak self] in
             var handled: [String: FunctionResponsePart] = [:]
             var cancelled = Set<String>()
@@ -313,6 +332,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         // Never cut a message silently: the sender keeps the text and sees why.
         guard !OrbitComposer.isOver(text) else { error = OrbitComposer.tooLong; return }
         if isEndPhrase(text) { accepted?(); if active { endAfterReply() }; return }
+        if waiting, session != nil { sendLater(text); accepted?(); return }
         guard !busy else { return }
         let current = generation
         if session == nil { phase = "connecting" }
@@ -329,6 +349,24 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
                 if current == generation { accepted?() }
             } catch is CancellationError {} catch { fail(error.orbitMessage, expected: current); if current == generation { failed?() } }
         }
+    }
+    /// Orbit is still working or talking. A yes or no to the question it just asked counts at once; anything else is sent when it finishes.
+    /// (It used to be dropped, so a typed yes was lost.)
+    private func sendLater(_ text: String) {
+        let current = generation; error = nil; note = nil; onTypedText?(text)
+        Task { let outcome = await answer.typed(text); if current == generation, outcome != "yes", outcome != "no" { queued = text } }
+    }
+    /// Sends what waited for Orbit to finish: the user's own message first, then outcomes. True when something was sent that Orbit answers.
+    private func sendQueued() -> Bool {
+        guard let live = session, queued != nil || !notes.isEmpty else { return false }
+        let text = queued, told = notes; queued = nil; notes = []
+        let all = told.map(\.text).joined(separator: "\n"), answered = text != nil || told.contains(where: \.speak)
+        if answered { waiting = true; newReply = true; reply = ""; error = nil; phase = "working"; idleAt = Date() }
+        Task {
+            if !all.isEmpty { await live.sendContent(all, turnComplete: answered && text == nil) }
+            if let text { await live.sendContent(text, turnComplete: true) }
+        }
+        return answered
     }
     /// The user chose Continue on the card: give the open session the earlier turns as context.
     func applyReplay(_ plan: MemoryPlan?) {
@@ -361,6 +399,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
     func stop() { stop(reconnecting: false) }
     func stop(reconnecting: Bool) {
         answer.reset(); endHeard = ""; endPending = false
+        queued = nil; missed = Array((missed + notes.map(\.text)).suffix(10)); notes = []
         if !reconnecting { onSessionEnd?() }
         ChromeActions.shared.cancelQueued()
         generation += 1
@@ -370,7 +409,7 @@ struct VoiceConfiguration: Decodable { let model: String; let voice: String; let
         phase = reply.isEmpty ? "idle" : "standby"
         if let previous { Task { await previous.close() } }
     }
-    func reset() { stop(); heard = ""; reply = ""; error = nil; ended = nil; note = nil; phase = "idle" }
+    func reset() { stop(); missed = []; heard = ""; reply = ""; error = nil; ended = nil; note = nil; phase = "idle" }
     private func fail(_ message: String, expected: Int) {
         guard generation == expected else { return }
         stop(); error = message; phase = "error"

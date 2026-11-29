@@ -34,7 +34,7 @@ struct OnboardingView: View {
                 if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }
                 HStack {
                     TextField("Or tell Orbit…", text: $input).textFieldStyle(.roundedBorder).onSubmit(onSend).disabled(screen.privateMode).accessibilityLabel("Reply to Orbit during onboarding")
-                    OrbitButton("Send", action: onSend).disabled(screen.privateMode || voice.busy || OrbitText.isBlank(input))
+                    OrbitButton("Send", action: onSend).disabled(screen.privateMode || voice.connecting || OrbitText.isBlank(input))
                 }.controlSize(.large).padding(.top, 8)
                 if let counter = OrbitComposer.counter(input) { Text(counter).font(.caption.monospaced()).foregroundStyle(OrbitComposer.isOver(input) ? Color.red : Color.secondary).frame(maxWidth: .infinity, alignment: .trailing) }
             }

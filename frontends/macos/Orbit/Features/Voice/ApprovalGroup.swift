@@ -66,6 +66,30 @@ func groupPrompt(_ members: [GroupMember], rules: ParallelRules = .shared, label
     if card > 0 { text += card == 1 ? " One needs a tap on its card." : " \(card) need a tap on their cards." }
     return text
 }
+/// What Orbit is told after the user answered a review. `speak`: Orbit says it aloud; otherwise it is only told.
+struct OutcomeNote: Sendable { var text: String; var speak: Bool }
+/// What happened to a review after the user answered (docs/features/confirmations.md); mirrors frontends/web/src/lib/outcomes.ts. The model only
+/// ever prepares a change, so without this it never learns of a tap on Approve or Reject and keeps asking about changes the user already decided.
+/// One note per review, only for reviews asked about on this device, only when the outcome is final. Notes carry no approval and can't cause one.
+@MainActor final class Outcomes {
+    private let rules: ConfirmationRules
+    private var waiting: Set<String> = []
+    /// Set by the voice session.
+    var onNote: (@MainActor (OutcomeNote) -> Void)?
+    private static let final = ["succeeded": "done", "sent": "done", "failed": "failed", "cancelled": "no", "rejected": "no", "undone": "no", "expired": "expired", "unknown": "unknown"]
+    init(_ rules: ConfirmationRules) { self.rules = rules }
+    /// Another account: nothing asked about before reaches it.
+    func clear() { waiting = [] }
+    func track(_ source: GroupSource, _ id: String) { waiting.insert("\(source.rawValue):\(id)") }
+    func asked(_ source: GroupSource, _ id: String) -> Bool { waiting.contains("\(source.rawValue):\(id)") }
+    func update(_ source: GroupSource, _ id: String, status: String, summary: String, message: String? = nil) {
+        guard let kind = Self.final[status], let template = (rules.config["outcomes"] as? [String: String])?[kind], waiting.remove("\(source.rawValue):\(id)") != nil else { return }
+        let text = template.replacingOccurrences(of: "{summary}", with: summary.trimmingCharacters(in: .whitespacesAndNewlines))
+            .replacingOccurrences(of: "{message}", with: (message ?? "").trimmingCharacters(in: .whitespacesAndNewlines))
+            .replacingOccurrences(of: " {2,}", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
+        onNote?(OutcomeNote(text: String(text.prefix(1200)), speak: kind != "no" && kind != "expired"))
+    }
+}
 @MainActor final class ApprovalGroup: ObservableObject {
     @Published private(set) var entries: [GroupEntry] = []
     /// Reviews of earlier groups that are still pending. A yes or no never decides them; with nothing pending in the current group it gets `clarify`.
@@ -74,13 +98,15 @@ func groupPrompt(_ members: [GroupMember], rules: ParallelRules = .shared, label
     @Published private(set) var id = 0
     /// Set by the app: one group shared by every integration. Without it a decision for that source fails alone.
     var actions: [GroupSource: MemberActions]
+    /// Where the outcomes of its members are told to the model (see `Outcomes`).
+    let outcomes: Outcomes
     /// Called after every change, so the Pending changes card can follow the group.
     var onChange: (@MainActor (GroupView) -> Void)?
     private let parallel: ParallelRules
     private let confirm: ConfirmationRules
     private let rules: () -> VoiceApproval
     init(actions: [GroupSource: MemberActions] = [:], parallel: ParallelRules = .shared, confirm: ConfirmationRules = .shared, rules: @escaping () -> VoiceApproval = { (try? NotionModel.bundled().voiceApproval) ?? VoiceApproval([:]) }) {
-        self.actions = actions; self.parallel = parallel; self.confirm = confirm; self.rules = rules
+        self.actions = actions; self.parallel = parallel; self.confirm = confirm; self.rules = rules; outcomes = Outcomes(confirm)
     }
     func view() -> GroupView { GroupView(id: id, entries: entries, sealed: sealed) }
     private func emit() { onChange?(view()) }
@@ -113,7 +139,7 @@ func groupPrompt(_ members: [GroupMember], rules: ParallelRules = .shared, label
         if let at = entries.firstIndex(where: { $0.member.source == source && $0.member.id == id }), entries[at].state == .pending { entries[at].state = state(status); emit() }
         if let at = older.firstIndex(where: { $0.member.source == source && $0.member.id == id }) { older[at].state = state(status); older.removeAll { $0.state != .pending } }
     }
-    func clear() { entries = []; older = []; sealed = false; id += 1; emit() }
+    func clear() { entries = []; older = []; sealed = false; id += 1; outcomes.clear(); emit() }
     private func decide(_ keys: [String], approve: Bool, via: String) async {
         let lane = Lane(keys: keys, approve: approve, via: via, group: self), workers = min(max(1, parallel.clientCalls), keys.count)
         let running = (0..<workers).map { _ in Task { @MainActor in await lane.worker() } }

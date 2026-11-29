@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
             if (notice.isNotBlank()) Text(notice, style = MaterialTheme.typography.bodySmall, color = glass.muted)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = input, onValueChange = onInput, placeholder = { Text("Or tell Orbit…") }, modifier = Modifier.weight(1f), enabled = !privateMode, singleLine = true)
-                OrbitButton(kind = OrbitButtonKind.Primary, onClick = onSend, enabled = !privateMode && input.isNotBlank() && !voice.busy, voiceLabel = "Send") { Text("Send") }
+                OrbitButton(kind = OrbitButtonKind.Primary, onClick = onSend, enabled = !privateMode && input.isNotBlank() && !voice.connecting, voiceLabel = "Send") { Text("Send") }
             }
         }
     }

@@ -114,10 +114,11 @@ import Foundation
         for vector in vectors { precondition(voiceRules.decide(vector["text"] as! String) == vector["expect"] as? String, "\(vector)") }
         // ---- UserAnswer: a turn of speech is heard once, at a boundary; typed is heard as typed; reset forgets ----
         var heardCalls: [(String, String)] = []
-        let answer = UserAnswer { text, via in heardCalls.append((text, via)) }
+        let answer = UserAnswer { text, via in heardCalls.append((text, via)); return text == "ok" ? "yes" : nil }
         answer.speech(" ye"); answer.speech("s"); await answer.boundary(); await answer.boundary()
         precondition(heardCalls.count == 1 && heardCalls[0] == ("yes", "voice"), "a turn of speech is heard once, when it is complete")
-        answer.speech("no"); answer.reset(); await answer.boundary(); await answer.typed("ok")
+        answer.speech("no"); answer.reset(); await answer.boundary(); let typedOutcome = await answer.typed("ok")
+        precondition(typedOutcome == "yes", "a typed answer says what it decided")
         precondition(heardCalls.count == 2 && heardCalls[1] == ("ok", "typed"), "a stopped session forgets half-heard speech")
         // ---- the approval group as NotionStore uses it: only reviews the assistant prepared, only a short yes or no, only once ----
         var sent: [String] = []

@@ -342,7 +342,7 @@ import SwiftUI
             HStack(spacing: 8) {
                 TextField("Type to Orbit, or just say it…", text: $model.input).disabled(screen.privateMode).font(OrbitTypography.body()).textFieldStyle(.plain).onSubmit(sendTyped).accessibilityLabel("Message Orbit")
                 Button(action: toggleVoice) { Image(systemName: voice.micOn ? "mic.slash" : "mic").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).contentShape(Rectangle()) }.buttonStyle(.plain).foregroundStyle(OrbitGlassDesign.color(voice.micOn ? "warm" : "accent")).accessibilityLabel(running ? "End conversation" : "Use microphone")
-                Button(action: sendTyped) { Image(systemName: "arrow.right").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).background(OrbitGlassDesign.color("accent"), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(OrbitGlassDesign.color("canvas")) }.buttonStyle(.plain).disabled(screen.privateMode || OrbitText.isBlank(model.input) || voice.busy).accessibilityLabel("Send message")
+                Button(action: sendTyped) { Image(systemName: "arrow.right").frame(width: max(34, Platform.headerControlSize), height: max(34, Platform.headerControlSize)).background(OrbitGlassDesign.color("accent"), in: RoundedRectangle(cornerRadius: 4)).foregroundStyle(OrbitGlassDesign.color("canvas")) }.buttonStyle(.plain).disabled(screen.privateMode || OrbitText.isBlank(model.input) || voice.connecting).accessibilityLabel("Send message")
             }.padding(.leading, 16).padding(.trailing, 6).frame(height: 48).background(OrbitGlassDesign.color("canvas").opacity(0.7), in: RoundedRectangle(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(OrbitGlassDesign.color("accent").opacity(0.28), lineWidth: 1))
         }
         if let counter = OrbitComposer.counter(model.input) { Text(counter).font(OrbitTypography.mono(10)).foregroundStyle(OrbitComposer.isOver(model.input) ? OrbitGlassDesign.color("alert") : .secondary).frame(maxWidth: .infinity, alignment: .trailing).accessibilityLabel("\(counter) characters") }
@@ -372,7 +372,7 @@ import SwiftUI
             if (result["status"] as? String) == "unavailable", let reason = result["error"] as? String { model.notice = reason }
             return
         }
-        guard !screen.privateMode, !voice.busy, !OrbitText.isBlank(model.input) else { return }
+        guard !screen.privateMode, !voice.connecting, !OrbitText.isBlank(model.input) else { return }
         let value = model.input
         // Over the limit: keep the text, say why, send nothing (the model never gets a cut message).
         guard !OrbitComposer.isOver(value) else { model.notice = OrbitComposer.tooLong; return }

@@ -152,8 +152,8 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
-            if ["executing", "confirmation_required", "sending_scheduled", "sending"].contains(row["status"] as? String ?? "") { watched.insert(id) } else { watched.remove(id) }
-            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; if row["status"] as? String != "confirmation_required" { group?.settle(.google, id, status: row["status"] as? String ?? "") } } // a Google question is its own member, asked by the assistant
+            if ["executing", "confirmation_required", "sending_scheduled", "sending"].contains(row["status"] as? String ?? "") || (row["status"] as? String == "pending" && reviews[id] != nil) { watched.insert(id) } else { watched.remove(id) }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; if row["status"] as? String != "confirmation_required" { group?.settle(.google, id, status: row["status"] as? String ?? ""); group?.outcomes.update(.google, id, status: row["status"] as? String ?? "", summary: Confirm.google(row).summary, message: (row["result"] as? [String: Any])?["message"] as? String) } } // a Google question is its own member, asked by the assistant
         }
         cards?.recordWorkspace(result, explicit: explicit)
         if explicit, let card = result["card"] as? [String: Any], let kind = card["kind"] as? String {
@@ -188,7 +188,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
             if let action = result["action"] as? [String: Any], action["readOnly"] as? Bool != true, let id = action["id"] as? String {
                 // A pending write, or a Google confirmation question the user can answer with a yes or no.
                 let member = Confirm.google(action)
-                if action["status"] as? String == "pending" || (action["status"] as? String == "confirmation_required" && member.voice) { reviews[id] = action; group?.add(member); asked = member }
+                if action["status"] as? String == "pending" || (action["status"] as? String == "confirmation_required" && member.voice) { reviews[id] = action; if action["status"] as? String == "pending" { watched.insert(id); group?.outcomes.track(.google, id) }; group?.add(member); asked = member }
             }
             receive(result)
             var output = GoogleModel.withoutView(result)

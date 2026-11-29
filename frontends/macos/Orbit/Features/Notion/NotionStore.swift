@@ -108,8 +108,8 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
-            if row["status"] as? String == "executing" { watched.insert(id) } else { watched.remove(id) }
-            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group.settle(.notion, id, status: row["status"] as? String ?? "") } // decided elsewhere (card, another device, expiry)
+            if row["status"] as? String == "executing" || (row["status"] as? String == "pending" && reviews[id] != nil) { watched.insert(id) } else { watched.remove(id) }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group.settle(.notion, id, status: row["status"] as? String ?? ""); group.outcomes.update(.notion, id, status: row["status"] as? String ?? "", summary: NotionModel.groupMember(row).summary, message: (row["result"] as? [String: Any])?["message"] as? String) } // decided elsewhere (card, another device, expiry)
         }
         cards?.recordNotion(result, explicit: explicit)
     }
@@ -121,7 +121,7 @@ private final class NotionNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             var value = try await self.request("/tool", NotionModel.toolBody(request, selected: selected, operationId: UUID().uuidString.lowercased()))
             if value["connections"] != nil { status = value; value["selectedConnectionId"] = selected }
             receive(value)
-            if let pending = NotionModel.pendingReview(value), let id = pending["id"] as? String { reviews[id] = pending; group.add(NotionModel.groupMember(pending)) }
+            if let pending = NotionModel.pendingReview(value), let id = pending["id"] as? String { reviews[id] = pending; watched.insert(id); group.outcomes.track(.notion, id); group.add(NotionModel.groupMember(pending)) }
             return NotionModel.modelResult(value)
         } catch { return NotionModel.errorResult(error) }
     }

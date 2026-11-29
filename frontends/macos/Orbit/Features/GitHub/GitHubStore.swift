@@ -108,8 +108,8 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
     }
     private func receive(_ result: [String: Any], explicit: Bool = true) {
         if let row = result["action"] as? [String: Any], let id = row["id"] as? String {
-            if row["status"] as? String == "executing" { watched.insert(id) } else { watched.remove(id) }
-            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group?.settle(.github, id, status: row["status"] as? String ?? "") }
+            if row["status"] as? String == "executing" || (row["status"] as? String == "pending" && reviews[id] != nil) { watched.insert(id) } else { watched.remove(id) }
+            if row["readOnly"] as? Bool != true { if reviews[id] != nil { reviews[id] = row }; group?.settle(.github, id, status: row["status"] as? String ?? ""); group?.outcomes.update(.github, id, status: row["status"] as? String ?? "", summary: GitHubModel.groupMember(row).summary, message: (row["result"] as? [String: Any])?["message"] as? String) }
         }
         cards?.recordGitHub(result, explicit: explicit)
     }
@@ -121,7 +121,7 @@ private final class GitHubNetworkDelegate: NSObject, URLSessionTaskDelegate, @un
             var value = try await self.request("/tool", GitHubModel.toolBody(request, selected: selected, operationId: UUID().uuidString.lowercased()))
             if value["connections"] != nil { status = value; value["selectedConnectionId"] = selected }
             receive(value)
-            if let action = value["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; group?.add(GitHubModel.groupMember(action)) }
+            if let action = value["action"] as? [String: Any], action["readOnly"] as? Bool != true, action["status"] as? String == "pending", let id = action["id"] as? String { reviews[id] = action; watched.insert(id); group?.outcomes.track(.github, id); group?.add(GitHubModel.groupMember(action)) }
             return GitHubModel.modelResult(value)
         } catch { return GitHubModel.errorResult(error) }
     }

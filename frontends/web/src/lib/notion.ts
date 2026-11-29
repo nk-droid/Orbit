@@ -6,6 +6,7 @@ import notionIntents from '../../../../shared/config/notion-intents.json'
 import notionPolicy from '../../../../shared/config/notion-tools.json'
 import type { TaskCardStore } from './task-cards'
 import { ApprovalGroup, type GroupMember, type HearResult, type MemberActions } from './approval-group'
+import type { Outcomes } from './outcomes'
 import { reviewFields, reviewPrompt } from './confirmations'
 import { plainMessage } from './text'
 
@@ -97,6 +98,8 @@ export class NotionStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
+  /** Outcomes are told to the model (outcomes.ts), set by the app. */
+  outcomes?: Outcomes
   stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.group.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
@@ -120,8 +123,9 @@ export class NotionStore {
   }
   private receive(result: any, explicit = true) {
     const row: NotionAction | undefined = result?.action
-    if (row) { if (active.has(row.status)) this.watched.add(row.id); else this.watched.delete(row.id) }
-    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group.settle('notion', row.id, row.status) } // decided elsewhere (card, another device, expiry)
+    if (row && !row.readOnly && row.status === 'pending' && !this.reviews.has(row.id) && this.outcomes?.asked('notion', row.id)) { this.reviews.set(row.id, row); this.group.add(notionMember(row)) } // asked in this tab before a reload
+    if (row) { if (active.has(row.status) || (row.status === 'pending' && this.reviews.has(row.id))) this.watched.add(row.id); else this.watched.delete(row.id) }
+    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group.settle('notion', row.id, row.status); this.outcomes?.update('notion', row.id, row.status, notionMember(row).summary, row.result?.message) } // decided elsewhere (card, another device, expiry)
     this.cards.recordNotion(result, explicit)
     return result
   }
@@ -137,7 +141,7 @@ export class NotionStore {
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: NotionAction | undefined = value.action
       if (action && !action.readOnly) {
-        if (action.status === 'pending') { this.reviews.set(action.id, action); this.group.add(notionMember(action)) }
+        if (action.status === 'pending') { this.reviews.set(action.id, action); this.watched.add(action.id); this.outcomes?.track('notion', action.id); this.group.add(notionMember(action)) }
         return { status: action.status === 'pending' ? 'review_required' : action.status, taskId: action.id, tier: action.tier, summary: action.preview?.summary,
           ...(action.status === 'pending' ? reviewFields(reviewPrompt(action.approvalPrompt ?? action.preview?.approvalPrompt, 'single', { summary: notionMember(action).summary })) : {}) }
       }

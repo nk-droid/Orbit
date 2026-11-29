@@ -176,6 +176,22 @@ import Foundation
         precondition(normalizeEndPhrase(quoted) == "goodbye", "quotes around an end phrase are stripped")
         precondition(Date().timeIntervalSince(normaliseStart) < 1.0, "normalizeEndPhrase on 400k quotes took \(Date().timeIntervalSince(normaliseStart)) s")
         precondition(normalizeEndPhrase("  \u{201C}'Hi there!'\u{201D}  ") == "hi there" && normalizeEndPhrase("\"\"") == "", "quotes and trailing marks")
+        // ---- outcomes: the model is told once what happened to a review it asked about here ----
+        let texts = load("shared/config/confirmations.json")["outcomes"] as! [String: String]
+        precondition(Set(texts.keys) == ["done", "failed", "no", "expired", "unknown"] && texts.values.allSatisfy { $0.hasPrefix("[Orbit app] ") && $0.contains("{summary}") })
+        let told = ApprovalGroup(parallel: rules); var notes: [OutcomeNote] = []
+        told.outcomes.onNote = { notes.append($0) }
+        told.outcomes.update(.google, "x", status: "succeeded", summary: "Not asked here."); precondition(notes.isEmpty)
+        told.outcomes.track(.google, "a")
+        for status in ["pending", "executing", "sending_scheduled"] { told.outcomes.update(.google, "a", status: status, summary: "Add “Meridian review”.") }
+        precondition(notes.isEmpty, "only a final outcome is told")
+        for _ in 0..<2 { told.outcomes.update(.google, "a", status: "succeeded", summary: "Add “Meridian review”.") }
+        precondition(notes.count == 1 && notes[0].speak && notes[0].text == texts["done"]!.replacingOccurrences(of: "{summary}", with: "Add “Meridian review”."), "told once")
+        told.outcomes.track(.notion, "b"); told.outcomes.update(.notion, "b", status: "cancelled", summary: "Create a page.")
+        precondition(notes.count == 2 && !notes[1].speak && notes[1].text.contains("said no"), "a no is told, not announced")
+        told.outcomes.track(.notion, "c"); told.outcomes.update(.notion, "c", status: "failed", summary: "Create a page.", message: "Notion returned an error.")
+        precondition(notes[2].speak && notes[2].text.contains("Notion returned an error."))
+        told.outcomes.track(.notion, "d"); told.clear(); told.outcomes.update(.notion, "d", status: "succeeded", summary: "x"); precondition(notes.count == 3, "another account is told nothing")
         print("ORBIT_MACOS_TOOL_SCHEDULER_CHECK success: \(cases.count) scheduler vectors (parallel lane capped at \(rules.clientCalls), ordered lane in order, request-order responses, dropped late results), \(budget.count + trim.count) budget vectors, \(groupCases.count) approval-group vectors (every source, typed names, own questions, older and expired reviews), \(phraseVectors.count) card-command vectors, a group member for every kind of review, via on every decision body, and the group's model annotations.")
     }
 }

@@ -119,6 +119,11 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
                 OrbitButton(enabled = !store.busy, onClick = { store.cancel(row) }, voiceLabel = L("reject")) { Text(L("reject")) }
             }
         }
+        NotionModel.obj(row, "result")?.let { done ->
+            val message = text(done, "message")?.takeIf { it.isNotEmpty() }
+            if (status == "succeeded" && message != null) { Text(message, style = MaterialTheme.typography.bodyMedium); OpenInNotion(text(done, "url"), stopVoice) }
+            if (status == "failed" && message != null) Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
         if (status != "pending") text(row, "approvedVia")?.let { via -> NotionModel.label("approvedVia", via)?.let { Text(it, style = MaterialTheme.typography.labelSmall) } }
         if (status == "unknown") {
             Text(L("unknownNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

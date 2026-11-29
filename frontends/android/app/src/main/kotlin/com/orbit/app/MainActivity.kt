@@ -187,7 +187,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
     }
     fun send() {
         val value = input
-        if (screen.privateMode || voice.busy) return
+        if (screen.privateMode || voice.connecting) return // while Orbit works, a message is kept and a yes or no counts at once
         val problem = Composer.problem(value)
         if (problem != null) { if (problem.isNotEmpty()) { notice = problem; voice.refuse(problem) }; return } // too long: refused and said so, the text stays
         // Clear at once. If the send fails, the text comes back only when the box is still empty, so a new message is never merged with it.
@@ -322,7 +322,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
                                 decorationBox = { inner -> Box(Modifier.fillMaxWidth().padding(vertical = 14.dp)) { if (input.isEmpty()) Text("Type to Orbit…", fontFamily = orbitBody, fontSize = 14.sp, color = glass.muted); inner() } })
                             OrbitIconButton(onClick = { toggleVoice() }, description = if (running) "End conversation" else "Use microphone", size = 44.dp, modifier = Modifier.semantics { contentDescription = if (running) "End conversation" else "Use microphone" }) { MicGlyph(voice.micOn || runtime.wakeState == "armed", if (voice.micOn || runtime.wakeState == "armed") glass.warm else glass.accent) }
-                            OrbitIconButton(onClick = { send() }, description = "Send message", kind = OrbitButtonKind.Primary, enabled = !screen.privateMode && !TextRules.isBlank(input) && !Composer.overLimit(input) && !voice.busy, size = 40.dp, modifier = Modifier.semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
+                            OrbitIconButton(onClick = { send() }, description = "Send message", kind = OrbitButtonKind.Primary, enabled = !screen.privateMode && !TextRules.isBlank(input) && !Composer.overLimit(input) && !voice.connecting, size = 40.dp, modifier = Modifier.semantics { contentDescription = "Send message" }) { Text("→", fontSize = 20.sp) }
                         }
                     }
                     Composer.counter(input)?.let { count -> Text(count, Modifier.padding(top = 6.dp).semantics { contentDescription = "Message length $count" }, fontFamily = orbitMono, fontSize = 11.sp, color = if (Composer.overLimit(input)) glass.alert else glass.muted) }

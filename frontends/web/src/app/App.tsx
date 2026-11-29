@@ -13,7 +13,7 @@ import { ReminderStore } from '../lib/reminders'
 import { TaskCardStore } from '../lib/task-cards'
 import { WorkspaceStore } from '../lib/workspace'
 import { NotionStore } from '../lib/notion'
-import { ApprovalGroup, type GroupMember } from '../lib/approval-group'
+import { useApprovalGroup } from '../lib/use-approval-group'
 import type { Via } from '../lib/confirmations'
 import { decideApproval } from '../lib/voice-approval'
 import { OrbitSettings, type SettingsHost } from '../lib/orbit-settings'
@@ -92,15 +92,8 @@ function OrbitWorkspace({ user }: { user: User }) {
   useEffect(() => { setup.start(); return () => setup.dispose() }, [setup])
   const host = useRef<SettingsHost>({})
   const orbitSettings = useMemo(() => new OrbitSettings(() => host.current), [user.uid])
-  // One approval group across every kind of review (spec: parallel-tools §4.5, docs/features/confirmations.md): reviews prepared in
-  // one turn, decided together or by the user's own spoken or typed yes or no.
-  const group = useMemo(() => {
-    const browserActions = { approve: (member: GroupMember, via: Via) => (member.id.startsWith('run:') ? workflows : browse).groupActions.approve(member, via), reject: (member: GroupMember, via?: Via) => (member.id.startsWith('run:') ? workflows : browse).groupActions.reject(member, via) }
-    const value = new ApprovalGroup({ notion: notion.groupActions, github: github.groupActions, google: workspace.groupActions, browser: browserActions,
-      tasks: tasks.groupActions, workflow: workflows.groupActions, memory: memory.groupActions, screen: screenGroupActions(screen), settings: orbitSettings.groupActions })
-    notion.group = value; github.group = value; workspace.group = value; browse.group = value; tasks.group = value; workflows.group = value; memory.group = value; orbitSettings.group = value; attachScreenGroup(screen, value)
-    return value
-  }, [notion, github, workspace, browse, tasks, workflows, memory, screen, orbitSettings])
+  // One approval group across every kind of review; the voice session hears the same one the stores add to (use-approval-group.ts).
+  const group = useApprovalGroup({ notion, github, workspace, browse, workflows, tasks, memory, orbitSettings, screen })
   useEffect(() => group.subscribe(() => cards.recordGroup(group.view())), [group, cards])
   const memoryActions = { onContinue: (yes: boolean) => { void memory.choose(yes).then(plan => voice.applyReplay(plan)).catch(error => setNotice(error.message)) }, onReview: () => { setMemoryFilter('learned'); setPanel('settings') } }
   const voice = useLiveVoice(reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group, orbitSettings)
@@ -233,7 +226,7 @@ function OrbitWorkspace({ user }: { user: User }) {
         <input disabled={localMode} value={input} onChange={event => setInput(event.target.value)} maxLength={MESSAGE_LIMIT} placeholder="Type to Orbit, or just say it…" aria-label="Message Orbit" autoComplete="off" />
         {composerCounter(input) && <span className="orbit-composer-count" role="status" aria-live="polite">{composerCounter(input)}</span>}
         <button type="button" className={voice.micOn ? 'icon-button mic-active' : 'icon-button'} onClick={() => { if (!localMode) void (running ? voice.stop() : voice.start()) }} aria-label={running ? 'End conversation' : 'Use microphone'} title={running ? 'End conversation' : 'Use microphone'}><MicIcon on={voice.micOn} /></button>
-        <button type="submit" className="icon-button primary" disabled={localMode || isBlank(input) || busy} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
+        <button type="submit" className="icon-button primary" disabled={localMode || isBlank(input) || voice.phase === 'connecting'} aria-label="Send message" title="Send message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg></button>
       </form>
       <span className="orbit-mic-note">{microphoneLabel}</span>
     </footer>

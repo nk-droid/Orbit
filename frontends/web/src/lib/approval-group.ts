@@ -2,6 +2,7 @@ import parallel from '../../../../shared/config/parallel.json'
 import confirmations from '../../../../shared/config/confirmations.json'
 import { decideApproval } from './voice-approval'
 import { plainMessage } from './text'
+import type { Outcomes } from './outcomes'
 
 /**
  * Approval groups (spec: .kiro/specs/parallel-tools §4.5). The reviews the assistant prepares in one model turn, from any
@@ -56,6 +57,8 @@ async function limited<T>(items: readonly T[], work: (item: T) => Promise<void>,
 }
 const expired = (entry: GroupMember) => !!entry.expiresAt && entry.expiresAt * 1000 < Date.now()
 export class ApprovalGroup {
+  /** Where the outcomes of its members are told (outcomes.ts), set by the app. */
+  outcomes?: Outcomes
   private entries: GroupEntry[] = []
   private older: GroupEntry[] = []
   private sealed = false

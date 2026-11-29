@@ -87,6 +87,7 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
             val expiry = Instant.ofEpochSecond(row.optLong("expiresAt")).atZone(ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("HH:mm"))
             Text("Review expires $expiry", style = MaterialTheme.typography.labelSmall)
         }
+        if (status == "failed") Text(row.optJSONObject("result")?.let { it.optString("message").ifBlank { it.optJSONArray("content")?.optJSONObject(0)?.optString("text").orEmpty() } }?.ifBlank { null } ?: "Google refused this change. Nothing was changed.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (status == "unknown") Text("The outcome is unknown. Check Google before requesting another change.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (!row.optBoolean("readOnly")) row.optJSONObject("preview")?.takeIf { it.length() > 0 }?.let { WorkspaceData(it) }
         if (view != null) GoogleViewBody(view)

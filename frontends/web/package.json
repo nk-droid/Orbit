@@ -28,6 +28,8 @@
     "test:card-controls": "node scripts/check-card-controls.mjs",
     "test:voice-first": "node scripts/check-voice-first.mjs",
     "test:notion": "node scripts/check-notion.mjs",
+    "test:outcomes": "node scripts/check-outcomes.mjs",
+    "test:approval-wiring": "node scripts/check-approval-wiring.mjs",
     "test:tool-scheduler": "node scripts/check-tool-scheduler.mjs",
     "test:rich-text": "node scripts/check-rich-text.mjs",
     "test:github": "node scripts/check-github.mjs",

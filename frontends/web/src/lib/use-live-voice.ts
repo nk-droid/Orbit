@@ -22,6 +22,8 @@ export function useLiveVoice(reminders: ReminderStore, cards?: TaskCardStore, wo
   const [state, setState] = useState<VoiceState>({ phase: 'idle', error: null, micOn: false, reply: '', status: '', allowVoiceInterruptions: !voiceConfig.protectSpeakerReplies })
   const controller = useRef<LiveVoice | null>(null)
   controller.current ??= new LiveVoice(setState, reminders, cards, workspace, screen, setup, browse, workflows, tasks, maps, conversation, devices, memory, notion, github, group, settings)
+  // What happened to each change the assistant prepared (outcomes.ts).
+  useEffect(() => { controller.current!.outcomes = group?.outcomes; return () => { if (controller.current) controller.current.outcomes = undefined } }, [group])
   useEffect(() => {
     const stop = () => { void controller.current?.stop() }
     const visibility = () => { if (document.hidden) stop() }

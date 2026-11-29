@@ -43,5 +43,12 @@
     "Workflow choose, collect and ask steps: they need a value, not a yes or no.",
     "The 10-minute same-site browser grant.",
     "Device commands that open a page on another device: confirmed on that device's card."
-  ]
+  ],
+  "outcomes": {
+    "done": "[Orbit app] Done, the user approved it and it succeeded: {summary} Tell the user in one short sentence and don’t ask about it again.",
+    "failed": "[Orbit app] The user approved it but it failed: {summary} {message} Tell the user in one short sentence what went wrong. Nothing is waiting for an answer.",
+    "no": "[Orbit app] The user said no: {summary} Nothing was changed. It’s closed; don’t mention it or ask about it again unless they do.",
+    "expired": "[Orbit app] This review expired without an answer: {summary} Nothing was changed. It’s closed; don’t ask about it again unless they do.",
+    "unknown": "[Orbit app] The user approved it but the outcome isn’t known: {summary} {message} Tell the user to check the app before asking again."
+  }
 }

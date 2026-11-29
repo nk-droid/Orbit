@@ -55,18 +55,19 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     /** Card buttons and settings named in the user's own words. Runs controls on the main thread. */
     private val controlRouter = VoiceControlRouter(execute = { control, value -> control.run(value) })
     /** The user's own words (speech transcript or typed message, never model output): answer a pending control confirmation, decide the group's reviews, run a card command, then a named button or setting. The message still reaches the assistant. */
-    private suspend fun heard(text: String, via: String) {
+    private suspend fun heard(text: String, via: String): String? {
         val answered = withContext(Dispatchers.Main.immediate) { controlRouter.answer(text) }
-        if (answered?.consumed == true) { showConfirmationNotice(answered.notice); return }
+        if (answered?.consumed == true) { showConfirmationNotice(answered.notice); return null }
         val shared = group ?: notion?.group
         val decision = runCatching { shared?.hear(text, via) }.getOrNull()
         val reply = Confirmations.reply(decision, shared?.typedName())
         showConfirmationNotice(reply ?: answered?.notice)
         val command = cardCommand(text)
-        if (command != null) { runCardCommand(command, via); return }
+        if (command != null) { runCardCommand(command, via); return decision }
         // A yes or no that decided a review is spent; everything else may name a button or a setting.
-        if (decision == "yes" || decision == "no") return
+        if (decision == "yes" || decision == "no") return decision
         withContext(Dispatchers.Main.immediate) { controlRouter.match(text) }?.notice?.let { showConfirmationNotice(it) }
+        return decision
     }
     /** Undo restores the cards just closed (within their 8 s window); every other command runs only when exactly one visible card offers it. */
     private fun runCardCommand(command: String, via: String) {
@@ -137,8 +138,9 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
                 "tasks" to tasks!!.groupActions, "workflow" to workflows!!.groupActions, "memory" to memory!!.groupActions, "screen" to screen.groupActions, "settings" to settings.groupActions)).also { shared ->
                 notion!!.group = shared; github!!.group = shared; workspace!!.group = shared; browse!!.group = shared; tasks!!.group = shared; workflows!!.group = shared; memory!!.group = shared
                 groupSubscription = shared.subscribe { cards.recordGroup(shared.view) }
+                shared.outcomes = Outcomes()
             } else null
-            screen.group = group
+            screen.group = group; voice.outcomes = group?.outcomes
             setup.activate(next)
             workspaceWatching = false; syncWorkspacePolling()
         }
@@ -351,6 +353,8 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
         ScreenPolicy.intent(text)?.let { screen.request(org.json.JSONObject().put("action", it).put("question", TextRules.take(TextRules.trim(text), 1000))); accepted(); return }
         if (screen.privateMode) { failed(""); return }
         if (isEndPhrase(text)) { accepted(); if (voice.active) voice.endWhenIdle() else endByPhrase(); return }
+        // Orbit is still working: a yes or no counts at once and anything else waits its turn, so nothing is interrupted.
+        if (voice.canQueue && !transitioning) { voice.sendText(text, reminders, cards, workspace, accepted, failed); return }
         if (voice.busy || transitioning) { failed(Composer.BUSY); return }
         chrome.cancelQueued()
         operation?.cancel()

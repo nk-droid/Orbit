@@ -154,8 +154,8 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
     fun showAccounts() { scope.launch { refresh(true) } }
     fun refreshSetup() { scope.launch { refresh(false, true) } }
     private fun receive(value: JSONObject, explicit: Boolean = true): JSONObject {
-        value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required", "sending_scheduled", "sending")) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
-        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("google", id, row.optString("status")); trackConfirmation(row) } }
+        value.optJSONObject("action")?.let { row -> if (row.optString("status") in listOf("executing", "confirmation_required", "sending_scheduled", "sending") || row.optString("status") == "pending" && reviews.containsKey(row.optString("id"))) watched.add(row.getString("id")) else watched.remove(row.getString("id")) }
+        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("google", id, row.optString("status")); group?.outcomes?.update("google", id, row.optString("status"), googleMember(row).summary, row.optJSONObject("result")?.optString("message")); trackConfirmation(row) } }
         cards.recordWorkspace(value, explicit)
         val card = value.optJSONObject("card")
         if (card != null && explicit) {
@@ -190,7 +190,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         }
         val value = request("/workspace/tool", body)
         if (value.has("connections")) { status = value; value.put("selectedConnectionId", selected) }
-        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending") { reviews[id] = row; group?.add(googleMember(row)) } }
+        value.optJSONObject("action")?.let { row -> val id = row.optString("id"); if (id.isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending") { reviews[id] = row; watched.add(id); group?.outcomes?.track("google", id); group?.add(googleMember(row)) } }
         val shown = receive(value)
         value.optJSONObject("action")?.takeIf { row -> row.optString("id").isNotEmpty() && !row.optBoolean("readOnly") && row.optString("status") == "pending" }?.let { row ->
             shown.put("reviewId", row.optString("id")).put("approvalPrompt", googleApprovalPrompt(row)).put("message", Confirmations.message)

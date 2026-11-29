@@ -77,6 +77,11 @@ struct WorkspaceActionCardView: View {
         else if row["readOnly"] as? Bool != true, status != "confirmation_required", row["service"] as? String == "chat", (row["preview"] as? [String: Any])?["chatPreview"] != nil { ChatReviewView(row: row, store: store) }
         else { generic }
     }
+    private var failure: String {
+        let result = row["result"] as? [String: Any]
+        let text = (result?["message"] as? String) ?? ((result?["content"] as? [[String: Any]])?.first?["text"] as? String) ?? ""
+        return text.isEmpty ? "Google refused this change. Nothing was changed." : text
+    }
     private var generic: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
@@ -87,6 +92,7 @@ struct WorkspaceActionCardView: View {
                 VoiceHint()
                 if let expiry = row["expiresAt"] as? Double { Text("Review expires \(Date(timeIntervalSince1970: expiry).formatted(date: .omitted, time: .shortened))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             }
+            if status == "failed" { Text(failure).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
             if status == "unknown" { Text("The outcome is unknown. Check Google before requesting another change.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             if let view = GoogleModel.view(of: row) { GoogleReadView(view: view) }
             // The raw change and the raw Google response share one collapsed disclosure; the approve controls stay visible.

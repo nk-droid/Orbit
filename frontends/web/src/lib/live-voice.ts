@@ -1,4 +1,5 @@
 import { UserAnswer, cardCommand } from './voice-approval'
+import type { OutcomeNote, Outcomes } from './outcomes'
 import { runCardCommand } from './card-commands'
 import { replyText } from './confirmations'
 import { isEndPhrase } from './end-phrase'
@@ -68,6 +69,7 @@ export class LiveVoice {
     if (!this.session || this.state.phase === 'connecting' || this.state.phase === 'error') return
     if (this.audio?.playing || (this.state.micOn && this.audio?.replyProtected)) { this.idleAt = Date.now(); this.publish({ phase: 'speaking' }) }
     else if (this.waiting) { this.idleAt = Date.now(); this.publish({ phase: 'working' }) }
+    else if (this.sendQueued()) return
     else if (this.screen?.privateMode) { void this.stop(); return }
     else if (this.state.micOn) this.publish({ phase: 'listening' })
     else { this.publish({ phase: 'standby' }); if (Date.now() - this.idleAt > 60_000) void this.stop() }
@@ -107,6 +109,8 @@ export class LiveVoice {
           this.conversation?.replay(plan.turns, plan.from ?? 'Continued on this device')
         }
         this.session = live; this.idleAt = Date.now(); this.publish({ phase: 'standby' })
+        // Outcomes decided while no session was open reach this one only if it continues that conversation.
+        const missed = this.missed.splice(0); if (missed.length && (plan?.replay || plan?.handle)) await live.send(missed.join('\n'), false)
         this.monitor = setInterval(() => {
           if (generation !== this.generation) return
           if (live.isClosed) void this.fail('The connection ended. Type or tap Orbit to reconnect.', generation)
@@ -271,7 +275,9 @@ export class LiveVoice {
   async sendText(text: string) {
     text = text.trim().slice(0, 2000)
     if (isEndPhrase(text)) { if (!this.session) return true; if (this.audio?.playing || this.waiting) this.endWhenQuiet = true; else await this.endByPhrase(); return true }
-    if (this.screen?.privateMode || !text || this.waiting || this.state.phase === 'connecting') return false
+    if (this.screen?.privateMode || !text || this.state.phase === 'connecting') return false
+    if (this.waiting && this.session) return this.sendLater(text)
+    if (this.waiting) return false
     const generation = this.generation
     try {
       await this.connect()
@@ -283,6 +289,35 @@ export class LiveVoice {
       await this.session.send(text, true); return true
     } catch (error) { if (generation === this.generation) await this.fail(plainMessage(error, 'Could not send your message.'), generation); return false }
   }
+  /**
+   * Orbit is still working or talking. A yes or no to the question it just asked counts at once; anything else is sent when it
+   * finishes. (It used to be refused with "Your message wasn't sent", so a typed yes was lost.)
+   */
+  private async sendLater(text: string) {
+    this.conversation?.typed(text)
+    const outcome = await this.answer.typed(text)
+    if (outcome !== 'yes' && outcome !== 'no') this.queued = text
+    return true
+  }
+  private queued: string | null = null
+  private notes: OutcomeNote[] = []
+  private missed: string[] = []
+  private stopOutcomes?: () => void
+  /** Tells the model what happened to a change it prepared (see outcomes.ts). */
+  set outcomes(value: Outcomes | undefined) {
+    this.stopOutcomes?.()
+    this.stopOutcomes = value?.subscribe(note => { if (this.session) this.notes.push(note); else this.missed = [...this.missed, note.text].slice(-10) })
+  }
+  /** Sends what waited for Orbit to finish: the user's own message first, then outcomes. True when something was sent that Orbit answers. */
+  private sendQueued() {
+    const live = this.session; if (!live || this.audio?.playing) return false
+    const text = this.queued, notes = this.notes.splice(0), speak = notes.some(note => note.speak)
+    this.queued = null
+    if (notes.length) { const all = notes.map(note => note.text).join('\n'); if (speak && !text) { this.startTurn(); void live.send(all, true).catch(() => {}); return true } void live.send(all, false).catch(() => {}) }
+    if (!text) return false
+    this.startTurn(); void live.send(text, true).catch(() => {}); return true
+  }
+  private startTurn() { this.waiting = true; this.newReply = true; this.idleAt = Date.now(); this.publish({ phase: 'working', reply: '', error: null }) }
   /** The user chose Continue on the card: give the open session the earlier turns as context (design §5.5). */
   async applyReplay(plan: { replay: string; turns: { role: 'user' | 'orbit' | 'card'; text: string; device?: { displayName?: string } | null }[]; from: string } | null) {
     if (!plan?.replay) return
@@ -297,7 +332,7 @@ export class LiveVoice {
     await this.stop(true)
     try { await this.connect(); if (mic) await this.start() } catch { /* connect() already reported the failure */ }
   }
-  async stop(reconnecting = false) { this.answer.reset(); this.controls.reset(); this.endWhenQuiet = false; 
+  async stop(reconnecting = false) { this.answer.reset(); this.queued = null; this.missed = [...this.missed, ...this.notes.splice(0).map(note => note.text)].slice(-10); this.controls.reset(); this.endWhenQuiet = false; 
     this.cards?.cancelBrowser()
     if (!reconnecting) {
       // Memory: upload what's left and pause, so another device can continue and learning can run.

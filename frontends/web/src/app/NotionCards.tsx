@@ -69,6 +69,8 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
     {row.status === 'pending' && row.approvalPrompt && <p><em>“{row.approvalPrompt}”</em></p>}
     {row.status === 'pending' && <p className="task-card-meta">{L.voiceHint}</p>}
     {row.status === 'pending' && <div className="task-card-actions"><button className="primary" disabled={state.busy} onClick={() => { void store.approve(row, 'card') }}>{L.approve}</button><button disabled={state.busy} onClick={() => { void store.cancel(row) }}>{L.reject}</button></div>}
+    {row.status === 'succeeded' && row.result?.message && <p role="status">{row.result.message} <OpenInNotion url={row.result.url} stopVoice={stopVoice} /></p>}
+    {row.status === 'failed' && row.result?.message && <p className="orbit-error" role="alert">{row.result.message}</p>}
     {row.approvedVia && row.status !== 'pending' && <p className="task-card-meta">{(L.approvedVia as Record<string, string>)[row.approvedVia]}</p>}
     {row.status === 'unknown' && <><p className="orbit-error">{L.unknownNote}</p><div className="task-card-actions"><button disabled={state.busy} onClick={() => { void store.check(row) }}>{L.checkNotion}</button></div></>}
     <details className="card-disclosure"><summary>Details</summary><div>

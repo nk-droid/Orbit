@@ -18,6 +18,25 @@ Supported review cards accept their button, a short spoken answer, or a short ty
 - If nothing in the current group is pending but an older review still is, Orbit decides nothing and replies "Which one? Tap it on its card, or ask me to bring it up again."
 - An expired review isn't decided; Orbit says "That review expired. Ask me to prepare it again."
 
+## While Orbit is working or talking
+
+- A typed yes or no counts at once. Any other typed message waits and is sent when Orbit finishes. A message is refused only while Orbit is connecting.
+- On the web, a review asked about in a tab still answers to a yes or no after that tab is reloaded (the review IDs are kept in `sessionStorage`). A review another device or tab asked about never answers to a yes here; its card still works.
+
+## After the answer
+
+The model only prepares a change, so it can't see a tap on Approve. When a Notion, GitHub or Google review it asked about on this device reaches a final state, the app tells it once, in a message that starts with `[Orbit app]` (`confirmations.json` `outcomes`):
+
+| Final state | What Orbit does |
+| --- | --- |
+| Succeeded or sent | Says so in one short sentence |
+| Failed or unknown | Says what went wrong, or asks the user to check the app |
+| Rejected, undone or expired | Is told silently and doesn't ask about it again |
+
+The message waits until Orbit has finished its reply. With no conversation open, it goes to the next one only if that one continues the conversation. It carries no approval, and `decideApproval` never reads it.
+
+The card then shows what was done in one sentence with a link to it, or what went wrong.
+
 ## Per kind
 
 | Kind | Spoken or typed answer |
@@ -56,6 +75,7 @@ Reminder actions (Done, Snooze, Cancel, Reopen) and card controls (maximize, min
 ## Checks
 
 - `shared/fixtures/voice-approval.json`: `vectors` (the answer rule), `group` (which reviews a yes decides, typed names, email sends, older and expired reviews) and `phrases` (card commands). Replayed by `npm run test:tool-scheduler` and `test:notion`, `ToolSchedulerTest.kt`, and `check-tool-scheduler.swift`.
+- What Orbit is told after an answer, and typed answers while it works: `npm run test:outcomes` and `test:approval-wiring`, `ConfirmationsTest.kt`, and `check-tool-scheduler.swift`.
 - Backend tests check that every approve route accepts and records `via` and still refuses a changed digest.
 
 ## Buttons and settings by voice or typing

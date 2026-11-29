@@ -208,14 +208,15 @@ extension VoiceApproval {
 /// turn ends). Only input transcription and typed messages go in; model output never does.
 @MainActor final class UserAnswer {
     private var heard = ""
-    private let hear: @MainActor (String, String) async -> Void
-    init(_ hear: @escaping @MainActor (String, String) async -> Void) { self.hear = hear }
+    private let hear: @MainActor (String, String) async -> String?
+    init(_ hear: @escaping @MainActor (String, String) async -> String?) { self.hear = hear }
     func speech(_ chunk: String) { heard += chunk }
     /// The words so far, cleared at once so nothing is heard twice.
     private func take() -> String? { let text = heard.trimmingCharacters(in: .whitespacesAndNewlines); heard = ""; return text.isEmpty ? nil : text }
-    func boundary() async { if let text = take() { await hear(text, "voice") } }
+    func boundary() async { if let text = take() { _ = await hear(text, "voice") } }
     /// Same as `boundary()` without waiting, for the receive loop (audio keeps playing while a decision is sent).
-    func flush() { if let text = take() { Task { await hear(text, "voice") } } }
-    func typed(_ text: String) async { heard = ""; await hear(text, "typed") }
+    func flush() { if let text = take() { Task { _ = await hear(text, "voice") } } }
+    /// "yes" or "no" when the typed message decided a review, otherwise another `ApprovalGroup.hear` result or nil.
+    @discardableResult func typed(_ text: String) async -> String? { heard = ""; return await hear(text, "typed") }
     func reset() { heard = "" }
 }

@@ -49,6 +49,6 @@ export class UserAnswer {
   constructor(private hear: (text: string, via: 'voice' | 'typed') => Promise<unknown>) {}
   speech(chunk: string) { this.heard += chunk }
   async boundary() { const text = this.heard.trim(); this.heard = ''; if (text) await this.hear(text, 'voice').catch(() => null) }
-  async typed(text: string) { this.heard = ''; await this.hear(text, 'typed').catch(() => null) }
+  async typed(text: string) { this.heard = ''; return this.hear(text, 'typed').catch(() => null) }
   reset() { this.heard = '' }
 }

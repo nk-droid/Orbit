@@ -27,6 +27,26 @@ class ConfirmationsTest {
         assertEquals("Add a comment. Should I go ahead? Say yes or no.", Confirmations.single("Add a comment."))
         assertEquals("Add a comment. Should I go ahead? Say yes or no.", Confirmations.single("Add a comment"))
     }
+    @Test fun theModelIsToldOnceWhatHappenedToAReviewItAskedAboutHere() {
+        val shared = Json.parseToJsonElement(File(System.getProperty("orbit.voiceApproval")).parentFile.parentFile.resolve("config/confirmations.json").readText()).jsonObject.getValue("outcomes").jsonObject.mapValues { it.value.jsonPrimitive.content }
+        assertEquals(shared, Outcomes.texts); assertEquals(setOf("done", "failed", "no", "expired", "unknown"), shared.keys)
+        for (text in shared.values) assertTrue(text, text.startsWith("[Orbit app] ") && "{summary}" in text)
+        val notes = mutableListOf<OutcomeNote>(); val outcomes = Outcomes(); val stop = outcomes.subscribe { notes.add(it) }
+        outcomes.update("google", "x", "succeeded", "Not asked here."); assertTrue(notes.isEmpty())
+        outcomes.track("google", "a"); for (status in listOf("pending", "executing", "sending_scheduled")) outcomes.update("google", "a", status, "Add “Meridian review”."); assertTrue("only a final outcome is told", notes.isEmpty())
+        repeat(2) { outcomes.update("google", "a", "succeeded", "Add “Meridian review”.") }
+        assertEquals(listOf(OutcomeNote(shared.getValue("done").replace("{summary}", "Add “Meridian review”."), true)), notes)
+        outcomes.track("notion", "b"); outcomes.update("notion", "b", "cancelled", "Create a page."); assertFalse("a no is told, not announced", notes[1].speak); assertTrue("said no" in notes[1].text)
+        outcomes.track("notion", "c"); outcomes.update("notion", "c", "failed", "Create a page.", "Notion returned an error."); assertTrue(notes[2].speak && "Notion returned an error." in notes[2].text)
+        stop(); outcomes.track("notion", "d"); outcomes.update("notion", "d", "succeeded", "x"); assertEquals(3, notes.size)
+    }
+    /** A yes typed while Orbit is working used to be refused as busy. Connecting is the only time a message is refused. */
+    @Test fun aMessageTypedWhileOrbitWorksIsKeptNotRefused() {
+        assertTrue("if (canQueue) { sendLater(text); accepted(); return }" in source("VoiceViewModel.kt"))
+        val runtime = source("OrbitRuntime.kt"); assertTrue(runtime.indexOf("voice.canQueue && !transitioning") in 1 until runtime.indexOf("failed(Composer.BUSY)"))
+        assertTrue("screen.privateMode || voice.connecting) return" in source("MainActivity.kt")); assertFalse("voice.busy" in source("MainActivity.kt"))
+        for (file in listOf("NotionStore.kt", "GitHubStore.kt", "WorkspaceStore.kt")) { assertTrue(file, "outcomes?.track(" in source(file)); assertTrue(file, "outcomes?.update(" in source(file)) }
+    }
     @Test fun browserActionsDialogsAndScreenshotsJoinTheGroupButTheTenMinuteGrantDoesNot() {
         val action = obj("""{"id":"a1","tool":"type","status":"pending_approval","element":"Search box","text":"remote","origin":"https://remoteok.com","digest":"d","expiresAt":9999999999}""")
         val review = ConfirmationReviews.browserAction(buildJsonObject { put("status", "approval_required"); put("action", action) })!!

@@ -112,8 +112,8 @@ class GitHubStore(
     /** Quiet refresh when the card appears or the app returns to the foreground. */
     fun refreshStatus() { scope.launch { refresh(false) } }
     private fun receive(result: JsonObject, explicit: Boolean = true): JsonObject {
-        GitHubModel.obj(result, "action")?.let { row -> GitHubModel.text(row, "id")?.let { id -> if (GitHubModel.text(row, "status") == "executing") watched.add(id) else watched.remove(id) } }
-        GitHubModel.obj(result, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("github", id, GitHubModel.text(row, "status") ?: "") } }
+        GitHubModel.obj(result, "action")?.let { row -> GitHubModel.text(row, "id")?.let { id -> if (GitHubModel.text(row, "status") == "executing" || GitHubModel.text(row, "status") == "pending" && reviews.containsKey(id)) watched.add(id) else watched.remove(id) } }
+        GitHubModel.obj(result, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly")) { if (reviews.containsKey(id)) reviews[id] = row; group?.settle("github", id, GitHubModel.text(row, "status") ?: ""); group?.outcomes?.update("github", id, GitHubModel.text(row, "status") ?: "", GitHubModel.member(row).summary, GitHubModel.text(row["result"], "message")) } }
         cards.recordGitHub(result, explicit)
         return result
     }
@@ -129,7 +129,7 @@ class GitHubStore(
         var value = request("/tool", body)
         if (value.containsKey("connections")) { status = value; value = JsonObject(value + ("selectedConnectionId" to JsonPrimitive(selected))) }
         receive(value)
-        GitHubModel.obj(value, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly") && GitHubModel.text(row, "status") == "pending") { reviews[id] = row; group?.add(GitHubModel.member(row)) } }
+        GitHubModel.obj(value, "action")?.let { row -> val id = GitHubModel.text(row, "id"); if (id != null && !GitHubModel.flag(row, "readOnly") && GitHubModel.text(row, "status") == "pending") { reviews[id] = row; watched.add(id); group?.outcomes?.track("github", id); group?.add(GitHubModel.member(row)) } }
         // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
         GitHubModel.modelView(value)
     } catch (cancelled: CancellationException) { throw cancelled }

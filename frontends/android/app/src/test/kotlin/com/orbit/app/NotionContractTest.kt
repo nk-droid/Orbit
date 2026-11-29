@@ -53,14 +53,14 @@ class NotionContractTest {
     }
     @Test fun userAnswerHandsOverOnlyTheUsersOwnWordsAtABoundary() = runBlocking {
         val heard = mutableListOf<Pair<String, String>>()
-        val answer = UserAnswer { text, via -> heard.add(text to via) }
+        val answer = UserAnswer { text, via -> heard.add(text to via); if (text == "yes") "yes" else null }
         answer.speech("yes "); answer.speech("go ahead"); assertTrue("nothing before a boundary", heard.isEmpty())
         answer.boundary(); assertEquals(listOf("yes go ahead" to "voice"), heard)
         answer.boundary(); assertEquals("a boundary with nothing heard hands over nothing", 1, heard.size)
         answer.speech("never mind"); answer.reset(); answer.boundary(); assertEquals("reset drops what was heard", 1, heard.size)
-        answer.speech("stale words"); answer.typed("yes"); answer.boundary()
+        answer.speech("stale words"); assertEquals("a typed answer says what it decided", "yes", answer.typed("yes")); answer.boundary()
         assertEquals("typed text is heard as typed and replaces earlier speech", listOf("yes go ahead" to "voice", "yes" to "typed"), heard)
-        val failing = UserAnswer { _, _ -> error("boom") }; failing.speech("yes"); failing.boundary(); failing.typed("yes")
+        val failing = UserAnswer { _, _ -> error("boom") }; failing.speech("yes"); failing.boundary(); assertNull(failing.typed("yes"))
     }
 
     @Test fun theDeclarationFieldsAreExactlyTheSharedModelFields() {

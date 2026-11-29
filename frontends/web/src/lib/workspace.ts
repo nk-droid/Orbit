@@ -3,6 +3,7 @@ import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import type { Outcomes } from './outcomes'
 import { reviewFields, reviewPrompt, type Via } from './confirmations'
 import intents from '../../../../shared/config/workspace-intents.json'
 import { isBlank, plainMessage, stripBidiAndZeroWidth, truncate } from './text'
@@ -159,6 +160,8 @@ export class WorkspaceStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
+  /** Outcomes are told to the model (outcomes.ts), set by the app. */
+  outcomes?: Outcomes
   stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   async refresh(show = false, reportErrors = show) {
@@ -181,8 +184,10 @@ export class WorkspaceStore {
     finally { this.refreshing = false }
   }
   private receive(result: any, explicit = true) {
-    if (result.action) { if (active.has(result.action.status)) this.watched.add(result.action.id); else this.watched.delete(result.action.id) }
-    if (result.action && !result.action.readOnly) { if (this.reviews.has(result.action.id)) this.reviews.set(result.action.id, result.action); this.group?.settle('google', result.action.id, result.action.status) }
+    const row: WorkspaceAction | undefined = result.action
+    if (row && !row.readOnly && row.status === 'pending' && !this.reviews.has(row.id) && this.outcomes?.asked('google', row.id)) { this.reviews.set(row.id, row); this.group?.add(googleMember(row)) } // asked in this tab before a reload
+    if (row) { if (active.has(row.status) || (row.status === 'pending' && this.reviews.has(row.id))) this.watched.add(row.id); else this.watched.delete(row.id) }
+    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group?.settle('google', row.id, row.status); this.outcomes?.update('google', row.id, row.status, googleMember(row).summary, (row.result as any)?.message) }
     this.cards.recordWorkspace(result, explicit)
     const card = result.card
     if (card && explicit && typeof card.kind === 'string') {
@@ -219,7 +224,7 @@ export class WorkspaceStore {
       if (value.connections) { this.emit({ status: value }); value.selectedConnectionId = this.state.selected }
       const action: WorkspaceAction | undefined = value.action
       const review = !!action && !action.readOnly && (action.status === 'pending' || (action.status === 'confirmation_required' && !!action.confirmation))
-      if (action && review) { this.reviews.set(action.id, action); this.group?.add(googleMember(action)) }
+      if (action && review) { this.reviews.set(action.id, action); this.watched.add(action.id); this.outcomes?.track('google', action.id); this.group?.add(googleMember(action)) }
       const result = withoutView(this.receive(value))
       return action && review && googleMember(action).voice ? { ...result, ...reviewFields(googlePrompt(action)) } : result
     } catch (error) { return { status: 'error', error: plainMessage(error, 'Google task failed. Check its status before retrying.') } }

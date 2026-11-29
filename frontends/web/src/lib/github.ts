@@ -6,6 +6,7 @@ import githubIntents from '../../../../shared/config/github-intents.json'
 import githubPolicy from '../../../../shared/config/github-tools.json'
 import type { TaskCardStore } from './task-cards'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
+import type { Outcomes } from './outcomes'
 import { reviewFields, reviewPrompt, type Via } from './confirmations'
 import { plainMessage } from './text'
 
@@ -107,6 +108,8 @@ export class GitHubStore {
     } finally { clearTimeout(timeout) }
   }
   start() { void this.refresh(); this.timer = setInterval(() => { void this.refresh() }, 4000) }
+  /** Outcomes are told to the model (outcomes.ts), set by the app. */
+  outcomes?: Outcomes
   stop() { ++this.generation; clearInterval(this.timer); this.watched.clear(); this.reviews.clear(); this.emit({ authorizationUrl: '' }) }
   select(id: string) { if (this.state.status?.connections.some(row => row.id === id)) this.emit({ selected: id }) }
   /** Status and the pending reviews; `show` puts the accounts card on screen. Reviews are visible on every signed-in device. */
@@ -131,8 +134,9 @@ export class GitHubStore {
   }
   private receive(result: any, explicit = true) {
     const row: GitHubAction | undefined = result?.action
-    if (row) { if (active.has(row.status)) this.watched.add(row.id); else this.watched.delete(row.id) }
-    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group?.settle('github', row.id, row.status) }
+    if (row && !row.readOnly && row.status === 'pending' && !this.reviews.has(row.id) && this.outcomes?.asked('github', row.id)) { this.reviews.set(row.id, row); this.group?.add(githubMember(row)) } // asked in this tab before a reload
+    if (row) { if (active.has(row.status) || (row.status === 'pending' && this.reviews.has(row.id))) this.watched.add(row.id); else this.watched.delete(row.id) }
+    if (row && !row.readOnly) { if (this.reviews.has(row.id)) this.reviews.set(row.id, row); this.group?.settle('github', row.id, row.status); this.outcomes?.update('github', row.id, row.status, githubMember(row).summary, row.result?.message) }
     this.cards.recordGitHub(result, explicit)
     return result
   }
@@ -147,7 +151,7 @@ export class GitHubStore {
       this.receive(value)
       // The model gets what it needs to talk about the result; tokens and secrets never exist on the client.
       const action: GitHubAction | undefined = value.action
-      if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.group?.add(githubMember(action)) }
+      if (action && !action.readOnly && action.status === 'pending') { this.reviews.set(action.id, action); this.watched.add(action.id); this.outcomes?.track('github', action.id); this.group?.add(githubMember(action)) }
       if (action && !action.readOnly) {
         const pending = action.status === 'pending', member = githubMember(action)
         const question = pending ? reviewPrompt((action as any).approvalPrompt ?? (action.preview as any)?.approvalPrompt, member.confirmText ? 'typed' : 'single', { summary: member.summary, text: member.confirmText ?? '' }) : ''
