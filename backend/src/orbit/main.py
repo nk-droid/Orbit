@@ -28,6 +28,7 @@ from orbit.devices import router as devices_router
 from orbit.maps.api import router as maps_router
 from orbit.tasks.api import router as tasks_router
 from orbit.device_commands import router as device_commands_router
+from orbit.memory import store as memory_store
 from orbit.memory.api import conversations as conversations_router, memory as memory_router
 from orbit.tasks import engine as task_engine, store as task_store
 from orbit.workflows import engine as workflow_engine, trace as workflow_trace
@@ -45,11 +46,13 @@ async def lifespan(app):
         task_store.cleanup(db)
     task_engine.housekeeping()  # expire stale approvals and finish interrupted task executions
     browser_sessions.MANAGER.start_reaper()
-    ticker = asyncio.create_task(workflow_engine.run_ticker())
+    memory_store.housekeeping_all()  # delete conversations that expired while the backend was off
+    tickers = [asyncio.create_task(workflow_engine.run_ticker()), asyncio.create_task(memory_store.run_housekeeping())]
     yield
-    ticker.cancel()
-    with suppress(asyncio.CancelledError):
-        await ticker
+    for ticker in tickers:
+        ticker.cancel()
+        with suppress(asyncio.CancelledError):
+            await ticker
     await browser_sessions.MANAGER.shutdown()
     await workspace_shutdown()
     await notion_shutdown()

@@ -79,10 +79,10 @@ Memories you wrote, edited or pinned are never changed automatically. Forgetting
 
 ## Where it goes
 
-- **On Orbit's server:** turns and memories are stored encrypted (Fernet, `ORBIT_DATA_KEY` or its configured Google-key fallback) in the backend's SQLite database, with secure delete. Every request needs your Firebase sign-in and the device's credential, and only your own data is returned.
+- **On Orbit's server:** turns and memories are stored encrypted (Fernet, `ORBIT_DATA_KEY` or its configured Google-key fallback) in the backend's SQLite database, with secure delete. Retry records hold only IDs, never text. Every request needs your Firebase sign-in and the device's credential, and only your own data is returned.
 - **To inference:** memory digests and replayed turns go to cloud Live when continuing a conversation. Learning uses only the user's turns through the prefer-local runner; a cloud learning call requires the device's fallback setting. See [hybrid inference](hybrid-inference.md).
 - **What the backend doesn't do:** it calls no model itself.
-- **Conversation lifetime:** conversations are deleted 24 hours after their last turn.
+- **Conversation lifetime:** conversations are deleted 24 hours after their last turn. The backend checks every 10 minutes while it runs, and again when it starts.
 - **Account deletion:** this must also remove memory. That is release work, listed in [onboarding](../getting-started/onboarding.md).
 
 iOS uses the shared Apple Memory store/views and Foundation Models runner. Hybrid results carry inference-source labels; provider previews and private screen content are excluded from memory on every client.

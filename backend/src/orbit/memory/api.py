@@ -26,17 +26,16 @@ Kind = Literal["preference", "person", "place", "routine", "fact"]
 def private(response: Response): response.headers["Cache-Control"] = "no-store"
 
 def remembered(db, uid: str, operation_id: str, body: dict):
-    """Idempotent replay of a create-style request. Returns the stored response, or None if the operation is new."""
+    """Idempotent replay of a create-style request. Returns what the first request made, or None if the operation is new.
+    Only its ID is stored, never text, so deleting a conversation or a memory leaves no copy behind."""
     digest = hashlib.sha256(json.dumps(body, sort_keys=True, default=str).encode()).hexdigest()
-    row = db.execute("SELECT * FROM memory_operations WHERE uid=? AND operation_id=?", (uid, operation_id)).fetchone()
+    row = db.execute("SELECT * FROM memory_operation_refs WHERE uid=? AND operation_id=?", (uid, operation_id)).fetchone()
     if row is None: return None, digest
     if row["request_hash"] != digest: raise problem(409, "operation_conflict", "That operation ID was already used for a different request.")
-    return json.loads(unseal(row["response"])), digest
+    return row, digest
 
-def save_operation(db, uid, operation_id, digest, response):
-    # Responses can contain memory text, so they are encrypted like everything else.
-    db.execute("INSERT INTO memory_operations VALUES (?,?,?,?)", (uid, operation_id, digest, seal(json.dumps(response))))
-    return response
+def save_operation(db, uid, operation_id, digest, ref: str, flag: bool):
+    db.execute("INSERT INTO memory_operation_refs VALUES (?,?,?,?,?,?)", (uid, operation_id, digest, ref, int(flag), stamp()))
 
 # ----- settings --------------------------------------------------------------------------------------------------
 class SettingsBody(BaseModel):
@@ -82,6 +81,12 @@ def current(owner: Owner, device: CurrentDevice, response: Response):
             return {"conversation": None}
         return {"conversation": conversation_view(db, owner.uid, row, device.id)}
 
+def start_result(db, uid: str, conversation_id: str, device_id: str, continued: bool) -> dict:
+    row = db.execute("SELECT * FROM conversations WHERE uid=? AND id=? AND status!='forgotten'", (uid, conversation_id)).fetchone()
+    if row is None: raise problem(409, "not_continuable", "That conversation can no longer be continued. Start fresh.")
+    text, kept = replay(db, uid, conversation_id, device_id) if continued else ("", [])
+    return {"conversation": conversation_view(db, uid, row, device_id), "replay": text, "turns": kept}
+
 class StartBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operationId: UUID
@@ -95,15 +100,14 @@ def start(body: StartBody, owner: Owner, device: CurrentDevice, response: Respon
         require_on(db, owner.uid)
         housekeeping(db, owner.uid)
         stored, digest = remembered(db, owner.uid, str(body.operationId), {"continue": body.continueId, "device": device.id})
-        if stored is not None: return stored
+        if stored is not None: return start_result(db, owner.uid, stored["ref"], device.id, bool(stored["flag"]))
         now = stamp()
         if body.continueId:
             row = load_conversation(db, owner.uid, body.continueId)
             if row["status"] not in ("active", "paused") or row["continue_until"] <= now:
                 raise problem(409, "not_continuable", "That conversation can no longer be continued. Start fresh.")
             db.execute("UPDATE conversations SET status='active', lease_device=?, lease_until=? WHERE uid=? AND id=?", (device.id, later(seconds=WINDOWS["leaseSeconds"]), owner.uid, row["id"]))
-            text, kept = replay(db, owner.uid, row["id"], device.id)
-            result = {"conversation": conversation_view(db, owner.uid, load_conversation(db, owner.uid, row["id"]), device.id), "replay": text, "turns": kept}
+            conversation_id = row["id"]
         else:
             # Starting fresh closes whatever was open, so it is never continued by accident.
             for old in db.execute("SELECT id FROM conversations WHERE uid=? AND status IN ('active','paused')", (owner.uid,)).fetchall():
@@ -114,8 +118,8 @@ def start(body: StartBody, owner: Owner, device: CurrentDevice, response: Respon
             db.execute("INSERT INTO conversations (uid,id,status,lease_device,lease_until,started_at,last_turn_at,continue_until,delete_at,extraction) VALUES (?,?,?,?,?,?,?,?,?,?)",
                        (owner.uid, conversation_id, "active", device.id, later(seconds=WINDOWS["leaseSeconds"]), now, now, later(minutes=WINDOWS["continueMinutes"]), later(hours=WINDOWS["keepHours"]),
                         "none" if settings(db, owner.uid)["learn"] else "skipped"))
-            result = {"conversation": conversation_view(db, owner.uid, load_conversation(db, owner.uid, conversation_id), device.id), "replay": "", "turns": []}
-        return save_operation(db, owner.uid, str(body.operationId), digest, result)
+        save_operation(db, owner.uid, str(body.operationId), digest, conversation_id, bool(body.continueId))
+        return start_result(db, owner.uid, conversation_id, device.id, bool(body.continueId))
 
 class TurnIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -294,7 +298,7 @@ def create(body: CreateBody, owner: Owner, device: CurrentDevice, response: Resp
         require_on(db, owner.uid)
         housekeeping(db, owner.uid)
         stored, digest = remembered(db, owner.uid, str(body.operationId), body.model_dump(mode="json"))
-        if stored is not None: return stored
+        if stored is not None: return {"memory": memory_view(load_memory(db, owner.uid, stored["ref"])), "saved": bool(stored["flag"]), "suggestion": not stored["flag"]}
         text = check_text(body.text, LIMITS["memoryText"])
         if body.by != "user":
             hour = stamp(clock() - timedelta(hours=1))
@@ -312,8 +316,8 @@ def create(body: CreateBody, owner: Owner, device: CurrentDevice, response: Resp
                 db.execute("DELETE FROM memory_versions WHERE uid=? AND memory_id=?", (owner.uid, old["id"]))
                 db.execute("DELETE FROM memories WHERE uid=? AND id=?", (owner.uid, old["id"]))
         memory_id = insert_memory(db, owner.uid, device.id, text, body.kind, by, status, body.conversationId)
-        result = {"memory": memory_view(load_memory(db, owner.uid, memory_id)), "saved": status == "active", "suggestion": status == "suggested"}
-        return save_operation(db, owner.uid, str(body.operationId), digest, result)
+        save_operation(db, owner.uid, str(body.operationId), digest, memory_id, status == "active")
+        return {"memory": memory_view(load_memory(db, owner.uid, memory_id)), "saved": status == "active", "suggestion": status == "suggested"}
 
 @memory.get("")
 def list_memories(owner: Owner, device: CurrentDevice, response: Response, query: str = "", kind: str = "", filter: Literal["", "learned", "suggested"] = ""):

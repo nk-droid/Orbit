@@ -1,6 +1,7 @@
 """Storage for conversations, turns and memories (design §7). Text is encrypted at rest; every query is scoped by uid."""
+import asyncio
 import json
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta
 from pathlib import Path
 from fastapi import HTTPException
@@ -28,7 +29,7 @@ CREATE TABLE IF NOT EXISTS memories (
   status TEXT NOT NULL, user_touched INTEGER NOT NULL DEFAULT 0, noticed INTEGER NOT NULL DEFAULT 1, purge_at TEXT,
   PRIMARY KEY(uid, id));
 CREATE TABLE IF NOT EXISTS memory_versions (uid TEXT NOT NULL, memory_id TEXT NOT NULL, version INTEGER NOT NULL, text_enc TEXT NOT NULL, changed_by TEXT NOT NULL, changed_at TEXT NOT NULL, PRIMARY KEY(uid, memory_id, version));
-CREATE TABLE IF NOT EXISTS memory_operations (uid TEXT NOT NULL, operation_id TEXT NOT NULL, request_hash TEXT NOT NULL, response TEXT NOT NULL, PRIMARY KEY(uid, operation_id));
+CREATE TABLE IF NOT EXISTS memory_operation_refs (uid TEXT NOT NULL, operation_id TEXT NOT NULL, request_hash TEXT NOT NULL, ref TEXT NOT NULL, flag INTEGER NOT NULL, at TEXT NOT NULL, PRIMARY KEY(uid, operation_id));
 CREATE TABLE IF NOT EXISTS memory_writes (uid TEXT NOT NULL, at TEXT NOT NULL);
 """
 
@@ -55,7 +56,10 @@ def unseal(value: str) -> str:
 def _prepare():
     """Creates the memory tables if missing (cheap: IF NOT EXISTS)."""
     with tasks_store.database() as db:
+        db.execute("PRAGMA secure_delete=ON")
         db.executescript(SCHEMA)
+        # Earlier versions kept whole responses here, with conversation and memory text that outlived a delete.
+        db.execute("DROP TABLE IF EXISTS memory_operations")
         # Hybrid inference: which model produced a learned fact (on_device or in_cloud). Added after the first release.
         if "source_inference" not in {row[1] for row in db.execute("PRAGMA table_info(memories)")}:
             db.execute("ALTER TABLE memories ADD COLUMN source_inference TEXT")
@@ -74,6 +78,7 @@ def database():
 def transaction():
     _prepare()
     with tasks_store.transaction() as db:
+        db.execute("PRAGMA secure_delete=ON")  # per connection, and every delete runs on this one
         yield db
 
 def settings(db, uid: str) -> dict:
@@ -102,6 +107,7 @@ def housekeeping(db, uid: str):
     db.execute("DELETE FROM memory_versions WHERE uid=? AND memory_id IN (SELECT id FROM memories WHERE uid=? AND status='forgotten' AND purge_at<=?)", (uid, uid, now))
     db.execute("DELETE FROM memories WHERE uid=? AND status='forgotten' AND purge_at<=?", (uid, now))
     db.execute("DELETE FROM memory_writes WHERE uid=? AND at<=?", (uid, stamp(clock() - timedelta(hours=2))))
+    db.execute("DELETE FROM memory_operation_refs WHERE uid=? AND at<=?", (uid, stamp(clock() - timedelta(hours=WINDOWS["keepHours"]))))
     idle = stamp(clock() - timedelta(minutes=10))
     for row in db.execute("SELECT id, extraction FROM conversations WHERE uid=? AND status='active' AND last_turn_at<=?", (uid, idle)).fetchall():
         db.execute("UPDATE conversations SET status='paused', lease_device=NULL, lease_until=NULL WHERE uid=? AND id=?", (uid, row["id"]))
@@ -112,6 +118,20 @@ def housekeeping(db, uid: str):
     for row in db.execute("SELECT id FROM conversations WHERE uid=? AND delete_at<=?", (uid, now)).fetchall():
         db.execute("DELETE FROM conversation_turns WHERE uid=? AND conversation_id=?", (uid, row["id"]))
         db.execute("DELETE FROM conversations WHERE uid=? AND id=?", (uid, row["id"]))
+
+HOUSEKEEPING_SECONDS = 600
+
+def housekeeping_all():
+    """Expiry for every account, including ones that no longer open Orbit."""
+    with transaction() as db:
+        uids = db.execute("SELECT uid FROM conversations UNION SELECT uid FROM memories WHERE status='forgotten' UNION SELECT uid FROM memory_operation_refs").fetchall()
+        for row in uids: housekeeping(db, row["uid"])
+
+async def run_housekeeping():
+    """Runs while the backend is up. main.py also runs housekeeping_all once at startup."""
+    while True:
+        await asyncio.sleep(HOUSEKEEPING_SECONDS)
+        with suppress(Exception): await asyncio.to_thread(housekeeping_all)
 
 def user_turn_count(db, uid: str, conversation_id: str) -> int:
     return db.execute("SELECT COUNT(*) FROM conversation_turns WHERE uid=? AND conversation_id=? AND role='user'", (uid, conversation_id)).fetchone()[0]

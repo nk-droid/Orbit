@@ -53,6 +53,10 @@ class Context:
         return str(value)
 
 
+def uses_private(template, ctx):
+    return any(root in ctx.private_labels for root, _ in names(template))
+
+
 def render_text(template, ctx):
     value = PLACEHOLDER.sub(lambda m: ctx.lookup(m.group(1), m.group(2)), template)
     return CONTROL.sub("", value)

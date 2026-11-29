@@ -8,6 +8,7 @@ import asyncio
 import base64
 import re
 import time
+from secrets import token_hex
 from uuid import uuid4
 from orbit import activity, confirmations
 from orbit.workspace.config import WorkspaceError
@@ -217,7 +218,9 @@ def _replay_key(uid, request):
 
 
 def _request_hash(request):
-    return digest({k: v for k, v in request.items() if k != "operationId"})
+    # A private value is left out: even a hash of a name or phone number could be guessed from the stored row.
+    hidden = ("operationId", "text", "values") if request.get("_private") else ("operationId",)
+    return digest({k: v for k, v in request.items() if k not in hidden})
 
 
 async def tool(uid, request, device=None):
@@ -510,12 +513,19 @@ async def _propose(uid, session, operation, request, device):
         return {"status": "sensitive_field", "message": "That looks like a password, code or payment field. Orbit won't type into it."}
     granted = _grant_covers(session, operation, request)
     now, identifier = time.time(), str(uuid4())
+    private = bool(request.get("_private"))
+    text, values = binding["text"], binding["values"]
+    if private:
+        text = values = None
+        binding["nonce"] = token_hex(16)  # the stored digest can't be used to guess the value
     with store.database() as db:
-        db.execute("INSERT INTO browser_actions (uid,id,operation_id,request_hash,session_id,tool,ref,element,element_line,text,submit,vals,key,url,origin,digest,status,decided_by,requested_by_device,created_at,updated_at,expires_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        db.execute("INSERT INTO browser_actions (uid,id,operation_id,request_hash,session_id,tool,ref,element,element_line,text,submit,vals,key,url,origin,digest,status,decided_by,requested_by_device,created_at,updated_at,expires_at,private) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (uid, identifier, str(request["operationId"]), _request_hash(request), session.id, operation, binding["ref"], request.get("element") or "",
-                    binding["elementLine"], binding["text"], int(binding["submit"]), "\u001f".join(binding["values"]) if binding["values"] else None,
+                    binding["elementLine"], text, int(binding["submit"]), "\u001f".join(values) if values else None,
                     binding["key"], session.url, origin(session.url), digest(binding), "executing" if granted else "pending_approval",
-                    "grant" if granted else None, device, now, now, now + LIMITS["approvalSeconds"]))
+                    "grant" if granted else None, device, now, now, now + LIMITS["approvalSeconds"], int(private)))
+    if private:
+        store.hold(uid, identifier, binding["text"], binding["values"])  # after the row exists, so release() can't drop it first
     if granted:
         await _execute(uid, session, store.get(uid, identifier))
         row = store.get(uid, identifier)
@@ -566,6 +576,8 @@ def _summary(row):
         return f"Attached {row['text']} with {target}"
     if row["tool"] == "dialog":
         return f"Accepted the {row['key']} dialog" + (" with your text" if row["text"] else "")
+    if row["private"]:
+        return f"Entered a private value in {target}" + (" and submitted" if row["submit"] else "")
     if row["tool"] == "type":
         return f"Typed {len(row['text'] or '')} characters into {target}" + (" and submitted" if row["submit"] else "")
     return {"click": "Clicked", "select": "Selected an option in", "press": "Pressed"}[row["tool"]] + f" {target}"
@@ -615,9 +627,12 @@ async def _execute(uid, session, row):
     if row["tool"] == "attach":
         await _execute_attach(uid, session, row)
         return
+    if row["private"] and (store.typed_text(row) if row["tool"] == "type" else store.selected_values(row)) is None:
+        store.update(uid, row["id"], "failed", "The private value is no longer available. Nothing was done.", "executing")
+        return
     args = {"click": lambda: {"element": row["element"] or row["element_line"], "target": row["ref"]},
-            "type": lambda: {"element": row["element"] or row["element_line"], "target": row["ref"], "text": row["text"], "submit": bool(row["submit"])},
-            "select": lambda: {"element": row["element"] or row["element_line"], "target": row["ref"], "values": row["vals"].split("\u001f")},
+            "type": lambda: {"element": row["element"] or row["element_line"], "target": row["ref"], "text": store.typed_text(row), "submit": bool(row["submit"])},
+            "select": lambda: {"element": row["element"] or row["element_line"], "target": row["ref"], "values": store.selected_values(row)},
             "press": lambda: {"key": row["key"]}}[row["tool"]]()
     try:
         result = await _call(session, TOOL[row["tool"]], args)
@@ -710,6 +725,7 @@ def reject(uid, identifier, device=None, via="card"):
     with store.database() as db:
         db.execute("UPDATE browser_actions SET status='rejected', decided_by='user', decided_by_device=?, decided_via=?, updated_at=? WHERE uid=? AND id=? AND status='pending_approval'",
                    (device, via, time.time(), uid, identifier))
+    store.release(uid)
     return {"status": "task", "action": store.public(store.get(uid, identifier))}
 
 

@@ -7,7 +7,7 @@ from orbit.browser.sessions import MANAGER
 from orbit.browser.urls import origin
 from ..config import CONSEQUENTIAL, PERSONAL, WorkflowError
 from ..match import find, matcher_from_line, parse_line
-from ..templates import PLACEHOLDER, names, render_text, render_url
+from ..templates import PLACEHOLDER, names, render_text, render_url, uses_private
 from .base import Adapter, OpSpec, StepResult
 
 _BLOCK = re.compile(r"captcha|verify you are (a )?human|are you a robot|sign in to continue|log in to continue|please sign in|access denied", re.I)
@@ -198,6 +198,8 @@ class BrowserAdapter(Adapter):
             request.update(ref=ref, element=args["target"].get("name"))
         if args["action"] == "select":
             request["values"] = [render_text(v, ctx.template) for v in args.get("values", [])]
+            if uses_private(args.get("values", []), ctx.template):
+                request["_private"] = True
         if args["action"] == "press":
             request["key"] = args.get("key")
         return self._from_browser(await gateway.tool(ctx.uid, request), {})
@@ -218,7 +220,8 @@ class BrowserAdapter(Adapter):
                     gateway.reject(ctx.uid, action)
                 return waiting
             result = await gateway.tool(ctx.uid, {"operation": "type", "ref": ref, "element": field["target"].get("name"), "text": render_text(field["value"], ctx.template),
-                                                   "submit": bool(field.get("submit")), "operationId": _op_id(ctx, f":{phase}:{index}"), "_workflow": True, "_review": True})
+                                                   "submit": bool(field.get("submit")), "operationId": _op_id(ctx, f":{phase}:{index}"), "_workflow": True, "_review": True,
+                                                   **({"_private": True} if uses_private(field["value"], ctx.template) else {})})
             if result.get("status") != "approval_required":
                 for action in actions:
                     gateway.reject(ctx.uid, action)

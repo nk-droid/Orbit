@@ -660,7 +660,7 @@
    "response": {
     "actions": [
      {
-      "approvalPrompt": "Type \u201cAlice Example\u201d into textbox \"Full name\" on forms.example. Should I go ahead? Say yes or no.",
+      "approvalPrompt": "Type a private value into textbox \"Full name\" on forms.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
@@ -686,7 +686,7 @@
       "values": []
      },
      {
-      "approvalPrompt": "Type \u201calice@example.org\u201d into textbox \"Email\" on forms.example. Should I go ahead? Say yes or no.",
+      "approvalPrompt": "Type a private value into textbox \"Email\" on forms.example. Should I go ahead? Say yes or no.",
       "createdAt": 1795000000.0,
       "decidedBy": null,
       "decidedByDevice": null,
@@ -775,7 +775,7 @@
       "sessionId": "00000000-0000-4000-8000-000000000008",
       "status": "succeeded",
       "submit": false,
-      "text": "Alice Example",
+      "text": "\u00abprivate\u00bb",
       "tool": "type",
       "updatedAt": 1795000000.0,
       "url": "https://forms.example/apply",
@@ -801,7 +801,7 @@
       "sessionId": "00000000-0000-4000-8000-000000000008",
       "status": "succeeded",
       "submit": false,
-      "text": "alice@example.org",
+      "text": "\u00abprivate\u00bb",
       "tool": "type",
       "updatedAt": 1795000000.0,
       "url": "https://forms.example/apply",

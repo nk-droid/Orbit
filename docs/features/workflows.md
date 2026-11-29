@@ -10,7 +10,7 @@ Spec: `.kiro/specs/saved-workflows/` (design and implementation tasks).
 
 | Term | Meaning |
 | --- | --- |
-| Trace | Metadata of what you just did (last burst of activity within 24 h). No page text, message bodies, screenshots or screen-awareness content. Typed text is referenced through the browser action record. |
+| Trace | Metadata of what you just did (last burst of activity within 24 h). No page text, screenshots or screen-awareness content. Typed text is referenced through the browser action record. Google calls keep their arguments, which can include message text. They are encrypted in the trace, but a workflow draft or saved workflow made from them stores those arguments unencrypted in the backend database. |
 | Draft | A workflow built from the trace. The assistant can improve it; only you can save it through the reviewed draft card or your own supported confirmation. Drafts last one day. |
 | Step | One adapter operation (`browser.open`, `reminders.create`, …) or a control step: `collect`, `assist`, `choose`, `ask`, `foreach`, `if`. |
 | Parameter | A value that changes between runs. Public values have defaults and can be given by voice. Private values (names, emails, phone numbers and similar) are entered only on cards. Document parameters point to a stored file. |
@@ -64,7 +64,7 @@ Add a capability by implementing `orbit.workflows.adapters.base.Adapter`, regist
 
 ## Private values and files
 
-Private values are sealed with `ORBIT_DATA_KEY` (Fernet), falling back to `ORBIT_GOOGLE_TOKEN_KEY`. Without a key they are asked for on every run and never stored. Files for attach steps are uploaded on the web Workflows card (PDF, DOCX, PNG, JPEG, up to 5 MB) and stored under `ORBIT_DOCUMENTS_DIR` (default `backend/.data/documents`, mode 700/600). Uploading and choosing files is available on web; Android and both Apple clients list stored files.
+Private values are sealed with `ORBIT_DATA_KEY` (Fernet), falling back to `ORBIT_GOOGLE_TOKEN_KEY`. Without a key they are asked for on every run and never stored. During a run, a private value stays in the backend's memory until its step finishes, and the browser action record shows only «private». Two places can still hold one: the browser session you recorded keeps what was typed until a day after it closes, and a step that puts a private value in a page address leaves it in that address. Files for attach steps are uploaded on the web Workflows card (PDF, DOCX, PNG, JPEG, up to 5 MB) and stored under `ORBIT_DOCUMENTS_DIR` (default `backend/.data/documents`, mode 700/600). Uploading and choosing files is available on web; Android and both Apple clients list stored files.
 
 iOS shares the Swift workflow store, run cards, draft-save review and device-step adapter. Chrome steps use the iOS URL handoff; screen capture is excluded from every workflow. See [iOS limits](../platforms/ios/README.md).
 
