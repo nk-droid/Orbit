@@ -73,14 +73,16 @@ struct OrbitGlassPanel: ViewModifier {
 struct OrbitGlassAction: ViewModifier {
     func body(content: Content) -> some View { content.buttonStyle(OrbitButtonStyle(.primary)).controlSize(.large) }
 }
+/// The Orbit logo, the same drawing as the web favicon.svg (scripts/check-logo.py compares every copy).
 struct OrbitLogo: View {
     var body: some View {
         Canvas { context, size in
-            let scale = min(size.width, size.height) / 24
-            context.scaleBy(x: scale, y: scale)
-            context.stroke(Path(ellipseIn: CGRect(x: 9, y: 9, width: 6, height: 6)), with: .color(OrbitGlassDesign.color("accent")), lineWidth: 1.4)
-            context.translateBy(x: 12, y: 12); context.rotate(by: .degrees(-30))
-            context.stroke(Path(ellipseIn: CGRect(x: -10, y: -4.5, width: 20, height: 9)), with: .color(OrbitGlassDesign.color("accent")), lineWidth: 1.4)
+            let scale = min(size.width, size.height) / 32, accent = OrbitGlassDesign.color("accent")
+            context.scaleBy(x: scale, y: scale); context.translateBy(x: 16, y: 16)
+            context.fill(Path(ellipseIn: CGRect(x: -4.5, y: -4.5, width: 9, height: 9)), with: .color(accent))
+            var ring = context; ring.rotate(by: .degrees(-28))
+            ring.stroke(Path(ellipseIn: CGRect(x: -13, y: -6, width: 26, height: 12)), with: .color(accent), lineWidth: 1.4)
+            context.fill(Path(ellipseIn: CGRect(x: 9.5, y: -8.1, width: 4, height: 4)), with: .color(OrbitGlassDesign.color("warm")))
         }.accessibilityHidden(true)
     }
 }

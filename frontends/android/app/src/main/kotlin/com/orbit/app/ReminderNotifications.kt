@@ -68,8 +68,8 @@ object ReminderNotifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).setData(Uri.Builder().scheme("orbit").authority("tasks").appendPath(uid).appendPath(taskId).build()).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val public = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Orbit").setContentText("Open Orbit to review a task.").build()
-        val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Approval needed").setContentText(title)
+        val public = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(context.getColor(R.color.orbit_accent)).setContentTitle("Orbit").setContentText("Open Orbit to review a task.").build()
+        val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(context.getColor(R.color.orbit_accent)).setContentTitle("Approval needed").setContentText(title)
             .setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public).build()
         manager.notify("orbit:task:$uid:$taskId", 0, notification)
     }
@@ -101,8 +101,8 @@ object ReminderNotifications {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Reminders", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java).setData(Uri.Builder().scheme("orbit").authority("reminders").appendPath(uid).appendPath(id).build()).putExtra("open_reminders", true).putExtra("reminder_id", id).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val public = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Orbit reminder").setContentText("Open Orbit to view your reminder.").build()
-        val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit).setContentTitle("Orbit reminder").setContentText(item.title)
+        val public = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(context.getColor(R.color.orbit_accent)).setContentTitle("Orbit reminder").setContentText("Open Orbit to view your reminder.").build()
+        val notification = Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(context.getColor(R.color.orbit_accent)).setContentTitle("Orbit reminder").setContentText(item.title)
             .setStyle(Notification.BigTextStyle().bigText(item.title)).setContentIntent(open).setAutoCancel(true).setVisibility(Notification.VISIBILITY_PRIVATE).setPublicVersion(public).build()
         if (prefs.getString("owner", null) == uid) manager.notify("orbit:$uid:$id", 0, notification)
     }

@@ -33,4 +33,5 @@ export default function OrbitOrb({ phase, small = false, onClick, label }: { pha
   return onClick ? <button className={`orbit-orb${small ? ' orb-small' : ''}`} data-phase={phase} onClick={onClick} aria-label={label} title={label}>{geometry}</button>
     : <div className={`orbit-orb${small ? ' orb-small' : ''}`} data-phase={phase} aria-hidden="true">{geometry}</div>
 }
-export function OrbitLogo() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><circle cx="12" cy="12" r="3" /><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-30 12 12)" /></svg> }
+/** The Orbit logo, the same drawing as public/favicon.svg (scripts/check-logo.py compares every copy). */
+export function OrbitLogo() { return <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="4.5" fill="var(--glass-accent)" /><ellipse cx="16" cy="16" rx="13" ry="6" transform="rotate(-28 16 16)" stroke="var(--glass-accent)" strokeWidth="1.4" /><circle cx="27.5" cy="9.9" r="2" fill="var(--warm)" /></svg> }

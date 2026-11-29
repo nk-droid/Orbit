@@ -12,12 +12,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlin.math.*
 
+/** The Orbit logo, the same drawing as the web favicon.svg (scripts/check-logo.py compares every copy). */
 @Composable fun OrbitLogo(modifier: Modifier = Modifier) {
-    val accent = orbitGlassPalette().accent
+    val palette = orbitGlassPalette()
     Canvas(modifier) {
-        val unit = size.minDimension / 24f
-        drawCircle(accent, 3f * unit, center, style = Stroke(1.4f * unit))
-        rotate(-30f) { drawOval(accent, center - Offset(10f * unit, 4.5f * unit), Size(20f * unit, 9f * unit), style = Stroke(1.4f * unit)) }
+        val unit = size.minDimension / 32f
+        drawCircle(palette.accent, 4.5f * unit, center)
+        rotate(-28f) { drawOval(palette.accent, center - Offset(13f * unit, 6f * unit), Size(26f * unit, 12f * unit), style = Stroke(1.4f * unit)) }
+        drawCircle(palette.warm, 2f * unit, center + Offset(11.5f * unit, -6.1f * unit))
     }
 }
 @Composable fun OrbitPresence(phase: String, modifier: Modifier = Modifier, small: Boolean = false) {

@@ -19,7 +19,7 @@
     <application
         android:name=".OrbitApplication"
         android:allowBackup="false"
-        android:icon="@drawable/ic_orbit"
+        android:icon="@mipmap/ic_launcher"
         android:label="Orbit"
         android:supportsRtl="true"
         android:theme="@style/Theme.Orbit"

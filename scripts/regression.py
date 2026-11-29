@@ -36,7 +36,7 @@ SHARED = ["shared/"]
 SUITES = {
     "backend": ["backend/src/", "backend/tests/", "backend/pyproject.toml"] + SHARED,
     # Fast static checks: tool declaration parity and the screen privacy boundary, across all three clients.
-    "contracts": ["frontends/web/src/", "frontends/android/app/src/main/", "frontends/macos/Orbit/", "scripts/check-tool-parity.py", "scripts/check-screen-boundary.py"] + SHARED,
+    "contracts": ["frontends/web/src/", "frontends/android/app/src/main/", "frontends/macos/Orbit/", "scripts/check-tool-parity.py", "scripts/check-screen-boundary.py", "scripts/check-logo.py", "frontends/web/public/", "docs/diagrams/artwork.mjs"] + SHARED,
     "web": ["frontends/web/src/", "frontends/web/scripts/", "frontends/web/public/", "frontends/web/package.json", "frontends/web/vite.config.ts"] + SHARED,
     "android": ["frontends/android/app/src/", "frontends/android/app/build.gradle.kts", "frontends/android/build.gradle.kts"] + SHARED,
     "macos": ["frontends/macos/Orbit/", "frontends/macos/Package.swift", "frontends/macos/Support/Info.plist", "scripts/check-", "scripts/run-macos.sh"] + SHARED,

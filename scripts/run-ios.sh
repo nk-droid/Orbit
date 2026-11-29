@@ -52,9 +52,9 @@ PY
 elif [[ "$MODE" == device ]]; then
     printf 'Note: a device can'\''t reach 127.0.0.1 on this Mac. Set ORBIT_IOS_BACKEND=http://<this Mac'\''s LAN address>:8000/api (and run the backend on 0.0.0.0).\n'
 fi
-# App icon from the shared design asset.
+# App icon from the shared design asset (scripts/make-macos-icon.swift writes it with the Mac icon).
 ICONSET="$RESOURCES/Assets.xcassets/AppIcon.appiconset"; mkdir -p "$ICONSET"
-sips -s format png -z 1024 1024 "$ORBIT_ROOT/shared/design/Orbit.icns" --out "$ICONSET/AppIcon.png" >/dev/null
+cp "$ORBIT_ROOT/shared/design/OrbitAppIcon.png" "$ICONSET/AppIcon.png"
 cat > "$ICONSET/Contents.json" <<'JSON'
 { "images": [ { "filename": "AppIcon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" } ], "info": { "author": "orbit", "version": 1 } }
 JSON

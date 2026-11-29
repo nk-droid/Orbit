@@ -201,7 +201,7 @@ class ScreenAwareness(private val application: Application, private val scope: C
             manager.createNotificationChannel(NotificationChannel("orbit-screen-requests", "Orbit screen requests", NotificationManager.IMPORTANCE_DEFAULT))
             if (!NotificationManagerCompat.from(application).areNotificationsEnabled()) return
             val open = PendingIntent.getActivity(application, 4104, Intent(application, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            manager.notify(4104, NotificationCompat.Builder(application, "orbit-screen-requests").setSmallIcon(R.drawable.ic_orbit_notification).setContentTitle("Screen access needs your approval")
+            manager.notify(4104, NotificationCompat.Builder(application, "orbit-screen-requests").setSmallIcon(R.drawable.ic_orbit_notification).setColor(application.getColor(R.color.orbit_accent)).setContentTitle("Screen access needs your approval")
                 .setContentText("Open Orbit to review a local screen request.").setContentIntent(open).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setAutoCancel(true).build())
         }
     }

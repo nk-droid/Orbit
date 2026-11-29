@@ -126,7 +126,7 @@ class ScreenCaptureService : Service() {
     private fun notification(text: String): Notification {
         val stop = PendingIntent.getService(this, NOTE, Intent(this, ScreenCaptureService::class.java).setAction("STOP"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val open = PendingIntent.getActivity(this, NOTE, Intent(this, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setContentTitle("Orbit screen awareness").setContentText(text).setContentIntent(open)
+        return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(this.getColor(R.color.orbit_accent)).setContentTitle("Orbit screen awareness").setContentText(text).setContentIntent(open)
             .setOngoing(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).addAction(0, "Stop", stop).setDeleteIntent(stop).build()
     }
     override fun onDestroy() {

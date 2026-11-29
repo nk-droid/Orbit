@@ -68,7 +68,7 @@ class ChromeActions(private val context: Context) {
         check(NotificationManagerCompat.from(context).areNotificationsEnabled() && manager.getNotificationChannel(CHANNEL).importance != NotificationManager.IMPORTANCE_NONE) { "Open Orbit to launch Chrome, or enable Orbit browser notifications in Android settings." }
         // Direct activity PendingIntent: no notification trampoline or background start workaround.
         pending = PendingIntent.getActivity(context, NOTIFICATION, target, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        manager.notify(NOTIFICATION, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification)
+        manager.notify(NOTIFICATION, NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_orbit_notification).setColor(context.getColor(R.color.orbit_accent))
             .setContentTitle("Open Chrome").setContentText("Tap to open Chrome for your Orbit request.")
             .setContentIntent(pending).setAutoCancel(true).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build())
     }
