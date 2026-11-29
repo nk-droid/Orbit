@@ -70,7 +70,7 @@ Places, route and weather cards look the same on web, Android, macOS and iOS, an
 
 ## Attribution and the Conversation panel
 
-Every Maps card shows **From Google Maps** and its sources right after the text they support. The assistant says the same once per voice session. The card's info button opens **About Google content**, and **Google content** in Settings explains it too. The **Conversation** panel shows this session's spoken transcript verbatim with the cards where they appeared. It is memory only and is cleared when the conversation ends or you sign out.
+Every Maps card shows **From Google Maps** and its sources right after the text they support. The assistant says the same once per voice session. The card's info button opens **About Google content**, and **Google content** in Settings explains it too. The **Conversation** panel shows this session's spoken transcript verbatim with the cards where they appeared. The panel is cleared when the conversation ends or you sign out. If Memory is on, the conversation is also kept, encrypted, for up to 24 hours after its last turn ([memory](../features/memory.md)).
 
 ## Links
 

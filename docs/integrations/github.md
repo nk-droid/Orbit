@@ -127,7 +127,7 @@ Lockdown mode (`X-MCP-Lockdown: true`) is always on, the toolset list is explici
 
 - Tokens are encrypted on the backend and never sent to clients or the model. Disconnect revokes the grant with GitHub.
 - GitHub content you ask about goes to the cloud Live model (see `.kiro/steering/hybrid-inference.md`). Orbit adds no other model call for GitHub.
-- GitHub content is never stored in Orbit memory or saved workflows. Read results are deleted after 24 hours.
+- GitHub results are never stored in Orbit memory or saved workflows, and read results are deleted after 24 hours. If Memory is on, what you and Orbit say about them and the titles of their cards are kept with the conversation, for up to 24 hours after its last turn ([memory](../features/memory.md)).
 - Links open only if they are `https://github.com` URLs that the backend returned.
 
 ## Platforms
