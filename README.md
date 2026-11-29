@@ -30,6 +30,7 @@ Start with a conversation, turn useful context into a plan, and review actions o
 5. [Kiro](#kiro)
 6. [Setup](#run-locally)
 7. [Documentation](docs/README.md)
+8. [License](#license)
 
 ## Demo
 
@@ -411,3 +412,7 @@ Use `--all` for all regression suites, `--real` for optional browser/backend int
 Shared fixtures cover model routing, card layout, approval phrases, tool scheduling, provider contracts and task/workflow state. The same contracts are replayed in TypeScript, Kotlin and Swift. Hypothesis and fast-check extend those examples with generated inputs and state transitions.
 
 Browse the [documentation index](docs/README.md), [implementation guide](docs/implementation.md) and [Kiro development guide](docs/development/kiro.md) for the full technical reference.
+
+## License
+
+Orbit is licensed under the [Apache License 2.0](LICENSE). Bundled and third-party components keep their own licenses; see the [third-party notices](THIRD_PARTY_NOTICES.md) and [Android notices](frontends/android/THIRD_PARTY_NOTICES.md).
