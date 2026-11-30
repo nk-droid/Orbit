@@ -42,7 +42,7 @@ try {
 
   // Minimize to the shelf, which counts cards that need the user; then maximize from the shelf.
   await act(async () => button('Minimize Google task card').click()); await act(async () => button('Minimize Steps card').click()); await render()
-  assert.match(document.querySelector('.task-card-shelf').textContent, /In background · 2 · 1 needs you/)
+  assert.match(document.querySelector('.task-card-shelf').textContent, /In background: 2, 1 needs you/)
   // Shelf chips only restore: no maximize or close button on a chip (voice-first spec item 1).
   assert.equal(document.querySelectorAll('.task-card-chip').length, 2)
   for (const chip of document.querySelectorAll('.task-card-chip')) assert.equal(chip.querySelectorAll('button').length, 1, 'a chip is one Restore button')
@@ -68,9 +68,9 @@ try {
   await act(async () => { store.minimizeAll() }); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 0)
   await act(async () => button('Restore all').click()); await render(); assert.equal(document.querySelectorAll('article.task-card').length, 3)
   // Fixed header and footer, scrolling body: the footer is a sibling after the body, only on Maps cards.
-  await act(async () => { store.recordGoogle('places', 'Places · Cafe', { kind: 'places', summary: 'Nearby', places: [], sources: [{ title: 'Cafe - Google Maps', url: null }] }) }); await render()
+  await act(async () => { store.recordGoogle('places', 'Places: Cafe', { kind: 'places', summary: 'Nearby', places: [], sources: [{ title: 'Cafe - Google Maps', url: null }] }) }); await render()
   const shape = article => [...article.children].map(node => node.tagName.toLowerCase() + (node.className ? '.' + String(node.className).split(' ')[0] : ''))
-  const maps = document.querySelector('article[aria-label="Places · Cafe"]'), plain = document.querySelector('article[aria-label="Plan"]')
+  const maps = document.querySelector('article[aria-label="Places: Cafe"]'), plain = document.querySelector('article[aria-label="Plan"]')
   assert.ok(maps && plain)
   assert.deepEqual(shape(maps), ['header', 'div.task-card-body', 'footer.maps-footer'], 'header, body, footer in order')
   assert.ok(maps.querySelector('.maps-footer') && !maps.querySelector('.task-card-body').contains(maps.querySelector('.maps-footer')), 'footer is outside the scrolling body')

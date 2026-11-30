@@ -148,7 +148,7 @@ class OrbitRuntime(private val application: Application) : ViewModelStoreOwner {
     val microphoneLabel get() = when {
         voice.active -> voice.microphoneLabel
         wakeState == "loading" -> "Preparing Hey Orbit…"
-        wakeState == "armed" -> "Hey Orbit · on device"
+        wakeState == "armed" -> "Hey Orbit, on device"
         else -> voice.microphoneLabel
     }
 

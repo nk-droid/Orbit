@@ -14,7 +14,7 @@ import SwiftUI
     }
 }
 struct OrbitDesignPreviewApp: App {
-    var body: some Scene { WindowGroup("Orbit · Design Preview") { OrbitDesignPreview().preferredColorScheme(.dark).font(OrbitTypography.body()).foregroundStyle(OrbitGlassDesign.color("ink")).tint(OrbitGlassDesign.color("accent")) }.defaultSize(width: 1100, height: 760) }
+    var body: some Scene { WindowGroup("Orbit: Design Preview") { OrbitDesignPreview().preferredColorScheme(.dark).font(OrbitTypography.body()).foregroundStyle(OrbitGlassDesign.color("ink")).tint(OrbitGlassDesign.color("accent")) }.defaultSize(width: 1100, height: 760) }
 }
 private struct OrbitDesignPreview: View {
     @StateObject private var model = OrbitPreviewModel()

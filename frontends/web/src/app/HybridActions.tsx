@@ -24,7 +24,7 @@ export function CardSummary({ text }: { text: string }) {
   useCardCommand('summarize', text.trim() && !state.summary && !state.busy ? run : null)
   if (!text.trim()) return null
   return <section className="hybrid-summary" aria-label="Summary">
-    {state.summary ? <><p>{state.summary}</p><p className="task-card-meta">Summary {state.source && <SourceBadge source={state.source} />} · may miss details; the messages above are the source.</p></>
+    {state.summary ? <><p>{state.summary}</p><p className="task-card-meta">Summary {state.source && <SourceBadge source={state.source} />} may miss details; the messages above are the source.</p></>
       : <button className="icon-button sm summarize-button" aria-label="Summarize" title="Summarize" disabled={state.busy} onClick={run}><span aria-hidden="true">{state.busy ? '…' : '✦'}</span></button>}
     {state.error && <p className="orbit-error" role="alert">{state.error}</p>}
   </section>

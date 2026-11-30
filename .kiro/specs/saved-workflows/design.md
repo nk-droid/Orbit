@@ -273,8 +273,8 @@ The capability's own rules always apply. The workflow adds only these two bounde
 | Endpoint | Purpose |
 | --- | --- |
 | `POST /api/workflows/trace` | Client-reported device and local events (metadata only) |
-| `GET /api/workflows` · `GET /api/workflows/{id}` | List; definition with private values masked |
-| `POST /api/workflows/drafts` · `PATCH /api/workflows/drafts/{id}` | Draft from session or from a saved version; validated changes (`expectedRevision`) |
+| `GET /api/workflows`, `GET /api/workflows/{id}` | List; definition with private values masked |
+| `POST /api/workflows/drafts`, `PATCH /api/workflows/drafts/{id}` | Draft from session or from a saved version; validated changes (`expectedRevision`) |
 | `POST /api/workflows/drafts/{id}/save` | `{digest, privateValues?}`; card only |
 | `POST /api/workflows/{id}/rename`, `/delete`, `/ledger/{key}/clear` | Card only |
 | `POST /api/workflows/{id}/runs` | `{params?, operationId}` |
@@ -343,7 +343,7 @@ All endpoints use `current_account`, `operationId` for mutations, and `Cache-Con
 
 ## 15. Decisions (accepted 19 Nov 2026: all recommendations)
 
-D1 hybrid execution · D2 signed-out sites only · D3 approved attach-file step · D4 run grant · D5 batch form review · D6 `ORBIT_DATA_KEY` (alias of the existing Fernet key) · D7 no scheduling · D8 no blocklist, user responsibility documented · D9 browser, reminders, cards and device adapters, plus Google when configured.
+D1 hybrid execution, D2 signed-out sites only, D3 approved attach-file step, D4 run grant, D5 batch form review, D6 `ORBIT_DATA_KEY` (alias of the existing Fernet key), D7 no scheduling, D8 no blocklist, user responsibility documented, D9 browser, reminders, cards and device adapters, plus Google when configured.
 
 ### Original options
 

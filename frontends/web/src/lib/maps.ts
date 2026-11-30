@@ -69,7 +69,7 @@ export class MapsStore {
       }
       const card = json.card as MapsCard
       for (const link of [...(card.places ?? []).flatMap(place => [place.placeUrl, place.directionsUrl, place.reviewsUrl]), card.openUrl]) { const safe = link && mapsUrl(link); if (safe) this.links.add(safe) }
-      const title = card.kind === 'route' ? `Route · ${card.duration || 'Google Maps'}` : card.kind === 'weather' ? 'Weather' : card.alongRoute ? 'Along the route' : (card.places?.[0]?.name ? `Places · ${card.places[0].name}` : 'Places')
+      const title = card.kind === 'route' ? `Route: ${card.duration || 'Google Maps'}` : card.kind === 'weather' ? 'Weather' : card.alongRoute ? 'Along the route' : (card.places?.[0]?.name ? `Places: ${card.places[0].name}` : 'Places')
       this.cards.recordGoogle(card.kind, title, card as unknown as Record<string, unknown>)
       const first = !this.disclosed; this.disclosed = true
       return { status: 'ok', summary: json.summary, kind: card.kind, ...(card.places ? { places: card.places.map(place => ({ n: place.citation, name: place.name, address: place.address, rating: place.rating, openNow: place.openNow, ...(place.detour ? { detour: place.detour } : {}) })) } : {}),

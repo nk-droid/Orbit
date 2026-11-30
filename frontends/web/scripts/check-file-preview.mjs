@@ -85,7 +85,7 @@ try {
   const show = async (previewName, contentName) => { nextGet = contentName ? step(contentName) : undefined; await render(createElement(F.FilePreview, { preview: W.parseFilePreview(step(previewName).response.preview), store })) }
   await show('image preview', 'image content')
   assert.equal(container.querySelector('img')?.getAttribute('src'), created.at(-1).url); assert.equal(created.at(-1).type, 'image/png')
-  assert.match(container.textContent, /photo\.png/); assert.match(container.textContent, /Image · 70 B/)
+  assert.match(container.textContent, /photo\.png/); assert.match(container.textContent, /Image, 70 B/)
   assert.equal(container.querySelector('a.file-open')?.getAttribute('href'), 'https://drive.google.com/file/d/img1/view')
   assert.match(container.textContent, /Open in Google Drive/)
   const before = revoked.length

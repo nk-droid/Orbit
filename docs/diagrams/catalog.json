@@ -1934,7 +1934,7 @@
       },
       {
         "id": "CARDS",
-        "label": "Draft card · Run card · Workflows menu",
+        "label": "Draft card, Run card, Workflows menu",
         "group": "Web / Android / macOS"
       },
       {
@@ -1944,7 +1944,7 @@
       },
       {
         "id": "REG",
-        "label": "workflows/adapters/\nbrowser · reminders · cards · google · device · (slack)",
+        "label": "workflows/adapters/\nbrowser, reminders, cards, google, device, (slack)",
         "group": "FastAPI"
       },
       {
@@ -2020,7 +2020,7 @@
         "to": "CARDS"
       }
     ],
-    "description": "Trace metadata becomes a reviewed draft and a checkpointed run. Client trace reporter: (tool calls → metadata) to action trace (metadata only). workflows/adapters/: browser · reminders · cards · google · device · (slack) to action trace (metadata only). workflows/api.py to draft.py: trace → skeleton, validation. draft.py: trace → skeleton, validation to workflows/adapters/: browser · reminders · cards · google · device · (slack). workflows/api.py to engine.py: run state machine, checkpoints,: ledger, scope, approvals. engine.py: run state machine, checkpoints,: ledger, scope, approvals to workflows/adapters/: browser · reminders · cards · google · device · (slack). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Live model: (assistant steps). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Device step runner: (open_chrome, notifications). engine.py: run state machine, checkpoints,: ledger, scope, approvals to SQLite. draft.py: trace → skeleton, validation to SQLite. action trace (metadata only) to SQLite. engine.py: run state machine, checkpoints,: ledger, scope, approvals to Draft card · Run card · Workflows menu."
+    "description": "Trace metadata becomes a reviewed draft and a checkpointed run. Client trace reporter: (tool calls → metadata) to action trace (metadata only). workflows/adapters/: browser, reminders, cards, google, device, (slack) to action trace (metadata only). workflows/api.py to draft.py: trace → skeleton, validation. draft.py: trace → skeleton, validation to workflows/adapters/: browser, reminders, cards, google, device, (slack). workflows/api.py to engine.py: run state machine, checkpoints,: ledger, scope, approvals. engine.py: run state machine, checkpoints,: ledger, scope, approvals to workflows/adapters/: browser, reminders, cards, google, device, (slack). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Live model: (assistant steps). engine.py: run state machine, checkpoints,: ledger, scope, approvals to Device step runner: (open_chrome, notifications). engine.py: run state machine, checkpoints,: ledger, scope, approvals to SQLite. draft.py: trace → skeleton, validation to SQLite. action trace (metadata only) to SQLite. engine.py: run state machine, checkpoints,: ledger, scope, approvals to Draft card, Run card, Workflows menu."
   },
   {
     "id": "spec-workflow-draft",

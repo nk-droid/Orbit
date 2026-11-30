@@ -17,7 +17,7 @@ export function GoogleAccountsCard({ store, stopVoice }: { store: WorkspaceStore
     <div className="workspace-services">{Object.entries(googleServices).map(([id, label]) => <label key={id}><input type="checkbox" checked={services.includes(id)} onChange={() => setServices(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id])} />{label}</label>)}</div>
     {state.status?.connections.map(row => <div className={`workspace-account orbit-inset${state.selected === row.id ? ' is-selected' : ''}`} key={row.id}>
       <label><input type="radio" name="google-account" checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
-      <p>{row.email}</p><p className="task-card-meta">{row.services.map(id => googleServices[id as keyof typeof googleServices] || id).join(' · ')}</p>
+      <p>{row.email}</p><p className="task-card-meta">{row.services.map(id => googleServices[id as keyof typeof googleServices] || id).join(', ')}</p>
       <details className="card-disclosure manage"><summary>Manage</summary><div>
       <div className="task-card-actions"><input aria-label={`Label for ${row.email}`} placeholder="Account label" maxLength={80} value={labels[row.id] ?? row.label} onChange={event => setLabels({ ...labels, [row.id]: event.target.value })} />
         <button disabled={state.busy || !(labels[row.id] ?? row.label).trim()} onClick={() => { void store.rename(row.id, labels[row.id] ?? row.label) }}>Save label</button>
@@ -56,7 +56,7 @@ function GenericActionCard({ row, store, stopVoice }: { row: WorkspaceAction; st
     void store.confirm(row, 'accept', content)
   }
   return <div className="workspace-content">
-    <p className="workspace-source">{googleServices[row.service as keyof typeof googleServices] || row.service} · {row.label} · {row.account}</p>
+    <p className="workspace-source">{googleServices[row.service as keyof typeof googleServices] || row.service}, {row.label}, {row.account}</p>
     {view ? <p><strong>{viewTitle(view)}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p> : <p><strong>{row.tool}</strong> <span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>}
     {row.status === 'pending' && <p>Review this exact change. It will run only after you approve it here, or say or type yes. Review expires {new Date(row.expiresAt * 1000).toLocaleTimeString()}.</p>}
     {row.status === 'failed' && <p className="orbit-error" role="alert">{(row.result as any)?.message || (row.result as any)?.content?.[0]?.text || 'Google refused this change. Nothing was changed.'}</p>}

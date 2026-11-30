@@ -221,7 +221,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
         OrbitSection("Voice") {
             SettingsSwitch("Allow voice interruptions", if (voice.allowVoiceInterruptions) "You can speak over Orbit. Headphones help prevent echo." else "Orbit finishes speaking before it listens again.", voice.allowVoiceInterruptions) { voice.setVoiceInterruptions(it) }
             SettingsSwitch("Background conversation", "Keeps a conversation going with the screen off. Android shows a notification while it runs.", runtime.backgroundEnabled) { if (it) requestBackground("background") else runtime.configureBackground(false) }
-            SettingsSwitch("Hey Orbit · local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
+            SettingsSwitch("Hey Orbit: local wake phrase", "Listens on this phone for the wake phrase. Nothing leaves the phone until you say it.", runtime.wakeArmed) { if (it) requestBackground("wake") else runtime.disableWake() }
         }
         OrbitSection("Notifications and sync") {
             OrbitButtonRow {
@@ -237,8 +237,8 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
             val nanoReady = GeminiNano.ready
             OrbitValueRow("On-device model", when (GeminiNano.state) {
                 "available" -> "Gemini Nano" + GeminiNano.modelName.takeIf { it.isNotEmpty() }?.let { " ($it)" }.orEmpty()
-                "downloadable" -> "Gemini Nano · download needed"
-                "downloading" -> "Gemini Nano · downloading"
+                "downloadable" -> "Gemini Nano: download needed"
+                "downloading" -> "Gemini Nano: downloading"
                 "unknown" -> "Checking…"
                 else -> "Not supported on this phone"
             })
@@ -279,7 +279,7 @@ private fun OrbitWorkspace(runtime: OrbitRuntime, account: AccountViewModel, ope
                 Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OrbitLogo(Modifier.size(26.dp)); Text("ORBIT", fontFamily = orbitDisplay, fontSize = 12.sp, letterSpacing = 2.sp)
                     Spacer(Modifier.weight(1f))
-                    if (wide) Text("VOICE · ${stateLabel.uppercase()}", fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
+                    if (wide) Text("VOICE: ${stateLabel.uppercase()}", fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     if (showDate) Text(now.format(java.time.format.DateTimeFormatter.ofPattern("dd MMM")).uppercase(), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     Text(now.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), fontFamily = orbitMono, fontSize = 9.sp, color = glass.muted)
                     Box {

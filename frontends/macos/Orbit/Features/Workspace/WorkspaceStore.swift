@@ -158,7 +158,7 @@ private final class WorkspaceNetworkDelegate: NSObject, URLSessionTaskDelegate, 
         cards?.recordWorkspace(result, explicit: explicit)
         if explicit, let card = result["card"] as? [String: Any], let kind = card["kind"] as? String {
             switch kind {
-            case "mail_list": cards?.recordGoogle(kind: kind, title: "Mail · \(result["account"] as? String ?? "Gmail")", data: card)
+            case "mail_list": cards?.recordGoogle(kind: kind, title: "Mail: \(result["account"] as? String ?? "Gmail")", data: card)
             case "mail_thread": cards?.recordGoogle(kind: kind, title: ((card["messages"] as? [[String: Any]])?.first?["subject"] as? String) ?? "Email", data: card)
             case "chat_messages": cards?.recordGoogle(kind: kind, title: "Chat messages", data: card)
             default: break

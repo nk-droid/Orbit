@@ -161,7 +161,7 @@ class WorkspaceStore(private val owner: String, private val cards: TaskCardStore
         if (card != null && explicit) {
             val data = kotlinx.serialization.json.Json.parseToJsonElement(card.toString()).let { it as kotlinx.serialization.json.JsonObject }
             when (card.optString("kind")) {
-                "mail_list" -> cards.recordGoogle("mail_list", "Mail · ${value.optString("account", "Gmail")}", data)
+                "mail_list" -> cards.recordGoogle("mail_list", "Mail: ${value.optString("account", "Gmail")}", data)
                 "mail_thread" -> cards.recordGoogle("mail_thread", GoogleModel.text((data["messages"] as? kotlinx.serialization.json.JsonArray)?.firstOrNull(), "subject") ?: "Email", data)
                 "chat_messages" -> cards.recordGoogle("chat_messages", "Chat messages", data)
             }

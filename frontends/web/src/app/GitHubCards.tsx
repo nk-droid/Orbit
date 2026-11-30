@@ -57,12 +57,12 @@ export function GitHubReviewCard({ row, store, stopVoice }: { row: GitHubAction;
   const ready = !row.requiresTypedConfirmation || typed.trim() === (row.confirmationText || '').trim()
   const pull = preview.pull, target = preview.target
   return <div className="workspace-content github-review">
-    <p className="workspace-source">GitHub · {row.label} · @{row.account}</p>
+    <p className="workspace-source">GitHub, {row.label}, @{row.account}</p>
     <p><strong>{preview.repo || row.repo || 'GitHub'}</strong> <span className="task-card-badge">{visibility(preview.visibility)}</span></p>
     <p><strong>{preview.summary}</strong> <span className="task-card-badge">{(L.tiers as Record<string, string>)[row.tier] || row.tier}</span> <span className="task-card-badge">{statusLabel}</span></p>
-    {target && <p>#{target.number} {target.title} <span className="task-card-meta">· {target.state}</span> <OpenInGitHub url={target.url} stopVoice={stopVoice} /></p>}
-    {pull && <p>#{pull.number} {pull.title} <span className="task-card-meta">· {pull.headRef} → {pull.baseRef} · {(pull.headSha || '').slice(0, 7)} · {pull.mergeableState || (pull.mergeable === false ? 'not mergeable' : 'mergeable')}</span>
-      <br /><span className="task-card-meta">{L.checks}: {pull.checks.passing} passing · {pull.checks.failing} failing · {pull.checks.pending} pending</span> <OpenInGitHub url={pull.url} stopVoice={stopVoice} /></p>}
+    {target && <p>#{target.number} {target.title}<span className="task-card-meta">, {target.state}</span> <OpenInGitHub url={target.url} stopVoice={stopVoice} /></p>}
+    {pull && <p>#{pull.number} {pull.title}<span className="task-card-meta">, {pull.headRef} → {pull.baseRef}, {(pull.headSha || '').slice(0, 7)}, {pull.mergeableState || (pull.mergeable === false ? 'not mergeable' : 'mergeable')}</span>
+      <br /><span className="task-card-meta">{L.checks}: {pull.checks.passing} passing, {pull.checks.failing} failing, {pull.checks.pending} pending</span> <OpenInGitHub url={pull.url} stopVoice={stopVoice} /></p>}
     {(preview.warnings || []).map(warning => <p className="orbit-error" key={warning}>{warning}</p>)}
     {preview.body && <DocOr doc={(preview as any).bodyDoc} text={preview.body} open={url => { stopVoice(); defaultOpen(url) }} />}
     {preview.diff && <details open><summary>{L.diff}</summary><CodeBlock text={preview.diff} language="diff" /></details>}
@@ -85,7 +85,7 @@ export function GitHubListCard({ data, stopVoice }: { data: Record<string, any>;
     {items.length === 0 && <p>Nothing found.</p>}
     <ul>{items.map((item, index) => {
       const safe = safeGitHubURL(item.url)
-      const text = <><strong>{item.title}</strong>{(() => { const meta = [item.repo !== item.title ? item.repo : '', item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(' · '); return meta ? <span className="task-card-meta"> · {meta}</span> : null })()}</>
+      const text = <><strong>{item.title}</strong>{(() => { const meta = [item.repo !== item.title ? item.repo : '', item.number ? `#${item.number}` : '', item.state, item.author ? `@${item.author}` : ''].filter(Boolean).join(', '); return meta ? <span className="task-card-meta">, {meta}</span> : null })()}</>
       return <li key={item.url || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
     })}</ul>
     <p className="task-card-meta">{L.untrusted}</p>
@@ -94,13 +94,13 @@ export function GitHubListCard({ data, stopVoice }: { data: Record<string, any>;
 export function GitHubItemCard({ data, stopVoice }: { data: Record<string, any>; stopVoice: () => void }) {
   const comments: any[] = Array.isArray(data.comments) ? data.comments : []
   return <div className="workspace-content github-item">
-    <p className="task-card-meta">{[data.repo, data.state, data.author ? `@${data.author}` : '', data.visibility ? visibility(data.visibility) : ''].filter(Boolean).join(' · ')}</p>
-    {data.itemKind === 'pr' && <p className="task-card-meta">{data.head} → {data.base} · {data.mergeableState || ''} · {L.checks}: {data.checks?.passing ?? 0} passing · {data.checks?.failing ?? 0} failing · {data.checks?.pending ?? 0} pending</p>}
-    {Array.isArray(data.labels) && data.labels.length > 0 && <p className="task-card-meta">{data.labels.join(' · ')}</p>}
+    <p className="task-card-meta">{[data.repo, data.state, data.author ? `@${data.author}` : '', data.visibility ? visibility(data.visibility) : ''].filter(Boolean).join(', ')}</p>
+    {data.itemKind === 'pr' && <p className="task-card-meta">{data.head} → {data.base}, {data.mergeableState ? `${data.mergeableState}, ` : ''}{L.checks}: {data.checks?.passing ?? 0} passing, {data.checks?.failing ?? 0} failing, {data.checks?.pending ?? 0} pending</p>}
+    {Array.isArray(data.labels) && data.labels.length > 0 && <p className="task-card-meta">{data.labels.join(', ')}</p>}
     {data.body && <DocOr doc={data.bodyDoc} text={data.body} open={url => { stopVoice(); defaultOpen(url) }} />}
-    {Array.isArray(data.reviews) && data.reviews.length > 0 && <p className="task-card-meta">Reviews: {data.reviews.map((review: any) => `@${review.author} ${String(review.state || '').toLowerCase()}`).join(' · ')}</p>}
+    {Array.isArray(data.reviews) && data.reviews.length > 0 && <p className="task-card-meta">Reviews: {data.reviews.map((review: any) => `@${review.author} ${String(review.state || '').toLowerCase()}`).join(', ')}</p>}
     {Array.isArray(data.runs) && <ul>{data.runs.map((run: any, index: number) => {
-      const safe = safeGitHubURL(run.url), text = `${run.name} · ${run.conclusion || run.status} · ${run.branch}`
+      const safe = safeGitHubURL(run.url), text = `${run.name}, ${run.conclusion || run.status}, ${run.branch}`
       return <li key={run.id || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
     })}</ul>}
     {comments.length > 0 && <ul className="github-comments">{comments.map((comment, index) => <li key={index}><p className="task-card-meta"><strong>@{comment.author}</strong></p><DocOr doc={comment.doc} text={comment.body} open={url => { stopVoice(); defaultOpen(url) }} /></li>)}</ul>}
@@ -111,7 +111,7 @@ export function GitHubItemCard({ data, stopVoice }: { data: Record<string, any>;
 }
 export function GitHubCodeCard({ data, stopVoice }: { data: Record<string, any>; stopVoice: () => void }) {
   return <div className="workspace-content github-code">
-    <p className="task-card-meta">{[data.repo, data.path, data.ref].filter(Boolean).join(' · ')}{data.truncated ? ' · clipped' : ''}</p>
+    <p className="task-card-meta">{[data.repo, data.path, data.ref].filter(Boolean).join(', ')}{data.truncated ? ', clipped' : ''}</p>
     {data.doc ? <DocOr doc={data.doc} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInGithub} /> : <CodeBlock text={data.text ?? ""} language={data.language} lines={data.codeKind === "file"} />}
     <OpenInGitHub url={data.url} stopVoice={stopVoice} />
     <p className="task-card-meta">{L.untrusted}</p>

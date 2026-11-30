@@ -45,7 +45,7 @@ onAuthStateChanged(accountAuth, user => {
 export function stepTime(step: TaskStep, zone = deviceTimezone()): string {
   if (!step.detail) return ''
   const text = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }).format(new Date(step.detail.dueAt))
-  return `${text} · ${zone}` + (step.detail.timezone !== zone ? ` (set in ${step.detail.timezone})` : '')
+  return `${text}, ${zone}` + (step.detail.timezone !== zone ? ` (set in ${step.detail.timezone})` : '')
 }
 export const deviceLabel = (ref: DeviceRef) => ref.displayName + (ref.removed ? ' (removed)' : '')
 /** The indicator lines every client shows (design §8). The same rules are in shared/fixtures/task-contract.json. */
@@ -54,7 +54,7 @@ export function indicators(task: Task) {
   return {
     label: statusLabel(task.status),
     origin: 'Started on ' + deviceLabel(task.originDevice) + (task.originDevice.current ? ' (this device)' : ''),
-    focus: task.focusDevice ? 'Continuing on ' + deviceLabel(task.focusDevice) + (task.focusDevice.online ? ' · online' : '') : null,
+    focus: task.focusDevice ? 'Continuing on ' + deviceLabel(task.focusDevice) + (task.focusDevice.online ? ', online' : '') : null,
     approval: decided ? (task.approval!.decision === 'granted' ? 'Approved on ' : 'Rejected on ') + deviceLabel(task.approval!.decidedByDevice!) : null,
   }
 }

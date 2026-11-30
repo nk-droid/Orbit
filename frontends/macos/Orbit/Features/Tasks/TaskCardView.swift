@@ -28,11 +28,11 @@ struct TaskPlanView: View {
         let toCreate = steps.filter { $0["kind"] as? String == "reminder.create" && $0["status"] as? String != "succeeded" }.count
         let focusCurrent = (task["focusDevice"] as? [String: Any])?["current"] as? Bool == true
         VStack(alignment: .leading, spacing: 8) {
-            Text(lines.label + ((task["summary"] as? String).flatMap { $0.isEmpty ? nil : " · " + $0 } ?? "")).font(OrbitTypography.body(13))
+            Text(lines.label + ((task["summary"] as? String).flatMap { $0.isEmpty ? nil : ": " + $0 } ?? "")).font(OrbitTypography.body(13))
             Text(lines.origin).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if let focus = lines.focus { Text(focus).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-            if let line = lines.approval { Text(line + ((approval?["decidedAt"] as? String).map { " · " + whenText($0) } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
-            if waiting, let by = approval?["requestedByDevice"] as? [String: Any] { Text("Requested on \(TaskModel.deviceLabel(by)) · expires \(whenText(approval?["expiresAt"] as? String))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if let line = lines.approval { Text(line + ((approval?["decidedAt"] as? String).map { ", " + whenText($0) } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if waiting, let by = approval?["requestedByDevice"] as? [String: Any] { Text("Requested on \(TaskModel.deviceLabel(by)), expires \(whenText(approval?["expiresAt"] as? String))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             ForEach(steps.indices, id: \.self) { index in
                 let step = steps[index], id = step["id"] as? String ?? "", stepStatus = step["status"] as? String ?? "", title = step["title"] as? String ?? ""
                 if step["kind"] as? String == "checklist" {

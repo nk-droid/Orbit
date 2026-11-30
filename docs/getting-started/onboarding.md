@@ -51,7 +51,7 @@ Use integration choices, the onboarding text box, or **Talk with Orbit**. The vo
 | Reminders / notifications | Reminders need no external account. The existing real notification control requests permission for this device. Timezone already comes from the device. Skip keeps saved reminders available. |
 | Voice | Start explicitly with **Use voice** or **Talk with Orbit**. Android also offers **Enable Hey Orbit**, using its existing permission and foreground-service flow. It is not offered on desktop. |
 | Chrome | Open Chrome on the current device. Native Mac also offers profile discovery and the real profile-folder access picker. Desktop supports profiles and Guest; Android uses its current Chrome profile. Web can show its existing native handoff card. |
-| Private screen awareness | Open the separate local panel, prepare its device-specific model, approve first access, and choose a source. Return using **Done · keep screen access**. Screen images, OCR, private questions, and local answers never enter cloud onboarding. |
+| Private screen awareness | Open the separate local panel, prepare its device-specific model, approve first access, and choose a source. Return using **Done, keep screen access**. Screen images, OCR, private questions, and local answers never enter cloud onboarding. |
 | Ready | Review the connected-account count, then **Start using Orbit**. Skipped features remain available from the main screen and Settings. |
 
 [![Guided setup with real consent](../assets/diagrams/guided-setup.svg)](../assets/diagrams/guided-setup.svg)

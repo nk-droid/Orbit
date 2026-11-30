@@ -81,7 +81,7 @@ function BlockView({ block, open }: { block: Block; open: Open }) {
     case 'rule': return <hr className="rt-rule" />
     case 'columns': return <div className="rt-columns">{block.columns.map((column, index) => <div key={index} className="rt-column"><Blocks blocks={column} open={open} /></div>)}</div>
     case 'ref': {
-      const label = block.kind === 'image' ? `${block.title} · ${L.imageNotLoaded}` : block.title
+      const label = block.kind === 'image' ? `${block.title}, ${L.imageNotLoaded}` : block.title
       const icon = block.kind === 'page' ? '▤' : block.kind === 'database' ? '▦' : block.kind === 'image' ? '▨' : block.kind === 'embed' ? '◫' : '⎙'
       const host = block.url ? linkHost(block.url) : ''
       const body = <><span className="rt-ref-icon" aria-hidden="true">{icon}</span><span className="rt-ref-kind">{L.refKinds[block.kind]}</span><span className="rt-ref-title">{label}</span>{block.kind === 'image' && host && <span className="rt-host">{host}</span>}</>
@@ -94,7 +94,7 @@ export function RichText({ doc, open = defaultOpen, moreHint }: { doc: Doc; open
   const cut = (doc.truncated?.blocks ?? 0) + (doc.truncated?.chars ? 1 : 0)
   return <div className="rt">
     <Blocks blocks={doc.blocks} open={open} />
-    {cut > 0 && <p className="rt-more">{L.more.replace('{count}', doc.truncated?.blocks ? `${doc.truncated.blocks} blocks` : `${doc.truncated?.chars ?? 0} characters`)}{moreHint ? ` · ${moreHint}` : ''}</p>}
+    {cut > 0 && <p className="rt-more">{L.more.replace('{count}', doc.truncated?.blocks ? `${doc.truncated.blocks} blocks` : `${doc.truncated?.chars ?? 0} characters`)}{moreHint ? `. ${moreHint}` : ''}</p>}
   </div>
 }
 /** Model-written text (notes, replies) with the light markdown subset. */

@@ -161,7 +161,7 @@ export class TaskCardStore {
     if (row && typeof row.id === 'string' && typeof row.digest === 'string' && !row.readOnly) {
       const id = `notion:${row.id}`
       if (!explicit && this.deck.suppressed.has(id)) return
-      this.upsert({ id, kind: 'notion_review', title: row.tier === 'high' ? 'Notion change · confirm' : 'Notion change', body: '', items: [], checked: [], reminderIds: [], status: row.status, notion: row }, explicit)
+      this.upsert({ id, kind: 'notion_review', title: row.tier === 'high' ? 'Notion change: confirm' : 'Notion change', body: '', items: [], checked: [], reminderIds: [], status: row.status, notion: row }, explicit)
       return
     }
     const card = result?.card
@@ -182,12 +182,12 @@ export class TaskCardStore {
     if (row && typeof row.id === 'string' && typeof row.digest === 'string' && !row.readOnly) {
       const id = `github:${row.id}`
       if (!explicit && this.deck.suppressed.has(id)) return
-      this.upsert({ id, kind: 'github_review', title: row.tier === 'high' ? 'GitHub change · confirm' : 'GitHub change', body: '', items: [], checked: [], reminderIds: [], status: row.status, github: row }, explicit)
+      this.upsert({ id, kind: 'github_review', title: row.tier === 'high' ? 'GitHub change: confirm' : 'GitHub change', body: '', items: [], checked: [], reminderIds: [], status: row.status, github: row }, explicit)
       return
     }
     const card = result?.card
     if (explicit && card && ['github_list', 'github_item', 'github_code'].includes(card.kind)) {
-      const title = card.kind === 'github_list' ? String(card.title || '') || (card.intent === 'inbox' ? 'GitHub · needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
+      const title = card.kind === 'github_list' ? String(card.title || '') || (card.intent === 'inbox' ? 'GitHub: needs your attention' : card.intent === 'search' ? 'GitHub search' : card.intent === 'my_prs' ? 'Your pull requests' : 'Your issues')
         : card.kind === 'github_code' ? String(card.title || 'GitHub file') : `${card.repo || 'GitHub'}${card.number ? ` #${card.number}` : ''}`
       this.upsert({ id: `github-card:${++this.githubCards}`, kind: card.kind, title: truncate(title, 120), body: '', items: [], checked: [], reminderIds: [], data: { ...card, account: row?.account } }, true)
     }

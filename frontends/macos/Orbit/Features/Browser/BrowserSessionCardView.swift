@@ -18,7 +18,7 @@ struct BrowserSessionCardView: View {
     private func label(_ status: String?) -> String { store.model?.label(status) ?? status ?? "" }
     @ViewBuilder private func content(_ session: [String: Any], now: Date) -> some View {
         let origin = session["origin"] as? String
-        Text("\(label(session["status"] as? String)) · \(origin ?? "No page yet")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+        Text("\(label(session["status"] as? String)), \(origin ?? "No page yet")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         if let url = session["url"] as? String, !url.isEmpty {
             Text(((session["title"] as? String).flatMap { $0.isEmpty ? nil : $0 + " — " } ?? "") + url).font(OrbitTypography.mono(10)).foregroundStyle(OrbitGlassDesign.color("muted")).lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
         }
@@ -32,7 +32,7 @@ struct BrowserSessionCardView: View {
             let isDialog = action["tool"] as? String == "dialog"
             VStack(alignment: .leading, spacing: 6) {
                 Text(BrowserSessionModel.describe(action)).font(OrbitTypography.title(13)).textSelection(.enabled)
-                Text("On \(action["origin"] as? String ?? action["url"] as? String ?? "") · expires in \(remaining(action["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                Text("On \(action["origin"] as? String ?? action["url"] as? String ?? ""), expires in \(remaining(action["expiresAt"] as? Double ?? 0, now))").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 VoiceHint()
                 OrbitFlow {
                     OrbitButton(isDialog ? "Accept" : "Approve") { store.approve(action) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
@@ -55,10 +55,10 @@ struct BrowserSessionCardView: View {
             }.padding(10).overlay(RoundedRectangle(cornerRadius: 4).stroke(OrbitGlassDesign.color("warm").opacity(0.55), lineWidth: 1)).accessibilityElement(children: .contain).accessibilityLabel("Orbit wants to see this page")
         }
         ForEach(Array(BrowserSessionModel.actions(store.state).filter { $0["status"] as? String != "pending_approval" }.prefix(4).enumerated()), id: \.offset) { _, action in
-            Text(BrowserSessionModel.describe(action) + " · " + label(action["status"] as? String) + ((action["message"] as? String).map { " · " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            Text(BrowserSessionModel.describe(action) + ", " + label(action["status"] as? String) + ((action["message"] as? String).map { ", " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
         if let log = session["log"] as? [[String: Any]], !log.isEmpty {
-            Text("Steps: " + log.suffix(5).compactMap { $0["summary"] as? String }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            Text("Steps: " + log.suffix(5).compactMap { $0["summary"] as? String }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
         // A wrapping row: on a phone the buttons go to the next line instead of widening the card past its slot.
         OrbitFlow {

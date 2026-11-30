@@ -250,7 +250,7 @@ export function frame(diagram,w,h,body,{subtitle=diagram.subtitle,footer=diagram
     text(w/2,top+6,subtitle,{size:17,color:C.muted,width:w-110,line:24,anchor:'middle'})+
     '<path d="M44 '+(top+45)+'H'+(w-44)+'" stroke="'+C.line+'" stroke-opacity=".7"/>\n'+body+'\n'+
     '<path d="M44 '+(h-49)+'H'+(w-44)+'" stroke="'+C.line+'" stroke-opacity=".7"/>'+
-    text(44,h-25,footer || 'Orbit · '+diagram.category,{size:11.5,color:C.faint,width:w-90,line:17})+'</svg>\n'
+    text(44,h-25,footer || 'Orbit: '+diagram.category,{size:11.5,color:C.faint,width:w-90,line:17})+'</svg>\n'
   result=result.replace('<!--font-outlines-->',[...glyphs.values()].map(g=>'<path id="'+g.id+'" d="'+g.data+'"/>').join(''))
   return result
 }

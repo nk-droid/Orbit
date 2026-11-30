@@ -108,13 +108,13 @@ struct GitHubReviewCardView: View {
             }
             if let target = preview["target"] as? [String: Any] {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("#\((target["number"] as? NSNumber)?.intValue ?? 0) \(target["title"] as? String ?? "") · \(target["state"] as? String ?? "")").font(OrbitTypography.body(12))
+                    Text("#\((target["number"] as? NSNumber)?.intValue ?? 0) \(target["title"] as? String ?? ""), \(target["state"] as? String ?? "")").font(OrbitTypography.body(12))
                     OpenInGitHubButton(url: target["url"], stopVoice: stopVoice)
                 }
             }
             if let pull = preview["pull"] as? [String: Any] {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("#\((pull["number"] as? NSNumber)?.intValue ?? 0) \(pull["title"] as? String ?? "") · \(GitHubModel.pullLine(pull))").font(OrbitTypography.body(12))
+                    Text("#\((pull["number"] as? NSNumber)?.intValue ?? 0) \(pull["title"] as? String ?? ""), \(GitHubModel.pullLine(pull))").font(OrbitTypography.body(12))
                     Text(githubModel?.checksLine(pull["checks"] as? [String: Any]) ?? "").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                     OpenInGitHubButton(url: pull["url"], stopVoice: stopVoice)
                 }
@@ -181,7 +181,7 @@ struct GitHubListCardView: View {
         if let number = (item["number"] as? NSNumber)?.intValue, number != 0 { parts.append("#\(number)") }
         if let state = item["state"] as? String, !state.isEmpty { parts.append(state) }
         if let author = item["author"] as? String, !author.isEmpty { parts.append("@" + author) }
-        return parts.joined(separator: " · ")
+        return parts.joined(separator: ", ")
     }
 }
 struct GitHubItemCardView: View {
@@ -193,19 +193,19 @@ struct GitHubItemCardView: View {
         let reviews = data["reviews"] as? [[String: Any]] ?? []
         let runs = data["runs"] as? [[String: Any]]
         let head = [data["repo"] as? String, data["state"] as? String, (data["author"] as? String).flatMap { $0.isEmpty ? nil : "@" + $0 }, data["visibility"] is String ? githubModel?.visibilityLabel(data["visibility"] as? String) : nil]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
         VStack(alignment: .leading, spacing: 10) {
             if !head.isEmpty { Text(head).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if data["itemKind"] as? String == "pr" {
-                Text("\(data["head"] as? String ?? "") → \(data["base"] as? String ?? "") · \(data["mergeableState"] as? String ?? "") · " + (githubModel?.checksLine(data["checks"] as? [String: Any]) ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                Text("\(data["head"] as? String ?? "") → \(data["base"] as? String ?? ""), \((data["mergeableState"] as? String).map { $0 + ", " } ?? "")" + (githubModel?.checksLine(data["checks"] as? [String: Any]) ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             }
-            if !labels.isEmpty { Text(labels.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if !labels.isEmpty { Text(labels.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if let body = data["body"] as? String, !body.isEmpty { DocOrText(doc: data["bodyDoc"], text: body, open: { stopVoice(); RichOpen.standard($0) }) }
-            if !reviews.isEmpty { Text("Reviews: " + reviews.map { "@\($0["author"] as? String ?? "") \(($0["state"] as? String ?? "").lowercased())" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if !reviews.isEmpty { Text("Reviews: " + reviews.map { "@\($0["author"] as? String ?? "") \(($0["state"] as? String ?? "").lowercased())" }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if let runs {
                 ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(run["name"] as? String ?? "") · \((run["conclusion"] as? String) ?? (run["status"] as? String) ?? "") · \(run["branch"] as? String ?? "")").font(OrbitTypography.body(12))
+                        Text("\(run["name"] as? String ?? ""), \((run["conclusion"] as? String) ?? (run["status"] as? String) ?? ""), \(run["branch"] as? String ?? "")").font(OrbitTypography.body(12))
                         OpenInGitHubButton(url: run["url"], stopVoice: stopVoice)
                     }
                 }
@@ -226,7 +226,7 @@ struct GitHubCodeCardView: View {
     let data: [String: Any]
     let stopVoice: () -> Void
     var body: some View {
-        let head = ([data["repo"], data["path"], data["ref"]] as [Any?]).compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: " · ") + (data["truncated"] as? Bool == true ? " · clipped" : "")
+        let head = ([data["repo"], data["path"], data["ref"]] as [Any?]).compactMap { $0 as? String }.filter { !$0.isEmpty }.joined(separator: ", ") + (data["truncated"] as? Bool == true ? ", clipped" : "")
         VStack(alignment: .leading, spacing: 10) {
             Text(head).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if data["doc"] is [String: Any] { DocOrText(doc: data["doc"], text: nil, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInGithub")) }

@@ -14,7 +14,7 @@ struct OrbitReminder: Codable, Identifiable, Equatable, Sendable {
     func localLabel(_ zone: String = TimeZone.autoupdatingCurrent.identifier) -> String {
         let format = DateFormatter(); format.dateStyle = .medium; format.timeStyle = .short
         format.timeZone = TimeZone(identifier: zone)
-        return "\(format.string(from: date)) · \(zone)"
+        return "\(format.string(from: date)), \(zone)"
     }
     var dueLabel: String { localLabel() }
     func canonicalized() throws -> OrbitReminder { var row = self; row.dueAt = try DeviceTime.canonical(dueAt); row.createdAt = try DeviceTime.canonical(createdAt); row.updatedAt = try DeviceTime.canonical(updatedAt); return row }
@@ -262,7 +262,7 @@ private final class ReminderNotificationDelegate: NSObject, UNUserNotificationCe
         let settings = await center.notificationSettings()
         guard self.uid == uid else { return }
         alertsEnabled = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
-        alertStatus = alertsEnabled ? "\(Platform.deviceNoun) alerts on · next 60 upcoming reminders" : "Alerts are off — enable notifications"
+        alertStatus = alertsEnabled ? "\(Platform.deviceNoun) alerts on, next 60 upcoming reminders" : "Alerts are off — enable notifications"
         guard alertsEnabled else { return }
         let upcoming = items.filter { $0.status == "pending" && $0.date > Date() }.sorted { $0.date < $1.date }.prefix(60)
         let prefix = "orbit.reminder.\(uid)."

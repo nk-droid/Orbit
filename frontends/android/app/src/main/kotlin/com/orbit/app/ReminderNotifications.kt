@@ -21,7 +21,7 @@ object ReminderNotifications {
     private fun pending(context: Context, uid: String, item: OrbitReminder) = PendingIntent.getBroadcast(context, 0, intent(context, uid, item), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     fun precise(context: Context): Boolean = Build.VERSION.SDK_INT < 31 || context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
     fun enabled(context: Context): Boolean = (Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) && NotificationManagerCompat.from(context).areNotificationsEnabled() && context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
-    fun status(context: Context) = if (!enabled(context)) "Alerts are off — enable notifications" else if (precise(context)) "Device alerts on · precise timing allowed" else "Device alerts on · Android may delay them during power saving"
+    fun status(context: Context) = if (!enabled(context)) "Alerts are off — enable notifications" else if (precise(context)) "Device alerts on, precise timing allowed" else "Device alerts on. Android may delay them during power saving"
     fun requestPrecise(context: Context) {
         if (Build.VERSION.SDK_INT >= 31) context.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

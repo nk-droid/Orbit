@@ -85,7 +85,7 @@ class RichTextTest {
         val quoted = rows.filter { it.kind == "details" }
         assertEquals(listOf("Quoted text", "Quoted text"), quoted.map { it.text }); assertTrue(quoted.all { it.collapsed })
         val image = rows.single { it.kind == "ref" }
-        assertTrue(image.image && !image.loadsImage && image.text == "Q3 chart · Image not loaded" && image.links.isEmpty())
+        assertTrue(image.image && !image.loadsImage && image.text == "Q3 chart, Image not loaded" && image.links.isEmpty())
         assertEquals("the revenue table scrolls sideways", 1, rows.count { it.kind == "table" && it.scrolls })
         assertTrue(rows.none { it.links.any { link -> link.startsWith("javascript") } })
     }
@@ -106,7 +106,7 @@ class RichTextTest {
         assertEquals("more", long.last().kind)
         assertEquals(RichText.label("more").replace("{count}", "900 characters"), long.last().text)
         assertEquals("…and 900 characters more", long.last().text)
-        assertEquals("with a hint", long.last().text + " · Open in GitHub", RichTextPlan.of(doc(case("hostile: long code block")), "Open in GitHub").last().text)
+        assertEquals("with a hint", long.last().text + ". Open in GitHub", RichTextPlan.of(doc(case("hostile: long code block")), "Open in GitHub").last().text)
         val tool = RichTextPlan.code("a\nb", "diff", more = 5)
         assertEquals(listOf("code", "more"), tool.map { it.kind }); assertEquals("diff", tool[0].colouring); assertEquals("…and 5 more lines", tool[1].text)
         assertEquals(listOf("code", "diff", "json", "log", "code"), listOf(null, "diff", "json", "log", "kt").map { RichText.codeKind(it) })

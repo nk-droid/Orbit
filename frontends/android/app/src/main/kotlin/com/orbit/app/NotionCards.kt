@@ -52,7 +52,7 @@ fun NotionAccountsCard(store: NotionStore, stopVoice: () -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(store.selected == id, { store.selected = id }, enabled = connected, colors = orbitRadioColors()); Text(text(row, "label") ?: "", style = MaterialTheme.typography.titleSmall)
                 }
-                Text((text(row, "workspaceName") ?: "") + (text(row, "userName")?.takeIf { it.isNotEmpty() }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
+                Text((text(row, "workspaceName") ?: "") + (text(row, "userName")?.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: ""), style = MaterialTheme.typography.bodySmall)
                 if (text(row, "status") == "reconnect_required") Text(L("reconnectNote"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 OrbitDisclosure("Manage") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -92,14 +92,14 @@ fun NotionReviewCard(row: JsonObject, store: NotionStore, stopVoice: () -> Unit)
     val status = text(row, "status") ?: ""
     val tier = text(row, "tier") ?: ""
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Notion · ${text(row, "label") ?: ""} · ${text(row, "workspace") ?: ""}", style = MaterialTheme.typography.labelSmall)
+        Text("Notion, ${text(row, "label") ?: ""}, ${text(row, "workspace") ?: ""}", style = MaterialTheme.typography.labelSmall)
         Text(text(preview, "summary") ?: "", style = MaterialTheme.typography.titleSmall)
-        Text((NotionModel.label("tiers", tier) ?: tier) + " · " + (NotionModel.label("status", status) ?: status.replace('_', ' ')), style = MaterialTheme.typography.labelMedium)
+        Text((NotionModel.label("tiers", tier) ?: tier) + ", " + (NotionModel.label("status", status) ?: status.replace('_', ' ')), style = MaterialTheme.typography.labelMedium)
         NotionModel.list(preview, "targets").forEach { target ->
             val path = NotionModel.pathText((target as? JsonObject)?.get("path")); val location = text(target, "location") ?: "unknown"
             Column {
                 Text(text(target, "title") ?: text(target, "id") ?: "", style = MaterialTheme.typography.bodyMedium)
-                Text((if (path.isNotEmpty()) "$path · " else "") + (NotionModel.label("locations", location) ?: location), style = MaterialTheme.typography.labelSmall)
+                Text((if (path.isNotEmpty()) "$path, " else "") + (NotionModel.label("locations", location) ?: location), style = MaterialTheme.typography.labelSmall)
                 OpenInNotion(text(target, "url"), stopVoice)
             }
         }
@@ -150,9 +150,9 @@ fun NotionListCard(data: JsonObject, stopVoice: () -> Unit) {
             val context = LocalContext.current
             Column(if (safe == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = L("openInNotion")) { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                 Text(text(item, "title") ?: "Untitled", style = MaterialTheme.typography.titleSmall)
-                val place = listOfNotNull(text(item, "section"), path.ifEmpty { null }).joinToString(" · ")
+                val place = listOfNotNull(text(item, "section"), path.ifEmpty { null }).joinToString(", ")
                 if (place.isNotEmpty()) Text(place, style = MaterialTheme.typography.labelSmall)
-                properties?.let { p -> Text(p.entries.take(4).joinToString(" · ") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }, style = MaterialTheme.typography.labelSmall) }
+                properties?.let { p -> Text(p.entries.take(4).joinToString(", ") { (k, v) -> "$k: " + ((v as? JsonPrimitive)?.contentOrNull ?: v.toString()) }, style = MaterialTheme.typography.labelSmall) }
             }
         }
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
@@ -167,7 +167,7 @@ fun NotionPagesCard(data: JsonObject, stopVoice: () -> Unit) {
                 Text(text(item, "title") ?: text(item, "id") ?: "Notion page", style = MaterialTheme.typography.titleSmall)
                 if (text(item, "status") == "succeeded") {
                     val path = NotionModel.pathText((item as? JsonObject)?.get("path")); val edited = text(item, "lastEdited")
-                    if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+                    if (path.isNotEmpty() || edited != null) Text(listOfNotNull(path.ifEmpty { null }, edited?.let { "edited $it" }).joinToString(", "), style = MaterialTheme.typography.labelSmall)
                     DocOr((item as? JsonObject)?.get("doc"), text(item, "markdown")?.takeIf { it.isNotEmpty() }, open = rememberRichOpen(stopVoice), moreHint = L("openInNotion"))
                 } else Text(L("pageFailed") + (text(item, "message")?.let { ": $it" } ?: "."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 OpenInNotion(text(item, "url"), stopVoice)
@@ -180,7 +180,7 @@ fun NotionPagesCard(data: JsonObject, stopVoice: () -> Unit) {
 fun NotionPageCard(data: JsonObject, stopVoice: () -> Unit) {
     val path = NotionModel.pathText(data["path"]); val edited = text(data, "lastEdited")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (path.isNotEmpty() || edited != null) Text(path + (edited?.let { " · edited $it" } ?: ""), style = MaterialTheme.typography.labelSmall)
+        if (path.isNotEmpty() || edited != null) Text(listOfNotNull(path.ifEmpty { null }, edited?.let { "edited $it" }).joinToString(", "), style = MaterialTheme.typography.labelSmall)
         DocOr(data["doc"], text(data, "markdown")?.takeIf { it.isNotEmpty() }, open = rememberRichOpen(stopVoice), moreHint = L("openInNotion"))
         NotionModel.list(data, "comments").forEach { comment ->
             val author = if (NotionModel.flag(comment, "byYou")) "You" else text(comment, "author") ?: "Someone"

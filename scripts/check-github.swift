@@ -59,14 +59,14 @@ import Foundation
         let inbox = replay.tool(["operation": "intent", "intent": "inbox"])
         precondition((inbox["card"] as? [String: Any])?["kind"] as? String == "github_list" && replay.requests.last?["connectionId"] as? String == "id-1" && replay.requests.last?["operationId"] is String)
         let list = GitHubModel.cardPresentation(response("inbox"))!
-        precondition(list.kind == "github_list" && list.title == "GitHub · needs your attention" && list.data["account"] as? String == "ada")
+        precondition(list.kind == "github_list" && list.title == "GitHub: needs your attention" && list.data["account"] as? String == "ada")
         let titles = (list.data["items"] as! [[String: Any]]).map { $0["title"] as? String }
         precondition(titles.contains("Fix login") && titles.contains("Speed up build"))
         replay.queue = ["pr with checks"]
         let pr = replay.tool(["operation": "intent", "intent": "pr", "paramsJson": "{\"repo\":\"ada/site\",\"number\":4}"])
         let prChecks = (pr["card"] as! [String: Any])["checks"] as! [String: Int]
         precondition(prChecks == ["passing": 1, "failing": 1, "pending": 0])
-        precondition(model.checksLine(prChecks) == "Checks: 1 passing · 1 failing · 0 pending" && model.checksLine(prChecks).contains("1 failing"))
+        precondition(model.checksLine(prChecks) == "Checks: 1 passing, 1 failing, 0 pending" && model.checksLine(prChecks).contains("1 failing"))
         let item = GitHubModel.cardPresentation(response("pr with checks"))!
         precondition(item.kind == "github_item" && item.title == "ada/site #4" && item.data["itemKind"] as? String == "pr")
         replay.queue = ["file"]
@@ -84,8 +84,8 @@ import Foundation
         precondition(prepared["status"] as? String == "review_required" && prepared["message"] as? String == ConfirmationRules.shared.message && (prepared["approvalPrompt"] as? String ?? "").hasSuffix("Say yes or no.") && prepared["taskId"] as? String == action("comment review")["id"] as? String)
         precondition(prepared["digest"] == nil && prepared["arguments"] == nil, "the model does not get the digest")
         let review = GitHubModel.reviewRow(response("comment review"))!
-        precondition(GitHubModel.reviewTitle(review) == "GitHub change" && GitHubModel.reviewTitle(GitHubModel.reviewRow(response("merge review"))!) == "GitHub change · confirm")
-        precondition(GitHubModel.reviewSource(review) == "GitHub · Personal · @ada", "review card order: source line first")
+        precondition(GitHubModel.reviewTitle(review) == "GitHub change" && GitHubModel.reviewTitle(GitHubModel.reviewRow(response("merge review"))!) == "GitHub change: confirm")
+        precondition(GitHubModel.reviewSource(review) == "GitHub, Personal, @ada", "review card order: source line first")
         precondition(model.visibilityLabel("public") == (L["visibility"] as! [String: String])["public"] && model.visibilityLabel(nil) == "Visibility unknown")
         let reviewPreview = review["preview"] as! [String: Any]
         precondition(reviewPreview["repo"] as? String == "ada/site" && (reviewPreview["target"] as! [String: Any])["number"] as? Int == 3)
@@ -154,7 +154,7 @@ import Foundation
         precondition(mergeRow["confirmationText"] as? String == "ada/site" && mergeRow["requiresTypedConfirmation"] as? Bool == true && mergeRow["tier"] as? String == "high")
         let mergePreview = mergeRow["preview"] as! [String: Any], pull = mergePreview["pull"] as! [String: Any]
         precondition(model.checksLine(pull["checks"] as? [String: Any]).contains("1 failing") && (mergePreview["warnings"] as! [String]).contains("Checks aren’t all passing: 1 failing, 0 pending."))
-        precondition(GitHubModel.pullLine(pull) == "feature → main · sha-4 · clean", GitHubModel.pullLine(pull))
+        precondition(GitHubModel.pullLine(pull) == "feature → main, sha-4, clean", GitHubModel.pullLine(pull))
         let typedMerge = GitHubModel.approvalBody(mergeRow, typed: "ada/site", via: "typed")
         precondition(typedMerge["digest"] as? String == mergeRow["digest"] as? String && typedMerge["typedConfirmation"] as? String == "ada/site" && typedMerge["via"] as? String == "typed" && typedMerge.count == 3)
         let recorded = replay.step("approve merge")["request"] as! [String: Any]
@@ -180,7 +180,7 @@ import Foundation
         precondition(((guardRow["preview"] as! [String: Any])["warnings"] as! [String]).contains { $0.contains("private repository content") } && guardRow["requiresTypedConfirmation"] as? Bool == true)
         // ---- Check GitHub reconciles an unknown outcome ----
         let unknown = GitHubModel.reviewRow(response("create issue unknown"))!
-        precondition(unknown["status"] as? String == "unknown" && GitHubModel.reviewTitle(unknown) == "GitHub change · confirm")
+        precondition(unknown["status"] as? String == "unknown" && GitHubModel.reviewTitle(unknown) == "GitHub change: confirm")
         let reconciled = GitHubModel.reviewRow(response("check github reconciles"))!
         precondition(reconciled["id"] as? String == unknown["id"] as? String && reconciled["status"] as? String == "succeeded", "Check GitHub reconcile → succeeded")
         precondition((replay.step("check github reconciles")["request"] as! [String: Any])["path"] as? String == "/api/github/actions/\(unknown["id"] as! String)/check")

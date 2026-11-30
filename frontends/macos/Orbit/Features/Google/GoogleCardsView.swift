@@ -42,7 +42,7 @@ struct MapsResultCardView: View {
                 Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(OrbitGlassDesign.color("accent")).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(data["duration"] as? String ?? "No route found").font(OrbitTypography.title(20))
-                    Text([data["distance"] as? String, mode.lowercased(), data["trafficAware"] as? Bool == true ? "live traffic" : nil].compactMap { $0 }.joined(separator: " · ")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                    Text([data["distance"] as? String, mode.lowercased(), data["trafficAware"] as? Bool == true ? "live traffic" : nil].compactMap { $0 }.joined(separator: ", ")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
                 }
                 Spacer(minLength: 0)
                 iconLink("arrow.triangle.turn.up.right.diamond", data["openUrl"], "Open directions in Google Maps")
@@ -92,7 +92,7 @@ struct MapsResultCardView: View {
             HStack(alignment: .center, spacing: 4) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\((place["citation"] as? Int ?? 0) + 1). \(name)").font(OrbitTypography.body(13)).fontWeight(.medium).lineLimit(2)
-                    if !facts.isEmpty { note(facts.joined(separator: " · ")).lineLimit(2) }
+                    if !facts.isEmpty { note(facts.joined(separator: ", ")).lineLimit(2) }
                 }.textSelection(.enabled)
                 Spacer(minLength: 4)
                 iconLink("map", place["placeUrl"], "Open \(name) in Google Maps")
@@ -209,7 +209,7 @@ struct EmailReviewView: View {
         let draftOnly = row["tool"] as? String == "create_draft" || preview["sendMode"] as? String == "draft_only"
         let recipients = ((email["to"] as? String ?? "") + ", " + (email["cc"] as? String ?? "")).components(separatedBy: ", ").filter { !$0.isEmpty }
         return VStack(alignment: .leading, spacing: 10) {
-            note("Gmail · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").textSelection(.enabled)
+            note("Gmail, \(row["label"] as? String ?? ""), \(row["account"] as? String ?? "")").textSelection(.enabled)
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 3) {
                 GridRow { note("From"); Text(email["from"] as? String ?? row["account"] as? String ?? "").font(OrbitTypography.body(12)) }
@@ -244,7 +244,7 @@ struct ChatReviewView: View {
         let chat = (row["preview"] as? [String: Any])?["chatPreview"] as? [String: Any] ?? [:], result = row["result"] as? [String: Any] ?? [:]
         let status = row["status"] as? String ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            note("Google Chat · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").textSelection(.enabled)
+            note("Google Chat, \(row["label"] as? String ?? ""), \(row["account"] as? String ?? "")").textSelection(.enabled)
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             Text("Post to \(chat["conversation"] as? String ?? "a conversation")\(chat["threadId"] != nil ? " in a thread" : "")").font(OrbitTypography.body(13)).fontWeight(.medium)
             ScrollView { Text(chat["text"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 200).padding(10).background(.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 10))
@@ -280,11 +280,11 @@ struct ConversationPanelView: View {
                         else if entry.role == "orbit" {
                             // Orbit's lines can carry light markdown (spec: rich-text §5.3); the user's own words stay as typed.
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("Orbit" + (entry.device.map { " · \($0)" } ?? "")).font(OrbitTypography.body(entry.replayed ? 11 : 12).weight(.semibold)).foregroundStyle(entry.replayed ? OrbitGlassDesign.color("muted") : OrbitGlassDesign.color("ink"))
+                                Text("Orbit" + (entry.device.map { ", \($0)" } ?? "")).font(OrbitTypography.body(entry.replayed ? 11 : 12).weight(.semibold)).foregroundStyle(entry.replayed ? OrbitGlassDesign.color("muted") : OrbitGlassDesign.color("ink"))
                                 LightTextView(text: entry.text).opacity(entry.replayed ? 0.7 : 1)
                             }
                         }
-                        else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { " · \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+                        else if entry.replayed, entry.role != "card" { (Text(entry.role == "user" ? "You" : "Orbit").fontWeight(.semibold) + Text(entry.device.map { ", \($0)  " } ?? "  ") + Text(entry.text)).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                         else if entry.role == "card" { Text("Card shown: \(entry.text)").font(OrbitTypography.body(11)).italic().foregroundStyle(OrbitGlassDesign.color("muted")) }
                         else { (Text(entry.role == "user" ? "You  " : "Orbit  ").fontWeight(.semibold) + Text(entry.text)).font(OrbitTypography.body(12)) }
                     }

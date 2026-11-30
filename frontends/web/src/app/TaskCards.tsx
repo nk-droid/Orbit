@@ -157,7 +157,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
     return <div className="task-reminder-row" key={item.id}>
       <div className="task-reminder-heading"><strong>{item.title}</strong><span className="task-card-badge">{conflict ? 'Needs review' : queue.length ? 'Sync pending' : item.status === 'pending' ? Date.parse(item.dueAt) <= Date.now() ? 'Overdue' : 'Upcoming' : item.status}</span></div>
       <p>{reminderTime(item)}</p>
-      <p className="task-card-meta">{conflict?.error || (queue.length ? 'Saved on this device · awaiting sync' : reminders.snapshot().online ? 'Saved to your account' : 'Device copy · offline')}</p>
+      <p className="task-card-meta">{conflict?.error || (queue.length ? 'Saved on this device, awaiting sync' : reminders.snapshot().online ? 'Saved to your account' : 'Device copy, offline')}</p>
       <div className="task-card-actions">
         {conflict ? <button onClick={() => { try { reminders.discard(item.id); setError('') } catch (cause) { setError(plainMessage(cause, 'Could not discard the change.')) } }}>Use latest saved version</button> : item.status === 'pending' ? <>
           <button aria-label={`Complete ${item.title}`} onClick={() => change('complete', item)}>Done</button>
@@ -219,7 +219,7 @@ export default function TaskCards({ cards, store, reminders, workspace, notion, 
           <div className="task-reminder-list">{rows.map(item => reminderRow(item))}</div>
           {!rows.length && card.kind === 'reminder_list' && <p className="task-card-meta">No upcoming reminders.</p>}
           {!rows.length && card.kind === 'reminder' && <p className="task-card-meta">This reminder is no longer in this device’s current view.</p>}
-          {!('Notification' in window && Notification.permission === 'granted') && <p className="task-card-meta">Browser alerts off · enable notifications in Settings.</p>}
+          {!('Notification' in window && Notification.permission === 'granted') && <p className="task-card-meta">Browser alerts off. Enable notifications in Settings.</p>}
         </>}
         </CardBoundary>
         </div>
@@ -243,7 +243,7 @@ export function CardUndo({ store }: { store: TaskCardStore }) {
 export function TaskCardShelf({ cards, store }: { cards: TaskCard[]; store: TaskCardStore }) {
   const background = cards.filter(card => card.minimized)
   const waiting = background.filter(cardNeedsAttention).length
-  return background.length ? <aside className="task-card-shelf" aria-label="Background task cards"><span>In background · {background.length}{waiting ? ` · ${waiting} need${waiting === 1 ? 's' : ''} you` : ''}</span>
+  return background.length ? <aside className="task-card-shelf" aria-label="Background task cards"><span>In background: {background.length}{waiting ? `, ${waiting} need${waiting === 1 ? 's' : ''} you` : ''}</span>
     {background.map(card => <span className="task-card-chip" key={card.id}>
       <button onClick={() => store.restore(card.id)} aria-label={`Restore ${card.title} card${cardNeedsAttention(card) ? ', needs you' : ''}`}>{cardNeedsAttention(card) && <i className="card-attention-dot" aria-hidden="true" />}{card.title}<span aria-hidden="true">↗</span></button>
     </span>)}

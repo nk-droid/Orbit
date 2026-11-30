@@ -127,7 +127,7 @@ class GitHubContractTest {
         val inbox = r.store.tool(obj("""{"operation":"intent","intent":"inbox"}"""))
         assertEquals("github_list", text(inbox["card"], "kind"))
         val list = r.deck.plans.first { it.kind == "github_list" }
-        assertEquals("GitHub · needs your attention", list.title)
+        assertEquals("GitHub: needs your attention", list.title)
         for (title in listOf("Fix login", "Speed up build")) assertTrue(title, GitHubModel.list(list.data, "items").any { text(it, "title") == title })
         val body = r.sent.last().body!!
         assertEquals("the selected account is sent explicitly", r.store.selected, text(body, "connectionId")); assertEquals("op-1", text(body, "operationId"))
@@ -197,7 +197,7 @@ class GitHubContractTest {
         val guardRow = r.deck.plans.first { it.id == "github:" + text(guarded, "taskId") }.github!!
         assertEquals("high", text(guardRow, "tier"))
         assertTrue(GitHubModel.list(GitHubModel.obj(guardRow, "preview"), "warnings").any { (it as JsonPrimitive).content.contains("private repository content") })
-        assertEquals("the title says confirm", "GitHub change · confirm", r.deck.plans.first { it.id == "github:" + text(guarded, "taskId") }.title)
+        assertEquals("the title says confirm", "GitHub change: confirm", r.deck.plans.first { it.id == "github:" + text(guarded, "taskId") }.title)
     }
     @Test fun checkGitHubReconcilesAnUnknownOutcome() = runBlocking {
         val r = rig()

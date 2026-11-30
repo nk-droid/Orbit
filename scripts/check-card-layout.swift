@@ -44,7 +44,7 @@ import Foundation
         for sequence in sequences {
             var layout = CardLayout(width: sequence["w"] as! Int, height: sequence["h"] as! Int, config: config)
             for (index, step) in (sequence["steps"] as! [[String: Any]]).enumerated() {
-                apply(&layout, step); check("\(sequence["name"] as! String) · step \(index + 1)", layout.state(), step["state"] as! [String: Any])
+                apply(&layout, step); check("\(sequence["name"] as! String), step \(index + 1)", layout.state(), step["state"] as! [String: Any])
             }
         }
         // Seeded random property: every card is a full, independent card; slotted cards stay out of the orb zone; all stay inside the stage; the newest is on top; a dragged card stays where it was dropped.

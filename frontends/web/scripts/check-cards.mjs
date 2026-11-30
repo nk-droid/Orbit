@@ -61,8 +61,8 @@ try {
  for (const sequence of deckFixture.sequences) {
   const deck = new CardDeck(adapter)
   sequence.steps.forEach((step, index) => {
-   assert.deepEqual(apply(deck, step), step.expect, `${sequence.name} · step ${index + 1} result`)
-   assert.deepEqual(deck.state(), step.state, `${sequence.name} · step ${index + 1} state`)
+   assert.deepEqual(apply(deck, step), step.expect, `${sequence.name}, step ${index + 1} result`)
+   assert.deepEqual(deck.state(), step.state, `${sequence.name}, step ${index + 1} state`)
   })
  }
  for (const vector of deckFixture.attention) assert.equal(needsAttention(vector.kind, vector.status, vector.submitted === true), vector.expect, JSON.stringify(vector))

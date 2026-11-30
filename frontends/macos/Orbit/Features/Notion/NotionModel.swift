@@ -118,7 +118,7 @@ struct NotionModel: @unchecked Sendable {
         guard let row = result["action"] as? [String: Any], row["id"] is String, row["digest"] is String, row["readOnly"] as? Bool != true else { return nil }
         return row
     }
-    static func reviewTitle(_ row: [String: Any]) -> String { row["tier"] as? String == "high" ? "Notion change · confirm" : "Notion change" }
+    static func reviewTitle(_ row: [String: Any]) -> String { row["tier"] as? String == "high" ? "Notion change: confirm" : "Notion change" }
     /// The review the assistant just asked about: a pending write from a tool result (nil for reads and decided actions).
     static func pendingReview(_ result: [String: Any]) -> [String: Any]? {
         guard let row = reviewRow(result), row["status"] as? String == "pending" else { return nil }
@@ -142,8 +142,8 @@ struct NotionModel: @unchecked Sendable {
         let summary = (preview?["summary"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Change in Notion."
         return GroupMember(source: .notion, id: row["id"] as? String ?? "", summary: summary, targets: targets, voice: true, tap: true, expiresAt: (row["expiresAt"] as? NSNumber)?.doubleValue)
     }
-    /// "Notion · <label> · <workspace>", the first line of a review card.
-    static func reviewSource(_ row: [String: Any]) -> String { "Notion · \(row["label"] as? String ?? "") · \(row["workspace"] as? String ?? "")" }
+    /// "Notion, <label>, <workspace>", the first line of a review card.
+    static func reviewSource(_ row: [String: Any]) -> String { "Notion, \(row["label"] as? String ?? ""), \(row["workspace"] as? String ?? "")" }
     static func pathText(_ value: Any?) -> String { (value as? [String])?.joined(separator: " › ") ?? (value as? String) ?? "" }
 
     // ----- approval -----

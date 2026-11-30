@@ -33,7 +33,7 @@ data class OrbitReminder(
     val status: String, val revision: Int, val dueVersion: Int, val createdAt: String, val updatedAt: String,
 ) {
     val instant: Instant get() = OffsetDateTime.parse(dueAt).toInstant()
-    fun localLabel(zone: String = ZoneId.systemDefault().id): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.of(zone)).format(instant) + " · " + zone
+    fun localLabel(zone: String = ZoneId.systemDefault().id): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.of(zone)).format(instant) + ", " + zone
     val dueLabel: String get() = localLabel()
     fun json() = JSONObject().put("id", id).put("title", title).put("dueAt", dueAt).put("timezone", timezone)
         .put("status", status).put("revision", revision).put("dueVersion", dueVersion).put("createdAt", createdAt).put("updatedAt", updatedAt)

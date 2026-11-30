@@ -671,7 +671,7 @@ struct RichPlan: Equatable, Sendable {
         let cut = (doc.truncatedBlocks ?? 0) + ((doc.truncatedChars ?? 0) > 0 ? 1 : 0)
         if cut > 0 {
             let count = (doc.truncatedBlocks ?? 0) > 0 ? "\(doc.truncatedBlocks ?? 0) blocks" : "\(doc.truncatedChars ?? 0) characters"
-            blocks.append(.more(config.label("more").replacingOccurrences(of: "{count}", with: count) + (moreHint.map { " · \($0)" } ?? "")))
+            blocks.append(.more(config.label("more").replacingOccurrences(of: "{count}", with: count) + (moreHint.map { ". \($0)" } ?? "")))
         }
         return RichPlan(blocks: blocks)
     }
@@ -735,7 +735,7 @@ struct RichPlan: Equatable, Sendable {
         case let .ref(kind, title, url):
             let icon = kind == "page" ? "▤" : kind == "database" ? "▦" : kind == "image" ? "▨" : kind == "embed" ? "◫" : "⎙"
             // An image is never loaded: it shows its title and a note, and has no link target.
-            let label = kind == "image" ? "\(title) · \(config.label("imageNotLoaded"))" : title
+            let label = kind == "image" ? "\(title), \(config.label("imageNotLoaded"))" : title
             let host = kind == "image" ? url.map { RichURL.host($0) }.flatMap { $0.isEmpty ? nil : $0 } : nil
             return .ref(RichPlanRef(kind: kind, kindLabel: config.refKinds[kind] ?? kind, icon: icon, title: label, host: host, link: kind == "image" ? nil : url.flatMap { RichURL.safe($0) }))
         }

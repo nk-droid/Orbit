@@ -62,7 +62,7 @@ object NotionModel {
         val row = obj(result, "action")
         if (row != null && text(row, "id") != null && text(row, "digest") != null && !flag(row, "readOnly")) {
             val status = text(row, "status")
-            return NotionCardPlan("notion_review", "notion:" + text(row, "id"), if (text(row, "tier") == "high") "Notion change · confirm" else "Notion change", status, row, null)
+            return NotionCardPlan("notion_review", "notion:" + text(row, "id"), if (text(row, "tier") == "high") "Notion change: confirm" else "Notion change", status, row, null)
         }
         val card = obj(result, "card") ?: return null
         val kind = text(card, "kind")

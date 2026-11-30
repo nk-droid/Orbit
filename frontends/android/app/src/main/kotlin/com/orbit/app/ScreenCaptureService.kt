@@ -57,8 +57,8 @@ class ScreenCaptureService : Service() {
         val data = if (Build.VERSION.SDK_INT >= 33) intent?.getParcelableExtra("projection_data", Intent::class.java) else @Suppress("DEPRECATION") intent?.getParcelableExtra("projection_data")
         if (grant == null || data == null || !notificationsVisible(this)) { stopSelf(); return START_NOT_STICKY }
         return try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, notification("Screen sharing · local model only"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
-            else startForeground(NOTE, notification("Screen sharing · local model only"))
+            if (Build.VERSION.SDK_INT >= 29) startForeground(NOTE, notification("Screen sharing, local model only"), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+            else startForeground(NOTE, notification("Screen sharing, local model only"))
             val manager = getSystemService(MediaProjectionManager::class.java)
             projection = manager.getMediaProjection(intent!!.getIntExtra("result_code", Activity.RESULT_CANCELED), data)
             projection!!.registerCallback(object : MediaProjection.Callback() {
@@ -111,10 +111,10 @@ class ScreenCaptureService : Service() {
         val request = active ?: return; val jpeg = bytes ?: return
         main.post {
             if (runtime.screen.analysisFor(grantId) !== request) { jpeg.fill(0); busy.set(false); return@post }
-            getSystemService(NotificationManager::class.java).notify(NOTE, notification("Analyzing locally · session screen access on"))
+            getSystemService(NotificationManager::class.java).notify(NOTE, notification("Analyzing locally, session screen access on"))
             runtime.screen.process(request, jpeg) {
                 busy.set(false)
-                if (runtime.screen.active(grantId) != null && runtime.screen.sourceReady) getSystemService(NotificationManager::class.java).notify(NOTE, notification(if (runtime.screen.phase == "sharing") "Watching locally · session screen access on" else "Screen access ready · local model only"))
+                if (runtime.screen.active(grantId) != null && runtime.screen.sourceReady) getSystemService(NotificationManager::class.java).notify(NOTE, notification(if (runtime.screen.phase == "sharing") "Watching locally, session screen access on" else "Screen access ready, local model only"))
             }
         }
     }

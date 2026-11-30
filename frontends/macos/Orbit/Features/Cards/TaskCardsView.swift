@@ -208,7 +208,7 @@ struct TaskCardsView: View {
             Divider()
             HStack(alignment: .top) { Text(item.title).font(OrbitTypography.title(15)); Spacer(); Text(conflict != nil ? "Needs review" : !pending.isEmpty ? "Sync pending" : item.status == "pending" ? item.date <= Date() ? "Overdue" : "Upcoming" : item.status.capitalized).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             Text(item.localLabel(reminders.deviceTimezone)).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
-            Text(conflict?.error ?? (!pending.isEmpty ? "Saved on this device · awaiting sync" : reminders.online ? "Saved to your account" : "Device copy · offline")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            Text(conflict?.error ?? (!pending.isEmpty ? "Saved on this device, awaiting sync" : reminders.online ? "Saved to your account" : "Device copy, offline")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             OrbitFlow {
                 if conflict != nil { OrbitButton("Use latest saved version") { attempt { try reminders.discard(item.id) } } }
                 else if item.status == "pending" {
@@ -257,7 +257,7 @@ struct TaskCardShelfView: View {
         if !background.isEmpty {
             ScrollView(.horizontal) {
                 HStack(spacing: 8) {
-                    Text("IN BACKGROUND · \(background.count)" + (waiting > 0 ? " · \(waiting) NEED\(waiting == 1 ? "S" : "") YOU" : "")).font(OrbitTypography.mono(9)).foregroundStyle(waiting > 0 ? OrbitGlassDesign.color("warm") : .secondary).padding(.trailing, 8)
+                    Text("IN BACKGROUND: \(background.count)" + (waiting > 0 ? ", \(waiting) NEED\(waiting == 1 ? "S" : "") YOU" : "")).font(OrbitTypography.mono(9)).foregroundStyle(waiting > 0 ? OrbitGlassDesign.color("warm") : .secondary).padding(.trailing, 8)
                     ForEach(background) { card in
                         let attention = store.needsAttention(card)
                         HStack(spacing: 2) {

@@ -52,7 +52,7 @@ import Foundation
             default: preconditionFailure("“\(text)” should \(action) \(id), got \(String(describing: got))")
             }
         }
-        print("ok · \(vectors.count) matcher vectors")
+        print("ok: \(vectors.count) matcher vectors")
 
         // ---- confirm flows ----
         let flows = fixture["confirmFlow"] as! [[String: Any]]
@@ -81,7 +81,7 @@ import Foundation
             _ = session.hear("yes", controls: controls, now: Date().addingTimeInterval(session.timeout + 1)) { _, _ in late += 1 }
             precondition(late == 0, "a stale question isn't answered by a later yes")
         }
-        print("ok · \(flows.count) confirm flows")
+        print("ok: \(flows.count) confirm flows")
 
         // ---- registry ----
         let registry = VoiceControlRegistry()
@@ -123,7 +123,7 @@ import Foundation
         host.unavailable = ["memory_learn"]
         registry.set(owner: "learn", [])
         precondition(say("turn on learning") == nil, "an unavailable setting isn't matched")
-        print("ok · registry")
+        print("ok: registry")
 
         // ---- orbit_settings tool ----
         host.unavailable = []; host.applied = []; notes = []
@@ -200,6 +200,6 @@ import Foundation
 
         // approving something that is no longer waiting fails alone
         do { try await tool.approve("gone"); preconditionFailure("an unknown review can't be approved") } catch {}
-        print("ok · orbit_settings")
+        print("ok: orbit_settings")
     }
 }

@@ -170,7 +170,7 @@ def test_weather_card_reads_the_live_shape_as_plain_facts(maps):
     card = ask(client, "weather", {"place": "Bengaluru", "kinds": ["WEATHER", "AIR_QUALITY"]}).json()["card"]
     facts = {row["label"]: row["value"] for row in card["facts"]}
     assert facts["Temperature"] == "21.9 °C" and facts["Conditions"] == "Cloudy" and facts["Humidity"] == "89%"
-    assert facts["Wind"].startswith("11 km/h from the east") and facts["Universal AQI"].startswith("45 · Moderate")
+    assert facts["Wind"].startswith("11 km/h from the east") and facts["Universal AQI"].startswith("45, Moderate")
     assert card["summary"].startswith("Cloudy, 21.9 °C")
     assert not any(label.startswith("weather ") or "millibars" in label for label in facts)
 def test_weather_without_known_fields_falls_back_to_generic_facts():

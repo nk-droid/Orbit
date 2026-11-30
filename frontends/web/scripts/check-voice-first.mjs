@@ -58,7 +58,7 @@ try {
   const menu = row.querySelector('.card-menu'); assert.equal(menu.querySelector('summary').getAttribute('aria-label'), 'More actions for Call Sam')
   assert.deepEqual([...menu.querySelectorAll('[role=menuitem]')].map(node => node.textContent), ['Snooze 10 min', 'Cancel reminder'])
   await act(async () => menu.querySelectorAll('[role=menuitem]')[0].click()); assert.deepEqual(enqueued, [['snooze', 'r1']])
-  assert.ok(!document.body.textContent.includes('Next page') && !document.body.textContent.includes('Account snapshot') && !document.body.textContent.includes('Device cache') && !/checked · this session/.test(document.body.textContent))
+  assert.ok(!document.body.textContent.includes('Next page') && !document.body.textContent.includes('Account snapshot') && !document.body.textContent.includes('Device cache') && !/checked, this session/.test(document.body.textContent))
   const panels = document.querySelectorAll('article.task-card')
   assert.equal(panels.length, 3)
   // Screen panel: one Set up local model button, no separate Setup instructions until a failure.

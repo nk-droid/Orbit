@@ -99,7 +99,7 @@ struct TaskModel {
         let origin = task["originDevice"] as? [String: Any] ?? [:], focus = task["focusDevice"] as? [String: Any], approval = task["approval"] as? [String: Any]
         let decision = approval?["decision"] as? String
         return Indicators(label: label(task["status"] as? String), origin: "Started on " + Self.deviceLabel(origin) + (origin["current"] as? Bool == true ? " (this device)" : ""),
-            focus: focus.map { "Continuing on " + Self.deviceLabel($0) + ($0["online"] as? Bool == true ? " · online" : "") },
+            focus: focus.map { "Continuing on " + Self.deviceLabel($0) + ($0["online"] as? Bool == true ? ", online" : "") },
             approval: decision == "granted" || decision == "rejected" ? (decision == "granted" ? "Approved on " : "Rejected on ") + Self.deviceLabel(approval?["decidedByDevice"] as? [String: Any] ?? [:]) : nil)
     }
     /// A reminder step's time in this device's zone, naming the stored zone when it differs.
@@ -107,7 +107,7 @@ struct TaskModel {
         guard let detail = step["detail"] as? [String: Any], let due = detail["dueAt"] as? String, let date = DeviceTime.parse(due) else { return "" }
         let format = DateFormatter(); format.dateStyle = .medium; format.timeStyle = .short; format.timeZone = zone
         let stored = detail["timezone"] as? String
-        return "\(format.string(from: date)) · \(zone.identifier)" + (stored != nil && stored != zone.identifier ? " (set in \(stored!))" : "")
+        return "\(format.string(from: date)), \(zone.identifier)" + (stored != nil && stored != zone.identifier ? " (set in \(stored!))" : "")
     }
     /// Resolves a model's steps with the device clock rules; due times are sent as UTC plus the device zone.
     static func resolveSteps(_ value: Any?, now: Date = Date(), zone: TimeZone = .autoupdatingCurrent) throws -> [[String: Any]] {

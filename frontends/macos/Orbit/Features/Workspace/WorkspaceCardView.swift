@@ -48,7 +48,7 @@ struct GoogleAccountsCardView: View {
         VStack(alignment: .leading, spacing: 11) {
             Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.selected = id } })) { Text(row["label"] as? String ?? "Google account").font(OrbitTypography.title(14)) }
             Text(row["email"] as? String ?? "").font(OrbitTypography.body(12)).textSelection(.enabled)
-            Text((row["services"] as? [String] ?? []).map { googleServiceLabels[$0] ?? $0 }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            Text((row["services"] as? [String] ?? []).map { googleServiceLabels[$0] ?? $0 }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             DisclosureGroup("Manage") {
                 VStack(alignment: .leading, spacing: 11) {
                     HStack {
@@ -84,7 +84,7 @@ struct WorkspaceActionCardView: View {
     }
     private var generic: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google") · \(row["label"] as? String ?? "") · \(row["account"] as? String ?? "")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
+            Text("\(googleServiceLabels[row["service"] as? String ?? ""] ?? "Google"), \(row["label"] as? String ?? ""), \(row["account"] as? String ?? "")").font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")).textSelection(.enabled)
             Text(GoogleModel.view(of: row).map(GoogleModel.viewTitle) ?? row["tool"] as? String ?? "Google task").font(OrbitTypography.body(13)).fontWeight(.medium)
             Text(status.replacingOccurrences(of: "_", with: " ").capitalized).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if status == "pending" {

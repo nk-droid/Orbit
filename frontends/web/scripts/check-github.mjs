@@ -100,7 +100,7 @@ try {
     assert.ok(details[0].textContent.includes(L.exactArguments), 'raw arguments live in Details')
   }
   let text = container.textContent
-  assert.ok(text.indexOf('GitHub · Personal · @ada') < text.indexOf('ada/site') && text.indexOf('ada/site') < text.indexOf('#3 Fix login'), 'account, then repository, then target')
+  assert.ok(text.indexOf('GitHub, Personal, @ada') < text.indexOf('ada/site') && text.indexOf('ada/site') < text.indexOf('#3 Fix login'), 'account, then repository, then target')
   assert.ok(text.includes(L.visibility.public) && text.includes(L.approve) && text.includes(L.reject))
   queue = ['approve comment']
   await act(async () => { await github.approve(reviewCard.github) })

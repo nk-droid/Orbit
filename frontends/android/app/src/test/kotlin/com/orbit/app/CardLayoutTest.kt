@@ -52,7 +52,7 @@ class CardLayoutTest {
             val layout = CardLayout(sequence.getValue("w").jsonPrimitive.int, sequence.getValue("h").jsonPrimitive.int)
             sequence.getValue("steps").jsonArray.map { it.jsonObject }.forEachIndexed { index, step ->
                 apply(layout, step)
-                assertState("${sequence.getValue("name").jsonPrimitive.content} · step ${index + 1}", layout.state(), step.getValue("state").jsonObject)
+                assertState("${sequence.getValue("name").jsonPrimitive.content}, step ${index + 1}", layout.state(), step.getValue("state").jsonObject)
             }
         }
     }

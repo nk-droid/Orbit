@@ -33,7 +33,7 @@ object BrowserSessionModel {
             "select" -> "Select ${(action["values"] as? JsonArray)?.joinToString(", ") { "“${it.jsonPrimitive.content}”" } ?: ""} in $target"
             "press" -> "Press ${text(action, "key")}"
             "attach" -> "Attach your file “${text(action, "fileName") ?: text(action, "text") ?: ""}” with $target"
-            "dialog" -> "The page asks: " + (text(action, "element") ?: "").replace(Regex("^\\w+ dialog: "), "") + (text(action, "text")?.let { " · answer “$it”" } ?: "")
+            "dialog" -> "The page asks: " + (text(action, "element") ?: "").replace(Regex("^\\w+ dialog: "), "") + (text(action, "text")?.let { ", answer “$it”" } ?: "")
             else -> "Click $target"
         }
     }

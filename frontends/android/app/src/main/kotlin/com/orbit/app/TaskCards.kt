@@ -188,7 +188,7 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
         Text(item.title, style = MaterialTheme.typography.titleSmall)
         Text(if (conflict != null) "Needs review" else if (pending.isNotEmpty()) "Sync pending" else if (item.status == "pending") if (item.instant <= Instant.now()) "Overdue" else "Upcoming" else item.status.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text(item.localLabel(reminders.deviceTimezone), style = MaterialTheme.typography.bodySmall, color = glass.muted)
-        Text(conflict?.optString("error") ?: if (pending.isNotEmpty()) "Saved on this device · awaiting sync" else if (reminders.online) "Saved to your account" else "Device copy · offline", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        Text(conflict?.optString("error") ?: if (pending.isNotEmpty()) "Saved on this device, awaiting sync" else if (reminders.online) "Saved to your account" else "Device copy, offline", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         if (conflict != null) OrbitButton(onClick = { reminders.perform { reminders.discard(item.id) } }, voiceLabel = "Use latest saved version") { Text("Use latest saved version") }
         else if (item.status == "pending") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -203,7 +203,7 @@ private fun ReminderCardRow(item: OrbitReminder, reminders: RemindersViewModel, 
     val glass = orbitGlassPalette(); val background = store.cards.filter { it.minimized }
     val waiting = background.count { store.needsAttention(it) }
     if (background.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("IN BACKGROUND · ${background.size}" + if (waiting > 0) " · $waiting NEED${if (waiting == 1) "S" else ""} YOU" else "", fontFamily = orbitMono, fontSize = 9.sp, letterSpacing = 1.2.sp, color = if (waiting > 0) glass.warm else glass.muted)
+        Text("IN BACKGROUND: ${background.size}" + if (waiting > 0) ", $waiting NEED${if (waiting == 1) "S" else ""} YOU" else "", fontFamily = orbitMono, fontSize = 9.sp, letterSpacing = 1.2.sp, color = if (waiting > 0) glass.warm else glass.muted)
         background.forEach { card ->
             val attention = store.needsAttention(card)
             OrbitButton(onClick = { store.restore(card.id) }, modifier = Modifier.semantics { contentDescription = "Restore ${card.title} card" + if (attention) ", needs you" else "" }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp), voiceLabel = (if (attention) "● " else "") + card.title + "  ↗") { Text((if (attention) "● " else "") + card.title + "  ↗", fontSize = 11.sp, maxLines = 1, color = if (attention) glass.warm else LocalContentColor.current) }

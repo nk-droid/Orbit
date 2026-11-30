@@ -71,8 +71,8 @@ struct GoogleModel {
         default: return "File"
         }
     }
-    /// "PDF · 2.0 MB" under the file name.
-    static func fileDetail(_ preview: FilePreview) -> String { [fileKindLabel(preview.kind, mimeType: preview.mimeType), fileSizeLabel(preview.size)].compactMap { $0 }.joined(separator: " · ") }
+    /// "PDF, 2.0 MB" under the file name.
+    static func fileDetail(_ preview: FilePreview) -> String { [fileKindLabel(preview.kind, mimeType: preview.mimeType), fileSizeLabel(preview.size)].compactMap { $0 }.joined(separator: ", ") }
     static func fileOpenLabel(_ source: String) -> String { source == "gmail" ? "Open in Gmail" : "Open in Google Drive" }
     static func fileSymbol(mimeType: String, name: String = "") -> String {
         let type = mimeType.lowercased(), lower = name.lowercased()

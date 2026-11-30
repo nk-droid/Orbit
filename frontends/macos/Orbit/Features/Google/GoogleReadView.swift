@@ -23,7 +23,7 @@ struct GoogleReadView: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let title = item["title"] as? String ?? ""
                 let link = GoogleModel.viewLink(item["url"])
-                let detail = [item["detail"] as? String, item["meta"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+                let detail = [item["detail"] as? String, item["meta"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
                 // The row itself opens the link (same URL check); there is no separate open button.
                 OrbitListRow(title: title, detail: detail, open: link.map { url in { Platform.open(url) } })
             }

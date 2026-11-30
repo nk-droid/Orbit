@@ -82,8 +82,8 @@ import Foundation
         precondition((prepared["approvalPrompt"] as? String ?? "").hasSuffix("Should I go ahead? Say yes or no."), "the model gets the question to ask")
         precondition(prepared["digest"] == nil && prepared["arguments"] == nil, "the model does not get the digest")
         let review = NotionModel.reviewRow(response("comment review"))!
-        precondition(NotionModel.reviewTitle(review) == "Notion change" && NotionModel.reviewTitle(NotionModel.reviewRow(response("trash review"))!) == "Notion change · confirm")
-        precondition(NotionModel.reviewSource(review) == "Notion · Work · Acme", "review card order: source line first")
+        precondition(NotionModel.reviewTitle(review) == "Notion change" && NotionModel.reviewTitle(NotionModel.reviewRow(response("trash review"))!) == "Notion change: confirm")
+        precondition(NotionModel.reviewSource(review) == "Notion, Work, Acme", "review card order: source line first")
         // A pending (or unknown) review needs the user, from the shared card config; the assistant can't close it.
         let cardConfig = load("shared/config/card-tool.json")["manageCards"] as! [String: Any]
         let rules = try JSONDecoder().decode([String: CardRules.Rule].self, from: JSONSerialization.data(withJSONObject: cardConfig["attention"]!))

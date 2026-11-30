@@ -138,8 +138,8 @@ export async function graph(diagram,elk) {
   const state=diagram.nodes.some(n=>n.point==='start')
   const nodes=diagram.nodes.map(n=>{
     const parts=clean(n.label).split('\n')
-    let title=parts.shift(),detail=parts.join(' · ')
-    if(title.length>68&&title.includes(':')) {const split=title.indexOf(':');detail=title.slice(split+1).trim()+(detail?' · '+detail:'');title=title.slice(0,split)}
+    let title=parts.shift(),detail=parts.join(', ')
+    if(title.length>68&&title.includes(':')) {const split=title.indexOf(':');detail=title.slice(split+1).trim()+(detail?', '+detail:'');title=title.slice(0,split)}
     const host=title.match(/^([\w.-]+\.[A-Za-z]+\/)/)?.[1]
     const tokenWidth=Math.ceil((Math.max(...title.split(/[\s/_]+/).map(token=>measure(token,20,500)))+82)/4)*4
     const width=n.point?32:Math.max(state?244:276,tokenWidth,host?Math.ceil((measure(host,20,500)+82)/4)*4:0)

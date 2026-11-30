@@ -18,15 +18,15 @@ export default function TaskPlanCard({ store, taskId, onShowReminder }: { store:
   const reminders = task.steps.filter(step => step.kind === 'reminder.create' && step.status !== 'succeeded')
   const verb = (command: { type: string }) => command.type === 'approve' ? 'Approval' : command.type === 'reject' ? 'Rejection' : command.type === 'cancel' ? 'Cancel' : command.type === 'set_step' ? 'Your change' : command.type === 'focus' ? 'Continue here' : 'Your change'
   return <div className="task-plan" data-status={task.status}>
-    <p className="task-plan-status"><b>{lines.label}</b>{task.summary ? ` · ${task.summary}` : ''}</p>
+    <p className="task-plan-status"><b>{lines.label}</b>{task.summary ? `: ${task.summary}` : ''}</p>
     <p className="task-card-meta task-plan-origin">{lines.origin}</p>
     {lines.focus && <p className="task-card-meta task-plan-focus">{task.focusDevice?.online && <i className="card-attention-dot" aria-hidden="true" />}{lines.focus}</p>}
-    {lines.approval && task.approval?.decidedAt && <p className="task-card-meta task-plan-approval">{lines.approval} · {when(task.approval.decidedAt)}{task.approval.reason ? ` · “${task.approval.reason}”` : ''}</p>}
-    {task.status === 'awaiting_approval' && task.approval?.decision === 'pending' && <p className="task-card-meta">Requested on {deviceLabel(task.approval.requestedByDevice)} · expires {when(task.approval.expiresAt)}</p>}
+    {lines.approval && task.approval?.decidedAt && <p className="task-card-meta task-plan-approval">{lines.approval}, {when(task.approval.decidedAt)}{task.approval.reason ? `, “${task.approval.reason}”` : ''}</p>}
+    {task.status === 'awaiting_approval' && task.approval?.decision === 'pending' && <p className="task-card-meta">Requested on {deviceLabel(task.approval.requestedByDevice)}, expires {when(task.approval.expiresAt)}</p>}
     <ol className="task-plan-steps">{task.steps.map((step: TaskStep) => <li key={step.id} data-status={step.status}>
       {step.kind === 'checklist'
         ? <label><input type="checkbox" checked={step.status === 'done'} disabled={!open || task.status === 'executing'} onChange={event => act(() => store.setStep(task.id, step.id, event.target.checked))} /><span className={step.status === 'done' ? 'checked' : ''}>{step.title}</span></label>
-        : <div><strong>{step.title}</strong><span className="task-card-meta"> · {stepTime(step)}</span></div>}
+        : <div><strong>{step.title}</strong><span className="task-card-meta">, {stepTime(step)}</span></div>}
       {step.kind === 'reminder.create' && <p className="task-card-meta task-plan-result">{stepWords[step.status] ?? step.status}{step.result?.error ? ` — ${step.result.error}` : ''}
         {step.status === 'succeeded' && step.result?.reminderId && onShowReminder && <> <button className="task-plan-link" onClick={() => onShowReminder(step.result!.reminderId!)}>Show reminder</button></>}</p>}
     </li>)}</ol>

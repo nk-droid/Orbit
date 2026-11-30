@@ -25,7 +25,7 @@ export function NotionAccountsCard({ store, stopVoice }: { store: NotionStore; s
     <p className="task-card-meta">{L.intro}</p>
     {state.status?.connections.map(row => <div className={`workspace-account orbit-inset${state.selected === row.id ? ' is-selected' : ''}`} key={row.id}>
       <label><input type="radio" name="notion-workspace" disabled={row.status !== 'connected'} checked={state.selected === row.id} onChange={() => store.select(row.id)} /><strong>{row.label}</strong></label>
-      <p>{row.workspaceName}{row.userName ? ` · ${row.userName}` : ''}</p>
+      <p>{row.workspaceName}{row.userName ? `, ${row.userName}` : ''}</p>
       {row.status === 'reconnect_required' && <p className="orbit-error">{L.reconnectNote}</p>}
       <details className="card-disclosure manage"><summary>Manage</summary><div>
       <label className="notion-readonly"><input type="checkbox" checked={row.readOnly} disabled={state.busy} onChange={event => { void store.setReadOnly(row.id, event.target.checked) }} />{L.readOnly}</label>
@@ -53,12 +53,12 @@ export function NotionReviewCard({ row, store, stopVoice }: { row: NotionAction;
   const preview = row.preview || {}
   const statusLabel = (L.status as Record<string, string>)[row.status] || row.status.replaceAll('_', ' ')
   return <div className="workspace-content notion-review">
-    <p className="workspace-source">Notion · {row.label} · {row.workspace}</p>
+    <p className="workspace-source">Notion, {row.label}, {row.workspace}</p>
     <p><strong>{preview.summary}</strong> <span className="task-card-badge">{(L.tiers as Record<string, string>)[row.tier] || row.tier}</span> <span className="task-card-badge">{statusLabel}</span></p>
     {(preview.targets || []).length > 0 && <ul className="notion-targets">{preview.targets!.map(target => <li key={target.id}>
-      <strong>{target.title || target.id}</strong>{path(target.path) && <span className="task-card-meta"> · {path(target.path)}</span>}
-      <span className="task-card-meta"> · {(L.locations as Record<string, string>)[target.location || 'unknown'] || target.location}</span>
-      {target.url && <> · <OpenInNotion url={target.url} stopVoice={stopVoice} /></>}
+      <strong>{target.title || target.id}</strong>{path(target.path) && <span className="task-card-meta">, {path(target.path)}</span>}
+      <span className="task-card-meta">, {(L.locations as Record<string, string>)[target.location || 'unknown'] || target.location}</span>
+      {target.url && <> <OpenInNotion url={target.url} stopVoice={stopVoice} /></>}
     </li>)}</ul>}
     {(preview.warnings || []).map(warning => <p className="orbit-error" key={warning}>{warning}</p>)}
     {preview.body && <DocOr doc={(preview as any).bodyDoc} text={preview.body} open={url => { stopVoice(); defaultOpen(url) }} />}
@@ -86,8 +86,8 @@ export function NotionListCard({ data, stopVoice }: { data: Record<string, any>;
     {items.length === 0 && <p>{data.text || 'Nothing found.'}</p>}
     <ul>{items.map((item, index) => {
       const safe = safeNotionURL(item.url)
-      const text = <><strong>{item.title || 'Untitled'}</strong>{item.section && <span className="task-card-meta"> · {item.section}</span>}{path(item.path) && <span className="task-card-meta"> · {path(item.path)}</span>}
-        {item.properties && <span className="task-card-meta"> · {Object.entries(item.properties).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(' · ')}</span>}</>
+      const text = <><strong>{item.title || 'Untitled'}</strong>{item.section && <span className="task-card-meta">, {item.section}</span>}{path(item.path) && <span className="task-card-meta">, {path(item.path)}</span>}
+        {item.properties && <span className="task-card-meta">, {Object.entries(item.properties).slice(0, 4).map(([key, value]) => `${key}: ${value}`).join(', ')}</span>}</>
       return <li key={item.id || index}>{safe ? <a className="task-row-link" href={safe} target="_blank" rel="noopener noreferrer" onClick={stopVoice}>{text}</a> : text}</li>
     })}</ul>
     <p className="task-card-meta">{L.untrusted}</p>
@@ -96,7 +96,7 @@ export function NotionListCard({ data, stopVoice }: { data: Record<string, any>;
 export function NotionPageCard({ data, stopVoice }: { data: Record<string, any>; stopVoice: () => void }) {
   const comments: any[] = Array.isArray(data.comments) ? data.comments : []
   return <div className="workspace-content notion-page">
-    {(path(data.path) || data.lastEdited) && <p className="task-card-meta">{path(data.path)}{data.lastEdited ? ` · edited ${data.lastEdited}` : ''}</p>}
+    {(path(data.path) || data.lastEdited) && <p className="task-card-meta">{[path(data.path), data.lastEdited && `edited ${data.lastEdited}`].filter(Boolean).join(', ')}</p>}
     <DocOr doc={data.doc} text={data.markdown} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInNotion} />
     {comments.length > 0 && <ul>{comments.map((comment, index) => <li key={index}><strong>{comment.byYou ? 'You' : comment.author || 'Someone'}</strong>: {comment.text}</li>)}</ul>}
     <OpenInNotion url={data.url} stopVoice={stopVoice} />
@@ -110,7 +110,7 @@ export function NotionPagesCard({ data, stopVoice }: { data: Record<string, any>
     {items.map((item, index) => <section key={item.id || index} className="notion-page">
       <h3>{item.title || item.id || 'Notion page'}</h3>
       {item.status === 'succeeded' ? <>
-        {(path(item.path) || item.lastEdited) && <p className="task-card-meta">{path(item.path)}{item.lastEdited ? ` · edited ${item.lastEdited}` : ''}</p>}
+        {(path(item.path) || item.lastEdited) && <p className="task-card-meta">{[path(item.path), item.lastEdited && `edited ${item.lastEdited}`].filter(Boolean).join(', ')}</p>}
         <DocOr doc={item.doc} text={item.markdown} open={url => { stopVoice(); defaultOpen(url) }} moreHint={L.openInNotion} />
       </> : <p className="orbit-error">{L.pageFailed}{item.message ? `: ${item.message}` : '.'}</p>}
       <OpenInNotion url={item.url} stopVoice={stopVoice} />

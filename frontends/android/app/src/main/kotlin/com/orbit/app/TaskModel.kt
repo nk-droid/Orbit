@@ -81,7 +81,7 @@ object TaskModel {
         val origin = task["originDevice"] as JsonObject; val focus = task["focusDevice"] as? JsonObject; val approval = task["approval"] as? JsonObject
         val decision = text(approval, "decision")
         return Indicators(label(text(task, "status")), "Started on " + deviceLabel(origin) + if (flag(origin, "current")) " (this device)" else "",
-            focus?.let { "Continuing on " + deviceLabel(it) + if (flag(it, "online")) " · online" else "" },
+            focus?.let { "Continuing on " + deviceLabel(it) + if (flag(it, "online")) ", online" else "" },
             if (decision == "granted" || decision == "rejected") (if (decision == "granted") "Approved on " else "Rejected on ") + deviceLabel(approval!!["decidedByDevice"] as JsonObject) else null)
     }
     /** A reminder step's time in this device's zone, naming the stored zone when it differs. */
@@ -89,7 +89,7 @@ object TaskModel {
         val detail = step["detail"] as? JsonObject ?: return ""
         val text = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withZone(ZoneId.of(zone)).format(Instant.parse(text(detail, "dueAt")!!))
         val stored = text(detail, "timezone")
-        return "$text · $zone" + if (stored != null && stored != zone) " (set in $stored)" else ""
+        return "$text, $zone" + if (stored != null && stored != zone) " (set in $stored)" else ""
     }
     /** Resolves a model's steps with the device clock rules; due times are sent as UTC plus the device zone. */
     fun resolveSteps(steps: JsonArray, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): JsonArray = JsonArray(steps.map { raw ->

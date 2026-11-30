@@ -43,8 +43,8 @@ import Foundation
         for sequence in sequences {
             var deck = CardDeck(); let name = sequence["name"] as! String
             for (index, step) in (sequence["steps"] as! [[String: Any]]).enumerated() {
-                precondition(apply(&deck, step) == expected(step["expect"] as! [String: Any]), "\(name) · step \(index + 1)")
-                check("\(name) · step \(index + 1)", deck, step["state"] as! [String: Any])
+                precondition(apply(&deck, step) == expected(step["expect"] as! [String: Any]), "\(name), step \(index + 1)")
+                check("\(name), step \(index + 1)", deck, step["state"] as! [String: Any])
             }
         }
         for vector in fixture["attention"] as! [[String: Any]] {

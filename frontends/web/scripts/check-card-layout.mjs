@@ -22,7 +22,7 @@ try {
   }
   for (const sequence of fixture.sequences) {
     const layout = new CardLayout(sequence.w, sequence.h)
-    sequence.steps.forEach((step, index) => assert.deepEqual(apply(layout, step), step.state, `${sequence.name} · step ${index + 1}`))
+    sequence.steps.forEach((step, index) => assert.deepEqual(apply(layout, step), step.state, `${sequence.name}, step ${index + 1}`))
   }
   const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
   // Seeded random property: every card is a full, independent card; slotted cards stay out of the orb zone; all stay inside the stage; the newest is on top; cards that need the user are always shown; slots are sticky; a dragged card stays where it was dropped.

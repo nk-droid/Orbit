@@ -219,7 +219,7 @@ When a conversation pauses (§5.2), Orbit reads what **the user** said in it and
    - **Limits:** 5 learned facts per conversation, 30 per day, 200 characters each. Conversations with fewer than 3 user turns are skipped.
    - **Updates:** an update keeps the previous text in `memory_versions`, so Undo restores it. Memories the user wrote, edited or pinned are never changed automatically.
    - Anything that fails a check is dropped, not turned into a suggestion. The count of dropped items is kept for diagnostics, but the text is not.
-6. **Telling the user.** The next time the user opens Orbit on any device, a card says "Orbit learned 2 things from your last conversation". It lists them with **Undo** for each and **Review** (opens Settings → Memory, filtered to *Learned*). Learned memories show "Learned · from your conversation on Android Pixel, 20 Nov".
+6. **Telling the user.** The next time the user opens Orbit on any device, a card says "Orbit learned 2 things from your last conversation". It lists them with **Undo** for each and **Review** (opens Settings → Memory, filtered to *Learned*). Learned memories show "Learned, from your conversation on Android Pixel, 20 Nov".
 
 **When it doesn't run:**
 - memory or Learn from conversations is off;

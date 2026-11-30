@@ -61,7 +61,7 @@ struct NotionAccountsCardView: View {
         let user = row["userName"] as? String ?? ""
         return VStack(alignment: .leading, spacing: 11) {
             Toggle(isOn: Binding(get: { store.selected == id }, set: { if $0 { store.select(id) } })) { Text(row["label"] as? String ?? "Notion").font(OrbitTypography.title(14)) }.disabled(!connected)
-            Text((row["workspaceName"] as? String ?? "") + (user.isEmpty ? "" : " · \(user)")).font(OrbitTypography.body(12)).textSelection(.enabled)
+            Text((row["workspaceName"] as? String ?? "") + (user.isEmpty ? "" : ", \(user)")).font(OrbitTypography.body(12)).textSelection(.enabled)
             if row["status"] as? String == "reconnect_required" { Text(L("reconnectNote")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
             DisclosureGroup("Manage") {
                 VStack(alignment: .leading, spacing: 11) {
@@ -98,8 +98,8 @@ struct NotionReviewCardView: View {
             ForEach(Array((preview["targets"] as? [[String: Any]] ?? []).enumerated()), id: \.offset) { _, target in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(((target["title"] as? String) ?? (target["id"] as? String) ?? "")
-                         + (NotionModel.pathText(target["path"]).isEmpty ? "" : " · " + NotionModel.pathText(target["path"]))
-                         + " · " + (notionModel?.locationLabel(target["location"] as? String) ?? "")).font(OrbitTypography.body(12))
+                         + (NotionModel.pathText(target["path"]).isEmpty ? "" : ", " + NotionModel.pathText(target["path"]))
+                         + ", " + (notionModel?.locationLabel(target["location"] as? String) ?? "")).font(OrbitTypography.body(12))
                     OpenInNotionButton(url: target["url"], stopVoice: stopVoice)
                 }
             }
@@ -159,7 +159,7 @@ struct NotionListCardView: View {
             ForEach(Array(items.enumerated()), id: \.offset) { _, item in
                 let place = [item["section"] as? String ?? "", NotionModel.pathText(item["path"])].filter { !$0.isEmpty }
                 let properties = (item["properties"] as? [String: Any] ?? [:]).sorted { $0.key < $1.key }.prefix(4).map { "\($0.key): \($0.value)" }
-                OrbitListRow(title: item["title"] as? String ?? "Untitled", detail: (place + properties).joined(separator: " · "), open: notionModel?.safeNotionURL(item["url"]).map { url in { stopVoice(); Platform.open(url) } })
+                OrbitListRow(title: item["title"] as? String ?? "Untitled", detail: (place + properties).joined(separator: ", "), open: notionModel?.safeNotionURL(item["url"]).map { url in { stopVoice(); Platform.open(url) } })
             }
             Text(L("untrusted")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         }
@@ -172,7 +172,7 @@ struct NotionPageCardView: View {
         let comments = data["comments"] as? [[String: Any]] ?? []
         let path = NotionModel.pathText(data["path"]), edited = data["lastEdited"] as? String ?? ""
         VStack(alignment: .leading, spacing: 10) {
-            if !path.isEmpty || !edited.isEmpty { Text(path + (edited.isEmpty ? "" : " · edited \(edited)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+            if !path.isEmpty || !edited.isEmpty { Text([path, edited.isEmpty ? "" : "edited \(edited)"].filter { !$0.isEmpty }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             DocOrText(doc: data["doc"], text: data["markdown"] as? String, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInNotion"))
             ForEach(Array(comments.enumerated()), id: \.offset) { _, comment in
                 Text("\(comment["byYou"] as? Bool == true ? "You" : comment["author"] as? String ?? "Someone"): \(comment["text"] as? String ?? "")").font(OrbitTypography.body(12))
@@ -195,7 +195,7 @@ struct NotionPagesCardView: View {
                     if index > 0 { Divider() }
                     Text((item["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (item["id"] as? String) ?? "Notion page").font(OrbitTypography.body(13)).fontWeight(.semibold)
                     if item["status"] as? String == "succeeded" {
-                        if !path.isEmpty || !edited.isEmpty { Text(path + (edited.isEmpty ? "" : " · edited \(edited)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+                        if !path.isEmpty || !edited.isEmpty { Text([path, edited.isEmpty ? "" : "edited \(edited)"].filter { !$0.isEmpty }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
                         DocOrText(doc: item["doc"], text: item["markdown"] as? String, open: { stopVoice(); RichOpen.standard($0) }, moreHint: L("openInNotion"))
                     } else {
                         Text(L("pageFailed") + ((item["message"] as? String).flatMap { $0.isEmpty ? nil : ": \($0)" } ?? ".")).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert"))

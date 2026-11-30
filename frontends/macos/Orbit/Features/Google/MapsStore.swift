@@ -76,7 +76,7 @@ private final class MapsNetworkDelegate: NSObject, URLSessionTaskDelegate, @unch
             for place in card["places"] as? [[String: Any]] ?? [] { for key in ["placeUrl", "directionsUrl", "reviewsUrl"] { if let link = place[key] as? String, model.mapsUrl(link) != nil { links.insert(link) } } }
             if let link = card["openUrl"] as? String, model.mapsUrl(link) != nil { links.insert(link) }
             let kind = card["kind"] as? String ?? "places"
-            cards?.recordGoogle(kind: kind, title: kind == "route" ? "Route · \(card["duration"] as? String ?? "Google Maps")" : kind == "weather" ? "Weather" : "Places", data: card)
+            cards?.recordGoogle(kind: kind, title: kind == "route" ? "Route: \(card["duration"] as? String ?? "Google Maps")" : kind == "weather" ? "Weather" : "Places", data: card)
             let first = !disclosed; disclosed = true
             return model.mapsModelView(card, summary: json["summary"] as? String, first: first)
         } catch { return ["status": "error", "error": error.orbitMessage] }

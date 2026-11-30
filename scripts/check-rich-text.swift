@@ -69,7 +69,7 @@ import Foundation
         // truncation notes
         check(plan("hostile: long code block").blocks.last == .more("…and 900 characters more"), "long code shows its truncation note: \(plan("hostile: long code block").blocks.last as Any)")
         check(plan("hostile: wide and long table").blocks.last == .more("…and 50 blocks more"), "long table shows its truncation note")
-        check(RichPlan.build(byName["hostile: long code block"]!.doc, moreHint: "Open in GitHub").blocks.last == .more("…and 900 characters more · Open in GitHub"), "the hint follows the note")
+        check(RichPlan.build(byName["hostile: long code block"]!.doc, moreHint: "Open in GitHub").blocks.last == .more("…and 900 characters more. Open in GitHub"), "the hint follows the note")
         // hostile text: hidden characters never reach a link target
         for run in plan("hostile: bidi and zero-width in link text").runs where run.link != nil { check(!run.link!.unicodeScalars.contains { (0x200b...0x200f).contains($0.value) || (0x202a...0x202e).contains($0.value) }, "hidden characters in a link target") }
         // code: language kinds, diff colours, JSON tokens, line numbers

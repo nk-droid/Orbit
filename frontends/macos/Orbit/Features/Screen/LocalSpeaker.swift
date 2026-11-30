@@ -21,7 +21,7 @@ import AVFoundation
     static func choices() -> [Choice] {
         installed().map { voice in
             let quality = voice.quality == .premium ? "Premium" : voice.quality == .enhanced ? "Enhanced" : "Basic"
-            return Choice(id: voice.identifier, label: "\(voice.name) · \(quality) · \(voice.language)")
+            return Choice(id: voice.identifier, label: "\(voice.name), \(quality), \(voice.language)")
         }
     }
     /// True when only basic (compact) voices are installed, which sound robotic.

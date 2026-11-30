@@ -103,7 +103,7 @@ private fun str(obj: JsonObject?, key: String) = (obj?.get(key) as? JsonPrimitiv
                         OrbitButtonRow { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.edit(id, text = editing!!.second); editing = null } }, voiceLabel = "Save") { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { editing = null }, voiceLabel = "Cancel") { Text("Cancel") } }
                     } else Text((if (item["pinned"]?.jsonPrimitive?.boolean == true) "📌 " else "") + str(item, "text").orEmpty())
                     val source = item["source"] as? JsonObject
-                    OrbitHint((if (suggested) "Suggested · not saved yet" else str(item, "label").orEmpty()) + (if (str(source, "by") == "learned") str(source, "inference")?.let { " " + HybridTaskModel.label(it).lowercase() } ?: "" else "") + (str(source, "deviceName")?.let { " · from $it" } ?: "") + " · " + str(item, "createdAt").orEmpty().take(10))
+                    OrbitHint((if (suggested) "Suggested, not saved yet" else str(item, "label").orEmpty()) + (if (str(source, "by") == "learned") str(source, "inference")?.let { " " + HybridTaskModel.label(it).lowercase() } ?: "" else "") + (str(source, "deviceName")?.let { ", from $it" } ?: "") + ", " + str(item, "createdAt").orEmpty().take(10))
                     OrbitButtonRow {
                         if (suggested) { OrbitButton(kind = OrbitButtonKind.Primary, onClick = { run { store.confirm(id) } }, voiceLabel = "Save") { Text("Save") }; OrbitButton(kind = OrbitButtonKind.Quiet, onClick = { run { store.dismiss(id) } }, voiceLabel = "Not now") { Text("Not now") } }
                         else {

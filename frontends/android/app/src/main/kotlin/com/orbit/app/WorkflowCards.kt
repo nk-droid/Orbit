@@ -26,21 +26,21 @@ fun WorkflowDraftCard(store: WorkflowStore, draftId: String) {
     val privateSet = (draft["private"] as? JsonArray)?.associate { val row = it.jsonObject; WorkflowModel.text(row, "name") to ((row["set"] as? JsonPrimitive)?.booleanOrNull == true) } ?: emptyMap()
     var values by remember(draftId) { mutableStateOf(mapOf<String, String>()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Uses ${list("capabilities").joinToString(", ").ifBlank { "nothing yet" }}" + (list("sites").takeIf { it.isNotEmpty() }?.let { " · sites: ${it.joinToString(", ")}" } ?: "") + (list("connections").takeIf { it.isNotEmpty() }?.let { " · Google accounts: ${it.size}" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        Text("Uses ${list("capabilities").joinToString(", ").ifBlank { "nothing yet" }}" + (list("sites").takeIf { it.isNotEmpty() }?.let { ", sites: ${it.joinToString(", ")}" } ?: "") + (list("connections").takeIf { it.isNotEmpty() }?.let { ", Google accounts: ${it.size}" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         WorkflowNameSuggestion(WorkflowModel.steps(definition["steps"] as? JsonArray).map { WorkflowModel.describeStep(it) }, store.busy) { name, description ->
             store.editDraft(draftId, buildJsonArray { add(buildJsonObject { put("op", "set_meta"); put("name", name); put("description", description) }) })
         }
         WorkflowModel.steps(definition["steps"] as? JsonArray).forEach { step ->
             val id = WorkflowModel.text(step, "id"); val effect = effects[id]
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(WorkflowModel.describeStep(step) + (effect?.let { " · ${WorkflowModel.effectLabels[it] ?: it}" } ?: ""), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (effect == "consequential") glass.warm else glass.ink)
+                Text(WorkflowModel.describeStep(step) + (effect?.let { ", ${WorkflowModel.effectLabels[it] ?: it}" } ?: ""), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = if (effect == "consequential") glass.warm else glass.ink)
                 if (effect == "consequential" && WorkflowModel.text(step, "kind") == "step") OrbitButton(enabled = !store.busy, onClick = { store.editDraft(draftId, buildJsonArray { addJsonObject { put("op", "unmark_consequential"); put("stepId", id) } }) }, voiceLabel = "Don’t ask each time") { Text("Don’t ask each time") }
             }
         }
         (definition["parameters"] as? JsonArray)?.map { it.jsonObject }?.forEach { param ->
             val name = WorkflowModel.text(param, "name") ?: return@forEach; val label = WorkflowModel.text(param, "label") ?: name
             val private = WorkflowModel.text(param, "kind") == "private"
-            Text("$label · " + when { private -> if (privateSet[name] == true) "private, saved encrypted" else "private, asked each run"; WorkflowModel.text(param, "type") == "document" -> if (WorkflowModel.text(param, "default") != null) "stored file chosen" else "choose a file on the web app"; else -> "default “${WorkflowModel.text(param, "default") ?: ""}”" }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            Text("$label, " + when { private -> if (privateSet[name] == true) "private, saved encrypted" else "private, asked each run"; WorkflowModel.text(param, "type") == "document" -> if (WorkflowModel.text(param, "default") != null) "stored file chosen" else "choose a file on the web app"; else -> WorkflowModel.text(param, "default")?.takeIf { it.isNotEmpty() }?.let { "default “$it”" } ?: "asked each run" }, style = MaterialTheme.typography.labelSmall, color = glass.muted)
             if (private) Row(verticalAlignment = Alignment.CenterVertically) {
                 OrbitTextField(values[name] ?: "", { values = values + (name to it) }, Modifier.weight(1f).semantics { contentDescription = "Private value for $label" }, singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
                 OrbitButton(enabled = !store.busy && !values[name].isNullOrEmpty(), onClick = { store.editDraft(draftId, buildJsonArray { addJsonObject { put("op", "set_private_value"); put("param", name); put("value", values[name]) } }); values = values - name }, voiceLabel = "Keep") { Text("Keep") }
@@ -69,7 +69,7 @@ fun WorkflowRunCard(store: WorkflowStore, runId: String) {
     var values by remember(runId) { mutableStateOf(mapOf<String, String>()) }
     var picked by remember(runId, WorkflowModel.text(waiting, "path")) { mutableStateOf(setOf<Int>()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("${WorkflowModel.label(status)} · version ${WorkflowModel.text(run, "version")}" + (WorkflowModel.text(run, "reason")?.let { " · $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        Text("${WorkflowModel.label(status)}, version ${WorkflowModel.text(run, "version")}" + (WorkflowModel.text(run, "reason")?.let { ", $it" } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         (run["private"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { rows -> Text("Private values: " + rows.joinToString(", ") { val row = it.jsonObject; "${WorkflowModel.text(row, "label")} ${if ((row["set"] as? JsonPrimitive)?.booleanOrNull == true) "✓" else "—"}" }, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
         when {
             status == "paused" -> OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.resume(runId) }, voiceLabel = "Continue") { Text("Continue") }
@@ -80,7 +80,7 @@ fun WorkflowRunCard(store: WorkflowStore, runId: String) {
                 val review = store.reviews[runId]
                 if (review == null) Text("Loading what needs your approval…", style = MaterialTheme.typography.bodySmall, color = glass.muted)
                 else Column(Modifier.semantics { contentDescription = "Workflow step awaiting approval" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    review.second.forEach { action -> Text(BrowserSessionModel.describe(action) + " · on ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")}", style = MaterialTheme.typography.titleSmall) }
+                    review.second.forEach { action -> Text(BrowserSessionModel.describe(action) + ", on ${BrowserSessionModel.text(action, "origin") ?: BrowserSessionModel.text(action, "url")}", style = MaterialTheme.typography.titleSmall) }
                     Row {
                         OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.approve(runId) }, voiceLabel = if (review.first != null) "Approve all" else "Approve") { Text(if (review.first != null) "Approve all" else "Approve") }
                         Spacer(Modifier.width(8.dp))
@@ -106,7 +106,7 @@ fun WorkflowRunCard(store: WorkflowStore, runId: String) {
                     val label = WorkflowModel.text(item, "title") ?: WorkflowModel.text(item, "name") ?: WorkflowModel.text(item, "url") ?: item.values.firstOrNull()?.toString() ?: ""
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OrbitCheckbox(index in picked, { picked = if (index in picked) picked - index else picked + index }, enabled = "$index" !in handled, modifier = Modifier.semantics { contentDescription = label })
-                        Text(label + if ("$index" in handled) " · already handled" else "", style = MaterialTheme.typography.bodySmall)
+                        Text(label + if ("$index" in handled) ", already handled" else "", style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 val min = (waiting["min"] as? JsonPrimitive)?.intOrNull ?: 0; val max = (waiting["max"] as? JsonPrimitive)?.intOrNull ?: items.size
@@ -114,7 +114,7 @@ fun WorkflowRunCard(store: WorkflowStore, runId: String) {
             }
             WorkflowModel.text(waiting, "reason") == "needs_guidance" -> Text("Orbit couldn’t find exactly one ${WorkflowModel.text(waiting, "role")} named “${WorkflowModel.text(waiting, "name")}” (${WorkflowModel.text(waiting, "candidates")} found). Tell Orbit which one to use, or skip.", style = MaterialTheme.typography.bodySmall)
         }
-        (run["steps"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { steps -> Text("Steps: " + steps.joinToString(" · ") { val row = it.jsonObject; "${WorkflowModel.text(row, "path")} ${WorkflowModel.text(row, "status")}" }, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
+        (run["steps"] as? JsonArray)?.takeIf { it.isNotEmpty() }?.let { steps -> Text("Steps: " + steps.joinToString(", ") { val row = it.jsonObject; "${WorkflowModel.text(row, "path")} ${WorkflowModel.text(row, "status")}" }, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
         if (store.error.isNotBlank()) Text(store.error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         if (status !in listOf("completed", "failed", "cancelled")) Row {
             if (WorkflowModel.text(waiting, "path")?.contains("[") == true) OrbitButton(enabled = !store.busy, onClick = { store.skipItem(runId) }, voiceLabel = "Skip this item") { Text("Skip this item") }
@@ -130,7 +130,7 @@ fun WorkflowListCard(store: WorkflowStore) {
         if (store.workflows.isEmpty()) Text("No saved workflows yet. Do a task once, then ask Orbit to save it as a workflow.", style = MaterialTheme.typography.bodySmall, color = glass.muted)
         store.workflows.forEach { row ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${WorkflowModel.text(row, "name")} · v${WorkflowModel.text(row, "version")}" + ((row["lastRun"] as? JsonObject)?.let { " · last run ${WorkflowModel.label(WorkflowModel.text(it, "status"))}" } ?: ""), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Text("${WorkflowModel.text(row, "name")}, v${WorkflowModel.text(row, "version")}" + ((row["lastRun"] as? JsonObject)?.let { ", last run ${WorkflowModel.label(WorkflowModel.text(it, "status"))}" } ?: ""), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 OrbitButton(enabled = !store.busy, onClick = { store.run(WorkflowModel.text(row, "id")!!) }, voiceLabel = "Run") { Text("Run") }
             }
         }

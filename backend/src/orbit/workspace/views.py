@@ -54,7 +54,7 @@ def rows(title, items, empty="Nothing to show."): return {"kind": "rows", "title
 
 
 def event_row(e):
-    meta = " · ".join(x for x in (text(e.get("location"), 120), (f"{len(e['attendees'])} guest" + ("" if len(e["attendees"]) == 1 else "s")) if e.get("attendees") else "") if x)
+    meta = ", ".join(x for x in (text(e.get("location"), 120), (f"{len(e['attendees'])} guest" + ("" if len(e["attendees"]) == 1 else "s")) if e.get("attendees") else "") if x)
     return {"title": text(e.get("summary")) or "(no title)", "detail": span(e.get("start"), e.get("end")), "meta": meta, "url": link(e.get("htmlLink"))}
 
 
@@ -67,8 +67,8 @@ def size(value):
 
 def file_row(f):
     changed = when({"dateTime": f.get("modifiedTime")}) if f.get("modifiedTime") else ""
-    meta = " · ".join(x for x in (text(f.get("owner"), 80), size(f.get("size")), "Shared" if f.get("shared") else "", "In trash" if f.get("trashed") else "") if x)
-    return {"title": text(f.get("name")) or "(untitled)", "detail": " · ".join(x for x in (text(f.get("kind"), 40), f"changed {changed}" if changed else "") if x), "meta": meta, "url": link(f.get("url"))}
+    meta = ", ".join(x for x in (text(f.get("owner"), 80), size(f.get("size")), "Shared" if f.get("shared") else "", "In trash" if f.get("trashed") else "") if x)
+    return {"title": text(f.get("name")) or "(untitled)", "detail": ", ".join(x for x in (text(f.get("kind"), 40), f"changed {changed}" if changed else "") if x), "meta": meta, "url": link(f.get("url"))}
 
 
 KNOWN = {"gmail": {"search_threads", "get_thread", "get_message", "list_labels", "list_drafts"}, "calendar": {"list_events", "get_event", "list_calendars", "query_free_busy"},
@@ -96,7 +96,7 @@ def build(uid, connection_id, service, tool, data, name=None):
         elif tool == "list_calendars":
             view = rows("Calendars", [{"title": text(c.get("summary")), "detail": "Primary" if c.get("primary") else text(c.get("accessRole")), "meta": text(c.get("timeZone")), "url": None} for c in data.get("calendars") or []])
         elif tool == "query_free_busy":
-            items = [{"title": f"Busy · {name if name != 'primary' else 'your calendar'}", "detail": span({"dateTime": b.get("start")}, {"dateTime": b.get("end")}), "meta": "", "url": None}
+            items = [{"title": f"Busy: {name if name != 'primary' else 'your calendar'}", "detail": span({"dateTime": b.get("start")}, {"dateTime": b.get("end")}), "meta": "", "url": None}
                      for name, value in (data.get("calendars") or {}).items() for b in (value.get("busy") or [])]
             view = rows("Busy times", items or [{"title": "Free for the whole range", "detail": span({"dateTime": data.get("timeMin")}, {"dateTime": data.get("timeMax")}), "meta": "", "url": None}])
     elif service == "chat":
@@ -113,7 +113,7 @@ def build(uid, connection_id, service, tool, data, name=None):
         view = rows("Document updated", [{"title": text(name) or "Google Doc", "detail": "Text added" if tool == "append_text" else f"{count or 0} place{'' if count == 1 else 's'} changed", "meta": "", "url": link(data.get("url"))}])
     elif service == "sheets":
         if tool in ("update_values", "append_values"):
-            view = rows("Sheet updated", [{"title": text(name) or "Google Sheet", "detail": f"{text(data.get('updatedRange'), 80)} · {data.get('updatedCells') or 0} cell{'' if data.get('updatedCells') == 1 else 's'}", "meta": "", "url": link(data.get("url"))}])
+            view = rows("Sheet updated", [{"title": text(name) or "Google Sheet", "detail": f"{text(data.get('updatedRange'), 80)}, {data.get('updatedCells') or 0} cell{'' if data.get('updatedCells') == 1 else 's'}", "meta": "", "url": link(data.get("url"))}])
         if tool == "get_values":
             values = [[text(cell, CELL) for cell in row[:TABLE_COLUMNS]] for row in (data.get("values") or [])[:TABLE_ROWS] if isinstance(row, list)]
             view = {"kind": "table", "title": text(data.get("range")) or "Cells", "rows": values, "truncated": (data.get("rows") or 0) > TABLE_ROWS or any(len(r) > TABLE_COLUMNS for r in data.get("values") or [] if isinstance(r, list))}

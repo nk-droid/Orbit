@@ -44,8 +44,8 @@ class CardDeckTest {
         for (sequence in sequences) {
             val deck = CardDeck(); val name = sequence.getValue("name").jsonPrimitive.content
             sequence.getValue("steps").jsonArray.map { it.jsonObject }.forEachIndexed { index, step ->
-                assertEquals("$name · step ${index + 1}", expected(step.getValue("expect").jsonObject), apply(deck, step))
-                assertState("$name · step ${index + 1}", deck, step.getValue("state").jsonObject)
+                assertEquals("$name, step ${index + 1}", expected(step.getValue("expect").jsonObject), apply(deck, step))
+                assertState("$name, step ${index + 1}", deck, step.getValue("state").jsonObject)
             }
         }
     }

@@ -43,7 +43,7 @@ Keyboard and system integration:
 - **Minimize all.** Every visible card goes to the shelf, including cards that need attention. Minimizing never cancels anything, and attention cards show a badge on the shelf.
 - **Restore all.** Every shelf card returns to the deck in its previous order.
 - **Close all**. Closes every card that doesn't need attention. Attention cards stay, with the note "N cards still need you". Undo restores all of them.
-- The shelf shows a count and an attention badge, for example "In background · 3 · 1 needs you".
+- The shelf shows a count and an attention badge, for example "In background: 3, 1 needs you".
 
 ### 4.3 Maximize presentation (decision D2)
 
@@ -57,7 +57,7 @@ Keyboard and system integration:
 
 ### 4.4 Close and undo (decision D3)
 
-- Closing shows a snackbar/toast: "Closed ‘{title}’ · Undo", for 8 seconds or until the next close.
+- Closing shows a snackbar/toast: "Closed ‘{title}’, Undo", for 8 seconds or until the next close.
 - Undo puts the card back with its view, position, checklist state and trusted bindings.
 - The undo buffer holds the last close operation only. Close-all counts as one operation.
 - Undo is local presentation state. Closing a card never deletes a reminder, cancels a Google or browser action, or cancels a workflow run, and undo never re-runs anything.
@@ -97,8 +97,8 @@ The deck rules are a pure state machine, implemented once per platform and teste
 ```
 DeckState = { cards: [CardEntry], maximized: id | null, undo: UndoEntry | null, suppressed: Set<id> }
 CardEntry = { id, kind, title, view: normal|minimized, order, attention: bool, trusted: bool }
-operations: add(card) · update(id, patch) · minimize(id) · restore(id) · maximize(id) · unmaximize()
-            close(id, by: user|model) · minimizeAll() · restoreAll() · closeAll(by) · undo(by) · expireUndo()
+operations: add(card), update(id, patch), minimize(id), restore(id), maximize(id), unmaximize()
+            close(id, by: user|model), minimizeAll(), restoreAll(), closeAll(by), undo(by), expireUndo()
 ```
 
 - `maximized` is a separate pointer, so a maximized card's underlying view is `normal`.

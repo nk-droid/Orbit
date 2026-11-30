@@ -64,7 +64,7 @@ export function MapsResultCard({ card }: { card: MapsCard; onSources?: () => voi
     const mode = String(card.mode || 'DRIVE').toUpperCase()
     return <div className="maps-card">
       <div className="maps-route"><span className="maps-route-mode"><Icon name={MODE_ICONS[mode] ?? 'car'} size={22} /></span>
-        <div className="maps-route-text"><strong>{card.duration || 'No route found'}</strong><span className="task-card-meta">{[card.distance, mode.toLowerCase(), card.trafficAware ? 'live traffic' : ''].filter(Boolean).join(' · ')}</span></div>
+        <div className="maps-route-text"><strong>{card.duration || 'No route found'}</strong><span className="task-card-meta">{[card.distance, mode.toLowerCase(), card.trafficAware ? 'live traffic' : ''].filter(Boolean).join(', ')}</span></div>
         <IconLink href={card.openUrl} icon="directions" label="Open directions in Google Maps" /></div>
       <p className="task-card-meta">Distance and time only. Open Google Maps for directions.</p>
     </div>
@@ -79,7 +79,7 @@ export function MapsResultCard({ card }: { card: MapsCard; onSources?: () => voi
   return <div className="maps-card">
     {card.summary && <p className="maps-summary">{card.summary}</p>}
     <ol className="maps-places">{(card.places ?? []).map((place, index) => {
-      const detail = [place.address, place.openNow === true ? 'Open now' : place.openNow === false ? 'Closed now' : '', place.rating != null ? `${place.rating} ★` : '', place.detour?.duration ? `adds ${place.detour.duration}${place.detour.distance ? ` (${place.detour.distance})` : ''}` : ''].filter(Boolean).join(' · ')
+      const detail = [place.address, place.openNow === true ? 'Open now' : place.openNow === false ? 'Closed now' : '', place.rating != null ? `${place.rating} ★` : '', place.detour?.duration ? `adds ${place.detour.duration}${place.detour.distance ? ` (${place.detour.distance})` : ''}` : ''].filter(Boolean).join(', ')
       return <li key={index}>
         <div className="maps-place-text"><strong>{place.citation + 1}. {place.name}</strong>{detail && <span className="task-card-meta">{detail}</span>}</div>
         <div className="maps-place-actions"><IconLink href={place.placeUrl} icon="map" label={`Open ${place.name} in Google Maps`} /><IconLink href={place.directionsUrl} icon="directions" label={`Directions to ${place.name}`} /><IconLink href={place.reviewsUrl} icon="reviews" label={`Reviews of ${place.name}`} /></div>
@@ -143,7 +143,7 @@ export function EmailReviewCard({ row, store }: { row: WorkspaceAction; store: W
   const open = safeMailURL(result.openUrl)
   const recipients = [...String(email.to || '').split(', ').filter(Boolean), ...String(email.cc || '').split(', ').filter(Boolean)]
   return <div className="workspace-content email-review">
-    <p className="workspace-source">Gmail · {row.label} · {row.account}</p>
+    <p className="workspace-source">Gmail, {row.label}, {row.account}</p>
     <p><span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
     <dl className="email-fields"><dt>From</dt><dd>{email.from || row.account}</dd><dt>To</dt><dd>{email.to}</dd>{email.cc && <><dt>Cc</dt><dd>{email.cc}</dd></>}<dt>Subject</dt><dd>{email.subject}</dd></dl>
     {recipients.filter(address => firstTime.includes(address)).map(address => <p key={address} className="orbit-warn" role="note">You haven’t emailed {address} before.</p>)}
@@ -165,7 +165,7 @@ export function ChatReviewCard({ row, store }: { row: WorkspaceAction; store: Wo
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const chat = (row.preview as any)?.chatPreview ?? {}, result = (row.result ?? {}) as any
   return <div className="workspace-content">
-    <p className="workspace-source">Google Chat · {row.label} · {row.account}</p>
+    <p className="workspace-source">Google Chat, {row.label}, {row.account}</p>
     <p><span className="task-card-badge">{row.status.replaceAll('_', ' ')}</span></p>
     <p>Post to <strong>{chat.conversation || 'a conversation'}</strong>{chat.threadId ? ' in a thread' : ''}</p>
     <pre className="mail-body">{chat.text}</pre>
@@ -185,7 +185,7 @@ export function ConversationPanel({ log, onClose, memory }: { log: ConversationL
     {memory?.notice && <p className="task-card-meta" role="status">{memory.notice}</p>}
     {memory?.on && <div className="task-card-actions"><button onClick={memory.forget} disabled={!memory.recording}>Don’t remember this conversation</button><button onClick={memory.fresh}>Start fresh</button></div>}
     {!entries.length && <p>Nothing said yet.</p>}
-    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta"> · {entry.device}</span>} {entry.role === 'orbit' ? <LightText text={entry.text} /> : entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
+    <ol>{entries.map(entry => <li key={entry.id} data-role={entry.role} data-replayed={entry.replayed || undefined}>{entry.role === 'divider' ? <hr aria-label={entry.text} /> : entry.role === 'card' ? <em>Card shown: {entry.text}</em> : <><b>{entry.role === 'user' ? 'You' : 'Orbit'}</b>{entry.device && <span className="task-card-meta">, {entry.device}</span>} {entry.role === 'orbit' ? <LightText text={entry.text} /> : entry.text}</>}{entry.role === 'divider' && <p className="task-card-meta">{entry.text}</p>}</li>)}</ol>
   </OrbitPanel>
 }
 export function AboutGoogle({ onClose }: { onClose: () => void }) {

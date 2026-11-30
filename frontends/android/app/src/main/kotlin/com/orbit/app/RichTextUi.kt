@@ -162,7 +162,7 @@ private fun BlockView(block: RtBlock, open: RichOpen, depth: Int, ink: Color, si
         is RtColumns -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { block.columns.forEach { Blocks(it, open, depth + 1, ink, size) } }
         is RtRef -> {
             val image = block.kind == "image"
-            val label = if (image) "${block.title} · ${RichText.label("imageNotLoaded")}" else block.title
+            val label = if (image) "${block.title}, ${RichText.label("imageNotLoaded")}" else block.title
             val icon = when (block.kind) { "page" -> "▤"; "database" -> "▦"; "image" -> "▨"; "embed" -> "◫"; else -> "⎙" }
             val host = if (block.url != null) RichText.linkHost(block.url) else ""
             val url = block.url?.takeIf { !image && RichText.safeUrl(it) != null }

@@ -497,7 +497,7 @@ object RichTextPlan {
         return rows
     }
     fun moreText(doc: RtDoc, moreHint: String?): String =
-        RichText.label("more").replace("{count}", if ((doc.truncatedBlocks ?: 0) > 0) "${doc.truncatedBlocks} blocks" else "${doc.truncatedChars ?: 0} characters") + (if (moreHint != null) " · $moreHint" else "")
+        RichText.label("more").replace("{count}", if ((doc.truncatedBlocks ?: 0) > 0) "${doc.truncatedBlocks} blocks" else "${doc.truncatedChars ?: 0} characters") + (if (moreHint != null) ". $moreHint" else "")
     fun code(text: String, language: String?, lines: Boolean = false, more: Int = 0): List<PlanRow> =
         listOf(PlanRow("code", 0, text, language = language, lines = lines, colouring = RichText.codeKind(language), copy = true, scrolls = true)) +
             if (more > 0) listOf(PlanRow("more", 0, RichText.label("moreLines").replace("{count}", more.toString()))) else emptyList()
@@ -525,7 +525,7 @@ object RichTextPlan {
             is RtColumns -> { rows.add(PlanRow("columns", depth, columns = block.columns.size)); block.columns.forEach { column -> rows.add(PlanRow("column", depth + 1)); blocks(column, depth + 2, rows) } }
             is RtRef -> {
                 val image = block.kind == "image"
-                val label = if (image) "${block.title} · ${RichText.label("imageNotLoaded")}" else block.title
+                val label = if (image) "${block.title}, ${RichText.label("imageNotLoaded")}" else block.title
                 val linked = !image && block.url != null && RichText.safeUrl(block.url) != null
                 rows.add(PlanRow("ref", depth, label, refKind = block.kind, image = image, loadsImage = false, links = if (linked) listOf(block.url!!) else emptyList()))
             }

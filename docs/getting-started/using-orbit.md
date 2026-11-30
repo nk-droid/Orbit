@@ -80,7 +80,7 @@ Available on desktop Chrome web, supported Android configurations and macOS. iPh
 2. Prepare/check the local model. Chrome and Android Nano downloads require a user gesture; other Android phones can install the verified FastVLM model. Mac needs Apple Intelligence ready.
 3. Approve Orbit's session request, then choose the screen/window/tab/app in the OS picker. Preparing a model is not permission to capture.
 4. Cloud voice stops before local analysis; Android also disarms Hey Orbit. Read the answer in the private panel. Mac uses OCR text and cannot interpret visual chart shapes or pictures.
-5. **Done · keep screen access** clears local text/pauses analysis while retaining the session source/approval. **Stop screen access** revokes it and releases the source. Use Stop when finished sharing.
+5. **Done, keep screen access** clears local text/pauses analysis while retaining the session source/approval. **Stop screen access** revokes it and releases the source. Use Stop when finished sharing.
 
 Screen images, OCR, local questions and answers do not enter Live, backend sync, Memory or provider tools. Failure stays local; there is no cloud fallback. See [screen setup and limits](../features/screen-awareness.md).
 

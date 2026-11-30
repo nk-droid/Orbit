@@ -34,7 +34,7 @@ export function previewErrorMessage(value: any): string {
 export function fileDetail(preview: Pick<FilePreview, 'kind' | 'mimeType' | 'name' | 'size'>): string {
   const label = preview.kind === 'pdf' ? 'PDF' : preview.kind === 'image' ? 'Image' : preview.kind === 'doc' ? 'Document' : truncate((preview.name.split('.').pop() || 'File').toUpperCase(), 6)
   const size = preview.size == null ? '' : preview.size >= 1048576 ? `${(preview.size / 1048576).toFixed(1)} MB` : preview.size >= 1024 ? `${Math.round(preview.size / 1024)} KB` : `${preview.size} B`
-  return size ? `${label} · ${size}` : label
+  return size ? `${label}, ${size}` : label
 }
 const active = new Set(['executing', 'confirmation_required', 'sending_scheduled', 'sending'])
 export const intentNames = Object.keys(intents.intents)
@@ -191,7 +191,7 @@ export class WorkspaceStore {
     this.cards.recordWorkspace(result, explicit)
     const card = result.card
     if (card && explicit && typeof card.kind === 'string') {
-      if (card.kind === 'mail_list') this.cards.recordGoogle('mail_list', `Mail · ${result.account || 'Gmail'}`, card)
+      if (card.kind === 'mail_list') this.cards.recordGoogle('mail_list', `Mail: ${result.account || 'Gmail'}`, card)
       else if (card.kind === 'mail_thread') this.cards.recordGoogle('mail_thread', String(card.messages?.[0]?.subject || 'Email'), card)
       else if (card.kind === 'chat_messages') this.cards.recordGoogle('chat_messages', 'Chat messages', card)
     }

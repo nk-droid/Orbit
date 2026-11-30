@@ -116,7 +116,7 @@ def card(name, params, values):
                 seen.add(key); items.append(entry)
         items.sort(key=lambda item: item.get("updatedAt") or "", reverse=True)
         cap = min(params.get("max") or L["listItems"], L["listItems"])
-        return {"kind": "github_list", "intent": name, **({"title": f"Commits · {params['repo']}"} if name == "commits" else {}), "items": items[:cap], "untrustedData": True}
+        return {"kind": "github_list", "intent": name, **({"title": f"Commits: {params['repo']}"} if name == "commits" else {}), "items": items[:cap], "untrustedData": True}
     if name == "repo":
         item = next((entry for entry in _items(datas[0]) if isinstance(entry, dict)), {}) if datas else {}
         return {"kind": "github_item", "itemKind": "repo", "repo": item.get("full_name") or params["repo"], "title": item.get("full_name") or params["repo"], "body": _clip(str(item.get("description") or ""), L["body"]), "bodyDoc": richtext.from_markdown(str(item.get("description") or ""), github_repo=item.get("full_name") or params["repo"]),
@@ -144,7 +144,7 @@ def card(name, params, values):
     if name == "ci":
         runs = [{"name": run.get("name") or run.get("display_title"), "status": run.get("status"), "conclusion": run.get("conclusion"), "branch": run.get("head_branch"), "id": run.get("id"), "url": gateway.safe_url(run.get("html_url"))}
                 for run in _items(datas[0] if datas else None) if isinstance(run, dict)][:10]
-        return {"kind": "github_item", "itemKind": "ci", "repo": params["repo"], "title": f"CI · {params['repo']}", "runs": runs, "untrustedData": True}
+        return {"kind": "github_item", "itemKind": "ci", "repo": params["repo"], "title": f"CI: {params['repo']}", "runs": runs, "untrustedData": True}
     if name == "job_log":
         text = richtext.strip_ansi(gateway.text_of(values[0]) if values else "")  # terminal colour codes never reach a card
         lines = text.splitlines()

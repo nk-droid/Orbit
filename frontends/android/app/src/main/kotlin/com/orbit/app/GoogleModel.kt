@@ -50,7 +50,7 @@ object GoogleModel {
         when { it < 1024 -> "$it B"; it < 1024 * 1024 -> "${it / 1024} KB"; else -> String.format(java.util.Locale.US, "%.1f MB", it / 1048576.0) }
     }
     fun kindLabel(kind: String) = when (kind) { "image" -> "Image"; "pdf" -> "PDF"; "doc" -> "Document"; else -> "File" }
-    fun fileDetail(file: FilePreview) = listOfNotNull(kindLabel(file.kind), sizeText(file.size)).joinToString(" · ")
+    fun fileDetail(file: FilePreview) = listOfNotNull(kindLabel(file.kind), sizeText(file.size)).joinToString(", ")
     fun openLabel(source: String) = if (source == "gmail") "Open in Gmail" else "Open in Google Drive"
     /** The message to show for a failed preview request: the backend's own message, else a generic one. */
     fun previewError(body: String?): String = runCatching {
@@ -102,7 +102,7 @@ object GoogleModel {
     /** Card kinds that show the fixed "From Google Maps" footer under the scrolling body. */
     /** The card title for a Maps answer; a route without a usable duration is just "Route". */
     fun mapsCardTitle(kind: String, card: JsonObject): String = when (kind) {
-        "route" -> text(card, "duration")?.let { TextRules.trim(it) }?.takeIf { it.isNotEmpty() }?.let { "Route · $it" } ?: "Route"
+        "route" -> text(card, "duration")?.let { TextRules.trim(it) }?.takeIf { it.isNotEmpty() }?.let { "Route: $it" } ?: "Route"
         "weather" -> "Weather"
         else -> "Places"
     }

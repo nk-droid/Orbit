@@ -321,7 +321,7 @@ Every task card on every client shows:
 - **Focus:** "Continuing on {focusDevice.displayName}", with an online dot taken from the server's `online` field. If there is no focus device, the line is hidden.
 - **Approval:** "Approved on {decidedByDevice} at {local time}", or "Rejected on …".
 - **Pending local intent:** "Sending from this device…" or "Saved on this device, will send when online".
-- **Per-step result:** "Reminder created · Thu 20:00 (Asia/Kolkata)" with a link to the existing reminder card, or the failure message.
+- **Per-step result:** "Reminder created, Thu 20:00 (Asia/Kolkata)" with a link to the existing reminder card, or the failure message.
 
 **Accuracy rules:**
 - Device names, `online` and `current` always come from the latest server response. They are never inferred locally.

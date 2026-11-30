@@ -229,7 +229,7 @@ class StressFixesTest {
     @Test fun aRouteWithoutNamesOrDurationIsTitledRoute() {
         fun title(json: String) = GoogleModel.mapsCardTitle("route", Json.parseToJsonElement(json).jsonObject)
         assertEquals("Route", title("""{"kind":"route"}""")); assertEquals("Route", title("""{"kind":"route","duration":""}""")); assertEquals("Route", title("""{"kind":"route","duration":"  \u200B"}"""))
-        assertEquals("Route", title("""{"kind":"route","duration":null,"origin":"","destination":""}""")); assertEquals("Route · 12 min", title("""{"kind":"route","duration":"12 min"}"""))
+        assertEquals("Route", title("""{"kind":"route","duration":null,"origin":"","destination":""}""")); assertEquals("Route: 12 min", title("""{"kind":"route","duration":"12 min"}"""))
         assertEquals("Weather", GoogleModel.mapsCardTitle("weather", JsonObject(emptyMap()))); assertEquals("Places", GoogleModel.mapsCardTitle("places", JsonObject(emptyMap())))
         val store = TaskCardStore(); store.recordGoogle("route", "", JsonObject(emptyMap())); store.recordGoogle("route", " \u200B", JsonObject(emptyMap()))
         assertEquals(listOf("Route", "Route"), store.cards.map { it.title })

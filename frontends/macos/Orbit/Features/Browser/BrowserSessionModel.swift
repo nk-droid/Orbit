@@ -48,7 +48,7 @@ struct BrowserSessionModel {
         case "attach": return "Attach your file “\(action["fileName"] as? String ?? action["text"] as? String ?? "")” with \(target)"
         case "dialog":
             let message = (action["element"] as? String ?? "").replacingOccurrences(of: #"^\w+ dialog: "#, with: "", options: .regularExpression)
-            return "The page asks: " + message + ((action["text"] as? String).map { " · answer “\($0)”" } ?? "")
+            return "The page asks: " + message + ((action["text"] as? String).map { ", answer “\($0)”" } ?? "")
         default: return "Click \(target)"
         }
     }

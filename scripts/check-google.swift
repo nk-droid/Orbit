@@ -89,11 +89,11 @@ import Foundation
         func previewStep(_ name: String) -> [String: Any] { previewSteps.first { $0["name"] as? String == name }! }
         func previewOf(_ name: String) -> GoogleModel.FilePreview { GoogleModel.filePreview((previewStep(name)["response"] as! [String: Any])["preview"])! }
         let image = previewOf("image preview"), googleDoc = previewOf("google doc preview"), office = previewOf("office preview"), markdown = previewOf("markdown preview"), svg = previewOf("svg preview"), gmailPdf = previewOf("gmail octet-stream pdf")
-        precondition(image.kind == "image" && image.name == "photo.png" && image.openUrl?.host == "drive.google.com" && GoogleModel.fileDetail(image) == "Image · 70 B")
+        precondition(image.kind == "image" && image.name == "photo.png" && image.openUrl?.host == "drive.google.com" && GoogleModel.fileDetail(image) == "Image, 70 B")
         precondition(googleDoc.kind == "pdf" && googleDoc.size == nil && googleDoc.openUrl?.host == "docs.google.com" && GoogleModel.fileDetail(googleDoc) == "Document")
-        precondition(office.kind == "pdf" && office.name == "Report.docx" && GoogleModel.fileDetail(office) == "Document · 2.0 KB")
+        precondition(office.kind == "pdf" && office.name == "Report.docx" && GoogleModel.fileDetail(office) == "Document, 2.0 KB")
         precondition(markdown.kind == "doc" && svg.kind == "other" && GoogleModel.fileOpenLabel(svg.source) == "Open in Google Drive")
-        precondition(gmailPdf.kind == "pdf" && gmailPdf.source == "gmail" && GoogleModel.fileOpenLabel(gmailPdf.source) == "Open in Gmail" && gmailPdf.openUrl?.host == "mail.google.com" && GoogleModel.fileDetail(gmailPdf) == "PDF · 44 B")
+        precondition(gmailPdf.kind == "pdf" && gmailPdf.source == "gmail" && GoogleModel.fileOpenLabel(gmailPdf.source) == "Open in Gmail" && gmailPdf.openUrl?.host == "mail.google.com" && GoogleModel.fileDetail(gmailPdf) == "PDF, 44 B")
         precondition(GoogleModel.fileSizeLabel(2 * 1_048_576) == "2.0 MB" && GoogleModel.fileSizeLabel(nil) == nil)
         for name in ["image preview", "google doc preview", "office preview", "markdown preview", "svg preview", "gmail html preview", "gmail octet-stream pdf"] { precondition(GoogleModel.previewKinds.contains(previewOf(name).kind), name) }
         precondition(GoogleModel.filePreview(["previewId": "x", "kind": "weird", "openUrl": "https://evil.example/x"])?.kind == "other" && GoogleModel.filePreview(["previewId": "x", "openUrl": "https://evil.example/x"])?.openUrl == nil && GoogleModel.filePreview(["kind": "pdf"]) == nil)

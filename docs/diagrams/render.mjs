@@ -74,12 +74,12 @@ function architecture(diagram) {
   b+=route([[344,392],[368,392],[368,713],[448,713]],{bidirectional:true})
   b+=route([[778,680],[810,680],[810,518],[864,518]])
   b+=route([[778,754],[864,754]])
-  b+=card({x:48,y:232,w:296,h:196,title:'Your Orbit clients',body:'Web · Android\nmacOS · iPhone / iPad',eyebrow:'One workspace',color:'cyan',glyph:'device',brands:['react','android','apple']})
+  b+=card({x:48,y:232,w:296,h:196,title:'Your Orbit clients',body:'Web, Android\nmacOS, iPhone / iPad',eyebrow:'One workspace',color:'cyan',glyph:'device',brands:['react','android','apple']})
   b+=card({x:448,y:220,w:330,h:168,title:'Firebase AI Logic',body:'Gemini Live + App Check\nVoice, text and tool events',eyebrow:'Conversation',color:'purple',glyph:'cloud'})
   b+=card({x:448,y:426,w:330,h:130,title:'Firebase Authentication',body:'Verified account identity',eyebrow:'Identity',color:'green'})
   b+=card({x:448,y:626,w:330,h:174,title:'FastAPI',body:'Account data, commands\nand reviewed service actions',eyebrow:'Shared backend',color:'cyan',glyph:'layers'})
-  b+=card({x:864,y:426,w:328,h:184,title:'Private SQLite',body:'Reminders · tasks · workflows\nEncrypted memory and tokens',eyebrow:'Persistence',color:'green',glyph:'data'})
-  b+=card({x:864,y:650,w:328,h:224,title:'Connected services',body:'Google Workspace\nNotion · GitHub · Maps\nIsolated Playwright browser',eyebrow:'Approved operations',color:'amber',glyph:'shield',brands:['google','notion','github','maps','playwright']})
+  b+=card({x:864,y:426,w:328,h:184,title:'Private SQLite',body:'Reminders, tasks, workflows\nEncrypted memory and tokens',eyebrow:'Persistence',color:'green',glyph:'data'})
+  b+=card({x:864,y:650,w:328,h:224,title:'Connected services',body:'Google Workspace\nNotion, GitHub, Maps\nIsolated Playwright browser',eyebrow:'Approved operations',color:'amber',glyph:'shield',brands:['google','notion','github','maps','playwright']})
   b+=pill(864,220,'SHARED ACCOUNT',C.cyan)
   b+=text(864,286,'Start on one device.\nReview on another.',{size:26,weight:600,line:36})
   b+=text(48,501,'Live connects directly to Firebase.\nFastAPI coordinates your data\nand approved actions.',{size:19,color:C.muted,line:28})
@@ -101,7 +101,7 @@ function inference(diagram) {
     ]},
     {label:'03  SCREEN AWARENESS',color:'green',intro:'Web, Android and macOS',cards:[
       {title:'Your approval',body:'Review screen access and\nchoose the OS source',glyph:'shield',y:310,h:176},
-      {title:'Local models only',body:'Nano · FastVLM · Mac OCR\n+ Apple Foundation Models',glyph:['gemini','apple'],y:556,h:164},
+      {title:'Local models only',body:'Nano, FastVLM, Mac OCR\n+ Apple Foundation Models',glyph:['gemini','apple'],y:556,h:164},
     ]},
   ]
   panels.forEach((p,i)=>{
@@ -139,7 +139,7 @@ function kiro(diagram) {
     ['Requirements','User stories and\nacceptance criteria','kiro'],
     ['Design','Architecture, invariants\nand shared contracts','kiro'],
     ['Tasks','Numbered implementation\nand verification work','kiro'],
-    ['Implementation','Python · TypeScript\nKotlin · shared Swift','code'],
+    ['Implementation','Python, TypeScript\nKotlin, shared Swift','code'],
   ]
   stages.forEach(([title,body,glyph],i)=>{b+=card({x:xs[i],y:212,w:bw,h:174,title,body,eyebrow:'0'+(i+1),glyph,color:i===3?'purple':'cyan',brands:i===3?['python','typescript','kotlin','swift']:[]})})
   b+=surface(52,436,876,145,{fill:'url(#layer)',layer:true,radius:7})
@@ -149,9 +149,9 @@ function kiro(diagram) {
   b+=card({x:352,y:491,w:268,h:80,title:'MCP tools',body:'Firebase + diagnostics + browser',glyph:'network',color:'purple',compact:true})
   b+=card({x:636,y:491,w:268,h:80,title:'Shared fixtures',body:'One cross-client contract',glyph:'checklist',color:'purple',compact:true})
   b+=card({x:952,y:644,w:bw,h:174,title:'Event hooks',body:'Save + completion\nAffected-suite selection',eyebrow:'Automate',color:'amber',glyph:'branch'})
-  b+=card({x:652,y:644,w:bw,h:174,title:'Run the checks',body:'Static · mocked · build\nReal-component checks',eyebrow:'Verify',color:'green',glyph:'check'})
+  b+=card({x:652,y:644,w:bw,h:174,title:'Run the checks',body:'Static, mocked, build\nReal-component checks',eyebrow:'Verify',color:'green',glyph:'check'})
   b+=card({x:352,y:644,w:bw,h:174,title:'Record evidence',body:'Results, scope and\ncheckout fingerprints',eyebrow:'Close the loop',color:'green',glyph:'data'})
-  b+=text(52,858,'13 spec sets  ·  5 steering documents  ·  4 event hooks',{size:19,color:C.muted})
+  b+=text(52,858,'13 spec sets, 5 steering documents, 4 event hooks',{size:19,color:C.muted})
   return {svg:frame(diagram,w,h,b),width:w,height:h}
 }
 

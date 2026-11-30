@@ -48,7 +48,7 @@ private fun segments(graph: OrbitChart): List<GraphSegment> = buildList {
         ProvideVicoTheme(vicoTheme.copy(columnCartesianLayerColors = graphColors.take(4), lineCartesianLayerColors = graphColors.take(4), pieChartColors = graphColors, textColor = glass.muted, lineColor = glass.muted.copy(alpha = 0.22f))) {
             if (pie) PieGraph(graph) else CartesianGraph(graph)
         }
-        if (!pie) Text(listOfNotNull(graph.xLabel?.let { "X: $it" }, if (graph.yLabel != null || graph.unit != null) "Y: ${graph.yLabel ?: "Value"}${graph.unit?.let { " ($it)" } ?: ""}" else null).joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        if (!pie) Text(listOfNotNull(graph.xLabel?.let { "X: $it" }, if (graph.yLabel != null || graph.unit != null) "Y: ${graph.yLabel ?: "Value"}${graph.unit?.let { " ($it)" } ?: ""}" else null).joinToString(", "), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         (if (pie) graph.labels else graph.series.map { it.name }).forEachIndexed { index, name ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.padding(top = 4.dp).size(8.dp).background(graphColors[index], CircleShape)); Text(name, style = MaterialTheme.typography.bodySmall) }
         }

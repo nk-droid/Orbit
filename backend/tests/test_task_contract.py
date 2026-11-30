@@ -26,7 +26,7 @@ def indicators(task):
     return {
         "label": CONFIG["statusLabels"][task["status"]],
         "origin": "Started on " + device_label(task["originDevice"]) + (" (this device)" if task["originDevice"]["current"] else ""),
-        "focus": ("Continuing on " + device_label(task["focusDevice"]) + (" · online" if task["focusDevice"]["online"] else "")) if task["focusDevice"] else None,
+        "focus": ("Continuing on " + device_label(task["focusDevice"]) + (", online" if task["focusDevice"]["online"] else "")) if task["focusDevice"] else None,
         "approval": (("Approved on " if approval["decision"] == "granted" else "Rejected on ") + device_label(approval["decidedByDevice"])) if decided else None,
         "steps": [{"id": s["id"], "status": s["status"], "reminderId": (s.get("result") or {}).get("reminderId")} for s in task["steps"]],
     }

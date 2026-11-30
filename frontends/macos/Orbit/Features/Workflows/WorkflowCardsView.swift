@@ -22,13 +22,13 @@ struct WorkflowDraftCardView: View {
         let effects = Dictionary((draft["effects"] as? [[String: Any]] ?? []).compactMap { row in (row["id"] as? String).map { ($0, row["effect"] as? String ?? "") } }, uniquingKeysWith: { a, _ in a })
         let privateSet = Dictionary((draft["private"] as? [[String: Any]] ?? []).compactMap { row in (row["name"] as? String).map { ($0, row["set"] as? Bool == true) } }, uniquingKeysWith: { a, _ in a })
         let errors = draft["errors"] as? [String] ?? []
-        Text("Uses \(capabilities.isEmpty ? "nothing yet" : capabilities.joined(separator: ", "))" + (sites.isEmpty ? "" : " · sites: \(sites.joined(separator: ", "))") + (connections.isEmpty ? "" : " · Google accounts: \(connections.count)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+        Text("Uses \(capabilities.isEmpty ? "nothing yet" : capabilities.joined(separator: ", "))" + (sites.isEmpty ? "" : ", sites: \(sites.joined(separator: ", "))") + (connections.isEmpty ? "" : ", Google accounts: \(connections.count)")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         let steps = WorkflowModel.steps(definition["steps"])
         WorkflowNameSuggestionView(steps: steps.map { WorkflowModel.describeStep($0) }, busy: store.busy) { name, description in store.editDraft(draftId, [["op": "set_meta", "name": name, "description": description]]) }
         ForEach(steps.indices, id: \.self) { index in
             let step = steps[index], id = step["id"] as? String ?? "", effect = effects[id]
             HStack {
-                Text(WorkflowModel.describeStep(step) + (effect.map { " · " + (store.model?.effectLabels[$0] ?? $0) } ?? "")).font(OrbitTypography.body(12)).foregroundStyle(effect == "consequential" ? OrbitGlassDesign.color("warm") : .primary).textSelection(.enabled)
+                Text(WorkflowModel.describeStep(step) + (effect.map { ", " + (store.model?.effectLabels[$0] ?? $0) } ?? "")).font(OrbitTypography.body(12)).foregroundStyle(effect == "consequential" ? OrbitGlassDesign.color("warm") : .primary).textSelection(.enabled)
                 Spacer()
                 if effect == "consequential", step["kind"] as? String == "step" { OrbitButton("Don’t ask each time") { store.editDraft(draftId, [["op": "unmark_consequential", "stepId": id]]) }.controlSize(.small).disabled(store.busy) }
             }
@@ -36,7 +36,7 @@ struct WorkflowDraftCardView: View {
         let parameters = definition["parameters"] as? [[String: Any]] ?? []
         ForEach(parameters.indices, id: \.self) { index in
             let param = parameters[index], name = param["name"] as? String ?? "", label = param["label"] as? String ?? name, isPrivate = param["kind"] as? String == "private"
-            Text("\(label) · " + (isPrivate ? (privateSet[name] == true ? "private, saved encrypted" : "private, asked each run") : param["type"] as? String == "document" ? (param["default"] != nil ? "stored file chosen" : "choose a file on the web app") : "default “\(param["default"] as? String ?? "")”")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+            Text("\(label), " + (isPrivate ? (privateSet[name] == true ? "private, saved encrypted" : "private, asked each run") : param["type"] as? String == "document" ? (param["default"] != nil ? "stored file chosen" : "choose a file on the web app") : (param["default"] as? String).flatMap { $0.isEmpty ? nil : "default “\($0)”" } ?? "asked each run")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
             if isPrivate {
                 HStack {
                     SecureField("Private value for \(label)", text: Binding(get: { form.values[name] ?? "" }, set: { form.values[name] = $0 }))
@@ -66,11 +66,11 @@ struct WorkflowRunCardView: View {
     }
     @ViewBuilder private func content(_ run: [String: Any]) -> some View {
         let status = run["status"] as? String ?? "", waiting = run["waiting"] as? [String: Any]
-        Text("\(store.model?.label(status) ?? status) · version \(run["version"] ?? "")" + ((run["reason"] as? String).map { " · " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+        Text("\(store.model?.label(status) ?? status), version \(run["version"] ?? "")" + ((run["reason"] as? String).map { ", " + $0 } ?? "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
         if let rows = run["private"] as? [[String: Any]], !rows.isEmpty { Text("Private values: " + rows.map { "\($0["label"] ?? "") \($0["set"] as? Bool == true ? "✓" : "—")" }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         if status == "paused" { OrbitButton("Continue") { store.resume(runId) }.orbitPrimary().controlSize(.small).disabled(store.busy) }
         else if let waiting { waitingView(waiting) }
-        if let steps = run["steps"] as? [[String: Any]], !steps.isEmpty { Text("Steps: " + steps.map { "\($0["path"] ?? "") \($0["status"] ?? "")" }.joined(separator: " · ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
+        if let steps = run["steps"] as? [[String: Any]], !steps.isEmpty { Text("Steps: " + steps.map { "\($0["path"] ?? "") \($0["status"] ?? "")" }.joined(separator: ", ")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted")) }
         if !["completed", "failed", "cancelled"].contains(status) {
             OrbitFlow {
                 if (waiting?["path"] as? String ?? "").contains("[") { OrbitButton("Skip this item") { store.skipItem(runId) } }
@@ -87,7 +87,7 @@ struct WorkflowRunCardView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(review.actions.indices, id: \.self) { index in
                         let action = review.actions[index]
-                        Text(BrowserSessionModel.describe(action) + " · on \(action["origin"] as? String ?? action["url"] as? String ?? "")").font(OrbitTypography.title(12)).textSelection(.enabled)
+                        Text(BrowserSessionModel.describe(action) + ", on \(action["origin"] as? String ?? action["url"] as? String ?? "")").font(OrbitTypography.title(12)).textSelection(.enabled)
                     }
                     OrbitFlow {
                         OrbitButton(review.batch != nil ? "Approve all" : "Approve") { store.approve(runId) }.orbitPrimary().tint(OrbitGlassDesign.color("warm"))
@@ -109,7 +109,7 @@ struct WorkflowRunCardView: View {
             ForEach(items.indices, id: \.self) { index in
                 let item = items[index], label = item["title"] as? String ?? item["name"] as? String ?? item["url"] as? String ?? "\(item.values.first ?? "")"
                 Toggle(isOn: Binding(get: { form.picked.contains(index) }, set: { if $0 { form.picked.insert(index) } else { form.picked.remove(index) } })) {
-                    Text(label + (handled["\(index)"] != nil ? " · already handled" : "")).font(OrbitTypography.body(12))
+                    Text(label + (handled["\(index)"] != nil ? ", already handled" : "")).font(OrbitTypography.body(12))
                 }.disabled(handled["\(index)"] != nil)
             }
             let min = waiting["min"] as? Int ?? 0, max = waiting["max"] as? Int ?? items.count
@@ -128,7 +128,7 @@ struct WorkflowListCardView: View {
             ForEach(store.workflows.indices, id: \.self) { index in
                 let row = store.workflows[index]
                 HStack {
-                    Text("\(row["name"] as? String ?? "") · v\(row["version"] ?? "")" + ((row["lastRun"] as? [String: Any]).map { " · last run " + (store.model?.label($0["status"] as? String) ?? "") } ?? "")).font(OrbitTypography.body(12))
+                    Text("\(row["name"] as? String ?? ""), v\(row["version"] ?? "")" + ((row["lastRun"] as? [String: Any]).map { ", last run " + (store.model?.label($0["status"] as? String) ?? "") } ?? "")).font(OrbitTypography.body(12))
                     Spacer()
                     OrbitButton("Run") { if let id = row["id"] as? String { store.run(id) } }.orbitPrimary().controlSize(.small).disabled(store.busy)
                 }

@@ -126,14 +126,14 @@ struct GitHubModel: @unchecked Sendable {
         guard let row = result["action"] as? [String: Any], row["id"] is String, row["digest"] is String, row["readOnly"] as? Bool != true else { return nil }
         return row
     }
-    static func reviewTitle(_ row: [String: Any]) -> String { row["tier"] as? String == "high" ? "GitHub change · confirm" : "GitHub change" }
+    static func reviewTitle(_ row: [String: Any]) -> String { row["tier"] as? String == "high" ? "GitHub change: confirm" : "GitHub change" }
     /// A read result's card (github_list, github_item or github_code) with the account, or nil.
     static func cardPresentation(_ result: [String: Any]) -> (kind: String, title: String, data: [String: Any])? {
         guard let card = result["card"] as? [String: Any], let kind = card["kind"] as? String, ["github_list", "github_item", "github_code"].contains(kind) else { return nil }
         let title: String
         if kind == "github_list" {
             let intent = card["intent"] as? String
-            let fallback = intent == "inbox" ? "GitHub · needs your attention" : intent == "search" ? "GitHub search" : intent == "my_prs" ? "Your pull requests" : "Your issues"
+            let fallback = intent == "inbox" ? "GitHub: needs your attention" : intent == "search" ? "GitHub search" : intent == "my_prs" ? "Your pull requests" : "Your issues"
             title = (card["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
         } else if kind == "github_code" {
             title = (card["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "GitHub file"
@@ -145,17 +145,17 @@ struct GitHubModel: @unchecked Sendable {
         if let account = (result["action"] as? [String: Any])?["account"] { data["account"] = account }
         return (kind, String(title.prefix(120)), data)
     }
-    /// "GitHub · <label> · @<account>", the first line of a review card.
-    static func reviewSource(_ row: [String: Any]) -> String { "GitHub · \(row["label"] as? String ?? "") · @\(row["account"] as? String ?? "")" }
-    /// "head → base · abc1234 · clean", the pull request line of a review.
+    /// "GitHub, <label>, @<account>", the first line of a review card.
+    static func reviewSource(_ row: [String: Any]) -> String { "GitHub, \(row["label"] as? String ?? ""), @\(row["account"] as? String ?? "")" }
+    /// "head → base, abc1234, clean", the pull request line of a review.
     static func pullLine(_ pull: [String: Any]) -> String {
         let state = (pull["mergeableState"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? (pull["mergeable"] as? Bool == false ? "not mergeable" : "mergeable")
-        return "\(pull["headRef"] as? String ?? "") → \(pull["baseRef"] as? String ?? "") · \(String((pull["headSha"] as? String ?? "").prefix(7))) · \(state)"
+        return "\(pull["headRef"] as? String ?? "") → \(pull["baseRef"] as? String ?? ""), \(String((pull["headSha"] as? String ?? "").prefix(7))), \(state)"
     }
-    /// "Checks: 1 passing · 1 failing · 0 pending".
+    /// "Checks: 1 passing, 1 failing, 0 pending".
     func checksLine(_ checks: [String: Any]?) -> String {
         func n(_ key: String) -> Int { (checks?[key] as? NSNumber)?.intValue ?? 0 }
-        return "\(label("checks")): \(n("passing")) passing · \(n("failing")) failing · \(n("pending")) pending"
+        return "\(label("checks")): \(n("passing")) passing, \(n("failing")) failing, \(n("pending")) pending"
     }
 
     // ----- approval -----

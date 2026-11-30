@@ -59,7 +59,7 @@ try {
   const about = container.querySelector('.maps-footer button[aria-label="About Google content"]'); assert.ok(about, 'footer has an About Google content button')
   assert.ok(![...container.querySelectorAll('button')].some(b => b.textContent === 'Sources'), 'no old text Sources button')
   for (const place of placesCard.data.places) for (const label of [`Open ${place.name} in Google Maps`, `Directions to ${place.name}`, `Reviews of ${place.name}`]) { const control = container.querySelector(`[aria-label="${label}"]`); assert.ok(control && control.querySelector('svg') && mapsUrl(control.href), label) }
-  assert.ok(!text().includes('Directions ·') && ![...container.querySelectorAll('a')].some(a => a.textContent === 'Reviews'), 'no text link row remains')
+  assert.ok(!text().includes('Directions,') && ![...container.querySelectorAll('a')].some(a => a.textContent === 'Reviews'), 'no text link row remains')
   let aboutClicks = 0
   await render(createElement(Both, { card: { ...placesCard.data, sources: [{ title: 'Blue Door - Google Maps', url: 'https://www.google.com/maps/place/?q=place_id:PLACE0' }, { title: ' - Google Maps', url: null }, { title: 'Weather - Google', url: null }] }, onSources: () => { aboutClicks++ } }))
   const links = [...container.querySelectorAll('.maps-sources a')]

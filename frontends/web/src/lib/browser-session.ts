@@ -38,7 +38,7 @@ export function describeAction(action: BrowserAction) {
   if (action.tool === 'select') return `Select ${action.values.map(value => `“${value}”`).join(', ')} in ${target}`
   if (action.tool === 'press') return `Press ${action.key}`
   if (action.tool === 'attach') return `Attach your file “${action.fileName ?? action.text ?? ''}” with ${target}`
-  if (action.tool === 'dialog') return `The page asks: ${(action.element ?? '').replace(/^\w+ dialog: /, '')}${action.text ? ` · answer “${action.text}”` : ''}`
+  if (action.tool === 'dialog') return `The page asks: ${(action.element ?? '').replace(/^\w+ dialog: /, '')}${action.text ? `, answer “${action.text}”` : ''}`
   return `Click ${target}`
 }
 

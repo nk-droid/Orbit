@@ -1349,7 +1349,7 @@
    "expect": {
     "label": "Needs your approval",
     "origin": "Started on Chrome on Mac",
-    "focus": "Continuing on Mac (Orbit) · online",
+    "focus": "Continuing on Mac (Orbit), online",
     "approval": null,
     "steps": [
      {
@@ -1513,7 +1513,7 @@
    "expect": {
     "label": "Draft",
     "origin": "Started on Chrome on Mac",
-    "focus": "Continuing on Mac (Orbit) · online",
+    "focus": "Continuing on Mac (Orbit), online",
     "approval": "Rejected on Android phone",
     "steps": [
      {
@@ -1664,7 +1664,7 @@
    "expect": {
     "label": "Needs your approval",
     "origin": "Started on Chrome on Mac (this device)",
-    "focus": "Continuing on Mac (Orbit) · online",
+    "focus": "Continuing on Mac (Orbit), online",
     "approval": null,
     "steps": [
      {
@@ -1893,7 +1893,7 @@
    "expect": {
     "label": "Done",
     "origin": "Started on Chrome on Mac",
-    "focus": "Continuing on Mac (Orbit) · online",
+    "focus": "Continuing on Mac (Orbit), online",
     "approval": "Approved on Android phone",
     "steps": [
      {

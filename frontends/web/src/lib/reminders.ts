@@ -34,7 +34,7 @@ onAuthStateChanged(accountAuth, user => {
   } catch { /* Individual writes report unavailable storage to the user. */ }
 })
 
-export const reminderTime = (item: Reminder) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: deviceTimezone() }).format(new Date(item.dueAt)) + ` · ${deviceTimezone()}`
+export const reminderTime = (item: Reminder) => new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short', timeZone: deviceTimezone() }).format(new Date(item.dueAt)) + `, ${deviceTimezone()}`
 const canonicalReminder = (item: Reminder): Reminder => ({ ...item, dueAt: utcTimestamp(item.dueAt), createdAt: utcTimestamp(item.createdAt), updatedAt: utcTimestamp(item.updatedAt) })
 const localReminder = (item: Reminder) => ({ ...item, localDueAt: localTimestamp(item.dueAt), displayTimezone: deviceTimezone(), dueLabel: reminderTime(item) })
 

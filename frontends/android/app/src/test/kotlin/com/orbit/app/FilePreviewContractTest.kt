@@ -27,7 +27,7 @@ class FilePreviewContractTest {
     }
     @Test fun detailAndLabels() {
         assertEquals("PDF", GoogleModel.fileDetail(preview("google doc preview")))
-        assertEquals("Image · 70 B", GoogleModel.fileDetail(preview("image preview")))
+        assertEquals("Image, 70 B", GoogleModel.fileDetail(preview("image preview")))
         assertEquals("2.0 MB", GoogleModel.sizeText(2L * 1024 * 1024))
         assertEquals("Open in Gmail", GoogleModel.openLabel("gmail")); assertEquals("Open in Google Drive", GoogleModel.openLabel("drive"))
     }

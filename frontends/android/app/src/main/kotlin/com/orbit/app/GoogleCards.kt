@@ -65,7 +65,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
                 MapsGlyph(mapsModeGlyph(mode), glass.accent, 28.dp)
                 Column(Modifier.weight(1f)) {
                     Text(str(card, "duration").ifBlank { "No route found" }, style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp), maxLines = 2)
-                    Text(listOf(str(card, "distance"), mode.lowercase(), if (card["trafficAware"]?.jsonPrimitive?.booleanOrNull == true) "live traffic" else "").filter { it.isNotBlank() }.joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = glass.muted, maxLines = 2)
+                    Text(listOf(str(card, "distance"), mode.lowercase(), if (card["trafficAware"]?.jsonPrimitive?.booleanOrNull == true) "live traffic" else "").filter { it.isNotBlank() }.joinToString(", "), style = MaterialTheme.typography.labelMedium, color = glass.muted, maxLines = 2)
                 }
                 MapsIconLink("directions", "Open directions in Google Maps", str(card, "openUrl").ifBlank { null })
             }
@@ -94,7 +94,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("${(place.jsonObject["citation"]?.jsonPrimitive?.intOrNull ?: 0) + 1}. $name", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (facts.isNotEmpty()) Text(facts.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = glass.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (facts.isNotEmpty()) Text(facts.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = glass.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                     MapsIconLink("map", "Open $name in Google Maps", str(place, "placeUrl").ifBlank { null })
                     MapsIconLink("directions", "Directions to $name", str(place, "directionsUrl").ifBlank { null })
@@ -149,7 +149,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
     val draftOnly = row.optString("tool") == "create_draft" || str(preview, "sendMode") == "draft_only"
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Gmail · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+            Text("Gmail, ${row.optString("label")}, ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
             Text("From: ${str(email, "from").ifBlank { row.optString("account") }}"); Text("To: ${str(email, "to")}")
             str(email, "cc").takeIf { it.isNotBlank() }?.let { Text("Cc: $it") }
             Text("Subject: ${str(email, "subject")}", style = MaterialTheme.typography.titleSmall)
@@ -174,7 +174,7 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
     val action = Json.parseToJsonElement(row.toString()).jsonObject; val chat = (action["preview"] as? JsonObject)?.get("chatPreview") as? JsonObject
     val status = row.optString("status"); val result = action["result"] as? JsonObject
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Google Chat · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        Text("Google Chat, ${row.optString("label")}, ${row.optString("account")}", style = MaterialTheme.typography.labelSmall, color = glass.muted)
         Text("Post to ${str(chat, "conversation").ifBlank { "a conversation" }}" + if (str(chat, "threadId").isNotBlank()) " in a thread" else "", style = MaterialTheme.typography.titleSmall)
         SelectionContainer { Text(str(chat, "text")) }
         if (status == "pending") { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OrbitButton(kind = OrbitButtonKind.Primary, enabled = !store.busy, onClick = { store.action(row, "approve") }, voiceLabel = "Post") { Text("Post") }; OrbitButton(enabled = !store.busy, onClick = { store.action(row, "cancel") }, voiceLabel = "Cancel") { Text("Cancel") } }; HybridRewrite(row, store) }
@@ -197,10 +197,10 @@ private fun openMapsUrl(context: android.content.Context, safe: String) = contex
             record.entries.forEach {
                 if (it.role == "divider") { OrbitCardDivider(); OrbitHint(it.text) }
                 else if (it.role == "orbit") Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Orbit" + (it.device?.let { device -> " · $device" } ?: ""), fontWeight = FontWeight.Bold, color = if (it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink)
+                    Text("Orbit" + (it.device?.let { device -> ", $device" } ?: ""), fontWeight = FontWeight.Bold, color = if (it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink)
                     LightText(it.text, ink = if (it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink, size = 14.sp)
                 }
-                else SelectionContainer { Text((if (it.role == "card") "Card shown: ${it.text}" else (if (it.role == "user") "You" else "Orbit") + (it.device?.let { device -> " · $device" } ?: "") + ": " + it.text), color = if (it.role == "card" || it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink) }
+                else SelectionContainer { Text((if (it.role == "card") "Card shown: ${it.text}" else (if (it.role == "user") "You" else "Orbit") + (it.device?.let { device -> ", $device" } ?: "") + ": " + it.text), color = if (it.role == "card" || it.replayed) orbitGlassPalette().muted else orbitGlassPalette().ink) }
             }
         }
     }

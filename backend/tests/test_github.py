@@ -146,7 +146,7 @@ def test_commits_are_listed_newest_first_with_their_titles(github):
     fake.results["list_commits"] = CallToolResult(content=[TextContent(type="text", text=json.dumps(rows))], isError=False)
     card = intent(client, "commits", row["id"], repo="ada/site", ref="main", max=5).json()["card"]
     assert fake.calls[-1] == ("list_commits", {"owner": "ada", "repo": "site", "perPage": 5, "sha": "main"})
-    assert card["kind"] == "github_list" and card["title"] == "Commits · ada/site"
+    assert card["kind"] == "github_list" and card["title"] == "Commits: ada/site"
     assert [(item["kind"], item["title"], item["author"], item["repo"], item["updatedAt"]) for item in card["items"]] == [("commit", "Fix login", "ada", "ada/site", "2026-11-28T10:00:00Z"), ("commit", "Start", "ada", "ada/site", "2026-11-27T10:00:00Z")]
     assert "example.invalid" not in json.dumps(card)  # a list never shows commit email addresses
     fake.results["search_commits"] = {"total_count": 1, "items": [COMMIT]}

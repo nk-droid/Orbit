@@ -155,7 +155,7 @@ def _air(data: dict) -> list:
     for index in (g(hour, "indexes") or [])[:2]:
         if not isinstance(index, dict) or not isinstance(index.get("displayName"), str): continue
         value = index.get("valueDisplay") if isinstance(index.get("valueDisplay"), str) else _number(index.get("value"))
-        detail = " · ".join(part for part in (value, index.get("category") if isinstance(index.get("category"), str) else None) if part)
+        detail = ", ".join(part for part in (value, index.get("category") if isinstance(index.get("category"), str) else None) if part)
         pollutant = index.get("dominantPollutant")
         if isinstance(pollutant, str): detail += f" (mostly {pollutant.upper()})"
         if detail: rows.append({"label": index["displayName"], "value": detail})

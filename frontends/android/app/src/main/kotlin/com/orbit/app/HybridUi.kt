@@ -29,7 +29,7 @@ import org.json.JSONObject
         catch (failure: Exception) { error = Plain.of(failure, "That didn’t work.") } finally { busy = false } } }
     OfferCardCommand("summarize", enabled = summary == null && !busy) { summarize() }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary · may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
+        summary?.let { Text(it, style = MaterialTheme.typography.bodyMedium); Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Summary, may miss details  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) } }
             ?: OrbitIconButton(enabled = !busy, onClick = { summarize() }, description = "Summarize", size = 36.dp,
                 modifier = Modifier.semantics { contentDescription = "Summarize" }) { Text(if (busy) "…" else "✦", fontSize = 16.sp) }
         if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -99,7 +99,7 @@ import org.json.JSONObject
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OrbitTextField(name!!, { name = TextRules.take(it, 40) }, label = { Text("Name") }, singleLine = true)
         OrbitTextField(description, { description = TextRules.take(it, 140) }, label = { Text("Description") })
-        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Suggested · edit before using it  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) }
+        Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { Text("Suggested, edit before using it  ", style = MaterialTheme.typography.labelSmall, color = glass.muted); HybridSourceBadge(source) }
         Row { OrbitButton(enabled = !busy && name!!.isNotBlank(), onClick = { apply(name!!.trim(), description.trim()) }, voiceLabel = "Use this name") { Text("Use this name") }; OrbitButton(onClick = { name = null }, voiceLabel = "Dismiss") { Text("Dismiss") } }
     }
 }

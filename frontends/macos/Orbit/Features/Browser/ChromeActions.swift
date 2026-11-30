@@ -140,7 +140,7 @@ import AppKit
         NSApplication.shared.yieldActivation(toApplicationWithBundleIdentifier: "com.google.Chrome")
         try process.run(); processes[id] = process
         lastTarget = plan.target
-        message = "Sent to Chrome · " + plan.label + ". Chrome controls window selection and page loading."
+        message = "Sent to Chrome: " + plan.label + ". Chrome controls window selection and page loading."
         activation?.cancel()
         activation = Task { [weak self] in
             for _ in 0..<30 {
@@ -150,7 +150,7 @@ import AppKit
                 NSApplication.shared.yieldActivation(to: target)
                 _ = target.activate(from: .current, options: [])
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
-                if target.isActive { self.message = "Chrome opened · " + plan.label + ". Page loading is not verified."; return }
+                if target.isActive { self.message = "Chrome opened: " + plan.label + ". Page loading is not verified."; return }
             }
             self?.message = "Chrome received the request, but macOS did not bring it forward. Click Chrome in the Dock to view it."
         }

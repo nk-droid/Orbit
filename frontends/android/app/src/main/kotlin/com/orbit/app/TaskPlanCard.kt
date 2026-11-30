@@ -33,11 +33,11 @@ fun TaskPlanCard(store: TaskStore, taskId: String, showReminder: (String) -> Uni
     val steps = (task["steps"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
     val toCreate = steps.count { TaskModel.text(it, "kind") == "reminder.create" && TaskModel.text(it, "status") != "succeeded" }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(lines.label + (TaskModel.text(task, "summary")?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = glass.ink)
+        Text(lines.label + (TaskModel.text(task, "summary")?.takeIf { it.isNotBlank() }?.let { ": $it" } ?: ""), style = MaterialTheme.typography.bodyMedium, color = glass.ink)
         Text(lines.origin, style = MaterialTheme.typography.labelSmall, color = glass.muted)
         lines.focus?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = glass.muted) }
-        lines.approval?.let { Text(it + (TaskModel.text(approval, "decidedAt")?.let { at -> " · " + whenText(at) } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted) }
-        if (waiting) Text("Requested on " + TaskModel.deviceLabel(approval!!["requestedByDevice"] as JsonObject) + " · expires " + whenText(TaskModel.text(approval, "expiresAt")), style = MaterialTheme.typography.labelSmall, color = glass.muted)
+        lines.approval?.let { Text(it + (TaskModel.text(approval, "decidedAt")?.let { at -> ", " + whenText(at) } ?: ""), style = MaterialTheme.typography.labelSmall, color = glass.muted) }
+        if (waiting) Text("Requested on " + TaskModel.deviceLabel(approval!!["requestedByDevice"] as JsonObject) + ", expires " + whenText(TaskModel.text(approval, "expiresAt")), style = MaterialTheme.typography.labelSmall, color = glass.muted)
         steps.forEach { step ->
             val id = TaskModel.text(step, "id") ?: return@forEach; val stepStatus = TaskModel.text(step, "status") ?: ""; val title = TaskModel.text(step, "title") ?: ""
             if (TaskModel.text(step, "kind") == "checklist") Row(verticalAlignment = Alignment.CenterVertically) {

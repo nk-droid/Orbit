@@ -117,7 +117,7 @@ struct MemorySettingsView: View {
                     OrbitButton("Save") { let text = form.editing?.text ?? ""; form.run { try await store.edit(id, text: text); form.editing = nil } }; OrbitButton("Cancel") { form.editing = nil }
                 }
             } else { Text((pinned ? "📌 " : "") + (item["text"] as? String ?? "")).font(OrbitTypography.body(12)) }
-            caption((suggested ? "Suggested · not saved yet" : item["label"] as? String ?? "") + (source?["by"] as? String == "learned" ? ((source?["inference"] as? String).map { " " + ((try? HybridTaskModel.bundled())?.label($0) ?? $0).lowercased() } ?? "") : "") + ((source?["deviceName"] as? String).map { " · from \($0)" } ?? "") + " · " + String((item["createdAt"] as? String ?? "").prefix(10)))
+            caption((suggested ? "Suggested, not saved yet" : item["label"] as? String ?? "") + (source?["by"] as? String == "learned" ? ((source?["inference"] as? String).map { " " + ((try? HybridTaskModel.bundled())?.label($0) ?? $0).lowercased() } ?? "") : "") + ((source?["deviceName"] as? String).map { ", from \($0)" } ?? "") + ", " + String((item["createdAt"] as? String ?? "").prefix(10)))
             OrbitFlow {
                 if suggested { OrbitButton("Save") { form.run { try await store.confirm(id) } }; OrbitButton("Not now") { form.run { try await store.dismiss(id) } } }
                 else { OrbitButton("Edit") { form.editing = (id, item["text"] as? String ?? "") }; OrbitButton(pinned ? "Unpin" : "Pin") { form.run { try await store.edit(id, pinned: !pinned) } }; OrbitButton("Delete") { form.run { try await store.remove(id) } }.orbitDestructive() }

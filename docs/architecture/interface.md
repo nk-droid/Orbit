@@ -45,7 +45,7 @@ Everything else starts from a request, a card or Settings. Ask Orbit by typing o
 - **Account**: Set up Orbit again.
 - **Connections**: Google accounts, Notion workspaces, GitHub accounts, Saved workflows and Orbit browser. Each opens its card.
 - **Memory**: remember conversations and facts across devices, Learn from conversations, the list of memories, and deletion ([memory](../features/memory.md)).
-- **Voice**: Allow voice interruptions; on Android also **Background conversation** and **Hey Orbit · local wake phrase** (see [background voice](../platforms/android/android-background-voice.md)).
+- **Voice**: Allow voice interruptions; on Android also **Background conversation** and **Hey Orbit: local wake phrase** (see [background voice](../platforms/android/android-background-voice.md)).
 - **Notifications and sync**: Enable notifications; on Android also Notification settings and Allow precise alert timing. Saved changes sync automatically.
 - **Chrome** (Mac): Allow Chrome profile access.
 - **Voice for screen answers** (Mac): the local voice that reads screen answers.

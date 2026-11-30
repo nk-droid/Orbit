@@ -275,12 +275,12 @@
       },
       {
        "label": "Universal AQI",
-       "value": "45 · Moderate air quality (mostly PM10)",
+       "value": "45, Moderate air quality (mostly PM10)",
        "icon": "air"
       },
       {
        "label": "NAQI (IN)",
-       "value": "60 · Satisfactory air quality (mostly PM10)",
+       "value": "60, Satisfactory air quality (mostly PM10)",
        "icon": "air"
       },
       {

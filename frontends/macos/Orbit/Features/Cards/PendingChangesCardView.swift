@@ -20,9 +20,9 @@ struct PendingChangesCardView: View {
                         OrbitBadge(text: confirmations.sourceLabel(entry.member.source.rawValue), tone: OrbitGlassDesign.color(entry.state == .pending ? "warm" : entry.state == .failed ? "alert" : entry.state == .approved ? "ok" : "muted"))
                         Text(entry.member.summary).font(OrbitTypography.body(13)).fontWeight(.semibold)
                     }
-                    Text((entry.member.targets.prefix(3).joined(separator: ", ").isEmpty ? "" : entry.member.targets.prefix(3).joined(separator: ", ") + " · ")
+                    Text((entry.member.targets.prefix(3).joined(separator: ", ").isEmpty ? "" : entry.member.targets.prefix(3).joined(separator: ", ") + ", ")
                          + (Self.stateLabel[entry.state] ?? entry.state.rawValue)
-                         + (entry.state == .pending && !entry.member.tap ? " · " + (entry.member.confirmText != nil ? "Type its name in the message box" : rules.ownConfirmation) : "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
+                         + (entry.state == .pending && !entry.member.tap ? ", " + (entry.member.confirmText != nil ? "Type its name in the message box" : rules.ownConfirmation) : "")).font(OrbitTypography.body(11)).foregroundStyle(OrbitGlassDesign.color("muted"))
                     if let error = entry.error { Text(error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")).textSelection(.enabled) }
                 }.orbitInset()
             }

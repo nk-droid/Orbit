@@ -21,9 +21,9 @@ export function PendingChangesCard({ group, cardId }: { group: ApprovalGroup; ca
     <p className="task-card-meta">{GROUP.intro} You can also say or type yes or no.</p>
     <ol>{view.entries.map(entry => <li key={`${entry.source}:${entry.id}`}>
       <span className="task-card-badge">{(confirmations.sources as Record<string, string>)[entry.source]}</span> <strong>{entry.summary}</strong>
-      {entry.targets.length > 0 && <span className="task-card-meta"> · {entry.targets.slice(0, 3).join(', ')}</span>}
-      <span className="task-card-meta"> · {stateLabel[entry.state]}</span>
-      {entry.state === 'pending' && !entry.tap && <span className="task-card-meta"> · {GROUP.ownConfirmation}</span>}
+      {entry.targets.length > 0 && <span className="task-card-meta">, {entry.targets.slice(0, 3).join(', ')}</span>}
+      <span className="task-card-meta">, {stateLabel[entry.state]}</span>
+      {entry.state === 'pending' && !entry.tap && <span className="task-card-meta">, {GROUP.ownConfirmation}</span>}
       {entry.error && <p className="orbit-error">{entry.error}</p>}
     </li>)}</ol>
     {pending.length > 0 && <div className="task-card-actions">

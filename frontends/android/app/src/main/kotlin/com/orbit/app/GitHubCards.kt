@@ -105,12 +105,12 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
     val ready = GitHubModel.typedMatches(row, typed)
     val pull = GitHubModel.obj(preview, "pull"); val target = GitHubModel.obj(preview, "target")
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("GitHub · ${text(row, "label") ?: ""} · @${text(row, "account") ?: ""}", style = MaterialTheme.typography.labelSmall)
-        Text((text(preview, "repo") ?: text(row, "repo") ?: "GitHub") + " · " + visibility(text(preview, "visibility")), style = MaterialTheme.typography.titleSmall)
+        Text("GitHub, ${text(row, "label") ?: ""}, @${text(row, "account") ?: ""}", style = MaterialTheme.typography.labelSmall)
+        Text((text(preview, "repo") ?: text(row, "repo") ?: "GitHub") + ", " + visibility(text(preview, "visibility")), style = MaterialTheme.typography.titleSmall)
         Text(text(preview, "summary") ?: "", style = MaterialTheme.typography.titleSmall)
-        Text((GitHubModel.label("tiers", tier) ?: tier) + " · " + (GitHubModel.label("status", status) ?: status.replace('_', ' ')), style = MaterialTheme.typography.labelMedium)
+        Text((GitHubModel.label("tiers", tier) ?: tier) + ", " + (GitHubModel.label("status", status) ?: status.replace('_', ' ')), style = MaterialTheme.typography.labelMedium)
         if (target != null) Column {
-            Text("#${text(target, "number") ?: ""} ${text(target, "title") ?: ""} · ${text(target, "state") ?: ""}", style = MaterialTheme.typography.bodyMedium)
+            Text("#${text(target, "number") ?: ""} ${text(target, "title") ?: ""}, ${text(target, "state") ?: ""}", style = MaterialTheme.typography.bodyMedium)
             OpenInGitHub(text(target, "url"), stopVoice)
         }
         if (pull != null) {
@@ -118,8 +118,8 @@ fun GitHubReviewCard(row: JsonObject, store: GitHubStore, stopVoice: () -> Unit)
             val state = text(pull, "mergeableState")?.takeIf { it.isNotEmpty() } ?: if ((pull["mergeable"] as? JsonPrimitive)?.booleanOrNull == false) "not mergeable" else "mergeable"
             Column {
                 Text("#${text(pull, "number") ?: ""} ${text(pull, "title") ?: ""}", style = MaterialTheme.typography.bodyMedium)
-                Text("${text(pull, "headRef") ?: ""} → ${text(pull, "baseRef") ?: ""} · ${(text(pull, "headSha") ?: "").take(7)} · $state", style = MaterialTheme.typography.labelSmall)
-                Text("${L("checks")}: ${text(checks, "passing") ?: 0} passing · ${text(checks, "failing") ?: 0} failing · ${text(checks, "pending") ?: 0} pending", style = MaterialTheme.typography.labelSmall)
+                Text("${text(pull, "headRef") ?: ""} → ${text(pull, "baseRef") ?: ""}, ${(text(pull, "headSha") ?: "").take(7)}, $state", style = MaterialTheme.typography.labelSmall)
+                Text("${L("checks")}: ${text(checks, "passing") ?: 0} passing, ${text(checks, "failing") ?: 0} failing, ${text(checks, "pending") ?: 0} pending", style = MaterialTheme.typography.labelSmall)
                 OpenInGitHub(text(pull, "url"), stopVoice)
             }
         }
@@ -161,7 +161,7 @@ fun GitHubListCard(data: JsonObject, stopVoice: () -> Unit) {
             val safe = GitHubModel.safeGitHubURL(text(item, "url")); val context = LocalContext.current
             Column(if (safe == null) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = L("openInGithub")) { stopVoice(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(safe)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) {
                 Text(text(item, "title") ?: "", style = MaterialTheme.typography.titleSmall)
-                Text(listOfNotNull(text(item, "repo")?.takeIf { it != text(item, "title") }, number, text(item, "state"), author).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                Text(listOfNotNull(text(item, "repo")?.takeIf { it != text(item, "title") }, number, text(item, "state"), author).filter { it.isNotEmpty() }.joinToString(", "), style = MaterialTheme.typography.labelSmall)
             }
         }
         Text(L("untrusted"), style = MaterialTheme.typography.labelSmall)
@@ -173,13 +173,13 @@ fun GitHubItemCard(data: JsonObject, stopVoice: () -> Unit) {
     val labelsList = GitHubModel.list(data, "labels").mapNotNull { (it as? JsonPrimitive)?.contentOrNull }
     val reviews = GitHubModel.list(data, "reviews")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(listOfNotNull(text(data, "repo"), text(data, "state"), text(data, "author")?.takeIf { it.isNotEmpty() }?.let { "@$it" }, text(data, "visibility")?.takeIf { it.isNotEmpty() }?.let { visibility(it) }).filter { it.isNotEmpty() }.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
-        if (text(data, "itemKind") == "pr") Text("${text(data, "head") ?: ""} → ${text(data, "base") ?: ""} · ${text(data, "mergeableState") ?: ""} · ${L("checks")}: ${text(checks, "passing") ?: 0} passing · ${text(checks, "failing") ?: 0} failing · ${text(checks, "pending") ?: 0} pending", style = MaterialTheme.typography.labelSmall)
-        if (labelsList.isNotEmpty()) Text(labelsList.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+        Text(listOfNotNull(text(data, "repo"), text(data, "state"), text(data, "author")?.takeIf { it.isNotEmpty() }?.let { "@$it" }, text(data, "visibility")?.takeIf { it.isNotEmpty() }?.let { visibility(it) }).filter { it.isNotEmpty() }.joinToString(", "), style = MaterialTheme.typography.labelSmall)
+        if (text(data, "itemKind") == "pr") Text("${text(data, "head") ?: ""} → ${text(data, "base") ?: ""}, ${text(data, "mergeableState")?.let { "$it, " } ?: ""}${L("checks")}: ${text(checks, "passing") ?: 0} passing, ${text(checks, "failing") ?: 0} failing, ${text(checks, "pending") ?: 0} pending", style = MaterialTheme.typography.labelSmall)
+        if (labelsList.isNotEmpty()) Text(labelsList.joinToString(", "), style = MaterialTheme.typography.labelSmall)
         text(data, "body")?.takeIf { it.isNotEmpty() }?.let { DocOr(data["bodyDoc"], it, open = rememberRichOpen(stopVoice)) }
-        if (reviews.isNotEmpty()) Text("Reviews: " + reviews.joinToString(" · ") { "@${text(it, "author") ?: ""} ${(text(it, "state") ?: "").lowercase()}" }, style = MaterialTheme.typography.labelSmall)
+        if (reviews.isNotEmpty()) Text("Reviews: " + reviews.joinToString(", ") { "@${text(it, "author") ?: ""} ${(text(it, "state") ?: "").lowercase()}" }, style = MaterialTheme.typography.labelSmall)
         GitHubModel.list(data, "runs").forEach { run ->
-            Column { Text("${text(run, "name") ?: ""} · ${text(run, "conclusion") ?: text(run, "status") ?: ""} · ${text(run, "branch") ?: ""}", style = MaterialTheme.typography.bodySmall); OpenInGitHub(text(run, "url"), stopVoice) }
+            Column { Text("${text(run, "name") ?: ""}, ${text(run, "conclusion") ?: text(run, "status") ?: ""}, ${text(run, "branch") ?: ""}", style = MaterialTheme.typography.bodySmall); OpenInGitHub(text(run, "url"), stopVoice) }
         }
         GitHubModel.list(data, "comments").forEach { comment ->
             Column {
@@ -195,7 +195,7 @@ fun GitHubItemCard(data: JsonObject, stopVoice: () -> Unit) {
 @Composable
 fun GitHubCodeCard(data: JsonObject, stopVoice: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(listOfNotNull(text(data, "repo"), text(data, "path"), text(data, "ref")).filter { it.isNotEmpty() }.joinToString(" · ") + if (GitHubModel.flag(data, "truncated")) " · clipped" else "", style = MaterialTheme.typography.labelSmall)
+        Text(listOfNotNull(text(data, "repo"), text(data, "path"), text(data, "ref")).filter { it.isNotEmpty() }.joinToString(", ") + if (GitHubModel.flag(data, "truncated")) ", clipped" else "", style = MaterialTheme.typography.labelSmall)
         val doc = RichText.docOf(data["doc"])
         if (doc != null) RichText(doc, open = rememberRichOpen(stopVoice), moreHint = L("openInGithub"))
         else CodeBlock(text(data, "text") ?: "", text(data, "language"), lines = text(data, "codeKind") == "file")

@@ -108,7 +108,7 @@ try {
   assert.notEqual(cards.manage({ action: 'close', cardId: reviewCard.id }).status, 'ok', 'the assistant cannot close a pending review')
   await render(createElement(NotionReviewCard, { row: reviewCard.notion, store: notion, stopVoice: () => {} }))
   const text = container.textContent
-  assert.ok(text.indexOf('Notion · Work · Acme') < text.indexOf('Launch plan') && text.includes(L.approve) && text.includes(L.reject) && text.includes(L.voiceHint) && text.includes(reviewCard.notion.approvalPrompt), 'review card order, the question and the hint')
+  assert.ok(text.indexOf('Notion, Work, Acme') < text.indexOf('Launch plan') && text.includes(L.approve) && text.includes(L.reject) && text.includes(L.voiceHint) && text.includes(reviewCard.notion.approvalPrompt), 'review card order, the question and the hint')
   assert.equal(container.querySelector('input'), null, 'nothing to type on the card')
   {
     const details = [...container.querySelectorAll('details.card-disclosure')].filter(node => node.querySelector('summary').textContent === 'Details')

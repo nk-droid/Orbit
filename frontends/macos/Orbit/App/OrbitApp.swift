@@ -60,7 +60,7 @@ enum OrbitLauncher {
                 let repos = ["se-project-analysis", "ModelMesh", "ResearchHub", "Image-Classification", "SE-TAship-Materials", "organizer-v2"]
                 cards.recordGitHub(["card": ["kind": "github_list", "intent": "search", "items": repos.map { ["title": "nk-droid/\($0)", "repo": "nk-droid/\($0)", "url": "https://github.com/nk-droid/\($0)"] }]])
                 cards.recordNotion(["card": ["kind": "notion_list", "intent": "all_pages", "items": [["id": "a", "title": "Launch plan", "url": "https://www.notion.so/a", "section": "Private"], ["id": "b", "title": "Reading list", "url": "https://www.notion.so/b", "section": "Created by you", "path": ["Engineering"]]]]])
-                _ = cards.present(["kind": "note", "title": "Browser actions", "body": "Allow clicks on this site · Let Orbit see this browser · Open this page in Chrome · Stop browsing"])
+                _ = cards.present(["kind": "note", "title": "Browser actions", "body": "Allow clicks on this site, Let Orbit see this browser, Open this page in Chrome, Stop browsing"])
             } else {
                 for i in 1...count { _ = cards.present(["kind": "note", "title": "Card \(i)", "body": "Body of card \(i)"]) }
             }

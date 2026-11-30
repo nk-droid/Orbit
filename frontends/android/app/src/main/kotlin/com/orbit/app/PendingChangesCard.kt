@@ -33,7 +33,7 @@ fun PendingChangesCard(group: ApprovalGroup) {
                 }
                 val detail = listOfNotNull(entry.member.targets.take(3).joinToString(", ").takeIf { it.isNotEmpty() }, stateLabels[entry.state] ?: entry.state,
                     if (entry.state == "pending" && !entry.member.tap) Parallel.groupText("ownConfirmation") else null)
-                Text(detail.joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+                Text(detail.joinToString(", "), style = MaterialTheme.typography.labelSmall)
                 entry.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
         }

@@ -232,7 +232,7 @@ def markdown(data):
 
 def print_summary(data, path):
     print("\n── Evidence ──")
-    print(f"commit {data['git']['commit'][:12]} ({data['git']['uncommittedFiles']} uncommitted file(s)) · {data['durationSeconds']} s · result: {data['result']}")
+    print(f"commit {data['git']['commit'][:12]} ({data['git']['uncommittedFiles']} uncommitted file(s)), {data['durationSeconds']} s, result: {data['result']}")
     for kind, value in data["summary"].items():
         if value["passed"] or value["failed"]:
             print(f"  {kind:<7} {value['passed']} passed, {value['failed']} failed")
@@ -326,25 +326,25 @@ def backend_suite(real=False, changed=()):
     if not python.exists():
         print("✗ backend: backend/.venv is missing. Run `cd backend && uv sync --extra dev`."); return False
     pytest = [str(python), "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider"]
-    ok = run("backend · pytest (fakes)", pytest + ["-m", "not playwright"], ROOT / "backend", kind="mocked", suite="backend",
+    ok = run("backend: pytest (fakes)", pytest + ["-m", "not playwright"], ROOT / "backend", kind="mocked", suite="backend",
              note="fake Firebase tokens, fake Google and Maps MCP servers, fake Playwright MCP server, temporary SQLite")
     wanted = real or any(p.startswith(BROWSER_FILES) for p in changed)
     if wanted and shutil.which("npx"):
-        ok = run("backend · pytest real Playwright", pytest + ["-m", "playwright"], ROOT / "backend", {"ORBIT_TEST_PLAYWRIGHT": "1"}, kind="real", suite="backend",
+        ok = run("backend: pytest real Playwright", pytest + ["-m", "playwright"], ROOT / "backend", {"ORBIT_TEST_PLAYWRIGHT": "1"}, kind="real", suite="backend",
                  note="real @playwright/mcp and Chrome against a local fixture site, through Orbit's egress proxy") and ok
     else:
-        skip("backend · pytest real Playwright", "npx is not installed" if wanted else "not requested; pass --real or change browser automation files", "real", "backend")
+        skip("backend: pytest real Playwright", "npx is not installed" if wanted else "not requested; pass --real or change browser automation files", "real", "backend")
     return ok
 
 
 def contracts_suite():
-    ok = run("contracts · tool declaration parity", [sys.executable, "scripts/check-tool-parity.py"], ROOT, kind="static", suite="contracts",
+    ok = run("contracts: tool declaration parity", [sys.executable, "scripts/check-tool-parity.py"], ROOT, kind="static", suite="contracts",
              note="web, Kotlin and Swift declarations parsed and compared, enums resolved from shared/config")
-    ok = run("contracts · logo", [sys.executable, "scripts/check-logo.py"], ROOT, kind="static", suite="contracts",
+    ok = run("contracts: logo", [sys.executable, "scripts/check-logo.py"], ROOT, kind="static", suite="contracts",
              note="every drawing of the logo has the numbers in favicon.svg; the Mac and iPhone icons are compared by pixel") and ok
-    ok = run("contracts · orb motion fixture", [sys.executable, "scripts/generate-orb-motion-fixture.py", "--check"], ROOT, kind="static", suite="contracts",
+    ok = run("contracts: orb motion fixture", [sys.executable, "scripts/generate-orb-motion-fixture.py", "--check"], ROOT, kind="static", suite="contracts",
              note="the fixture every client replays matches its reference model") and ok
-    return run("contracts · screen privacy boundary", [sys.executable, "scripts/check-screen-boundary.py"], ROOT, kind="static", suite="contracts",
+    return run("contracts: screen privacy boundary", [sys.executable, "scripts/check-screen-boundary.py"], ROOT, kind="static", suite="contracts",
                note="no network, logging, cloud or memory client, or private storage in screen code on any client") and ok
 
 
@@ -357,10 +357,10 @@ WEB_NOTES = {
     "auth": "Firebase Auth emulator",
 }
 WEB_REAL = [
-    ("web · card layout in real Chrome", "scripts/check-card-layout-browser.mjs", "real Chrome through Playwright; no backend"),
-    ("web · tasks on two devices against the real backend", "scripts/check-tasks-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
-    ("web · device commands across devices against the real backend", "scripts/check-device-commands-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
-    ("web · memory across devices against the real backend", "scripts/check-memory-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
+    ("web: card layout in real Chrome", "scripts/check-card-layout-browser.mjs", "real Chrome through Playwright; no backend"),
+    ("web: tasks on two devices against the real backend", "scripts/check-tasks-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
+    ("web: device commands across devices against the real backend", "scripts/check-device-commands-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
+    ("web: memory across devices against the real backend", "scripts/check-memory-live.mjs", "real FastAPI backend and HTTP; Firebase sign-in replaced by backend/tests/task_server.py"),
 ]
 
 
@@ -368,16 +368,16 @@ def web_suite(checks=None, real=False):
     web = ROOT / "frontends/web"
     if not (web / "node_modules").exists():
         print("✗ web: node_modules missing. Run `cd frontends/web && npm ci`."); return False
-    ok = run("web · TypeScript", ["npx", "tsc", "-b"], web, kind="build", suite="web", note="tsc -b type check")
+    ok = run("web: TypeScript", ["npx", "tsc", "-b"], web, kind="build", suite="web", note="tsc -b type check")
     scripts = json.loads((web / "package.json").read_text())["scripts"]
     names = sorted(name[5:] for name in scripts if name.startswith("test:"))
     if not os.getenv("VITE_FIREBASE_AUTH_EMULATOR_URL"):
         names = [name for name in names if name != "auth"]
         if checks is None or "auth" in (checks or []):
-            skip("web · test:auth", "needs the Firebase Auth emulator (set VITE_FIREBASE_AUTH_EMULATOR_URL)", "mocked", "web")
+            skip("web: test:auth", "needs the Firebase Auth emulator (set VITE_FIREBASE_AUTH_EMULATOR_URL)", "mocked", "web")
     for name in (checks or names):
         if name in names:
-            ok = run(f"web · test:{name}", ["npm", "run", "-s", f"test:{name}"], web, timeout=180, kind="mocked", suite="web", note=WEB_NOTES.get(name, WEB_NOTE)) and ok
+            ok = run(f"web: test:{name}", ["npm", "run", "-s", f"test:{name}"], web, timeout=180, kind="mocked", suite="web", note=WEB_NOTES.get(name, WEB_NOTE)) and ok
     for label, script, note in WEB_REAL:
         if real and shutil.which("node"):
             ok = run(label, ["node", script], web, timeout=300, kind="real", suite="web", note=note) and ok
@@ -389,25 +389,25 @@ def web_suite(checks=None, real=False):
 def android_suite():
     android = ROOT / "frontends/android"
     env = {"ANDROID_HOME": os.getenv("ANDROID_HOME", str(Path.home() / "Library/Android/sdk"))}
-    return run("android · unit tests + compile", ["./gradlew", "--console=plain", "testDebugUnitTest", "compileDebugKotlin"], android, env, timeout=1800, kind="mocked", suite="android",
+    return run("android: unit tests + compile", ["./gradlew", "--console=plain", "testDebugUnitTest", "compileDebugKotlin"], android, env, timeout=1800, kind="mocked", suite="android",
                note="JVM unit tests with shared fixtures plus the debug Kotlin compile; no device or emulator", junit=android / "app/build/test-results/testDebugUnitTest")
 
 
 def swift_check(name, sources, kind="mocked", note="standalone Swift logic check against shared fixtures; no capture, network or UI", skip_if=None):
     out = ROOT / ".cache/kiro-checks"; out.mkdir(parents=True, exist_ok=True)
     binary = out / f"check-{name}"
-    built = run(f"macos · compile check-{name}", ["swiftc", "-module-cache-path", str(out / "mod"), "-parse-as-library", *sources, "-o", str(binary)], ROOT, timeout=600, kind="build", suite="macos")
-    return built and run(f"macos · check-{name}", [str(binary)], ROOT, timeout=180, kind=kind, suite="macos", note=note, skip_if=skip_if)
+    built = run(f"macos: compile check-{name}", ["swiftc", "-module-cache-path", str(out / "mod"), "-parse-as-library", *sources, "-o", str(binary)], ROOT, timeout=600, kind="build", suite="macos")
+    return built and run(f"macos: check-{name}", [str(binary)], ROOT, timeout=180, kind=kind, suite="macos", note=note, skip_if=skip_if)
 
 
 def macos_suite():
     if sys.platform != "darwin":
         skip("macos", "not on macOS", "build", "macos"); return True
-    ok = run("macos · swift build", ["swift", "build", "--package-path", ".", "--cache-path", ".build/cache", "--configuration", "debug"], ROOT / "frontends/macos", timeout=1500, kind="build", suite="macos", note="debug build of the app target")
+    ok = run("macos: swift build", ["swift", "build", "--package-path", ".", "--cache-path", ".build/cache", "--configuration", "debug"], ROOT / "frontends/macos", timeout=1500, kind="build", suite="macos", note="debug build of the app target")
     for name, sources in SWIFT_CHECKS:
         ok = swift_check(name, sources) and ok
     ok = swift_check("hybrid-local", HYBRID_LOCAL_CHECK, kind="real", note="Apple Foundation Models on this Mac running memory learning and a card summary with synthetic input; no cloud model", skip_if=LOCAL_MODEL_UNAVAILABLE) and ok
-    skip("macos · check-local-vision", "real Apple on-device model; runs in --privacy (the privacy-on-save hook)", "real", "macos")
+    skip("macos: check-local-vision", "real Apple on-device model; runs in --privacy (the privacy-on-save hook)", "real", "macos")
     return ok
 
 
@@ -416,12 +416,12 @@ def ios_suite():
     Simulator build needs Xcode and XcodeGen and is skipped, with the reason, without them."""
     if sys.platform != "darwin":
         skip("ios", "not on macOS", "build", "ios"); return True
-    ok = run("ios · compile for UIKit (Mac Catalyst proxy)", ["./scripts/check-ios-compile.sh"], ROOT, timeout=2400, kind="build", suite="ios",
+    ok = run("ios: compile for UIKit (Mac Catalyst proxy)", ["./scripts/check-ios-compile.sh"], ROOT, timeout=2400, kind="build", suite="ios",
              note="the shared Apple sources and the #if os(iOS) code built for arm64-apple-ios17.0-macabi with Firebase from source; proves the iOS code type-checks and links, not iPhone-only APIs")
     xcode = subprocess.run(["xcodebuild", "-version"], capture_output=True, text=True).returncode == 0 if shutil.which("xcodebuild") else False
-    if not xcode: skip("ios · Simulator build", "Xcode isn't installed (xcode-select points at the Command Line Tools); install Xcode 26+ and run sudo xcode-select -s /Applications/Xcode.app", "build", "ios")
-    elif not shutil.which("xcodegen"): skip("ios · Simulator build", "XcodeGen isn't installed; brew install xcodegen", "build", "ios")
-    else: ok = run("ios · Simulator build", ["./scripts/run-ios.sh", "--build-only"], ROOT, timeout=2400, kind="build", suite="ios", note="xcodebuild for the iOS Simulator from the XcodeGen project") and ok
+    if not xcode: skip("ios: Simulator build", "Xcode isn't installed (xcode-select points at the Command Line Tools); install Xcode 26+ and run sudo xcode-select -s /Applications/Xcode.app", "build", "ios")
+    elif not shutil.which("xcodegen"): skip("ios: Simulator build", "XcodeGen isn't installed; brew install xcodegen", "build", "ios")
+    else: ok = run("ios: Simulator build", ["./scripts/run-ios.sh", "--build-only"], ROOT, timeout=2400, kind="build", suite="ios", note="xcodebuild for the iOS Simulator from the XcodeGen project") and ok
     return ok
 
 
@@ -429,23 +429,23 @@ def privacy_suite(path=None):
     """Screen privacy checks for the client a saved file belongs to (all clients when path is None or shared)."""
     def wanted(client):
         return path is None or PRIVACY_PATHS["shared"].search(path) or PRIVACY_PATHS[client].search(path)
-    ok = run("privacy · screen boundary (all clients)", [sys.executable, "scripts/check-screen-boundary.py"], ROOT, kind="static", suite="privacy",
+    ok = run("privacy: screen boundary (all clients)", [sys.executable, "scripts/check-screen-boundary.py"], ROOT, kind="static", suite="privacy",
              note="no network, logging, cloud or memory client, or private storage in screen code; the tool result has no private value")
     if wanted("web"):
         web = ROOT / "frontends/web"
         if (web / "node_modules").exists():
             for name in ("screen", "nano", "screen-canary"):
-                ok = run(f"privacy · web test:{name}", ["npm", "run", "-s", f"test:{name}"], web, timeout=180, kind="mocked", suite="privacy", note=WEB_NOTES[name]) and ok
+                ok = run(f"privacy: web test:{name}", ["npm", "run", "-s", f"test:{name}"], web, timeout=180, kind="mocked", suite="privacy", note=WEB_NOTES[name]) and ok
         else:
-            skip("privacy · web checks", "node_modules missing; run npm ci", "mocked", "privacy")
+            skip("privacy: web checks", "node_modules missing; run npm ci", "mocked", "privacy")
     if wanted("android"):
         android = ROOT / "frontends/android"
         env = {"ANDROID_HOME": os.getenv("ANDROID_HOME", str(Path.home() / "Library/Android/sdk"))}
-        ok = run("privacy · android ScreenPolicyTest", ["./gradlew", "--console=plain", "testDebugUnitTest", "--tests", "com.orbit.app.ScreenPolicyTest"], android, env, timeout=900, kind="mocked", suite="privacy",
+        ok = run("privacy: android ScreenPolicyTest", ["./gradlew", "--console=plain", "testDebugUnitTest", "--tests", "com.orbit.app.ScreenPolicyTest"], android, env, timeout=900, kind="mocked", suite="privacy",
                  note="JVM test of screen consent and policy; no device", junit=android / "app/build/test-results/testDebugUnitTest") and ok
     if wanted("macos"):
         if sys.platform != "darwin":
-            skip("privacy · macOS checks", "not on macOS", "mocked", "privacy")
+            skip("privacy: macOS checks", "not on macOS", "mocked", "privacy")
         else:
             ok = swift_check("screen-policy", next(sources for name, sources in SWIFT_CHECKS if name == "screen-policy")) and ok
             ok = swift_check("local-vision", LOCAL_VISION_CHECK, kind="real", note="Apple Foundation Models on this Mac reading a generated image; no capture or cloud model", skip_if=LOCAL_MODEL_UNAVAILABLE) and ok

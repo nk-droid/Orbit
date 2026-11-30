@@ -45,7 +45,7 @@ fun GoogleAccountsCard(store: WorkspaceStore, stopVoice: () -> Unit) {
                 RadioButton(store.selected == id, { store.selected = id }, colors = orbitRadioColors()); Text(row.optString("label"), style = MaterialTheme.typography.titleSmall)
             }
             SelectionContainer { Text(row.optString("email"), style = MaterialTheme.typography.bodySmall) }
-            Text((row.optJSONArray("services")?.let { list -> (0 until list.length()).map { googleServiceLabels[list.getString(it)] ?: list.getString(it) } } ?: emptyList()).joinToString(" · "), style = MaterialTheme.typography.labelSmall)
+            Text((row.optJSONArray("services")?.let { list -> (0 until list.length()).map { googleServiceLabels[list.getString(it)] ?: list.getString(it) } } ?: emptyList()).joinToString(", "), style = MaterialTheme.typography.labelSmall)
             OrbitDisclosure("Manage") {
                 OrbitTextField(value = label, onValueChange = { label = it.take(80) }, label = { Text("Account label") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 Row { OrbitButton(enabled = !store.busy && label.isNotBlank(), onClick = { store.rename(id, label) }, voiceLabel = "Save label") { Text("Save label") }; OrbitButton(enabled = !store.busy && services.isNotEmpty(), onClick = { store.connect(services.toList(), id) }, voiceLabel = "Reconnect") { Text("Reconnect") }
@@ -78,7 +78,7 @@ private fun GenericActionCard(row: JSONObject, store: WorkspaceStore, stopVoice:
     var values by remember(confirmation?.optString("challengeId")) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var flags by remember(confirmation?.optString("challengeId")) { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        SelectionContainer { Text("${googleServiceLabels[row.optString("service")] ?: "Google"} · ${row.optString("label")} · ${row.optString("account")}", style = MaterialTheme.typography.labelSmall) }
+        SelectionContainer { Text("${googleServiceLabels[row.optString("service")] ?: "Google"}, ${row.optString("label")}, ${row.optString("account")}", style = MaterialTheme.typography.labelSmall) }
         val view = remember(row.toString()) { runCatching { GoogleModel.viewOf(kotlinx.serialization.json.Json.parseToJsonElement(row.toString()) as kotlinx.serialization.json.JsonObject) }.getOrNull() }
         if (view != null) Text(GoogleModel.viewTitle(view), style = MaterialTheme.typography.titleSmall) else Text(row.optString("tool"), style = MaterialTheme.typography.titleSmall)
         Text(status.replace('_', ' ').replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.labelMedium)

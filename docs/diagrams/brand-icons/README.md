@@ -7,7 +7,7 @@ The diagrams embed vendor artwork with its original geometry, colors and gradien
 
 | Technology | Original asset source |
 | --- | --- |
-| Firebase | [Firebase brand assets](https://firebase.google.com/static/downloads/brand-guidelines/SVG/logo-logomark.svg) · [Brand guide](https://firebase.google.com/brand-guidelines) |
+| Firebase | [Firebase brand assets](https://firebase.google.com/static/downloads/brand-guidelines/SVG/logo-logomark.svg), [Brand guide](https://firebase.google.com/brand-guidelines) |
 | Kiro | [Kiro application icon](https://kiro.dev/icon.svg) |
 | FastAPI | [FastAPI documentation icon](https://fastapi.tiangolo.com/img/favicon.png) |
 | SQLite | [SQLite banner artwork](https://sqlite.org/images/sqlite370_banner.svg) |
@@ -19,10 +19,10 @@ The diagrams embed vendor artwork with its original geometry, colors and gradien
 | Google | [Google product mark](https://www.gstatic.com/images/branding/googleg/1x/googleg_standard_color_128dp.png) |
 | Gmail | [Google Gmail product icon](https://www.gstatic.com/images/branding/product/2x/gmail_2020q4_48dp.png) |
 | Google Maps | [Google Maps product icon](https://fonts.gstatic.com/s/i/productlogos/maps/v7/192px.svg) |
-| Android | [Android robot artwork](https://developer.android.com/static/images/brand/android-head_flat.svg) · [Brand guide](https://developer.android.com/distribute/marketing-tools/brand-guidelines) |
-| Python | [Python icon](https://www.python.org/static/opengraph-icon-200x200.png) · [Logo resources](https://www.python.org/community/logos/) |
-| TypeScript | [TypeScript application icon](https://www.typescriptlang.org/icons/icon-512x512.png) · [Brand guide](https://www.typescriptlang.org/branding/) |
-| Kotlin | [Kotlin icon](https://kotlinlang.org/assets/images/favicon.svg) · [Brand assets](https://kotlinlang.org/docs/kotlin-brand-assets.html) |
+| Android | [Android robot artwork](https://developer.android.com/static/images/brand/android-head_flat.svg), [Brand guide](https://developer.android.com/distribute/marketing-tools/brand-guidelines) |
+| Python | [Python icon](https://www.python.org/static/opengraph-icon-200x200.png), [Logo resources](https://www.python.org/community/logos/) |
+| TypeScript | [TypeScript application icon](https://www.typescriptlang.org/icons/icon-512x512.png), [Brand guide](https://www.typescriptlang.org/branding/) |
+| Kotlin | [Kotlin icon](https://kotlinlang.org/assets/images/favicon.svg), [Brand assets](https://kotlinlang.org/docs/kotlin-brand-assets.html) |
 | Swift | [Swift artwork](https://www.swift.org/assets/images/swift.svg) |
 | Apple | [Apple navigation artwork](https://www.apple.com/) |
 | Playwright | [Playwright logo](https://playwright.dev/img/playwright-logo.svg) |
