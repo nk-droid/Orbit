@@ -1,12 +1,22 @@
-# Orbit
+<p align="center">
+  <img src="docs/assets/orbit.png" alt="Orbit app icon: a cyan planet and orbit with an amber satellite" width="112" height="112" />
+</p>
+
+<h1 align="center">Orbit</h1>
+
+<p align="center"><strong>Start on one device. Finish on another. Nothing changes without your yes.</strong></p>
+
+<p align="center">
+  One personal AI assistant for web, Android, iPhone and Mac.<br />
+  It runs each short task on your device or, if you allow it, in the cloud.
+</p>
 
 <p align="center">
   <a href="#clients"><img src="https://img.shields.io/badge/Clients-Web%20%7C%20Android%20%7C%20macOS%20%7C%20iOS-5FDCFF?style=flat-square" alt="Clients: Web, Android, macOS and iOS" /></a>
   <a href="#firebase-ai-logic"><img src="https://img.shields.io/badge/Firebase-AI%20Logic-FFCA28?style=flat-square&amp;logo=firebase" alt="Firebase AI Logic" /></a>
   <a href="#kiro"><img src="https://img.shields.io/badge/Kiro-Specs%20%26%20Hooks-8B5CF6?style=flat-square" alt="Kiro: Specs and Hooks" /></a>
-</p>
-
-<p align="center">
+  <a href="#license"><img src="https://img.shields.io/badge/License-Apache--2.0-2EA44F?style=flat-square" alt="License: Apache 2.0" /></a>
+  <br />
   <a href="frontends/web/README.md"><img src="https://img.shields.io/badge/React-19-149ECA?style=flat-square&amp;logo=react" alt="React 19" /></a>
   <a href="frontends/android/README.md"><img src="https://img.shields.io/badge/Kotlin-Compose-7F52FF?style=flat-square&amp;logo=kotlin" alt="Kotlin and Compose" /></a>
   <a href="frontends/macos/README.md"><img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&amp;logo=swift" alt="Swift 6" /></a>
@@ -14,26 +24,30 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/orbit.png" alt="Orbit app icon: a cyan planet and orbit with an amber satellite" width="160" height="160" />
+  <a href="#features">Features</a> |
+  <a href="#how-orbit-works">Architecture</a> |
+  <a href="#firebase-ai-logic">Firebase AI Logic</a> |
+  <a href="#kiro">Kiro</a> |
+  <a href="#run-locally">Run locally</a> |
+  <a href="docs/README.md">Documentation</a> |
+  <a href="../../releases/download/demo/orbit-demo.mp4">5-minute video</a>
 </p>
-
-<p align="center"><strong>Voice, memory and actions across your devices.</strong></p>
 
 <p align="center">
   <img src="docs/assets/orbit-demo.gif" alt="Orbit finishing one piece of work across a phone, a Mac and the web, then answering privately, working offline and sending an email only after a yes" width="100%" />
 </p>
 
-Orbit is a voice and text personal assistant for web, Android, macOS, iPhone and iPad. It is built for people who move between a phone and a computer while managing email, schedules, notes and project work. One verified Firebase account connects your reminders, task plans, service connections, saved workflows and opt-in conversation memory.
+## Why Orbit
 
-Start with a conversation, turn useful context into a plan, and review actions on cards. Short tasks use a ready device model first, with cloud inference governed by your device setting. Your account's reminders, plans and pending approvals are accessible across signed-in devices, so you can start on your phone and review the work on your computer.
+Orbit is for people who move between a phone and a computer all day, managing email, schedules, notes and project work. Assistants fail them in three ways:
 
-1. [Features](#features)
-2. [Architecture](#how-orbit-works)
-3. [Firebase AI Logic](#firebase-ai-logic)
-4. [Kiro](#kiro)
-5. [Setup](#run-locally)
-6. [Documentation](docs/README.md)
-7. [License](#license)
+| The problem | What Orbit does |
+| --- | --- |
+| **Context is scattered** across apps and devices | One voice and text conversation reaches Google Workspace, Notion, GitHub and Maps. Plans, reminders, saved workflows and pending reviews follow you to every signed-in device. |
+| **Privacy is all or nothing** | Short tasks try a ready model on the device first. Summaries show **On this device** or **In the cloud**. With the cloud turned off, a task the device can't run is refused instead of sent. Screen questions on supported web, Android and Mac run only on that device. |
+| **You can't rely on it** | Without a network, supported web and Apple clients understand a typed reminder on the device, and prepared changes sync later. The assistant only prepares a change. Your own yes or tap approves it. |
+
+One verified Firebase account connects it all, and conversation memory is opt-in.
 
 ## One workflow, across devices
 
