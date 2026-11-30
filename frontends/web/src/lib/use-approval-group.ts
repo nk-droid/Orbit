@@ -28,7 +28,7 @@ export function useApprovalGroup({ notion, github, workspace, browse, workflows,
   useLayoutEffect(() => {
     for (const store of [notion, github, workspace, browse, tasks, workflows, memory, orbitSettings]) (store as { group?: ApprovalGroup }).group = group
     attachScreenGroup(screen, group)
-    for (const store of [notion, github, workspace]) store.outcomes = group.outcomes
+    for (const store of [notion, github, workspace, workflows]) store.outcomes = group.outcomes
   }, [group, notion, github, workspace, browse, tasks, workflows, memory, screen, orbitSettings])
   return group
 }

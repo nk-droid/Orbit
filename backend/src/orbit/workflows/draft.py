@@ -296,6 +296,9 @@ def apply_change(definition, change, source, draft_private, user_sites, suggesti
         raise WorkflowError("invalid_change", f"The {op} change refers to something that isn't in this draft or has the wrong shape.", 422) from error
 def _apply_change(definition, change, source, draft_private, user_sites, suggestions):
     op = change.get("op")
+    if op not in MODEL_OPS | USER_OPS and source == "model":
+        raise WorkflowError("invalid_change", "Each change is an object with an op and its fields: " + "; ".join(f"{name} ({', '.join(REQUIRED.get(name, ())) or 'name, description or aliases'})" for name in sorted(MODEL_OPS - {"wrap_foreach"}))
+                            + ', wrap_foreach (stepIds, over). Example: [{"op":"parameterize","stepId":"s1","literal":"Acme","param":"client","askEachTime":true}]', 422)
     if op not in (MODEL_OPS if source == "model" else MODEL_OPS | USER_OPS):
         raise WorkflowError("change_not_allowed", f"{op!r} isn't a change this {'assistant' if source == 'model' else 'card'} can make.", 403)
     params = {p["name"]: p for p in definition["parameters"]}
@@ -338,7 +341,7 @@ def _apply_change(definition, change, source, draft_private, user_sites, suggest
             step["args"]["url"] = step["args"]["url"].replace(quote(literal, safe=""), placeholder).replace(literal, placeholder)
         else:
             step["args"] = _replace_literal(step["args"], literal, placeholder)
-        definition["parameters"].append({"name": pname, "label": str(change.get("label") or pname)[:80], "type": change.get("type", "text"), "kind": "public", "default": literal})
+        definition["parameters"].append({"name": pname, "label": str(change.get("label") or pname)[:80], "type": change.get("type", "text"), "kind": "public", **({} if change.get("askEachTime") is True else {"default": literal})})
     elif op == "add_parameter":
         # A new input with no value: public defaults and files are set on the card, private values at run time.
         pname = change.get("name")

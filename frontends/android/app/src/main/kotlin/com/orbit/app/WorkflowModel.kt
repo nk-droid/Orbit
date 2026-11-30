@@ -13,6 +13,9 @@ object WorkflowModel {
     val effectLabels: Map<String, String> = settings.getValue("effectLabels").jsonObject.mapValues { it.value.jsonPrimitive.content }
     /** The assistant's operations. Saving, approving, choosing and private values exist only on the cards. */
     val operations = listOf("list", "describe", "draft_from_session", "update_draft", "run", "status", "step_done", "answer", "guide", "cancel_run")
+    /** What Orbit is told once a draft is saved (Outcomes.kt). Same words on every client. */
+    fun savedSummary(name: String) = "Save the workflow “$name”. They can say “run $name” to use it."
+    fun savedResult(name: String) = mapOf("status" to "saved", "workflow" to name, "message" to "Orbit saved “$name” when the user said yes. Tell them in a few words and call nothing else.")
     val modelFields = listOf("operation", "workflow", "name", "draftId", "changesJson", "paramsJson", "runId", "path", "outputJson", "param", "value", "ref")
     val activeStatuses = setOf("running", "waiting_assistant", "waiting_device", "waiting_user", "waiting_approval")
     private val orbitId = Regex("^[0-9a-fA-F-]{36}$")

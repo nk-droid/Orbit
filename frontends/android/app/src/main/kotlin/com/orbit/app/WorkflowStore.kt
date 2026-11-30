@@ -19,6 +19,8 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     /** Per run: the actions awaiting approval, plus the batch (id and digest) when the form is reviewed as one. */
     var reviews by mutableStateOf<Map<String, Pair<JsonObject?, List<JsonObject>>>>(emptyMap()); private set
     var documents by mutableStateOf<List<JsonObject>>(emptyList()); private set
+    /** Names of drafts saved in this session, for their cards. */
+    var saved by mutableStateOf<Map<String, String>>(emptyMap()); private set
     var busy by mutableStateOf(false); private set
     var error by mutableStateOf(""); private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -33,7 +35,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     /** Card-free decisions for the group: saving a draft by the user's own yes, or discarding it by their no. Errors are thrown so one member fails alone. */
     val groupActions = object : MemberActions {
         override suspend fun approve(member: GroupMember, via: String) { storeDraft(member.id, via) }
-        override suspend fun reject(member: GroupMember, via: String) { request("/drafts/${member.id}/discard", JsonObject(emptyMap())); drafts = drafts - member.id; cards.dismiss("workflow-draft:${member.id}"); group?.settle("workflow", member.id, "rejected") }
+        override suspend fun reject(member: GroupMember, via: String) { dropDraft(member.id) }
     }
     private fun current(stamp: Int = generation) { check(stamp == generation && FirebaseAuth.getInstance().currentUser?.let { it.uid == owner && it.isEmailVerified } == true) { "The Orbit account changed. Sign in again to use workflows." } }
     private class Failure(message: String, val detail: JsonObject?) : Exception(message)
@@ -68,7 +70,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         watcher = scope.launch { while (isActive) { delay(2000); poll() } }
     }
     fun pause() { watcher?.cancel(); watcher = null }
-    fun close() { generation++; pause(); scope.cancel(); drafts = emptyMap(); runs = emptyMap(); reviews = emptyMap(); workflows = emptyList() }
+    fun close() { generation++; pause(); scope.cancel(); drafts = emptyMap(); runs = emptyMap(); reviews = emptyMap(); saved = emptyMap(); workflows = emptyList() }
 
     // ----- trusted card projection -----
     private suspend fun keepDraft(value: JsonObject, show: Boolean = true) {
@@ -120,7 +122,9 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     }
 
     // ----- the assistant's tool -----
-    suspend fun tool(args: JSONObject): JSONObject = try {
+    /** A yes saves the draft before the model's next call reaches here. Asking about that draft answers with the fact, not "not available". */
+    private fun justSaved(args: JSONObject): JSONObject? = listOf("draftId", "runId").firstNotNullOfOrNull { saved[args.optString(it)] }?.let { name -> JSONObject(WorkflowModel.savedResult(name)) }
+    suspend fun tool(args: JSONObject): JSONObject = justSaved(args) ?: try {
         val parsed = Json.parseToJsonElement(args.toString()).jsonObject
         val draftId = WorkflowModel.text(parsed, "draftId")
         val revision = draftId?.let { id -> (drafts[id] ?: runCatching { request("/drafts/$id") }.getOrNull())?.let { (it["revision"] as? JsonPrimitive)?.intOrNull } }
@@ -148,7 +152,7 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
     private fun draftResult(value: JsonObject): JSONObject {
         val result = JSONObject().put("status", "draft").put("draft", JSONObject(WorkflowModel.modelView(value).toString()))
         val review = ConfirmationReviews.workflowDraft(value)
-        if (review != null) { group?.add(review.member); review.fields.forEach { (key, field) -> result.put(key, (field as JsonPrimitive).content) } }
+        if (review != null) { group?.add(review.member); group?.outcomes?.track("workflow", review.member.id); review.fields.forEach { (key, field) -> result.put(key, (field as JsonPrimitive).content) } }
         else result.put("message", "Ask the user to fix the listed problems on the draft card. It is not saved yet.")
         return result
     }
@@ -179,10 +183,17 @@ class WorkflowStore(private val owner: String, private val cards: TaskCardStore,
         check((shown["errors"] as? JsonArray).isNullOrEmpty()) { "Fix the listed problems before saving." }
         try { request("/drafts/$id/save", buildJsonObject { put("digest", WorkflowModel.text(shown, "digest") ?: ""); put("via", via) }) }
         catch (failure: Exception) { keepDraft(request("/drafts/$id")); throw failure }
-        drafts = drafts - id; cards.recordWorkflow("draft", id, "Workflow saved", "saved"); group?.settle("workflow", id, "done")
+        val name = WorkflowModel.text(shown["definition"] as? JsonObject, "name") ?: ""
+        drafts = drafts - id; saved = saved + (id to name); cards.recordWorkflow("draft", id, "Workflow saved", "saved"); group?.settle("workflow", id, "done")
+        group?.outcomes?.update("workflow", id, "succeeded", WorkflowModel.savedSummary(name))
         workflows = (request("")["workflows"] as? JsonArray)?.map { it.jsonObject } ?: emptyList()
     }
-    fun discardDraft(id: String) = perform { request("/drafts/$id/discard", JsonObject(emptyMap())); drafts = drafts - id; cards.dismiss("workflow-draft:$id"); group?.settle("workflow", id, "rejected") }
+    fun discardDraft(id: String) = perform { dropDraft(id) }
+    private suspend fun dropDraft(id: String) {
+        val name = WorkflowModel.text(drafts[id]?.get("definition") as? JsonObject, "name") ?: ""
+        request("/drafts/$id/discard", JsonObject(emptyMap())); drafts = drafts - id; cards.dismiss("workflow-draft:$id")
+        group?.settle("workflow", id, "rejected"); group?.outcomes?.update("workflow", id, "rejected", "Save the workflow “$name”.")
+    }
     fun run(workflowId: String) = perform {
         val value = request("/runs/start", buildJsonObject { put("workflow", workflowId); put("params", JsonObject(emptyMap())); put("timezone", ZoneId.systemDefault().id); put("operationId", UUID.randomUUID().toString()) })
         (value["run"] as? JsonObject)?.let { keepRun(it) }

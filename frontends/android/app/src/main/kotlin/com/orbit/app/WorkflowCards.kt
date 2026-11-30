@@ -18,6 +18,7 @@ import kotlinx.serialization.json.*
 fun WorkflowDraftCard(store: WorkflowStore, draftId: String) {
     val glass = orbitGlassPalette()
     val draft = store.drafts[draftId]
+    if (draft == null && draftId in store.saved) { Text("Saved. Say “run ${store.saved[draftId]}” to use it.", style = MaterialTheme.typography.bodySmall, color = glass.muted); return }
     if (draft == null) { Text("This draft is no longer open.", style = MaterialTheme.typography.bodySmall, color = glass.muted); return }
     val definition = draft.getValue("definition").jsonObject
     val scope = definition.getValue("scope").jsonObject

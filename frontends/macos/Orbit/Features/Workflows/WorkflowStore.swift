@@ -27,6 +27,8 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
     /// Per run: the batch (id and digest) when the form is reviewed as one, and the actions to show.
     @Published private(set) var reviews: [String: (batch: [String: Any]?, actions: [[String: Any]])] = [:]
     @Published private(set) var documents: [[String: Any]] = []
+    /// Names of drafts saved in this session, for their cards.
+    @Published private(set) var saved: [String: String] = [:]
     @Published private(set) var busy = false
     @Published private(set) var error = ""
     let model: WorkflowModel?
@@ -58,7 +60,7 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
             }
         }
     }
-    func stop() { generation += 1; watcher?.cancel(); watcher = nil; drafts = [:]; runs = [:]; reviews = [:]; workflows = []; devicePaths = []; shownCards = [] }
+    func stop() { generation += 1; watcher?.cancel(); watcher = nil; drafts = [:]; runs = [:]; reviews = [:]; saved = [:]; workflows = []; devicePaths = []; shownCards = [] }
     private func current(_ stamp: Int) throws {
         guard stamp == generation, !owner.isEmpty, account?.user?.id == owner, account?.user?.emailVerified == true else { throw WorkflowModel.failure("The Orbit account changed. Sign in again to use workflows.") }
         try Task.checkCancellation()
@@ -147,6 +149,8 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
 
     // ----- the assistant's tool -----
     func tool(_ args: [String: Any]) async -> [String: Any] {
+        // A yes saves the draft before the model's next call reaches here. Asking about that draft answers with the fact, not "not available".
+        if let name = [args["draftId"], args["runId"]].compactMap({ $0 as? String }).compactMap({ saved[$0] }).first { return WorkflowModel.savedResult(name) }
         do {
             var revision: Int?
             if let id = args["draftId"] as? String {
@@ -169,7 +173,7 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
                 // A draft that can be saved: the assistant asks "Save this as the workflow …?" and the user's yes saves it. A draft with problems isn't asked about.
                 if let id = value["id"] as? String, (value["errors"] as? [Any] ?? []).isEmpty {
                     let member = Confirm.workflowDraft(id: id, name: (value["definition"] as? [String: Any])?["name"] as? String ?? "")
-                    group?.add(member); result["reviewId"] = id
+                    group?.add(member); group?.outcomes.track(.workflow, id); result["reviewId"] = id
                     Confirm.decorate(&result, prompt: ConfirmationRules.shared.prompt("workflowSave", ["name": member.targets.first ?? "workflow"]), fallback: member)
                 } else { result["message"] = "Ask the user to fix the problems on the draft card, then save it there. It is not saved yet." }
                 return result
@@ -211,13 +215,16 @@ private struct WorkflowFailure: LocalizedError, @unchecked Sendable { let messag
         guard (shown["errors"] as? [Any] ?? []).isEmpty else { throw WorkflowModel.failure("Fix the listed problems before saving.") }
         do { _ = try await request("/drafts/\(id)/save", WorkflowModel.saveBody(digest: digest, via: via)) }
         catch { try await keepDraft(try await request("/drafts/\(id)")); throw error }
-        drafts[id] = nil; cards?.recordWorkflow(type: "draft", ref: id, title: "Workflow saved", status: "saved")
-        group?.settle(.workflow, id, status: "done")
+        let name = (shown["definition"] as? [String: Any])?["name"] as? String ?? ""
+        drafts[id] = nil; saved[id] = name; cards?.recordWorkflow(type: "draft", ref: id, title: "Workflow saved", status: "saved")
+        group?.settle(.workflow, id, status: "done"); group?.outcomes.update(.workflow, id, status: "succeeded", summary: WorkflowModel.savedSummary(name))
         workflows = try await request("")["workflows"] as? [[String: Any]] ?? []
     }
     func discardDraft(_ id: String) { perform { try await self.discard(id) } }
     func discard(_ id: String) async throws {
+        let name = (drafts[id]?["definition"] as? [String: Any])?["name"] as? String ?? ""
         _ = try await request("/drafts/\(id)/discard", [:]); drafts[id] = nil; cards?.dismiss("workflow-draft:\(id)"); group?.settle(.workflow, id, status: "cancelled")
+        group?.outcomes.update(.workflow, id, status: "rejected", summary: "Save the workflow “\(name)”.")
     }
     func run(_ workflowId: String) {
         perform {

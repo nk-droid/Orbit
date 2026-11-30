@@ -25,7 +25,7 @@ Supported review cards accept their button, a short spoken answer, or a short ty
 
 ## After the answer
 
-The model only prepares a change, so it can't see a tap on Approve. When a Notion, GitHub or Google review it asked about on this device reaches a final state, the app tells it once, in a message that starts with `[Orbit app]` (`confirmations.json` `outcomes`):
+The model only prepares a change, so it can't see a tap on Approve. When a Notion, GitHub or Google review, or a workflow draft, it asked about on this device reaches a final state, the app tells it once, in a message that starts with `[Orbit app]` (`confirmations.json` `outcomes`):
 
 | Final state | What Orbit does |
 | --- | --- |

@@ -12,6 +12,7 @@ struct WorkflowDraftCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let draft = store.drafts[draftId], let definition = draft["definition"] as? [String: Any] { content(draft, definition) }
+            else if let name = store.saved[draftId] { Text("Saved. Say “run \(name)” to use it.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             else { Text("This draft is no longer open.").font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("muted")) }
             if !store.error.isEmpty { Text(store.error).font(OrbitTypography.body(12)).foregroundStyle(OrbitGlassDesign.color("alert")) }
         }

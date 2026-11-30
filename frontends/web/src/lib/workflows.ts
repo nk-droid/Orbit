@@ -3,6 +3,7 @@ import { accountAuth } from './account'
 import service from '../../../../shared/config/service.json'
 import settings from '../../../../shared/config/workflows.json'
 import type { TaskCardStore } from './task-cards'
+import type { Outcomes } from './outcomes'
 import type { BrowserAction } from './browser-session'
 import { codePointLength, isBlank, plainMessage, truncate } from './text'
 import type { ApprovalGroup, GroupMember, MemberActions } from './approval-group'
@@ -25,7 +26,7 @@ export interface WorkflowRun {
 }
 export interface WorkflowDocument { id: string; name: string; mime: string; size: number }
 export interface Review { batch?: { id: string; digest: string; actions: BrowserAction[] }; actions: BrowserAction[] }
-export interface WorkflowState { workflows: Workflow[]; drafts: Record<string, WorkflowDraft>; runs: Record<string, WorkflowRun>; reviews: Record<string, Review>; documents: WorkflowDocument[]; busy: boolean; error: string }
+export interface WorkflowState { workflows: Workflow[]; drafts: Record<string, WorkflowDraft>; runs: Record<string, WorkflowRun>; reviews: Record<string, Review>; documents: WorkflowDocument[]; /** Names of drafts saved in this tab, for their cards. */ saved: Record<string, string>; busy: boolean; error: string }
 
 /** Operations the assistant may call. Saving, approving, choosing and private values exist only on the cards. */
 export const workflowOperations = ['list', 'describe', 'draft_from_session', 'update_draft', 'run', 'status', 'step_done', 'answer', 'guide', 'cancel_run'] as const
@@ -70,6 +71,9 @@ export function describeStep(step: WorkflowStep): string {
 
 export function flatSteps(steps: WorkflowStep[]): WorkflowStep[] { return steps.flatMap(step => [step, ...flatSteps(step.steps || [])]) }
 
+/** What Orbit is told once a draft is saved (outcomes.ts). Same words on every client. */
+export const savedSummary = (name: string) => `Save the workflow “${name}”. They can say “run ${name}” to use it.`
+export const savedResult = (name: string) => ({ status: 'saved', workflow: name, message: `Orbit saved “${name}” when the user said yes. Tell them in a few words and call nothing else.` })
 /** Saving a workflow draft as an approval-group member: a spoken or typed yes saves it, a no discards it. */
 export function draftMember(draft: Pick<WorkflowDraft, 'id' | 'definition'>): GroupMember {
   return { source: 'workflow', id: draft.id, summary: 'Save a workflow.', targets: [draft.definition.name], voice: true, tap: true }
@@ -83,6 +87,8 @@ export function runReviewMember(runId: string, review: Review): GroupMember {
 export class WorkflowStore {
   /** The shared approval group, set by the app. */
   group?: ApprovalGroup
+  /** Outcomes are told to the model (outcomes.ts), set by the app. */
+  outcomes?: Outcomes
   readonly groupActions: MemberActions = {
     approve: async (member, via) => { if (member.source === 'workflow') await this.doSave(member.id, via); else await this.doApprove(member.id.replace(/^run:/, ''), via) },
     reject: async (member, via = 'card') => { if (member.source === 'workflow') await this.doDiscard(member.id, via); else await this.doReject(member.id.replace(/^run:/, ''), via) },
@@ -91,7 +97,7 @@ export class WorkflowStore {
   private draftReview(draftId: string): object {
     const view = this.state.drafts[draftId]
     if (!view || view.errors.length) return {}
-    this.group?.add(draftMember(view))
+    this.group?.add(draftMember(view)); this.outcomes?.track('workflow', draftId)
     return reviewFields(confirmPrompt('workflowSave', { name: view.definition.name }))
   }
   /** A run waiting for approval of its browser steps. */
@@ -101,7 +107,7 @@ export class WorkflowStore {
     const member = runReviewMember(run.id, review); this.group?.add(member)
     return reviewFields(confirmPrompt('single', { summary: member.summary }))
   }
-  private state: WorkflowState = { workflows: [], drafts: {}, runs: {}, reviews: {}, documents: [], busy: false, error: '' }
+  private state: WorkflowState = { workflows: [], drafts: {}, runs: {}, reviews: {}, documents: [], saved: {}, busy: false, error: '' }
   private listeners = new Set<() => void>()
   private timer?: ReturnType<typeof setInterval>
   private generation = 0
@@ -131,7 +137,7 @@ export class WorkflowStore {
     clearInterval(this.timer)
     this.timer = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) void this.poll() }, 2000)
   }
-  stop() { ++this.generation; clearInterval(this.timer); this.devicePaths.clear(); this.shownCards.clear(); this.emit({ workflows: [], drafts: {}, runs: {}, reviews: {}, documents: [], busy: false, error: '' }) }
+  stop() { ++this.generation; clearInterval(this.timer); this.devicePaths.clear(); this.shownCards.clear(); this.emit({ workflows: [], drafts: {}, runs: {}, reviews: {}, documents: [], saved: {}, busy: false, error: '' }) }
 
   // ----- projection onto trusted cards (the assistant can't create these kinds) -----
   /** The card always shows the owner-only view, whose digest is what Save binds to. Model views carry no digest, so it's fetched. */
@@ -203,6 +209,9 @@ export class WorkflowStore {
   async tool(args: Record<string, unknown>): Promise<object> {
     try {
       if (Object.keys(args).some(key => !(MODEL_FIELDS as readonly string[]).includes(key))) throw Error('Unsupported workflow field. Saving, approving and choosing happen only on Orbit’s cards.')
+      // A yes saves the draft before the model's next call reaches here. Asking about that draft answers with the fact, not "not available".
+      const done = [args.draftId, args.runId].find(value => typeof value === 'string' && Object.hasOwn(this.state.saved, value)) as string | undefined
+      if (done) return savedResult(this.state.saved[done])
       const operation = String(args.operation)
       if (!(workflowOperations as readonly string[]).includes(operation)) throw Error('Unsupported workflow operation. Saving, approving and choosing happen only on Orbit’s cards.')
       const text = (key: string, max = 200) => { const value = args[key]; if (typeof value !== 'string' || isBlank(value) || codePointLength(value.trim()) > max) throw Error(`Give ${({ name: 'a name', param: 'the value to fill in', path: 'the step', ref: 'the reference', workflow: 'the workflow' } as Record<string, string>)[key] ?? 'a value'} (up to ${max} characters).`); return value.trim() }
@@ -282,12 +291,13 @@ export class WorkflowStore {
     try { await this.request(`/drafts/${draftId}/save`, { digest: shown.digest, via }) }
     catch (error) { await this.keepDraft(await this.request(`/drafts/${draftId}`)); throw error }
     const drafts = { ...this.state.drafts }; delete drafts[draftId]
-    this.emit({ drafts }); this.cards.recordWorkflow('draft', draftId, 'Workflow saved', 'saved')
-    this.group?.settle('workflow', draftId, 'done')
+    const name = shown.definition.name
+    this.emit({ drafts, saved: { ...this.state.saved, [draftId]: name } }); this.cards.recordWorkflow('draft', draftId, 'Workflow saved', 'saved')
+    this.group?.settle('workflow', draftId, 'done'); this.outcomes?.update('workflow', draftId, 'succeeded', savedSummary(name))
     this.emit({ workflows: (await this.request('')).workflows })
   }
   discardDraft(draftId: string, via: Via = 'card') { return this.perform(() => this.doDiscard(draftId, via)) }
-  private async doDiscard(draftId: string, via: Via) { await this.request(`/drafts/${draftId}/discard`, { via }); const drafts = { ...this.state.drafts }; delete drafts[draftId]; this.emit({ drafts }); this.group?.settle('workflow', draftId, 'rejected'); this.cards.dismiss(`workflow-draft:${draftId}`) }
+  private async doDiscard(draftId: string, via: Via) { await this.request(`/drafts/${draftId}/discard`, { via }); const name = this.state.drafts[draftId]?.definition.name ?? ''; const drafts = { ...this.state.drafts }; delete drafts[draftId]; this.emit({ drafts }); this.group?.settle('workflow', draftId, 'rejected'); this.outcomes?.update('workflow', draftId, 'rejected', `Save the workflow “${name}”.`); this.cards.dismiss(`workflow-draft:${draftId}`) }
   runWorkflow(workflowId: string) {
     return this.perform(async () => { const value = await this.request('/runs/start', { workflow: workflowId, params: {}, timezone: timezone(), operationId: crypto.randomUUID() }); await this.keepRun(value.run); this.start() })
   }

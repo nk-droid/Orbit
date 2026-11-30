@@ -171,7 +171,7 @@ Same authentication, ownership (404 for other accounts) and `no-store` rules. Se
 | --- | --- | --- |
 | `POST /api/workflows/drafts` | `{name, since?}` → draft without `digest` | assistant |
 | `GET /api/workflows/drafts/{id}` | full draft view with `digest`, `errors`, `effects`, `private` (names and whether set) | card |
-| `POST /api/workflows/drafts/{id}/changes` | `{expectedRevision, changes}` with assistant ops (`set_meta`, `rename_param`, `make_private`, `parameterize`, `add_parameter`, `insert`, `wrap_foreach`, `remove_step`, `mark_consequential`) | assistant |
+| `POST /api/workflows/drafts/{id}/changes` | `{expectedRevision, changes}` with assistant ops (`set_meta`, `rename_param`, `make_private`, `parameterize` (with `askEachTime` the text isn't kept as the default), `add_parameter`, `insert`, `wrap_foreach`, `remove_step`, `mark_consequential`) | assistant |
 | `POST /api/workflows/drafts/{id}/edit` | same, plus card ops (`set_default`, `set_private_value`, `set_document`, `unmark_consequential`, `add_site`, `remove_site`, `set_policy`, `rename`) | card |
 | `POST /api/workflows/drafts/{id}/save` | `{digest}` of the reviewed view → `{status: saved, workflow, privateStored}` | card |
 | `POST /api/workflows/drafts/{id}/discard` | `{}` | card |

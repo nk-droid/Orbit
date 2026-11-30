@@ -5,6 +5,7 @@ reminders + cards, device steps) plus the safety rules the spec requires.
 """
 import base64
 import json
+import re
 from uuid import uuid4
 
 import pytest
@@ -16,6 +17,8 @@ from orbit.accounts import Account, current_account
 from orbit.browser import config, gateway, scope as browser_scope, sessions
 from orbit.main import app
 from orbit.workflows import engine
+from orbit.workflows.config import SETTINGS
+from orbit.workflows.draft import MODEL_OPS, REQUIRED
 from browser_fake import FakeBrowser, renamed_form
 
 NAME, EMAIL = "Alice Example", "alice@example.org"
@@ -347,6 +350,42 @@ def test_reminder_and_card_workflow(client, fake):
     first = post(client, "/api/workflows/runs/start", {"workflow": "plant care", "operationId": operation})
     second = post(client, "/api/workflows/runs/start", {"workflow": "plant care", "operationId": operation})
     assert second["status"] == "already_running" and second["run"]["id"] == first["run"]["id"]
+
+
+def test_the_assistant_is_told_every_edit_it_can_make(client, fake):
+    """The model only knows changesJson from the shared instructions, so every op and every required field has to be in them."""
+    text = SETTINGS["instruction"]
+    for op in MODEL_OPS:
+        listed = text[text.index(f"{op} ("):]
+        for field in REQUIRED.get(op, ()) or (("stepIds", "over") if op == "wrap_foreach" else ("name",)):
+            assert field in listed[:listed.index(")")], (op, field)
+    post(client, "/api/workflows/trace", {"capability": "cards", "op": "note", "args": {"title": "Call", "body": "Scope for Meridian"}})
+    draft = post(client, "/api/workflows/drafts", {"name": "Client call"})
+    # The shapes a model really tried: no op, and the whole definition. The answer names the edits and shows one.
+    for wrong in ({"path": "definition.parameters", "value": []}, {"op": "replace", "path": "/steps"}):
+        error = change(client, draft, [wrong], status=422)["detail"]
+        assert error["code"] == "invalid_change" and "parameterize (stepId, literal, param)" in error["message"] and "Example" in error["message"], error
+    example = json.loads(re.search(r"Example: (\[.*?\]) turns", text).group(1))
+    draft = change(client, draft, [{**example[0], "literal": "Meridian"}])
+    assert draft["definition"]["parameters"] == [{"name": "client", "label": "Client", "type": "text", "kind": "public"}]
+    assert draft["definition"]["steps"][0]["args"]["body"] == "Scope for {{client}}"
+
+
+def test_an_input_can_be_asked_for_on_every_run(client, fake):
+    post(client, "/api/workflows/trace", {"capability": "cards", "op": "checklist", "args": {"title": "Call with Meridian", "items": ["Scope for Meridian", "Numbers"]}})
+    draft = post(client, "/api/workflows/drafts", {"name": "Client call"})
+    draft = change(client, draft, [{"op": "parameterize", "stepId": "s1", "literal": "Meridian", "param": "client", "label": "Client", "askEachTime": True}])
+    save(client, draft["id"])
+    view = run(client, "client call")  # nothing given: it waits and asks
+    assert view["status"] == "waiting_user" and view["waiting"]["missing"] == [{"name": "client", "label": "Client", "kind": "public", "type": "text"}], view
+    view = post(client, f"/api/workflows/runs/{view['id']}/answer", {"param": "client", "value": "Cedar"})
+    assert view["status"] == "completed" and view["cards"][0]["title"] == "Call with Cedar" and view["cards"][0]["items"] == ["Scope for Cedar", "Numbers"], view
+    assert run(client, "client call", {"client": "Halden"})["cards"][0]["title"] == "Call with Halden"  # given in the request: no question
+    # Without askEachTime the recorded text stays the default, as before. A truthy string isn't enough to drop it.
+    for flag in ({}, {"askEachTime": False}, {"askEachTime": "yes"}):
+        draft = post(client, "/api/workflows/drafts", {"name": "Other call"})
+        draft = change(client, draft, [{"op": "parameterize", "stepId": "s1", "literal": "Meridian", "param": "client", **flag}])
+        assert draft["definition"]["parameters"][0]["default"] == "Meridian"
 
 
 # ---------- W4: device steps run on the user's device ----------

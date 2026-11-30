@@ -36,6 +36,10 @@ class WorkflowContractTest {
             privateValues.forEach { assertFalse("$name carries a private value", step(name).toString().contains(it)) }
     }
 
+    @Test fun aSavedDraftIsAFactInTheSameWordsEverywhere() = assertEquals("Orbit saved “client call” when the user said yes. Tell them in a few words and call nothing else.", WorkflowModel.savedResult("client call").getValue("message"))
+
+    @Test fun savedDraftsAreToldInTheSameWordsEverywhere() = assertEquals("Save the workflow “client call”. They can say “run client call” to use it.", WorkflowModel.savedSummary("client call"))
+
     @Test fun modelCannotSaveApproveChooseOrSendPrivateValues() {
         for (bad in listOf("""{"operation":"save","draftId":"x"}""", """{"operation":"approve"}""", """{"operation":"choose","runId":"x"}""", """{"operation":"values"}""",
                 """{"operation":"run","workflow":"x","digest":"${"f".repeat(64)}"}""", """{"operation":"skip_item"}""", """{"operation":"status","runId":"../drafts"}"""))

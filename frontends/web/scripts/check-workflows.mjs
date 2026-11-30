@@ -53,6 +53,8 @@ try {
   // Saving a session as a draft: the assistant gets no digest; the trusted card gets the owner view.
   const draftModel = step('draft_from_session').response, draftCard = step('draft_card').response
   routes = [['POST', '/api/workflows/drafts', 'draft_from_session'], ['GET', `/api/workflows/drafts/${draftModel.id}`, 'draft_card']]
+  const { Outcomes } = await server.ssrLoadModule('/src/lib/outcomes.ts'), { savedSummary } = await server.ssrLoadModule('/src/lib/workflows.ts')
+  const told = []; store.outcomes = new Outcomes(); store.outcomes.subscribe(note => told.push(note))
   const drafted = await store.tool({ operation: 'draft_from_session', name: 'Apply to form' })
   assert.equal(drafted.status, 'draft'); assert.equal('digest' in drafted.draft, false)
   assert.deepEqual(drafted.draft, modelDraft(draftModel))
@@ -76,6 +78,16 @@ try {
   const save = requests.find(r => r.url.endsWith('/save'))
   assert.equal(save.body.digest, draftCard.digest); assert.equal(save.body.via, 'card')
   assert.equal(save.headers.Authorization, 'Bearer firebase-only')
+  // Orbit is told once that the save happened, in the same words as on the other clients, and the card says how to run it.
+  assert.equal(savedSummary('client call'), 'Save the workflow “client call”. They can say “run client call” to use it.')
+  assert.equal(told.length, 1); assert.ok(told[0].speak && told[0].text.includes(savedSummary(draftCard.definition.name)), told[0].text)
+  // The model's next call can ask about the draft the yes just saved. It hears the fact, without a request or an error.
+  for (const args of [{ operation: 'status', draftId: draftModel.id }, { operation: 'status', runId: draftModel.id }, { operation: 'update_draft', draftId: draftModel.id, changesJson: '[]' }]) {
+    const before = requests.length, answer = await store.tool(args)
+    assert.equal(answer.status, 'saved'); assert.equal(answer.workflow, draftCard.definition.name); assert.equal(requests.length, before)
+  }
+  await act(async () => { root.render(createElement(WorkflowDraftCard, { store, draftId: draftModel.id })) })
+  assert.ok(container.textContent.includes(`Saved. Say “run ${draftCard.definition.name}” to use it.`), container.textContent)
   assert.equal(store.snapshot().workflows.length, step('list').response.workflows.length)
   await act(async () => { root.render(null) })
 

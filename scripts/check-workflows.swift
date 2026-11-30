@@ -43,6 +43,9 @@ import Foundation
         let update = try WorkflowModel.request(["operation": "update_draft", "draftId": "00000000-0000-4000-8000-000000000001", "changesJson": "[{\"op\":\"set_meta\"}]"], operationID: "op", timezone: "UTC", revision: 4)
         precondition(update.body?["expectedRevision"] as? Int == 4)
 
+        precondition(WorkflowModel.savedResult("client call")["message"] as? String == "Orbit saved “client call” when the user said yes. Tell them in a few words and call nothing else.")
+        precondition(WorkflowModel.savedSummary("client call") == "Save the workflow “client call”. They can say “run client call” to use it.")
+
         // Only local successes are traced.
         precondition(WorkflowModel.traceEvent("show_task_card", ["kind": "note", "title": "t", "body": "b"], ["status": "displayed"])?["capability"] as? String == "cards")
         precondition(WorkflowModel.traceEvent("open_chrome", ["action": "open", "url": "https://notes.example/"], ["status": "opening"])?["capability"] as? String == "device")

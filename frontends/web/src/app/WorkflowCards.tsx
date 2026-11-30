@@ -8,6 +8,7 @@ export function WorkflowDraftCard({ store, draftId }: { store: WorkflowStore; dr
   const state = useSyncExternalStore(store.subscribe, store.snapshot)
   const draft = state.drafts[draftId]
   const [values, setValues] = useState<Record<string, string>>({})
+  if (!draft && state.saved[draftId]) return <div className="workflow-card"><p className="task-card-meta">Saved. Say “run {state.saved[draftId]}” to use it.</p></div>
   if (!draft) return <div className="workflow-card"><p className="task-card-meta">This draft is no longer open.</p><button onClick={() => { void store.openDraft(draftId) }}>Reload draft</button></div>
   const definition = draft.definition
   const effects = Object.fromEntries(draft.effects.map(row => [row.id, row.effect]))

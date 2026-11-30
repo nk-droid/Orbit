@@ -20,7 +20,7 @@ Spec: `.kiro/specs/saved-workflows/` (design and implementation tasks).
 ## Saving
 
 1. Do the task once: browse with the Orbit browser, create reminders, show cards, open Chrome.
-2. Say "save that as a workflow called …". The assistant calls `draft_from_session`, then `update_draft` to name parameters and add `collect`/`choose`/`foreach` steps.
+2. Say "save that as a workflow called …". The assistant calls `draft_from_session`, then `update_draft` to name parameters and add `collect`/`choose`/`foreach` steps. You can ask for this in the same sentence: "and ask me for the client each time" makes the client an input with no default, and "leave out the first step" removes one.
 3. Review the **draft card**: every capability, site, Google account, input and **Needs approval** mark is listed. Enter private values if you want them stored, choose files for attach steps, then use **Save workflow** or answer its prepared save question with your own spoken/typed yes. Private values and choices still require the card.
 
 Rules the backend enforces on assistant edits:
@@ -34,7 +34,7 @@ The draft card also offers **Suggest a name**: a name and one-line description w
 
 ## Running
 
-Say "run <name>". The run card shows what it is waiting for:
+Say "run <name>", with values if it has inputs: "run client call for Cedar". Orbit asks for any that are missing. The run card shows what it is waiting for:
 
 | Waiting for | What happens |
 | --- | --- |

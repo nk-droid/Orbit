@@ -8,6 +8,9 @@ struct WorkflowModel {
     let settings: [String: Any]
     /// The assistant's operations. Saving, approving, choosing and private values exist only on the cards.
     static let operations = ["list", "describe", "draft_from_session", "update_draft", "run", "status", "step_done", "answer", "guide", "cancel_run"]
+    /// What Orbit is told once a draft is saved (see `Outcomes`). Same words on every client.
+    static func savedSummary(_ name: String) -> String { "Save the workflow “\(name)”. They can say “run \(name)” to use it." }
+    static func savedResult(_ name: String) -> [String: Any] { ["status": "saved", "workflow": name, "message": "Orbit saved “\(name)” when the user said yes. Tell them in a few words and call nothing else."] }
     static let modelFields = ["operation", "workflow", "name", "draftId", "changesJson", "paramsJson", "runId", "path", "outputJson", "param", "value", "ref"]
     static let activeStatuses: Set<String> = ["running", "waiting_assistant", "waiting_device", "waiting_user", "waiting_approval"]
 

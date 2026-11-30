@@ -14,7 +14,7 @@ try {
     const root = createRoot(document.getElementById('root')); await React.act(async () => root.render(strict ? React.createElement(React.StrictMode, null, React.createElement(Probe)) : React.createElement(Probe)))
     for (const [name, value] of Object.entries(stores)) assert.equal(value.group, group, `${name} adds to the group the voice session hears${strict ? ' (strict mode)' : ''}`)
     for (const name of ['notion', 'github', 'workspace']) assert.ok(value => value && stores[name].outcomes === group.outcomes, name)
-    assert.ok(group.outcomes && stores.notion.outcomes === group.outcomes && stores.workspace.outcomes === group.outcomes && stores.github.outcomes === group.outcomes)
+    assert.ok(group.outcomes && stores.notion.outcomes === group.outcomes && stores.workspace.outcomes === group.outcomes && stores.github.outcomes === group.outcomes && stores.workflows.outcomes === group.outcomes)
     decided.length = 0; stores.notion.group.add({ source: 'notion', id: 'n', summary: 'Create a page.', targets: [], voice: true, tap: true }); stores.workspace.group.add({ source: 'google', id: 'g', summary: 'Add an event.', targets: [], voice: true, tap: true })
     assert.equal(await group.hear('yes', 'typed'), 'yes'); assert.deepEqual(decided.sort(), [['notion', 'n'], ['workspace', 'g']])
     stores.workspace.group.add({ source: 'browser', id: 'run:1', summary: 'Save.', targets: [], voice: true, tap: true }); await group.hear('yes', 'typed'); assert.deepEqual(decided.at(-1), ['workflows', 'run:1'])
