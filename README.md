@@ -19,27 +19,21 @@
 
 <p align="center"><strong>Voice, memory and actions across your devices.</strong></p>
 
+<p align="center">
+  <img src="docs/assets/orbit-demo.gif" alt="Orbit finishing one piece of work across a phone, a Mac and the web, then answering privately, working offline and sending an email only after a yes" width="100%" />
+</p>
+
 Orbit is a voice and text personal assistant for web, Android, macOS, iPhone and iPad. It is built for people who move between a phone and a computer while managing email, schedules, notes and project work. One verified Firebase account connects your reminders, task plans, service connections, saved workflows and opt-in conversation memory.
 
 Start with a conversation, turn useful context into a plan, and review actions on cards. Short tasks use a ready device model first, with cloud inference governed by your device setting. Your account's reminders, plans and pending approvals are accessible across signed-in devices, so you can start on your phone and review the work on your computer.
 
-1. [Demo](#demo)
-2. [Features](#features)
-3. [Architecture](#how-orbit-works)
-4. [Firebase AI Logic](#firebase-ai-logic)
-5. [Kiro](#kiro)
-6. [Setup](#run-locally)
-7. [Documentation](docs/README.md)
-8. [License](#license)
-
-## Demo
-
-| Video walkthrough | Animated preview |
-| :---: | :---: |
-| ![Orbit demo video coming soon](docs/assets/demo-video-placeholder.svg) | ![Orbit animated GIF coming soon](docs/assets/demo-gif-placeholder.svg) |
-
-<!-- DEMO_VIDEO: Replace the video placeholder with a thumbnail linked to the walkthrough. -->
-<!-- DEMO_GIF: Replace the animated-preview placeholder with the actual GIF. -->
+1. [Features](#features)
+2. [Architecture](#how-orbit-works)
+3. [Firebase AI Logic](#firebase-ai-logic)
+4. [Kiro](#kiro)
+5. [Setup](#run-locally)
+6. [Documentation](docs/README.md)
+7. [License](#license)
 
 ## One workflow, across devices
 
@@ -187,6 +181,8 @@ Read [Firebase project setup](docs/getting-started/firebase.md), [AI Logic archi
 ## Kiro
 
 Kiro is used for spec-driven development, persistent project guidance, automated checks and tool-assisted inspection. Orbit's [`.kiro/`](.kiro/) directory keeps requirements, design decisions and implementation tasks beside the application code, so the development workflow follows explicit product contracts across the backend and all four clients.
+
+**[Watch the 4-minute video](../../releases/download/demo/orbit-demo.mp4):** one rule followed from its requirement to the phone, and a hook catching a mistake in Kiro.
 
 | Capability | Repository artifacts | Role |
 | --- | --- | --- |
