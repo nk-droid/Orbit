@@ -51,7 +51,7 @@ For repeated routines, saved workflows combine supported browser, Google Workspa
 
 ## Features
 
-- **Talk or type:** Gemini Live streams spoken replies and captions. Typed requests work with the microphone off; voice capture starts with your explicit action and permission.
+- **Talk or type:** Gemini Live streams spoken replies and captions. Typed requests work with the microphone off; voice capture starts with your explicit action and permission. On Android you can also turn on the **Hey Orbit** wake word, which is [detected on the phone itself](docs/platforms/android/android-background-voice.md).
 - **Remember and continue:** opt-in Memory keeps conversation turns for 24 hours, supports continuation on another device, and stores explicit or learned facts with evidence checks and encryption.
 - **Plan and remind:** create, edit, complete, snooze and cancel reminders. Review a reminder plan on another signed-in device; durable outboxes keep prepared reminder/task changes while offline.
 - **Use connected services:** Gmail, Calendar, Docs, Sheets, Chat and Drive use the Google Workspace gateway. Notion, GitHub and Maps add workspace, repository, place, route and weather tools.
@@ -182,7 +182,7 @@ Read [Firebase project setup](docs/getting-started/firebase.md), [AI Logic archi
 
 Kiro is used for spec-driven development, persistent project guidance, automated checks and tool-assisted inspection. Orbit's [`.kiro/`](.kiro/) directory keeps requirements, design decisions and implementation tasks beside the application code, so the development workflow follows explicit product contracts across the backend and all four clients.
 
-**[Watch the 4-minute video](../../releases/download/demo/orbit-demo.mp4):** one rule followed from its requirement to the phone, and a hook catching a mistake in Kiro.
+**[Watch the 5-minute video](../../releases/download/demo/orbit-demo.mp4):** one rule followed from its requirement to the phone, and a hook catching a mistake in Kiro.
 
 | Capability | Repository artifacts | Role |
 | --- | --- | --- |
